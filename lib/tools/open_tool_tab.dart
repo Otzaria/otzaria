@@ -8,6 +8,7 @@ import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
@@ -27,11 +28,15 @@ export 'package:otzaria/tabs/models/tool_tab.dart'
 ///
 /// כלי שכבר פתוח ממוקד (dedupeKey) ומקבל את [query]; מופע נוסף של תוסף נפתח
 /// דרך [openPluginToolInstanceById].
+///
+/// [userInitiated] כבוי כשתוסף פתח את הדף בעצמו: זה עדיין לא שימוש של המשתמש.
 void openToolTab(
   BuildContext context,
   ToolCatalogEntry entry, {
   ToolQuery? query,
+  bool userInitiated = true,
 }) {
+  if (userInitiated) PluginUsageTracker.instance.recordUse(entry.toolId);
   context.read<TabsBloc>().add(
     OpenOrFocusTab(
       ToolTab(toolId: entry.toolId, title: entry.label, query: query),
@@ -113,6 +118,7 @@ String? openPluginToolInstanceById(
       UiSnack.showError(toolUnavailableMessage(reason, name, pluginId));
       return null;
   }
+  if (cloneOf != null) PluginUsageTracker.instance.recordUse(pluginId);
   final tabsBloc = context.read<TabsBloc>();
   if (cloneOf != null && !tabsBloc.state.tabs.contains(cloneOf)) {
     tab.dispose();
@@ -179,6 +185,7 @@ void openToolTabById(
   BuildContext context,
   String toolId, {
   ToolQuery? query,
+  bool userInitiated = true,
 }) {
   final settingsState = context.read<SettingsBloc>().state;
   final result = lookupTool(
@@ -190,8 +197,9 @@ void openToolTabById(
 
   switch (result) {
     case ToolAvailable(:final entry):
-      openToolTab(context, entry, query: query);
+      openToolTab(context, entry, query: query, userInitiated: userInitiated);
     case ToolUnavailable(reason: ToolUnavailableReason.loading):
+      if (userInitiated) PluginUsageTracker.instance.recordUse(toolId);
       context.read<TabsBloc>().add(
         OpenOrFocusTab(
           ToolTab(

@@ -10,6 +10,7 @@ import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
+import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/plugins/services/plugin_installer_service.dart';
 import 'package:path/path.dart' as path;
 
@@ -24,6 +25,9 @@ class _FakeRepo extends Mock implements PluginRegistryRepository {
 }
 
 class _DevelopmentRepo extends _FakeRepo {
+  @override
+  Future<List<PluginRemoval>> getPendingRemovals() async => const [];
+
   final plugins = <InstalledPlugin>[];
   Map<String, bool> permissions = {};
 

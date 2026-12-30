@@ -257,9 +257,12 @@ String _scriptItem(
       return _crlf('$meta${jsonEncode(payload)}\n');
     case OfflineSendScriptTarget.unix:
       final requiresLinkTarget = payload['report_kind'] == 'link_target';
+      final linkProblem = payload['link_problem'];
+      final requiresLinkProblem =
+          requiresLinkTarget && linkProblem != null && linkProblem != 'target';
       final delimiter = 'OTZARIA_PAYLOAD_$index';
       return 'send_one ${_shellSingleQuote(batch.ids[i])} '
-          "${requiresLinkTarget ? 1 : 0} $expectedImages <<'$delimiter'\n"
+          "${requiresLinkTarget ? 1 : 0} ${requiresLinkProblem ? 1 : 0} $expectedImages <<'$delimiter'\n"
           '${jsonEncode(payload)}\n'
           '$delimiter\n';
   }
@@ -358,11 +361,13 @@ while (\$null -ne (\$body = \$reader.ReadLine())) {
   \$index++
   Write-Host ('שולח דיווח ' + \$index + ' מתוך ' + \$total + '...')
   \$requiresLinkTarget = \$false
+  \$requiresLinkProblem = \$false
   if (\$expectedImages -eq 0) {
     try {
       \$payload = \$body | ConvertFrom-Json
       \$reportId = \$payload.\$idField
       \$requiresLinkTarget = \$payload.report_kind -eq 'link_target'
+      \$requiresLinkProblem = \$requiresLinkTarget -and (\$null -ne \$payload.link_problem) -and (\$payload.link_problem -cne 'target')
     } catch {}
   }
   try {
@@ -378,6 +383,10 @@ while (\$null -ne (\$body = \$reader.ReadLine())) {
     if (\$requiresLinkTarget) {
       \$ack = Get-RootValue \$response.Content 'link_target_supported'
       \$supported = (\$ack -is [bool]) -and \$ack
+      if (\$requiresLinkProblem) {
+        \$problemAck = Get-RootValue \$response.Content 'link_problem_supported'
+        \$supported = \$supported -and (\$problemAck -is [bool]) -and \$problemAck
+      }
     } elseif (\$expectedImages -gt 0) {
       \$success = Get-RootValue \$response.Content 'success'
       \$images = Get-RootValue \$response.Content 'images'
@@ -428,7 +437,8 @@ String _unixStart(int total) {
     ..writeln('send_one() {')
     ..writeln('  local id="\$1"')
     ..writeln('  local requires_link_target="\$2"')
-    ..writeln('  local expected_images="\$3"')
+    ..writeln('  local requires_link_problem="\$3"')
+    ..writeln('  local expected_images="\$4"')
     ..writeln('  local body code line supported transport_ok')
     ..writeln('  body="\$(cat)"')
     ..writeln('  index=\$((index + 1))')
@@ -462,7 +472,7 @@ String _unixStart(int total) {
     ..writeln('    if [ "\$requires_link_target" = "1" ]; then')
     ..writeln('      supported=0')
     ..writeln(
-      '''      if python3 -c 'import json,sys; value=json.load(sys.stdin); sys.exit(0 if isinstance(value,dict) and value.get("link_target_supported") is True else 1)' < "\$response_file" 2>/dev/null; then supported=1; fi''',
+      '''      if python3 -c 'import json,sys; value=json.load(sys.stdin); sys.exit(0 if isinstance(value,dict) and value.get("link_target_supported") is True and (sys.argv[1] == "0" or value.get("link_problem_supported") is True) else 1)' "\$requires_link_problem" < "\$response_file" 2>/dev/null; then supported=1; fi''',
     )
     ..writeln('    elif [ "\$expected_images" -gt 0 ]; then')
     ..writeln('      supported=0')

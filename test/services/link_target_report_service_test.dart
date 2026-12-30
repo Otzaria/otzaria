@@ -379,4 +379,129 @@ void main() {
     );
     expect(await sender.getSentReportsTotal(), 0);
   });
+
+  DirectErrorReport problemReport(String problem, {String? target}) {
+    final report = buildLinkTargetReport();
+    return report.copyWith(
+      linkTarget: LinkTargetReportData(
+        context: report.linkTarget!.context,
+        proposedTarget: target,
+        linkProblem: problem,
+      ),
+    );
+  }
+
+  // חוזה §2.6.1: סוג בעיה נשלח כשדה, ונקלט רק עם link_problem_supported.
+  test(
+    'a link problem is sent as a field and acknowledged by the new server',
+    () async {
+      final bodies = <Map<String, dynamic>>[];
+      final sender = service((request) async {
+        bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+        return http.Response(
+          '{"link_target_supported":true,"link_problem_supported":true}',
+          200,
+        );
+      });
+      final report = problemReport(LinkTargetReportData.notALink);
+      final result = await sender.submitReport(report);
+      expect(result.isSent, isTrue);
+      expect(bodies.single['link_problem'], 'not_a_link');
+      expect(bodies.single.containsKey('proposed_target'), isFalse);
+      expect(bodies.single['content_digest'], report.contentDigest);
+      expect(
+        (await sender.getSentReports()).single.linkTarget,
+        report.linkTarget,
+      );
+    },
+  );
+
+  test(
+    'a link problem is never marked sent without the problem acknowledgement',
+    () async {
+      final sender = service(
+        (_) async => http.Response('{"link_target_supported":true}', 200),
+      );
+      final result = await sender.submitReport(
+        problemReport(LinkTargetReportData.wrongTarget),
+      );
+      expect(result.isSent, isFalse);
+      expect(result.message, ReportMessages.linkTargetNotSupported);
+      expect(await sender.getSentReportsTotal(), 0);
+    },
+  );
+
+  // שרת ישן דוחה את השדה (נמדד על master של האתר): הדיווח נשלח שוב כדיווח
+  // יעד רגיל עם תיאור קבוע, ונשמר בהיסטוריה עם הסוג שהמשתמש בחר.
+  for (final (problem, target, error, expected) in [
+    (
+      LinkTargetReportData.notALink,
+      null,
+      'proposed_target_required',
+      ReportMessages.linkProblemNotALink,
+    ),
+    (
+      LinkTargetReportData.wrongTarget,
+      null,
+      'proposed_target_required',
+      ReportMessages.linkProblemWrongTarget,
+    ),
+    (
+      LinkTargetReportData.wrongTarget,
+      'ברכות ב ע״ב',
+      'digest_mismatch',
+      'ברכות ב ע״ב',
+    ),
+  ]) {
+    test('an old server gets "$problem" as a fixed target ($error)', () async {
+      final bodies = <Map<String, dynamic>>[];
+      final sender = service((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        bodies.add(body);
+        if (body.containsKey('link_problem')) {
+          return http.Response('{"success":false,"error":"$error"}', 400);
+        }
+        return http.Response('{"link_target_supported":true}', 200);
+      });
+      final report = problemReport(problem, target: target);
+      final result = await sender.submitReport(report);
+      expect(result.isSent, isTrue);
+      expect(bodies, hasLength(2));
+      expect(bodies.last['proposed_target'], expected);
+      expect(bodies.last.containsKey('link_problem'), isFalse);
+      expect(bodies.last['report_id'], bodies.first['report_id']);
+      final legacy = DirectErrorReport.fromJson({
+        ...report.toJson(),
+        'linkTarget': {
+          'link_context': report.linkTarget!.context,
+          'proposed_target': expected,
+        },
+      });
+      expect(bodies.last['content_digest'], legacy.contentDigest);
+      expect(
+        (await sender.getSentReports()).single.linkTarget!.linkProblem,
+        problem,
+      );
+    });
+  }
+
+  test(
+    'other rejections of a link problem are not retried as a fixed target',
+    () async {
+      var requests = 0;
+      final sender = service((_) async {
+        requests++;
+        return http.Response(
+          '{"success":false,"error":"invalid_link_context"}',
+          400,
+        );
+      });
+      final result = await sender.submitReport(
+        problemReport(LinkTargetReportData.notALink),
+      );
+      expect(result.isSent, isFalse);
+      expect(requests, 1);
+      expect(result.message, ReportMessages.reportRejectedPreserved);
+    },
+  );
 }

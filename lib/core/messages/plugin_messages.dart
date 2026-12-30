@@ -1,3 +1,5 @@
+import 'package:otzaria/core/messages/settings_messages.dart';
+
 /// ריכוז הודעות המערכת (UiSnack) של מערכת התוספים.
 abstract class PluginMessages {
   static const String fileExportIncomplete =
@@ -89,6 +91,24 @@ abstract class PluginMessages {
 
   static String uninstallPluginError(Object error) =>
       'שגיאה בהסרת התוסף: $error';
+
+  static String pluginsUninstalled(List<String> names) => names.length == 1
+      ? '"${names.single}" הוסר'
+      : '${names.length} תוספים הוסרו';
+
+  static String pluginsUninstallIncomplete(List<String> names) =>
+      'ההסרה לא הושלמה עבור:\n${SettingsMessages.errorLines(names)}';
+
+  static String pluginsCleanupUnfinished(List<String> names) =>
+      'הניקוי שאחרי ההסרה יושלם בהפעלה הבאה:\n'
+      '${SettingsMessages.errorLines(names)}';
+
+  static String pluginsUninstallSkipped(
+    List<String> names, {
+    required bool becauseUsed,
+  }) =>
+      'לא הוסרו, כי השתנו ${becauseUsed ? 'או היו בשימוש ' : ''}מאז האישור:\n'
+      '${SettingsMessages.errorLines(names)}';
 
   static String pluginDataReset(String pluginName) =>
       'נתוני התוסף "$pluginName" אופסו';

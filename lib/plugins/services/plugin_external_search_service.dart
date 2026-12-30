@@ -2,15 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/search/models/search_match_policy.dart';
 
-typedef ExternalSearchEventDispatcher =
-    Future<void> Function(
-      String pluginId,
-      String topic,
-      Map<String, dynamic> payload, {
-      bool preferBackground,
-    });
+typedef ExternalSearchEventDispatcher = Future<void> Function(
+  String pluginId,
+  String topic,
+  Map<String, dynamic> payload, {
+  bool preferBackground,
+});
 
 /// תוצאת ספר יחידה ממקור חיפוש חיצוני של תוסף (למשל היברובוקס).
 class ExternalSearchResult {
@@ -181,6 +181,7 @@ class PluginExternalSearchService {
             ids.any((id) => id <= 0))) {
       throw ArgumentError('ids must hold 1-$_maxRequestedIds positive ids');
     }
+    PluginUsageTracker.instance.recordUse(pluginId);
     final requestId = 'xs-${++_requestCounter}';
     debugPrint(
       'PluginExternalSearchService: → $requestId "$query" '

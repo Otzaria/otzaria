@@ -1,0 +1,802 @@
+{
+  "spec": "OCJ-1",
+  "cases": [
+    {
+      "name": "not_a_link",
+      "payload": {
+        "report_id": "link-problem-fixture-not_a_link",
+        "sender_email": "reporter@example.com",
+        "subject": "דיווח על קישור: זה לא קישור",
+        "book_title": "ספר המקור",
+        "current_ref": "ספר המקור א",
+        "line_number": 12,
+        "selected_text": "ברכות ב א",
+        "error_details": "המילה ברכות כאן אינה מראה מקום.",
+        "context_text": "ראה ברכות",
+        "file_path": "אוצריא/ספר המקור.txt",
+        "source_folder": "sefaria",
+        "library_version": "27",
+        "created_at": "2026-12-02T12:00:00.000Z",
+        "schema_version": 2,
+        "report_kind": "link_target",
+        "location": {
+          "line_index": 11,
+          "book_id": 42,
+          "library_build_id": "27",
+          "he_ref": "ספר המקור א"
+        },
+        "source_hint": {
+          "source_folder": "sefaria",
+          "library_relative_path": "אוצריא/ספר המקור.txt",
+          "repo_path": null
+        },
+        "client": {
+          "app_version": "test",
+          "platform": "linux"
+        },
+        "link_context": {
+          "version": 1,
+          "line_index_base": 1,
+          "sourceBook": {
+            "id": 42,
+            "title": "ספר המקור",
+            "source": "o",
+            "categoryId": 7,
+            "versionTitle": "מהדורה א",
+            "fileType": "txt",
+            "filePath": "אוצריא/ספר המקור.txt",
+            "externalLibraryId": null
+          },
+          "sourceLines": {
+            "first": 12,
+            "last": 13
+          },
+          "sourceReference": "ספר המקור א",
+          "sourceText": "<b>ראה</b> ברכות &amp; 😀",
+          "readerReference": null,
+          "linkedText": "ברכות ב א",
+          "targetBook": {
+            "id": 99,
+            "title": "ברכות",
+            "path": "אוצריא/תלמוד/ברכות.txt",
+            "source": "o",
+            "categoryId": 8,
+            "fileType": "txt"
+          },
+          "targetLines": {
+            "first": 50,
+            "last": 53,
+            "heRef": "ברכות ב א",
+            "heRefEnd": "ברכות ב ב"
+          },
+          "connectionType": "LINKER",
+          "anchor": {
+            "start": 4,
+            "end": 9,
+            "label": "ברכות",
+            "offsetsAreRaw": false,
+            "unit": "utf16_code_units",
+            "coordinate_space": "visible_text_with_notes",
+            "spans": [
+              {
+                "start": 4,
+                "end": 9,
+                "label": "ברכות"
+              },
+              {
+                "start": 40,
+                "end": 45,
+                "label": "ברכות"
+              }
+            ]
+          },
+          "targetAnchor": {
+            "start": 3,
+            "end": 8,
+            "unit": "utf16_code_units",
+            "coordinate_space": "visible_text_with_notes"
+          },
+          "legacySpan": {
+            "start": null,
+            "end": null,
+            "unit": "utf16_code_units",
+            "coordinate_space": "raw_text"
+          },
+          "selectedAnchorIndex": null
+        },
+        "link_problem": "not_a_link",
+        "content_digest": "96a977bdbc9e5168c0bbaea16e65c81b460659270184781ef0b927b3e6d783b9"
+      },
+      "digestInput": {
+        "v": 1,
+        "report_kind": "link_target",
+        "book_title": "ספר המקור",
+        "current_ref": "ספר המקור א",
+        "line_index": 11,
+        "selected_text": "ברכות ב א",
+        "error_details": "המילה ברכות כאן אינה מראה מקום.",
+        "context_text": "ראה ברכות",
+        "source_folder": "sefaria",
+        "file_path": "אוצריא/ספר המקור.txt",
+        "library_version": "27",
+        "correction": null,
+        "link_context": {
+          "version": 1,
+          "line_index_base": 1,
+          "sourceBook": {
+            "id": 42,
+            "title": "ספר המקור",
+            "source": "o",
+            "categoryId": 7,
+            "versionTitle": "מהדורה א",
+            "fileType": "txt",
+            "filePath": "אוצריא/ספר המקור.txt",
+            "externalLibraryId": null
+          },
+          "sourceLines": {
+            "first": 12,
+            "last": 13
+          },
+          "sourceReference": "ספר המקור א",
+          "sourceText": "<b>ראה</b> ברכות &amp; 😀",
+          "readerReference": null,
+          "linkedText": "ברכות ב א",
+          "targetBook": {
+            "id": 99,
+            "title": "ברכות",
+            "path": "אוצריא/תלמוד/ברכות.txt",
+            "source": "o",
+            "categoryId": 8,
+            "fileType": "txt"
+          },
+          "targetLines": {
+            "first": 50,
+            "last": 53,
+            "heRef": "ברכות ב א",
+            "heRefEnd": "ברכות ב ב"
+          },
+          "connectionType": "LINKER",
+          "anchor": {
+            "start": 4,
+            "end": 9,
+            "label": "ברכות",
+            "offsetsAreRaw": false,
+            "unit": "utf16_code_units",
+            "coordinate_space": "visible_text_with_notes",
+            "spans": [
+              {
+                "start": 4,
+                "end": 9,
+                "label": "ברכות"
+              },
+              {
+                "start": 40,
+                "end": 45,
+                "label": "ברכות"
+              }
+            ]
+          },
+          "targetAnchor": {
+            "start": 3,
+            "end": 8,
+            "unit": "utf16_code_units",
+            "coordinate_space": "visible_text_with_notes"
+          },
+          "legacySpan": {
+            "start": null,
+            "end": null,
+            "unit": "utf16_code_units",
+            "coordinate_space": "raw_text"
+          },
+          "selectedAnchorIndex": null
+        },
+        "link_problem": "not_a_link",
+        "proposed_target": null
+      },
+      "canonical": "{\"book_title\":\"ספר המקור\",\"context_text\":\"ראה ברכות\",\"correction\":null,\"current_ref\":\"ספר המקור א\",\"error_details\":\"המילה ברכות כאן אינה מראה מקום.\",\"file_path\":\"אוצריא/ספר המקור.txt\",\"library_version\":\"27\",\"line_index\":11,\"link_context\":{\"anchor\":{\"coordinate_space\":\"visible_text_with_notes\",\"end\":9,\"label\":\"ברכות\",\"offsetsAreRaw\":false,\"spans\":[{\"end\":9,\"label\":\"ברכות\",\"start\":4},{\"end\":45,\"label\":\"ברכות\",\"start\":40}],\"start\":4,\"unit\":\"utf16_code_units\"},\"connectionType\":\"LINKER\",\"legacySpan\":{\"coordinate_space\":\"raw_text\",\"end\":null,\"start\":null,\"unit\":\"utf16_code_units\"},\"line_index_base\":1,\"linkedText\":\"ברכות ב א\",\"readerReference\":null,\"selectedAnchorIndex\":null,\"sourceBook\":{\"categoryId\":7,\"externalLibraryId\":null,\"filePath\":\"אוצריא/ספר המקור.txt\",\"fileType\":\"txt\",\"id\":42,\"source\":\"o\",\"title\":\"ספר המקור\",\"versionTitle\":\"מהדורה א\"},\"sourceLines\":{\"first\":12,\"last\":13},\"sourceReference\":\"ספר המקור א\",\"sourceText\":\"<b>ראה</b> ברכות &amp; 😀\",\"targetAnchor\":{\"coordinate_space\":\"visible_text_with_notes\",\"end\":8,\"start\":3,\"unit\":\"utf16_code_units\"},\"targetBook\":{\"categoryId\":8,\"fileType\":\"txt\",\"id\":99,\"path\":\"אוצריא/תלמוד/ברכות.txt\",\"source\":\"o\",\"title\":\"ברכות\"},\"targetLines\":{\"first\":50,\"heRef\":\"ברכות ב א\",\"heRefEnd\":\"ברכות ב ב\",\"last\":53},\"version\":1},\"link_problem\":\"not_a_link\",\"proposed_target\":null,\"report_kind\":\"link_target\",\"selected_text\":\"ברכות ב א\",\"source_folder\":\"sefaria\",\"v\":1}",
+      "sha256": "96a977bdbc9e5168c0bbaea16e65c81b460659270184781ef0b927b3e6d783b9"
+    },
+    {
+      "name": "wrong_target_without_target",
+      "payload": {
+        "report_id": "link-problem-fixture-wrong_target_without_target",
+        "sender_email": "reporter@example.com",
+        "subject": "דיווח על קישור: הקישור לא נכון",
+        "book_title": "ספר המקור",
+        "current_ref": "ספר המקור א",
+        "line_number": 12,
+        "selected_text": "ברכות ב א",
+        "error_details": "",
+        "context_text": "ראה ברכות",
+        "file_path": "אוצריא/ספר המקור.txt",
+        "source_folder": "sefaria",
+        "library_version": "27",
+        "created_at": "2026-12-02T12:00:00.000Z",
+        "schema_version": 2,
+        "report_kind": "link_target",
+        "location": {
+          "line_index": 11,
+          "book_id": 42,
+          "library_build_id": "27",
+          "he_ref": "ספר המקור א"
+        },
+        "source_hint": {
+          "source_folder": "sefaria",
+          "library_relative_path": "אוצריא/ספר המקור.txt",
+          "repo_path": null
+        },
+        "client": {
+          "app_version": "test",
+          "platform": "linux"
+        },
+        "link_context": {
+          "version": 1,
+          "line_index_base": 1,
+          "sourceBook": {
+            "id": 42,
+            "title": "ספר המקור",
+            "source": "o",
+            "categoryId": 7,
+            "versionTitle": "מהדורה א",
+            "fileType": "txt",
+            "filePath": "אוצריא/ספר המקור.txt",
+            "externalLibraryId": null
+          },
+          "sourceLines": {
+            "first": 12,
+            "last": 13
+          },
+          "sourceReference": "ספר המקור א",
+          "sourceText": "<b>ראה</b> ברכות &amp; 😀",
+          "readerReference": null,
+          "linkedText": "ברכות ב א",
+          "targetBook": {
+            "id": 99,
+            "title": "ברכות",
+            "path": "אוצריא/תלמוד/ברכות.txt",
+            "source": "o",
+            "categoryId": 8,
+            "fileType": "txt"
+          },
+          "targetLines": {
+            "first": 50,
+            "last": 53,
+            "heRef": "ברכות ב א",
+            "heRefEnd": "ברכות ב ב"
+          },
+          "connectionType": "LINKER",
+          "anchor": {
+            "start": 4,
+            "end": 9,
+            "label": "ברכות",
+            "offsetsAreRaw": false,
+            "unit": "utf16_code_units",
+            "coordinate_space": "visible_text_with_notes",
+            "spans": [
+              {
+                "start": 4,
+                "end": 9,
+                "label": "ברכות"
+              },
+              {
+                "start": 40,
+                "end": 45,
+                "label": "ברכות"
+              }
+            ]
+          },
+          "targetAnchor": {
+            "start": 3,
+            "end": 8,
+            "unit": "utf16_code_units",
+            "coordinate_space": "visible_text_with_notes"
+          },
+          "legacySpan": {
+            "start": null,
+            "end": null,
+            "unit": "utf16_code_units",
+            "coordinate_space": "raw_text"
+          },
+          "selectedAnchorIndex": null
+        },
+        "link_problem": "wrong_target",
+        "content_digest": "795cf465f42464c2e29427d99b8d9284218c0ff1669c3f660136d2a867fff383"
+      },
+      "digestInput": {
+        "v": 1,
+        "report_kind": "link_target",
+        "book_title": "ספר המקור",
+        "current_ref": "ספר המקור א",
+        "line_index": 11,
+        "selected_text": "ברכות ב א",
+        "error_details": "",
+        "context_text": "ראה ברכות",
+        "source_folder": "sefaria",
+        "file_path": "אוצריא/ספר המקור.txt",
+        "library_version": "27",
+        "correction": null,
+        "link_context": {
+          "version": 1,
+          "line_index_base": 1,
+          "sourceBook": {
+            "id": 42,
+            "title": "ספר המקור",
+            "source": "o",
+            "categoryId": 7,
+            "versionTitle": "מהדורה א",
+            "fileType": "txt",
+            "filePath": "אוצריא/ספר המקור.txt",
+            "externalLibraryId": null
+          },
+          "sourceLines": {
+            "first": 12,
+            "last": 13
+          },
+          "sourceReference": "ספר המקור א",
+          "sourceText": "<b>ראה</b> ברכות &amp; 😀",
+          "readerReference": null,
+          "linkedText": "ברכות ב א",
+          "targetBook": {
+            "id": 99,
+            "title": "ברכות",
+            "path": "אוצריא/תלמוד/ברכות.txt",
+            "source": "o",
+            "categoryId": 8,
+            "fileType": "txt"
+          },
+          "targetLines": {
+            "first": 50,
+            "last": 53,
+            "heRef": "ברכות ב א",
+            "heRefEnd": "ברכות ב ב"
+          },
+          "connectionType": "LINKER",
+          "anchor": {
+            "start": 4,
+            "end": 9,
+            "label": "ברכות",
+            "offsetsAreRaw": false,
+            "unit": "utf16_code_units",
+            "coordinate_space": "visible_text_with_notes",
+            "spans": [
+              {
+                "start": 4,
+                "end": 9,
+                "label": "ברכות"
+              },
+              {
+                "start": 40,
+                "end": 45,
+                "label": "ברכות"
+              }
+            ]
+          },
+          "targetAnchor": {
+            "start": 3,
+            "end": 8,
+            "unit": "utf16_code_units",
+            "coordinate_space": "visible_text_with_notes"
+          },
+          "legacySpan": {
+            "start": null,
+            "end": null,
+            "unit": "utf16_code_units",
+            "coordinate_space": "raw_text"
+          },
+          "selectedAnchorIndex": null
+        },
+        "link_problem": "wrong_target",
+        "proposed_target": null
+      },
+      "canonical": "{\"book_title\":\"ספר המקור\",\"context_text\":\"ראה ברכות\",\"correction\":null,\"current_ref\":\"ספר המקור א\",\"error_details\":\"\",\"file_path\":\"אוצריא/ספר המקור.txt\",\"library_version\":\"27\",\"line_index\":11,\"link_context\":{\"anchor\":{\"coordinate_space\":\"visible_text_with_notes\",\"end\":9,\"label\":\"ברכות\",\"offsetsAreRaw\":false,\"spans\":[{\"end\":9,\"label\":\"ברכות\",\"start\":4},{\"end\":45,\"label\":\"ברכות\",\"start\":40}],\"start\":4,\"unit\":\"utf16_code_units\"},\"connectionType\":\"LINKER\",\"legacySpan\":{\"coordinate_space\":\"raw_text\",\"end\":null,\"start\":null,\"unit\":\"utf16_code_units\"},\"line_index_base\":1,\"linkedText\":\"ברכות ב א\",\"readerReference\":null,\"selectedAnchorIndex\":null,\"sourceBook\":{\"categoryId\":7,\"externalLibraryId\":null,\"filePath\":\"אוצריא/ספר המקור.txt\",\"fileType\":\"txt\",\"id\":42,\"source\":\"o\",\"title\":\"ספר המקור\",\"versionTitle\":\"מהדורה א\"},\"sourceLines\":{\"first\":12,\"last\":13},\"sourceReference\":\"ספר המקור א\",\"sourceText\":\"<b>ראה</b> ברכות &amp; 😀\",\"targetAnchor\":{\"coordinate_space\":\"visible_text_with_notes\",\"end\":8,\"start\":3,\"unit\":\"utf16_code_units\"},\"targetBook\":{\"categoryId\":8,\"fileType\":\"txt\",\"id\":99,\"path\":\"אוצריא/תלמוד/ברכות.txt\",\"source\":\"o\",\"title\":\"ברכות\"},\"targetLines\":{\"first\":50,\"heRef\":\"ברכות ב א\",\"heRefEnd\":\"ברכות ב ב\",\"last\":53},\"version\":1},\"link_problem\":\"wrong_target\",\"proposed_target\":null,\"report_kind\":\"link_target\",\"selected_text\":\"ברכות ב א\",\"source_folder\":\"sefaria\",\"v\":1}",
+      "sha256": "795cf465f42464c2e29427d99b8d9284218c0ff1669c3f660136d2a867fff383"
+    },
+    {
+      "name": "wrong_target_with_target",
+      "payload": {
+        "report_id": "link-problem-fixture-wrong_target_with_target",
+        "sender_email": "reporter@example.com",
+        "subject": "דיווח על קישור: הקישור לא נכון",
+        "book_title": "ספר המקור",
+        "current_ref": "ספר המקור א",
+        "line_number": 12,
+        "selected_text": "ברכות ב א",
+        "error_details": "הקישור מפנה לפסקה הבאה.",
+        "context_text": "ראה ברכות",
+        "file_path": "אוצריא/ספר המקור.txt",
+        "source_folder": "sefaria",
+        "library_version": "27",
+        "created_at": "2026-12-02T12:00:00.000Z",
+        "schema_version": 2,
+        "report_kind": "link_target",
+        "location": {
+          "line_index": 11,
+          "book_id": 42,
+          "library_build_id": "27",
+          "he_ref": "ספר המקור א"
+        },
+        "source_hint": {
+          "source_folder": "sefaria",
+          "library_relative_path": "אוצריא/ספר המקור.txt",
+          "repo_path": null
+        },
+        "client": {
+          "app_version": "test",
+          "platform": "linux"
+        },
+        "link_context": {
+          "version": 1,
+          "line_index_base": 1,
+          "sourceBook": {
+            "id": 42,
+            "title": "ספר המקור",
+            "source": "o",
+            "categoryId": 7,
+            "versionTitle": "מהדורה א",
+            "fileType": "txt",
+            "filePath": "אוצריא/ספר המקור.txt",
+            "externalLibraryId": null
+          },
+          "sourceLines": {
+            "first": 12,
+            "last": 13
+          },
+          "sourceReference": "ספר המקור א",
+          "sourceText": "<b>ראה</b> ברכות &amp; 😀",
+          "readerReference": null,
+          "linkedText": "ברכות ב א",
+          "targetBook": {
+            "id": 99,
+            "title": "ברכות",
+            "path": "אוצריא/תלמוד/ברכות.txt",
+            "source": "o",
+            "categoryId": 8,
+            "fileType": "txt"
+          },
+          "targetLines": {
+            "first": 50,
+            "last": 53,
+            "heRef": "ברכות ב א",
+            "heRefEnd": "ברכות ב ב"
+          },
+          "connectionType": "LINKER",
+          "anchor": {
+            "start": 4,
+            "end": 9,
+            "label": "ברכות",
+            "offsetsAreRaw": false,
+            "unit": "utf16_code_units",
+            "coordinate_space": "visible_text_with_notes",
+            "spans": [
+              {
+                "start": 4,
+                "end": 9,
+                "label": "ברכות"
+              },
+              {
+                "start": 40,
+                "end": 45,
+                "label": "ברכות"
+              }
+            ]
+          },
+          "targetAnchor": {
+            "start": 3,
+            "end": 8,
+            "unit": "utf16_code_units",
+            "coordinate_space": "visible_text_with_notes"
+          },
+          "legacySpan": {
+            "start": null,
+            "end": null,
+            "unit": "utf16_code_units",
+            "coordinate_space": "raw_text"
+          },
+          "selectedAnchorIndex": null
+        },
+        "proposed_target": "ברכות ב ע״ב",
+        "link_problem": "wrong_target",
+        "content_digest": "cc1898d07b66572e20ab0c60feb047f9297c6f2a09dd02e6b58afd918a886ee7"
+      },
+      "digestInput": {
+        "v": 1,
+        "report_kind": "link_target",
+        "book_title": "ספר המקור",
+        "current_ref": "ספר המקור א",
+        "line_index": 11,
+        "selected_text": "ברכות ב א",
+        "error_details": "הקישור מפנה לפסקה הבאה.",
+        "context_text": "ראה ברכות",
+        "source_folder": "sefaria",
+        "file_path": "אוצריא/ספר המקור.txt",
+        "library_version": "27",
+        "correction": null,
+        "link_context": {
+          "version": 1,
+          "line_index_base": 1,
+          "sourceBook": {
+            "id": 42,
+            "title": "ספר המקור",
+            "source": "o",
+            "categoryId": 7,
+            "versionTitle": "מהדורה א",
+            "fileType": "txt",
+            "filePath": "אוצריא/ספר המקור.txt",
+            "externalLibraryId": null
+          },
+          "sourceLines": {
+            "first": 12,
+            "last": 13
+          },
+          "sourceReference": "ספר המקור א",
+          "sourceText": "<b>ראה</b> ברכות &amp; 😀",
+          "readerReference": null,
+          "linkedText": "ברכות ב א",
+          "targetBook": {
+            "id": 99,
+            "title": "ברכות",
+            "path": "אוצריא/תלמוד/ברכות.txt",
+            "source": "o",
+            "categoryId": 8,
+            "fileType": "txt"
+          },
+          "targetLines": {
+            "first": 50,
+            "last": 53,
+            "heRef": "ברכות ב א",
+            "heRefEnd": "ברכות ב ב"
+          },
+          "connectionType": "LINKER",
+          "anchor": {
+            "start": 4,
+            "end": 9,
+            "label": "ברכות",
+            "offsetsAreRaw": false,
+            "unit": "utf16_code_units",
+            "coordinate_space": "visible_text_with_notes",
+            "spans": [
+              {
+                "start": 4,
+                "end": 9,
+                "label": "ברכות"
+              },
+              {
+                "start": 40,
+                "end": 45,
+                "label": "ברכות"
+              }
+            ]
+          },
+          "targetAnchor": {
+            "start": 3,
+            "end": 8,
+            "unit": "utf16_code_units",
+            "coordinate_space": "visible_text_with_notes"
+          },
+          "legacySpan": {
+            "start": null,
+            "end": null,
+            "unit": "utf16_code_units",
+            "coordinate_space": "raw_text"
+          },
+          "selectedAnchorIndex": null
+        },
+        "link_problem": "wrong_target",
+        "proposed_target": "ברכות ב ע״ב"
+      },
+      "canonical": "{\"book_title\":\"ספר המקור\",\"context_text\":\"ראה ברכות\",\"correction\":null,\"current_ref\":\"ספר המקור א\",\"error_details\":\"הקישור מפנה לפסקה הבאה.\",\"file_path\":\"אוצריא/ספר המקור.txt\",\"library_version\":\"27\",\"line_index\":11,\"link_context\":{\"anchor\":{\"coordinate_space\":\"visible_text_with_notes\",\"end\":9,\"label\":\"ברכות\",\"offsetsAreRaw\":false,\"spans\":[{\"end\":9,\"label\":\"ברכות\",\"start\":4},{\"end\":45,\"label\":\"ברכות\",\"start\":40}],\"start\":4,\"unit\":\"utf16_code_units\"},\"connectionType\":\"LINKER\",\"legacySpan\":{\"coordinate_space\":\"raw_text\",\"end\":null,\"start\":null,\"unit\":\"utf16_code_units\"},\"line_index_base\":1,\"linkedText\":\"ברכות ב א\",\"readerReference\":null,\"selectedAnchorIndex\":null,\"sourceBook\":{\"categoryId\":7,\"externalLibraryId\":null,\"filePath\":\"אוצריא/ספר המקור.txt\",\"fileType\":\"txt\",\"id\":42,\"source\":\"o\",\"title\":\"ספר המקור\",\"versionTitle\":\"מהדורה א\"},\"sourceLines\":{\"first\":12,\"last\":13},\"sourceReference\":\"ספר המקור א\",\"sourceText\":\"<b>ראה</b> ברכות &amp; 😀\",\"targetAnchor\":{\"coordinate_space\":\"visible_text_with_notes\",\"end\":8,\"start\":3,\"unit\":\"utf16_code_units\"},\"targetBook\":{\"categoryId\":8,\"fileType\":\"txt\",\"id\":99,\"path\":\"אוצריא/תלמוד/ברכות.txt\",\"source\":\"o\",\"title\":\"ברכות\"},\"targetLines\":{\"first\":50,\"heRef\":\"ברכות ב א\",\"heRefEnd\":\"ברכות ב ב\",\"last\":53},\"version\":1},\"link_problem\":\"wrong_target\",\"proposed_target\":\"ברכות ב ע״ב\",\"report_kind\":\"link_target\",\"selected_text\":\"ברכות ב א\",\"source_folder\":\"sefaria\",\"v\":1}",
+      "sha256": "cc1898d07b66572e20ab0c60feb047f9297c6f2a09dd02e6b58afd918a886ee7"
+    },
+    {
+      "name": "missing_link",
+      "payload": {
+        "report_id": "link-problem-fixture-missing_link",
+        "sender_email": "reporter@example.com",
+        "subject": "דיווח על קישור: קישור חסר",
+        "book_title": "ספר המקור",
+        "current_ref": "ספר המקור א",
+        "line_number": 12,
+        "selected_text": "ברכות ב א",
+        "error_details": "כאן צריך קישור לגמרא.",
+        "context_text": "ראה ברכות",
+        "file_path": "אוצריא/ספר המקור.txt",
+        "source_folder": "sefaria",
+        "library_version": "27",
+        "created_at": "2026-12-02T12:00:00.000Z",
+        "schema_version": 2,
+        "report_kind": "link_target",
+        "location": {
+          "line_index": 11,
+          "book_id": 42,
+          "library_build_id": "27",
+          "he_ref": "ספר המקור א"
+        },
+        "source_hint": {
+          "source_folder": "sefaria",
+          "library_relative_path": "אוצריא/ספר המקור.txt",
+          "repo_path": null
+        },
+        "client": {
+          "app_version": "test",
+          "platform": "linux"
+        },
+        "link_context": {
+          "version": 1,
+          "line_index_base": 1,
+          "sourceBook": {
+            "id": 42,
+            "title": "ספר המקור",
+            "source": "o",
+            "categoryId": 7,
+            "versionTitle": "מהדורה א",
+            "fileType": "txt",
+            "filePath": "אוצריא/ספר המקור.txt",
+            "externalLibraryId": null
+          },
+          "sourceLines": {
+            "first": 12,
+            "last": 13
+          },
+          "sourceReference": "ספר המקור א",
+          "sourceText": "<b>ראה</b> ברכות &amp; 😀",
+          "readerReference": null,
+          "selectedText": "ברכות",
+          "selection": {
+            "start": 4,
+            "end": 9,
+            "unit": "utf16_code_units",
+            "coordinate_space": "visible_text_with_notes"
+          }
+        },
+        "link_problem": "missing_link",
+        "content_digest": "a6febfde12228166454fcf03f47e9438dab582ad27585847ac77578dd03ffc58"
+      },
+      "digestInput": {
+        "v": 1,
+        "report_kind": "link_target",
+        "book_title": "ספר המקור",
+        "current_ref": "ספר המקור א",
+        "line_index": 11,
+        "selected_text": "ברכות ב א",
+        "error_details": "כאן צריך קישור לגמרא.",
+        "context_text": "ראה ברכות",
+        "source_folder": "sefaria",
+        "file_path": "אוצריא/ספר המקור.txt",
+        "library_version": "27",
+        "correction": null,
+        "link_context": {
+          "version": 1,
+          "line_index_base": 1,
+          "sourceBook": {
+            "id": 42,
+            "title": "ספר המקור",
+            "source": "o",
+            "categoryId": 7,
+            "versionTitle": "מהדורה א",
+            "fileType": "txt",
+            "filePath": "אוצריא/ספר המקור.txt",
+            "externalLibraryId": null
+          },
+          "sourceLines": {
+            "first": 12,
+            "last": 13
+          },
+          "sourceReference": "ספר המקור א",
+          "sourceText": "<b>ראה</b> ברכות &amp; 😀",
+          "readerReference": null,
+          "selectedText": "ברכות",
+          "selection": {
+            "start": 4,
+            "end": 9,
+            "unit": "utf16_code_units",
+            "coordinate_space": "visible_text_with_notes"
+          }
+        },
+        "link_problem": "missing_link",
+        "proposed_target": null
+      },
+      "canonical": "{\"book_title\":\"ספר המקור\",\"context_text\":\"ראה ברכות\",\"correction\":null,\"current_ref\":\"ספר המקור א\",\"error_details\":\"כאן צריך קישור לגמרא.\",\"file_path\":\"אוצריא/ספר המקור.txt\",\"library_version\":\"27\",\"line_index\":11,\"link_context\":{\"line_index_base\":1,\"readerReference\":null,\"selectedText\":\"ברכות\",\"selection\":{\"coordinate_space\":\"visible_text_with_notes\",\"end\":9,\"start\":4,\"unit\":\"utf16_code_units\"},\"sourceBook\":{\"categoryId\":7,\"externalLibraryId\":null,\"filePath\":\"אוצריא/ספר המקור.txt\",\"fileType\":\"txt\",\"id\":42,\"source\":\"o\",\"title\":\"ספר המקור\",\"versionTitle\":\"מהדורה א\"},\"sourceLines\":{\"first\":12,\"last\":13},\"sourceReference\":\"ספר המקור א\",\"sourceText\":\"<b>ראה</b> ברכות &amp; 😀\",\"version\":1},\"link_problem\":\"missing_link\",\"proposed_target\":null,\"report_kind\":\"link_target\",\"selected_text\":\"ברכות ב א\",\"source_folder\":\"sefaria\",\"v\":1}",
+      "sha256": "a6febfde12228166454fcf03f47e9438dab582ad27585847ac77578dd03ffc58"
+    },
+    {
+      "name": "missing_link_with_target",
+      "payload": {
+        "report_id": "link-problem-fixture-missing_link_with_target",
+        "sender_email": "reporter@example.com",
+        "subject": "דיווח על קישור: קישור חסר",
+        "book_title": "ספר המקור",
+        "current_ref": "ספר המקור א",
+        "line_number": 12,
+        "selected_text": "ברכות ב א",
+        "error_details": "הקישור מפנה לפסקה הבאה.",
+        "context_text": "ראה ברכות",
+        "file_path": "אוצריא/ספר המקור.txt",
+        "source_folder": "sefaria",
+        "library_version": "27",
+        "created_at": "2026-12-02T12:00:00.000Z",
+        "schema_version": 2,
+        "report_kind": "link_target",
+        "location": {
+          "line_index": 11,
+          "book_id": 42,
+          "library_build_id": "27",
+          "he_ref": "ספר המקור א"
+        },
+        "source_hint": {
+          "source_folder": "sefaria",
+          "library_relative_path": "אוצריא/ספר המקור.txt",
+          "repo_path": null
+        },
+        "client": {
+          "app_version": "test",
+          "platform": "linux"
+        },
+        "link_context": {
+          "version": 1,
+          "line_index_base": 1,
+          "sourceBook": {
+            "id": 42,
+            "title": "ספר המקור",
+            "source": "o",
+            "categoryId": 7,
+            "versionTitle": "מהדורה א",
+            "fileType": "txt",
+            "filePath": "אוצריא/ספר המקור.txt",
+            "externalLibraryId": null
+          },
+          "sourceLines": {
+            "first": 12,
+            "last": 13
+          },
+          "sourceReference": "ספר המקור א",
+          "sourceText": null,
+          "readerReference": null,
+          "selectedText": "ברכות"
+        },
+        "proposed_target": "ברכות ב ע״א",
+        "link_problem": "missing_link",
+        "content_digest": "5b026dcd5454273df91fee5d520154e464788771f9a3e848266b892e0036bf4e"
+      },
+      "digestInput": {
+        "v": 1,
+        "report_kind": "link_target",
+        "book_title": "ספר המקור",
+        "current_ref": "ספר המקור א",
+        "line_index": 11,
+        "selected_text": "ברכות ב א",
+        "error_details": "הקישור מפנה לפסקה הבאה.",
+        "context_text": "ראה ברכות",
+        "source_folder": "sefaria",
+        "file_path": "אוצריא/ספר המקור.txt",
+        "library_version": "27",
+        "correction": null,
+        "link_context": {
+          "version": 1,
+          "line_index_base": 1,
+          "sourceBook": {
+            "id": 42,
+            "title": "ספר המקור",
+            "source": "o",
+            "categoryId": 7,
+            "versionTitle": "מהדורה א",
+            "fileType": "txt",
+            "filePath": "אוצריא/ספר המקור.txt",
+            "externalLibraryId": null
+          },
+          "sourceLines": {
+            "first": 12,
+            "last": 13
+          },
+          "sourceReference": "ספר המקור א",
+          "sourceText": null,
+          "readerReference": null,
+          "selectedText": "ברכות"
+        },
+        "link_problem": "missing_link",
+        "proposed_target": "ברכות ב ע״א"
+      },
+      "canonical": "{\"book_title\":\"ספר המקור\",\"context_text\":\"ראה ברכות\",\"correction\":null,\"current_ref\":\"ספר המקור א\",\"error_details\":\"הקישור מפנה לפסקה הבאה.\",\"file_path\":\"אוצריא/ספר המקור.txt\",\"library_version\":\"27\",\"line_index\":11,\"link_context\":{\"line_index_base\":1,\"readerReference\":null,\"selectedText\":\"ברכות\",\"sourceBook\":{\"categoryId\":7,\"externalLibraryId\":null,\"filePath\":\"אוצריא/ספר המקור.txt\",\"fileType\":\"txt\",\"id\":42,\"source\":\"o\",\"title\":\"ספר המקור\",\"versionTitle\":\"מהדורה א\"},\"sourceLines\":{\"first\":12,\"last\":13},\"sourceReference\":\"ספר המקור א\",\"sourceText\":null,\"version\":1},\"link_problem\":\"missing_link\",\"proposed_target\":\"ברכות ב ע״א\",\"report_kind\":\"link_target\",\"selected_text\":\"ברכות ב א\",\"source_folder\":\"sefaria\",\"v\":1}",
+      "sha256": "5b026dcd5454273df91fee5d520154e464788771f9a3e848266b892e0036bf4e"
+    }
+  ]
+}

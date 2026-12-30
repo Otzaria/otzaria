@@ -12,8 +12,7 @@ extension _CalendarAlertsPluginCommands on CalendarAlertsOwner {
       final refused = await _refusePluginId(pluginId, id);
       if (refused != null) return refused;
       await _notifications.showNotification(id: id, title: title, body: body);
-      await _updatePluginIds(pluginId, add: {id});
-      return _valueAck({'id': id});
+      return _registerPluginId(pluginId, id);
     });
   }
 
@@ -38,9 +37,21 @@ extension _CalendarAlertsPluginCommands on CalendarAlertsOwner {
         eventDate: at,
         reminderMinutes: 0,
       );
-      await _updatePluginIds(pluginId, add: {id});
-      return _valueAck({'id': id});
+      return _registerPluginId(pluginId, id);
     });
+  }
+
+  /// הרישום של תוסף שהוסר בינתיים אינו נשמר, ואיש לא היה מבטל את ההתראה.
+  Future<Map<String, Object?>> _registerPluginId(
+    String pluginId,
+    int id,
+  ) async {
+    await _updatePluginIds(pluginId, add: {id});
+    if ((await _pluginIds.read(pluginId)).contains(id)) {
+      return _valueAck({'id': id});
+    }
+    await _notifications.cancelNotifications([id]);
+    return _errorAck('error.forbidden: Plugin is not installed');
   }
 
   /// שגיאה כשאין שירות או הרשאה, או כשהמזהה של התראת לוח השנה.

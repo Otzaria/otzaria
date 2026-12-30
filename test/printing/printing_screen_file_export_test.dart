@@ -12,6 +12,7 @@ import 'package:otzaria/book_protection/repository/book_protection_repository.da
 import 'package:otzaria/core/windowing/dialog_owner.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/printing/print_choices.dart';
 import 'package:otzaria/printing/view/printing_screen.dart';
 import 'package:otzaria/printing/view/widgets/printing_widgets.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -173,6 +174,8 @@ void main() {
   });
 
   setUp(() async {
+    // כל בדיקה מתחילה בלי הבחירות שבדיקה קודמת השאירה (#8476).
+    await Settings.setValue<String?>(PrintChoices.settingsKey, null);
     await Settings.setValue<int>('key-print-destination', 0);
     directory = Directory.systemTemp.createTempSync('otzaria-file-export-');
     output = Directory('${directory.path}/output')..createSync();

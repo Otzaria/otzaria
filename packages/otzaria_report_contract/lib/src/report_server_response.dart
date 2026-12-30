@@ -49,6 +49,9 @@ class ReportServerResponse {
   /// Missing/false is never permission to downgrade it to a text report.
   bool get linkTargetSupported => body?['link_target_supported'] == true;
 
+  /// השרת אימת ושמר `link_problem` שאינו `target` (חוזה §2.6.1).
+  bool get linkProblemSupported => body?['link_problem_supported'] == true;
+
   /// שם השדה שהשרת דחה, כשציין.
   String? get rejectedField {
     final field = body?['field'];
