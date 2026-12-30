@@ -495,6 +495,47 @@ void main() {
       expect(focused?.title, 'פרשה');
     },
   );
+  testWidgets(
+    'מקלדת: הפוקוס על כותרת של ענף גבוה וגוללים בתוך אותו ענף, כך שהענף '
+    'בחלון והשורה לא — חץ למעלה עובר לסעיף האחרון של הענף הקודם, כמו ב-dev',
+    (tester) async {
+      await tester.runAsync(setUpDb);
+      await pumpSidebar(tester);
+      await expandAll(tester);
+      final position = tester.state<ScrollableState>(list()).position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      // סימן 160 (200 סעיפים) הוא האחרון; גוללים מעלה עד שהכותרת שלו בנויה.
+      final header = find.ancestor(
+        of: find.text('סימן $_roots'),
+        matching: find.byType(NavTreeTile),
+      );
+      for (var i = 0; i < 40 && header.evaluate().isEmpty; i++) {
+        position.jumpTo(position.pixels - 400);
+        await tester.pumpAndSettle();
+      }
+      final tile = tester.widget<NavTreeTile>(header);
+      FocusManager.instance.rootScope.descendants
+          .firstWhere(
+            (n) =>
+                n.debugLabel == 'navTreeRow' &&
+                n.context?.findAncestorWidgetOfExactType<NavTreeTile>() == tile,
+          )
+          .requestFocus();
+      await tester.pumpAndSettle();
+      // בתוך הענף של סימן 160: הכותרת רחוקה מעל החלון, הענף עצמו בחלון.
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(titlesOnScreen(tester), isNot(contains('סימן $_roots')));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      final focused = FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<NavTreeTile>();
+      expect(focused?.title, 'סעיף ${_roots - 1}/40');
+      expect(titlesOnScreen(tester), contains(focused?.title));
+    },
+  );
 }
 
 /// שאילתות המסד רצות ב-isolate וזקוקות לזמן אמיתי, בזו אחר זו.
