@@ -1,0 +1,286 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/data/constants/database_constants.dart';
+import 'package:otzaria/data/data_providers/book_composite_key.dart';
+import 'package:otzaria/data/data_providers/database_library_provider.dart';
+import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
+import 'package:otzaria/data/repository/text_book_repository.dart';
+import 'package:otzaria/data/data_providers/library_provider_manager.dart';
+import 'package:otzaria/models/books.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
+import 'package:otzaria/text_book/bloc/text_book_event.dart';
+import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/view/alt_toc_sidebar_view.dart';
+import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
+import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
+import 'package:otzaria/widgets/navigation/nav_tree_collapse_all_button.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart' as sqlite3;
+
+import '../../helpers/seforim_fixture_db.dart';
+import '../../test_helpers/memory_cache_provider.dart';
+
+class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>
+    implements TextBookBloc {
+  _TestTextBookBloc(super.initialState) {
+    on<TextBookEvent>((event, emit) {});
+  }
+
+  @override
+  final TextBookRepository repository = TextBookRepository(
+    fileSystem: FileSystemData.instance,
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+const _line = 'שורה';
+const _roots = 697;
+const _sizes = [0, 3, 40, 200];
+const _targetRoot = 691; // 691 % 4 == 3: ענף של 200 סעיפים
+const _targetChild = 180;
+var _targetId = 0;
+
+/// #5994 (סבב שני, PR #8535): ברשימה עצלה הגלילה לכותרת רחוקה ניחשה לפי
+/// גובה השורות הבנויות וויתרה אחרי 4 קפיצות. בענפים בגבהים שונים (כמו
+/// סעיפי משנה ברורה: 697 סימנים) הכותרת לא נבנתה, והסימון כבר עודכן.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final provider = DatabaseLibraryProvider.instance;
+  final previousDataRoot = AppPaths.cachedDataRootPath;
+  late Directory tempDir;
+
+  /// [_roots] כותרות ראשיות עם 0, 3, 40 ו-200 סעיפים לסירוגין; שורה 1 ממופה
+  /// לראשונה, שורה 2 לסעיף עמוק בענף גבוה בסוף הספר.
+  Future<void> setUpDb() async {
+    await Settings.init(cacheProvider: MemoryCacheProvider());
+    tempDir = await Directory.systemTemp.createTemp('otzaria_alt_toc_far');
+    final libraryPath = p.join(tempDir.path, 'library');
+    Directory(libraryPath).createSync();
+    final dbPath = p.join(libraryPath, DatabaseConstants.databaseFileName);
+    File(
+      SeforimFixtureDb.create(
+        Directory(libraryPath),
+        SeforimFixtureVariant.full,
+      ),
+    ).renameSync(dbPath);
+    final db = sqlite3.sqlite3.open(dbPath);
+    db.execute('UPDATE alt_toc_structure SET key = ? WHERE id = 1', ['Book']);
+    db.execute('DELETE FROM alt_toc_entry');
+    db.execute('DELETE FROM line_alt_toc');
+    db.execute('BEGIN');
+    var id = 100;
+    for (var r = 0; r < _roots; r++) {
+      final rootId = id++;
+      final children = _sizes[r % _sizes.length];
+      db.execute('INSERT INTO tocText VALUES (?, ?)', [
+        rootId,
+        'סימן ${r + 1}',
+      ]);
+      db.execute(
+        'INSERT INTO alt_toc_entry (id, structureId, parentId, textId, level, '
+        'lineId, hasChildren) VALUES (?, 1, NULL, ?, 1, 2, ?)',
+        [rootId, rootId, children > 0 ? 1 : 0],
+      );
+      for (var c = 0; c < children; c++) {
+        final childId = id++;
+        db.execute('INSERT INTO tocText VALUES (?, ?)', [
+          childId,
+          'סעיף ${r + 1}/${c + 1}',
+        ]);
+        db.execute(
+          'INSERT INTO alt_toc_entry (id, structureId, parentId, textId, '
+          'level, lineId, hasChildren) VALUES (?, 1, ?, ?, 2, 2, 0)',
+          [childId, rootId, childId],
+        );
+        if (r == _targetRoot && c == _targetChild) _targetId = childId;
+      }
+    }
+    db.execute('COMMIT');
+    db.execute('INSERT INTO line_alt_toc VALUES (2, 1, 100), (3, 1, ?)', [
+      _targetId,
+    ]);
+    db.execute('UPDATE line SET content = ? WHERE id = 2', [_line]);
+    db.close();
+
+    AppPaths.debugOverrideDataRootPath(p.join(tempDir.path, 'data_root'));
+    await Settings.setValue<String>(
+      SettingsRepository.keyLibraryPath,
+      libraryPath,
+    );
+    await Settings.setValue<String>(
+      SettingsRepository.keyLibraryFolderName,
+      '',
+    );
+    await Settings.setValue<String>(SettingsRepository.keyDbEffectivePath, '');
+    await provider.sqliteProvider.dispose();
+    provider.clearCache();
+    LibraryProviderManager.instance.resetForTesting();
+    await provider.initialize();
+  }
+
+  tearDown(() async {
+    LibraryProviderManager.instance.resetForTesting();
+    provider.clearCache();
+    await provider.sqliteProvider.dispose();
+    AppPaths.debugOverrideDataRootPath(previousDataRoot);
+    try {
+      await tempDir.delete(recursive: true);
+    } catch (_) {}
+  });
+
+  Future<_TestTextBookBloc> pumpSidebar(
+    WidgetTester tester, {
+    int visibleLine = 1,
+  }) async {
+    final book = TextBook(
+      title: SeforimFixtureIds.bereshitTitle,
+      categoryId: SeforimFixtureIds.torahCategoryId,
+    );
+    LibraryProviderManager.instance.seedMappingsForTesting(
+      mapping: {BookCompositeKey.fromBook(book)!: provider},
+      providers: [provider],
+    );
+    final bloc = _TestTextBookBloc(
+      _loadedState(book, visibleLine: visibleLine),
+    );
+    addTearDown(bloc.close);
+    final lines = LineScrollController();
+    addTearDown(lines.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BlocProvider<TextBookBloc>.value(
+            value: bloc,
+            child: SizedBox(
+              width: 400,
+              height: 800,
+              child: AltTocSidebarView(
+                book: book,
+                closeLeftPaneCallback: () {},
+                lines: lines,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settleRealAsync(tester);
+    await tester.pumpAndSettle();
+    return bloc;
+  }
+
+  Future<void> expandAll(WidgetTester tester) async {
+    tester
+        .widget<NavTreeCollapseAllButton>(find.byType(NavTreeCollapseAllButton))
+        .onExpandAll();
+    await tester.pump();
+    await _settleRealAsync(tester);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> readAt(
+    WidgetTester tester,
+    _TestTextBookBloc bloc,
+    int line,
+  ) async {
+    final book = (bloc.state as TextBookLoaded).book;
+    // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+    bloc.emit(_loadedState(book, visibleLine: line));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await _settleRealAsync(tester);
+    await tester.pumpAndSettle();
+  }
+
+  Finder targetTile() => find.ancestor(
+    of: find.text('סעיף ${_targetRoot + 1}/${_targetChild + 1}'),
+    matching: find.byType(NavTreeTile),
+  );
+
+  void expectTargetOnScreen(WidgetTester tester) {
+    expect(targetTile(), findsOneWidget);
+    expect(tester.widget<NavTreeTile>(targetTile()).isSelected, isTrue);
+    final rect = tester.getRect(targetTile());
+    expect(rect.top, greaterThanOrEqualTo(0));
+    expect(rect.bottom, lessThanOrEqualTo(800));
+  }
+
+  testWidgets(
+    'כל הענפים פתוחים, גבהים שונים: מעבר בקריאה לסעיף עמוק בענף גבוה רחוק '
+    'מציג אותו ומסמן אותו',
+    (tester) async {
+      await tester.runAsync(setUpDb);
+      final bloc = await pumpSidebar(tester);
+      await expandAll(tester);
+      await readAt(tester, bloc, 2);
+      expectTargetOnScreen(tester);
+    },
+  );
+
+  testWidgets(
+    'ענפים סגורים: מעבר בקריאה לסעיף עמוק פותח את הענף שלו ומציג את הסעיף',
+    (tester) async {
+      await tester.runAsync(setUpDb);
+      final bloc = await pumpSidebar(tester);
+      await readAt(tester, bloc, 2);
+      expectTargetOnScreen(tester);
+    },
+  );
+
+  testWidgets(
+    'גלילה ידנית למעלה ואז מעבר בקריאה בתוך אותו ענף: הסעיף מוצג שוב',
+    (tester) async {
+      await tester.runAsync(setUpDb);
+      final bloc = await pumpSidebar(tester);
+      await expandAll(tester);
+      await readAt(tester, bloc, 2);
+      // גלילה ידנית רחוק מהסעיף המסומן
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 30000));
+      await tester.pumpAndSettle();
+      expect(targetTile(), findsNothing);
+      await readAt(tester, bloc, 1);
+      await readAt(tester, bloc, 2);
+      expectTargetOnScreen(tester);
+    },
+  );
+}
+
+/// שאילתות המסד רצות ב-isolate וזקוקות לזמן אמיתי, בזו אחר זו.
+Future<void> _settleRealAsync(WidgetTester tester) async {
+  for (var i = 0; i < 5; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pump();
+  }
+}
+
+TextBookLoaded _loadedState(TextBook book, {required int visibleLine}) {
+  return TextBookLoaded(
+    book: book,
+    showLeftPane: true,
+    content: const ['בראשית א', _line, 'שורה ג', 'שורה ד'],
+    fontSize: 18,
+    showSplitView: false,
+    activeCommentators: const [],
+    commentatorGroups: const [],
+    availableCommentators: const [],
+    links: const [],
+    visibleLinks: const [],
+    linksByLine: const {},
+    tableOfContents: const [],
+    removeNikud: false,
+    visibleIndices: [visibleLine],
+    selectedIndex: null,
+    searchText: '',
+  );
+}
