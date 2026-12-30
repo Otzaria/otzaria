@@ -102,6 +102,7 @@ void main() {
         await tester.pumpAndSettle();
         final source = find.text(biography.sources.single.title!);
         await tester.ensureVisible(source);
+        await tester.pump();
         await tester.tap(source);
         await tester.pumpAndSettle();
         expect(launcher.opened, biography.sources.single.url);

@@ -10,6 +10,7 @@ import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/copy_feedback.dart';
 import 'package:otzaria/widgets/layout/meta_chip.dart';
 import 'package:otzaria/widgets/layout/tool_result_card_shell.dart';
+import 'package:otzaria/widgets/misc/expanding_chevron.dart';
 import 'package:otzaria/widgets/text/app_inline_link.dart';
 import 'package:otzaria/widgets/text/overflow_tooltip_text.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -61,6 +62,9 @@ class _BiographyCardState extends State<BiographyCard> {
   static const double _labelWidth = 112;
 
   late bool _expanded = widget.initiallyExpanded;
+
+  /// The source links are shown only on request: the app is offline first.
+  bool _sourcesOpen = false;
 
   Biography get _bio => widget.biography;
 
@@ -433,21 +437,34 @@ class _BiographyCardState extends State<BiographyCard> {
         row(
           'מקורות',
           OtzariaIcons.link_24_regular,
-          values([
-            for (final source in _bio.sources)
-              AppInlineLink(
-                text: _sourceLabel(source),
-                onTap: () => launchExternalUrl(
-                  Uri.parse(source.url),
-                  mode: LaunchMode.externalApplication,
-                  context: context,
-                ),
-                style: bodyStyle,
-                textDirection: source.creditName == null && source.title == null
-                    ? TextDirection.ltr
-                    : null,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ActionButton.ghost(
+                text: _sourcesOpen ? 'הסתר מקורות' : 'הצג מקורות',
+                iconWidget: ExpandingChevron(isExpanded: _sourcesOpen),
+                iconAlignment: IconAlignment.end,
+                onPressed: () => setState(() => _sourcesOpen = !_sourcesOpen),
               ),
-          ]),
+              if (_sourcesOpen)
+                values([
+                  for (final source in _bio.sources)
+                    AppInlineLink(
+                      text: _sourceLabel(source),
+                      onTap: () => launchExternalUrl(
+                        Uri.parse(source.url),
+                        mode: LaunchMode.externalApplication,
+                        context: context,
+                      ),
+                      style: bodyStyle,
+                      textDirection:
+                          source.creditName == null && source.title == null
+                          ? TextDirection.ltr
+                          : null,
+                    ),
+                ]),
+            ],
+          ),
         ),
       if (_bio.remember != null)
         Padding(
