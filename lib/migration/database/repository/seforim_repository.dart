@@ -2335,40 +2335,56 @@ extension BookAcronymRepository on SeforimRepository {
     );
     if (exact.any((entry) => entry['partialMatch'] != true)) return exact;
 
-    // כמו ב-AltToc ([altTocFlatMatchesAll], #4895): כתיב מלא/חסר ("ריבית" ←
-    // "רבית") רק כשהכתיב שבשאילתה לא השלים את ההפניה — "דינים" שקיים נשאר.
-    final spelled = _tocSpellingVariants(cache, queryTokens);
     // מספר מעל אלף בכתיב שבכותרות הספר ("אלף כה" ← "תתרכה", #8378).
     late final hasLetterThousands =
         cache.all.any((e) => findRefHeadingHasLetterThousands(e.ownTokens)) &&
         !cache.all.any(
           (e) => findRefHeadingHasLetterThousands(e.ownTokens, word: true),
         );
-    final unitAlias = responsaUnitAlias && cache.unitAsSiman
-        ? responsaUnitAsSiman(queryTokens)
-        : null;
-    for (final variantTokens in [
-      ?unitAlias,
-      ?spelled,
+    Iterable<List<String>> spellings(List<String> baseTokens) sync* {
+      // כתיב מלא/חסר רק כשהכתיב שבשאילתה לא השלים את ההפניה (#4895).
+      final spelled = _tocSpellingVariants(cache, baseTokens);
+      if (spelled != null) yield spelled;
       for (final (:tokens, :number, :needsLetterThousands)
-          in findRefThousandsSpellings(queryTokens))
+          in findRefThousandsSpellings(baseTokens)) {
         if ((!needsLetterThousands || hasLetterThousands) &&
-            cache.all.any((e) => findRefHeadingHasNumber(e.ownTokens, number)))
-          tokens,
-    ]) {
+            cache.all.any(
+              (e) => findRefHeadingHasNumber(e.ownTokens, number),
+            )) {
+          yield tokens;
+        }
+      }
+    }
+
+    for (final tokens in spellings(queryTokens)) {
       final variant = await _getTocEntriesForQuery(
         bookId,
         bookTitle,
         cache,
-        variantTokens,
+        tokens,
       );
-      if (variant.any((entry) => entry['partialMatch'] != true)) {
-        // שורות החלופה אינן תופסות מקום בחיתוך התוצאות (#8486).
-        return identical(variantTokens, unitAlias)
-            ? [
-                for (final e in variant) {...e, 'unitAlias': true},
-              ]
-            : variant;
+      if (variant.any((entry) => entry['partialMatch'] != true)) return variant;
+    }
+
+    final unitAlias = responsaUnitAlias && cache.unitAsSiman
+        ? responsaUnitAsSiman(queryTokens)
+        : null;
+    if (unitAlias != null) {
+      for (final tokens in [unitAlias].followedBy(spellings(unitAlias))) {
+        final variant = await _getTocEntriesForQuery(
+          bookId,
+          bookTitle,
+          cache,
+          tokens,
+        );
+        final responsa = [
+          for (final entry in variant)
+            if (!cache.responsaAppendices.contains(entry['reference']))
+              {...entry, 'unitAlias': true},
+        ];
+        if (responsa.any((entry) => entry['partialMatch'] != true)) {
+          return responsa;
+        }
       }
     }
     return exact;
@@ -3258,6 +3274,32 @@ extension BookAcronymRepository on SeforimRepository {
       (t) => _bareDafHeadingPattern.firstMatch(t.trim())?.group(1) == mark,
     );
 
+    final unitAsSiman =
+        !built.any(
+          (e) => e.id != titleHeadingId && _isResponsaUnitHeading(e.ownTokens),
+        ) &&
+        db.select(_responsaBookSql, [bookId]).isNotEmpty;
+    final responsaAppendices = <String>{};
+    if (unitAsSiman) {
+      // באותו ספר יש סימנים גם בנספחים (למשל מפתחות רב פעלים). מסמנים את
+      // הענף כולו פעם אחת כדי ש"תשובה" לא תגיע אליו אף ש"סימן" יכול להגיע.
+      void collectAppendices(_CachedTocEntry entry, bool inAppendix) {
+        final excluded =
+            inAppendix ||
+            (entry.id != titleHeadingId &&
+                _isResponsaAppendix(entry.ownTokens));
+        if (excluded) responsaAppendices.add(entry.reference);
+        for (final child
+            in childrenByParentId[entry.id] ?? const <_CachedTocEntry>[]) {
+          collectAppendices(child, excluded);
+        }
+      }
+
+      for (final root in rootEntries) {
+        collectAppendices(root, false);
+      }
+    }
+
     final cache = _TocBookCache(
       all: built,
       rootEntries: rootEntries,
@@ -3270,9 +3312,8 @@ extension BookAcronymRepository on SeforimRepository {
       titleTokenCount: findRefHeadingTokens(bookTitle, wholePath: true).length,
       // ספר שיש בו כותרת "שאלה"/"תשובה" משלו קורא לתשובה בשם זה, ו"סימן"
       // שבו הוא חיבור אחר (הגהות, מפתחות).
-      unitAsSiman:
-          !built.any((e) => responsaUnitWords.any(e.ownTokens.contains)) &&
-          db.select(_responsaBookSql, [bookId]).isNotEmpty,
+      unitAsSiman: unitAsSiman,
+      responsaAppendices: responsaAppendices,
     );
     _putTocCache(bookId, cache);
     return cache;
@@ -4040,6 +4081,26 @@ class _AltTocTokenPool {
 
 final _bareDafHeadingPattern = RegExp(r'^(?:תלמוד )?[א-ת]{1,3}([.:])$');
 
+bool _isResponsaUnitHeading(List<String> tokens) {
+  if (tokens.isEmpty) return false;
+  bool isNumber(String token) =>
+      int.tryParse(token) != null ||
+      hebrewTokenAlternatives(token).any(readsAsHebrewNumber);
+
+  if (responsaUnitWords.contains(tokens.first)) {
+    return tokens.length == 1 ||
+        isNumber(tokens[1]) ||
+        findRefHeadingHasLetterThousands(tokens, word: true);
+  }
+  return tokens.length >= 2 &&
+      responsaUnitWords.contains(tokens[1]) &&
+      isNumber(tokens.first);
+}
+
+bool _isResponsaAppendix(List<String> tokens) =>
+    const {'מפתח', 'מפתחות', 'המפתחות', 'הגהות'}.contains(tokens.firstOrNull) ||
+    (tokens.length >= 2 && tokens[0] == 'לוח' && tokens[1] == 'המפתחות');
+
 /// האם הספר [bookId] תחת קטגוריית השורש "שו"ת".
 const _responsaBookSql = '''
   WITH RECURSIVE up(id, parentId, title) AS (
@@ -4076,6 +4137,7 @@ class _TocBookCache {
   /// ספר שו"ת שאין בו כותרות "שאלה"/"תשובה": "תשובה קלג" בשאילתה היא
   /// "סימן קלג" שלו (שו"ת הרשב"א חלקים א-ג מול ד-ז, #8486).
   final bool unitAsSiman;
+  final Set<String> responsaAppendices;
 
   /// כותרות דף בלי "דף" בשני העמודים ("ב." וגם "ב:") — ספר שבנוי מדפים, ולא
   /// סעיפים ממוספרים ("א.", "ב.").
@@ -4096,6 +4158,7 @@ class _TocBookCache {
     this.titleHeadingTokens = const [],
     this.titleTokenCount = 0,
     this.unitAsSiman = false,
+    this.responsaAppendices = const {},
   });
 }
 

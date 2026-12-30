@@ -210,8 +210,13 @@ bool matchesOtherStructureWord(String token, List<String> ownTokens) {
 List<String>? responsaUnitAsSiman(List<String> tokens) {
   if (tokens.any(_isSiman)) return null;
   for (var i = 0; i + 1 < tokens.length; i++) {
-    if (responsaUnitWords.contains(tokens[i]) &&
-        hebrewTokenAlternatives(tokens[i + 1]).any(readsAsHebrewNumber)) {
+    if (!responsaUnitWords.contains(tokens[i])) continue;
+    final next = tokens[i + 1];
+    if (hebrewTokenAlternatives(next).any(readsAsHebrewNumber) ||
+        (next.isNotEmpty &&
+            _thousandsWords.contains(next) &&
+            i + 2 < tokens.length &&
+            _thousandsRemainderValue(tokens[i + 2]) > 0)) {
       return [...tokens.take(i), 'סימן', ...tokens.skip(i + 1)];
     }
   }

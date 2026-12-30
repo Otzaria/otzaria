@@ -707,6 +707,54 @@ void main() {
         });
       }
 
+      test('חלופת סימן אינה מחפשת במפתחות או בהגהות', () async {
+        const title = 'שו"ת לדוגמה';
+        final bookId = await buildResponsaBook(title, [
+          'סימן ד',
+          'לוח המפתחות',
+          'הגהות לשו"ע',
+        ], category: 'שו״ת');
+        // מוסיפים סימן זהה בשני חיבורים נלווים, תחת כותרות שונות.
+        final db = await database.database;
+        final parents = db.select(
+          'SELECT id FROM tocEntry WHERE bookId = ? AND level = 2 ORDER BY id',
+          [bookId],
+        );
+        for (final parent in parents.skip(1)) {
+          await insertToc(
+            bookId: bookId,
+            lineIndex: 1,
+            text: 'סימן ד',
+            level: 3,
+            parentId: parent['id'] as int,
+          );
+        }
+        await repository.updateTocEntryLineIdsByLineIndex(bookId);
+        expect(await refsFor(bookId, title, ['לוח', 'המפתחות', 'סימן', 'ד']), [
+          '$title לוח המפתחות סימן ד',
+        ]);
+        expect(await refsFor(bookId, title, ['תשובה', 'ד']), ['$title סימן ד']);
+      });
+
+      test('המילה תשובה בתוך נושא הסימן אינה כותרת של תשובה', () async {
+        const title = 'שו"ת לדוגמה';
+        final bookId = await buildResponsaBook(title, [
+          'סימן א',
+          'סימן ב - בדיני בעלי תשובה',
+        ], category: 'שו״ת');
+        expect(await refsFor(bookId, title, ['תשובה', 'א']), ['$title סימן א']);
+      });
+
+      test('חלופת סימן משתלבת עם כתיבי אלפים', () async {
+        const title = 'שו"ת לדוגמה';
+        final bookId = await buildResponsaBook(title, [
+          'סימן תתרכה',
+        ], category: 'שו״ת');
+        expect(await refsFor(bookId, title, ['תשובה', 'אלף', 'כה']), [
+          '$title סימן תתרכה',
+        ]);
+      });
+
       test('בלי שם ספר מלא לפני "תשובה" אין חלופה (#8486)', () async {
         final bookId = await buildResponsaBook('עמק יהושע חלק א', [
           'סימן א',
