@@ -4,12 +4,20 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/services/offline_report_script_builder.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
+import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
 import '../test_helpers/link_target_report_fixture.dart';
 
 void main() {
   final report = buildLinkTargetReport();
   final service = DirectErrorReportService();
+  final problemReport = report.copyWith(
+    linkTarget: LinkTargetReportData(
+      context: report.linkTarget!.context,
+      proposedTarget: null,
+      linkProblem: LinkTargetReportData.notALink,
+    ),
+  );
 
   test('PowerShell parses JSON and requires a boolean acknowledgement', () {
     final script = buildOfflineReportScript(
@@ -27,19 +35,32 @@ void main() {
     expect(script, contains(r'if ($failed -gt 0) { exit 1 }'));
   });
 
-  for (final response in <(String, bool)>[
-    ('{"link_target_supported":true}', true),
-    ('{}', false),
-    ('[{"link_target_supported":true}]', false),
-    ('{"LINK_TARGET_SUPPORTED":true}', false),
-    ('{"link_target_supported":false}', false),
-    ('{"link_target_supported":"true"}', false),
-    ('{"link_target_supported":1}', false),
-    ('{"nested":{"link_target_supported":true}}', false),
-    ('link_target_supported:true', false),
+  for (final (sentReport, body, accepted) in [
+    (report, '{"link_target_supported":true}', true),
+    (report, '{}', false),
+    (report, '[{"link_target_supported":true}]', false),
+    (report, '{"LINK_TARGET_SUPPORTED":true}', false),
+    (report, '{"link_target_supported":false}', false),
+    (report, '{"link_target_supported":"true"}', false),
+    (report, '{"link_target_supported":1}', false),
+    (report, '{"nested":{"link_target_supported":true}}', false),
+    (report, 'link_target_supported:true', false),
+    (problemReport, '{"link_target_supported":true}', false),
+    (
+      problemReport,
+      '{"link_target_supported":true,"link_problem_supported":true}',
+      true,
+    ),
+    (
+      problemReport,
+      '{"link_target_supported":true,"link_problem_supported":"true"}',
+      false,
+    ),
+    (problemReport, '{"link_problem_supported":true}', false),
   ]) {
+    final problem = sentReport.linkTarget!.linkProblem;
     test(
-      'Bash requires JSON boolean acknowledgement: ${response.$1}',
+      'Bash requires JSON boolean acknowledgement: $problem $body',
       () async {
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => server.close(force: true));
@@ -48,7 +69,7 @@ void main() {
           bodies.add(await utf8.decoder.bind(request).join());
           request.response
             ..statusCode = 200
-            ..write(response.$1);
+            ..write(body);
           await request.response.close();
         });
         final directory = await Directory.systemTemp.createTemp('link-script-');
@@ -58,7 +79,7 @@ void main() {
                   target: OfflineSendScriptTarget.unix,
                   batches: [
                     service.offlineSendBatch([
-                      report,
+                      sentReport,
                     ]),
                   ],
                 ).content
@@ -76,19 +97,21 @@ void main() {
         final result = await Process.run('/bin/bash', [file.path]);
         expect(
           result.exitCode,
-          response.$2 ? 0 : 1,
+          accepted ? 0 : 1,
           reason: '${result.stderr}',
         );
-        expect(bodies, [jsonEncode(report.toApiPayload())]);
+        expect(bodies, [jsonEncode(sentReport.toApiPayload())]);
         expect(
           result.stdout,
-          contains(response.$2 ? 'נשלח: ${report.id}' : 'נכשל: ${report.id}'),
+          contains(
+            accepted ? 'נשלח: ${sentReport.id}' : 'נכשל: ${sentReport.id}',
+          ),
         );
       },
       skip: Platform.isWindows ? 'Bash probe runs on macOS/Linux' : false,
     );
     test(
-      'PowerShell generated body requires an exact root boolean: ${response.$1}',
+      'PowerShell generated body requires an exact root boolean: $problem $body',
       () async {
         final command = Platform.isWindows ? 'powershell.exe' : 'pwsh';
         try {
@@ -109,7 +132,7 @@ void main() {
           bodies.add(await utf8.decoder.bind(request).join());
           request.response
             ..statusCode = 200
-            ..write(response.$1);
+            ..write(body);
           await request.response.close();
         });
         final directory = await Directory.systemTemp.createTemp(
@@ -120,7 +143,7 @@ void main() {
           target: OfflineSendScriptTarget.windows,
           batches: [
             service.offlineSendBatch([
-              report,
+              sentReport,
             ]),
           ],
         ).content;
@@ -158,13 +181,15 @@ void main() {
         );
         expect(
           result.exitCode,
-          response.$2 ? 0 : 1,
+          accepted ? 0 : 1,
           reason: '${result.stdout} ${result.stderr}',
         );
-        expect(bodies, [jsonEncode(report.toApiPayload())]);
+        expect(bodies, [jsonEncode(sentReport.toApiPayload())]);
         expect(
           result.stdout,
-          contains(response.$2 ? 'נשלח: ${report.id}' : 'נכשל: ${report.id}'),
+          contains(
+            accepted ? 'נשלח: ${sentReport.id}' : 'נכשל: ${sentReport.id}',
+          ),
         );
       },
     );
