@@ -224,12 +224,11 @@ void main() {
       bloc.publish(
         (bloc.state as TextBookLoaded).copyWith(commentatorsLoaded: true),
       );
-      for (var i = 0; i < 15; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump(const Duration(milliseconds: 50));
-      }
+      await tester.pump();
+      await _pumpUntil(
+        tester,
+        () => find.byType(LoadingIndicator).evaluate().isEmpty,
+      );
       expect(find.byType(LoadingIndicator), findsNothing);
       expect(
         PageShapeSettingsManager.loadConfiguration('ספר בלי מפרשים')?['left'],
@@ -286,6 +285,9 @@ void main() {
             ? 'משחזר מפרש על יחיד בטור $column בלי אב נבחר או מטמון קודם'
             : 'החלפת האב היחיד במפרש העל המוצע משמרת את הטור $column',
         (tester) async {
+          // כמו ראנר עמוס של CI: ה-worker של ה-DB עולה לאט.
+          DbReadWorker.workerSetUpForTesting = _slowWorkerStart;
+          addTearDown(() => DbReadWorker.workerSetUpForTesting = null);
           final openSettings = ValueNotifier<int>(0);
           addTearDown(openSettings.dispose);
           final fixture = await tester.runAsync(_createSuperCommentaryFixture);
@@ -311,23 +313,12 @@ void main() {
             available: const ['משנה ברורה'],
             commentatorsLoaded: true,
           );
-          for (var i = 0; i < 25; i++) {
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 20)),
-            );
-            await tester.pump(const Duration(milliseconds: 50));
-          }
-          openSettings.value++;
-          await _pumpUntil(
-            tester,
-            () => find.byType(PageShapeSettingsPanel).evaluate().isNotEmpty,
+          final commentary = find.byWidgetPredicate(
+            (w) => w is SimpleTextViewer && !w.isMainText,
           );
-          for (var i = 0; i < 25; i++) {
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 20)),
-            );
-            await tester.pump(const Duration(milliseconds: 50));
-          }
+          // ממתינים לתוצאה ולא למספר סבבים קבוע: ב-CI עמוס ה-worker מאחר.
+          await _pumpUntil(tester, () => commentary.evaluate().isNotEmpty);
+          openSettings.value++;
           AppDropdownField<String> field() =>
               tester.widget<AppDropdownField<String>>(
                 find.descendant(
@@ -346,20 +337,29 @@ void main() {
                   matching: find.byType(AppDropdownField<String>),
                 ),
               );
+          bool offered() =>
+              find.byType(PageShapeSettingsPanel).evaluate().isNotEmpty &&
+              field().entries.any((e) => e.value == 'שער הציון');
+          await _pumpUntil(tester, offered);
           expect(field().entries.map((e) => e.value), contains('שער הציון'));
-          expect(
-            find.byWidgetPredicate(
-              (w) => w is SimpleTextViewer && !w.isMainText,
-            ),
-            findsOneWidget,
-          );
+          expect(commentary, findsOneWidget);
           if (!restoreOnly) field().onSelected!('שער הציון');
-          for (var i = 0; i < 40; i++) {
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 20)),
-            );
-            await tester.pump(const Duration(milliseconds: 50));
-          }
+          await _pumpUntil(
+            tester,
+            () =>
+                PageShapeSettingsManager.loadConfiguration(
+                      'שולחן ערוך, אורח חיים',
+                    )?[column] ==
+                    'שער הציון' &&
+                commentary.evaluate().length == 1 &&
+                tester.widget<SimpleTextViewer>(commentary).bookTitle ==
+                    'שער הציון' &&
+                tester
+                        .widget<SimpleTextViewer>(commentary)
+                        .highlightedIndices
+                        ?.contains(1) ==
+                    true,
+          );
           expect(
             PageShapeSettingsManager.loadConfiguration(
               'שולחן ערוך, אורח חיים',
@@ -373,11 +373,7 @@ void main() {
             findsOneWidget,
             reason: 'the offered super-commentary must not disappear when replacing its parent',
           );
-          final viewer = tester.widget<SimpleTextViewer>(
-            find.byWidgetPredicate(
-              (w) => w is SimpleTextViewer && !w.isMainText,
-            ),
-          );
+          final viewer = tester.widget<SimpleTextViewer>(commentary);
           expect(viewer.bookTitle, 'שער הציון');
           expect(viewer.highlightedIndices, contains(1));
           await _finishDbReads(tester);
@@ -387,9 +383,15 @@ void main() {
   }
 }
 
+/// רץ בתוך ה-isolate של ה-worker לפני שהוא עונה לבקשה הראשונה.
+void _slowWorkerStart() => sleep(const Duration(seconds: 2));
+
 /// טעינת טור מפרש עוברת דרך Isolate.run, ולכן ממתינים בזמן אמת עד לתנאי.
+/// הגבול הוא זמן אמת נדיב ולא מספר סבבים: 100 סבבים הם כ-3.5 שניות בלבד,
+/// והבדיקה הראשונה (worker איטי של 2 שניות) נכשלה כך 4 פעמים מתוך 50 תחת עומס.
 Future<void> _pumpUntil(WidgetTester tester, bool Function() done) async {
-  for (var i = 0; i < 100 && !done(); i++) {
+  final waited = Stopwatch()..start();
+  while (!done() && waited.elapsed < const Duration(seconds: 60)) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );

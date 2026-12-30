@@ -452,7 +452,9 @@ Future<FormatTabsBloc> showFormatResults(
 }
 
 Future<void> pumpFormatUntil(WidgetTester tester, bool Function() done) async {
-  for (var attempt = 0; attempt < 100 && !done(); attempt++) {
+  // הגבול בזמן אמת ולא במספר סבבים: במעבד עמוס 100 סבבים (כשנייה) לא הספיקו.
+  final waited = Stopwatch()..start();
+  while (!done() && waited.elapsed < const Duration(seconds: 20)) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );

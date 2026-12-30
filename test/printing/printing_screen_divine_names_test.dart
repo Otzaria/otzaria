@@ -20,6 +20,7 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../helpers/printing_raster_idle.dart';
 
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
     implements SettingsBloc {}
@@ -84,8 +85,12 @@ void main() {
     };
   });
 
-  Future<void> settle(WidgetTester tester) async {
-    for (var i = 0; i < 40; i++) {
+  /// מחכה עד ש-[until] מתקיים, בגבול של 20 שניות בזמן אמת.
+  /// בלי [until]: חלון קבוע, לבדיקה שמשהו עוד לא קרה.
+  Future<void> settle(WidgetTester tester, {bool Function()? until}) async {
+    final waited = Stopwatch()..start();
+    for (var i = 0; until == null ? i < 40 : !until(); i++) {
+      if (until != null && waited.elapsed >= const Duration(seconds: 20)) break;
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
       );
@@ -94,10 +99,27 @@ void main() {
     }
   }
 
+  bool printedLine(String line) => printed.contains(line);
+
+  void printingTest(
+    String description,
+    Future<void> Function(WidgetTester) body,
+  ) {
+    testWidgets(description, (tester) async {
+      try {
+        await body(tester);
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        await drainPrintingRasterQueue(tester);
+      }
+    });
+  }
+
   Future<void> pumpScreen(
     WidgetTester tester,
-    TextDisplayProfile profile,
-  ) async {
+    TextDisplayProfile profile, {
+    bool Function()? until,
+  }) async {
     tester.view.physicalSize = const Size(1600, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -131,7 +153,7 @@ void main() {
         ),
       ),
     );
-    await settle(tester);
+    await settle(tester, until: until);
   }
 
   PrintingSwitchRow divineSwitch(WidgetTester tester) =>
@@ -139,39 +161,45 @@ void main() {
         find.widgetWithText(PrintingSwitchRow, 'שאר שמות הקודש בכינוי'),
       );
 
-  testWidgets('ברירת המחדל לפי ההגדרה: בכינוי — השם מוחלף בהדפסה', (
+  printingTest('ברירת המחדל לפי ההגדרה: בכינוי — השם מוחלף בהדפסה', (
     tester,
   ) async {
     const profile = TextDisplayProfile(
       divineNames: DivineNamesDisplay.substitute,
     );
-    await pumpScreen(tester, profile);
+    await pumpScreen(
+      tester,
+      profile,
+      until: () => printedLine('בראשית ברא אלקים') && printedLine('ויאמר יקוק'),
+    );
 
     expect(divineSwitch(tester).value, isTrue);
     expect(printed, contains('בראשית ברא אלקים'));
     expect(printed, contains('ויאמר יקוק'));
-    await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('ברירת המחדל ככתבם; שינוי בהדפסה בלבד, ההגדרה לא משתנה', (
+  printingTest('ברירת המחדל ככתבם; שינוי בהדפסה בלבד, ההגדרה לא משתנה', (
     tester,
   ) async {
     const profile = TextDisplayProfile();
-    await pumpScreen(tester, profile);
+    await pumpScreen(
+      tester,
+      profile,
+      until: () => printedLine('בראשית ברא אלהים'),
+    );
 
     expect(divineSwitch(tester).value, isFalse);
     expect(printed, contains('בראשית ברא אלהים'));
 
     divineSwitch(tester).onChanged(true);
-    await settle(tester);
+    await settle(tester, until: () => printedLine('בראשית ברא אלקים'));
     expect(divineSwitch(tester).value, isTrue);
     expect(printed, contains('בראשית ברא אלקים'));
     // הפרופיל שהועבר לא השתנה, ושום דבר לא נכתב להגדרות (ה-Fake היה זורק).
     expect(profile.divineNames, DivineNamesDisplay.asIs);
-    await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('הערת שוליים מהמסד מודפסת מתחת לשורה, אחרי החלפת השמות', (
+  printingTest('הערת שוליים מהמסד מודפסת מתחת לשורה, אחרי החלפת השמות', (
     tester,
   ) async {
     BookNotesRepository.instance.debugLoader =
@@ -191,15 +219,15 @@ void main() {
     await pumpScreen(
       tester,
       const TextDisplayProfile(divineNames: DivineNamesDisplay.substitute),
+      until: () => printedLine('הערה מהמסד אלקים'),
     );
     final line = printed.indexOf('בראשית ברא אלקים');
     expect(line, isNonNegative, reason: 'השורה בלי גוף ההערה: $printed');
     expect(printedTitles[line + 1], 'הערות');
     expect(printed[line + 2], 'הערה מהמסד אלקים');
-    await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('מופעים שנטענים באיחור — הפלט מחכה להם, והבורר מופיע', (
+  printingTest('מופעים שנטענים באיחור — הפלט מחכה להם, והבורר מופיע', (
     tester,
   ) async {
     final pending = Completer<DivineNameSpans>();
@@ -227,9 +255,8 @@ void main() {
     );
 
     pending.complete(spans);
-    await settle(tester);
+    await settle(tester, until: () => printedLine('בראשית ברא אלקים'));
     expect(divineSwitch(tester).value, isTrue);
     expect(printed, contains('בראשית ברא אלקים'));
-    await tester.pumpWidget(const SizedBox());
   });
 }
