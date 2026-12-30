@@ -2041,9 +2041,20 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       final estimator = eta.estimator;
       final from = verifyFrom;
       if (from == null) {
+        // בדיווח מפוצל total הוא גודל הארכיון, אך האימות מתבצע לחלק יחיד.
+        final phaseEnd = split == null
+            ? total
+            : partEnds.firstWhere(
+                (end) => end >= verified,
+                orElse: () => split.size,
+              );
+        if (phaseEnd <= verified || partEnds.contains(verified)) {
+          emitProgress();
+          return;
+        }
         verifyFrom = verified;
         estimator?.startPhase(
-          EtaPhase(asset.hashPhase.id, EtaPhaseKind.hash, total - verified),
+          EtaPhase(asset.hashPhase.id, EtaPhaseKind.hash, phaseEnd - verified),
         );
       }
       estimator?.phaseProgress(verified - (from ?? verified));
