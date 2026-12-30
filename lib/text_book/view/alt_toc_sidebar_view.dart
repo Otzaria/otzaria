@@ -8,7 +8,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
@@ -758,6 +760,27 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     SchedulerBinding.instance.ensureVisualUpdate();
   }
 
+  /// הפוקוס נכנס לשורה בענף שנשמר בנוי מחוץ לחלון (כניסה לרשימה אחרי
+  /// גלילה ממנה, או מקש אחרי שגללו מהשורה שבפוקוס). לשורה כזו אין מיקום,
+  /// והחצים לא ימצאו את שכנותיה: קודם מביאים את הענף לחלון לפי מיקומו
+  /// ברשימה, ואז את השורה עצמה, כמו ב-Tab. [then] רץ אחרי שהשורה נפרסה.
+  /// [onlyRow]: רק מביאים את [row] לחלון (Tab מהשורה המסומנת, ראה [_KeptRoot]).
+  void _revealFocusedRow(int? row, [VoidCallback? then, bool onlyRow = false]) {
+    if (row == null || !_treeScrollController.isAttached) return;
+    _treeScrollController.jumpTo(index: row);
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      final focused = FocusManager.instance.primaryFocus?.context;
+      if (!mounted || focused == null || !focused.mounted) return;
+      if (!onlyRow) Scrollable.ensureVisible(focused, alignment: 0.5);
+      if (then == null) return;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) then();
+      });
+      SchedulerBinding.instance.ensureVisualUpdate();
+    });
+    SchedulerBinding.instance.ensureVisualUpdate();
+  }
+
   /// הכותרת הראשית שבענף שלה נמצא [entryId].
   int _rootOf(int structureId, int entryId) {
     final tree = _trees[structureId];
@@ -1278,6 +1301,8 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
         rows.add(
           () => _KeptRoot(
             activeChanged: _activeChanged,
+            reveal: ({toTop = false, then}) =>
+                _revealFocusedRow(toTop ? 0 : _rootRows[root.id], then, toTop),
             holdsActive: () {
               final active = _activeEntryIds[structureId];
               return active != null && _rootOf(structureId, active) == root.id;
@@ -1423,11 +1448,16 @@ class _KeptRoot extends StatefulWidget {
   const _KeptRoot({
     required this.activeChanged,
     required this.holdsActive,
+    required this.reveal,
     required this.child,
   });
 
   final Listenable activeChanged;
   final bool Function() holdsActive;
+
+  /// מביא את השורה שבפוקוס לחלון, או ([toTop]) את ראש הרשימה, ואז מריץ
+  /// את [then].
+  final void Function({bool toTop, VoidCallback? then}) reveal;
   final Widget child;
 
   @override
@@ -1473,8 +1503,74 @@ class _KeptRootState extends State<_KeptRoot>
       onFocusChange: (focused) {
         _holdsFocus = focused;
         updateKeepAlive();
+        if (focused && !_isInView(context.findRenderObject())) {
+          widget.reveal();
+        }
+      },
+      // גללו מהשורה שבפוקוס: מקש מעבר ממתין עד שהשורה חוזרת לחלון.
+      // Tab מהשורה המסומנת (סדר -1) עובר לראש הרשימה, כמו כשכל העץ היה
+      // בנוי: מביאים אותו לחלון קודם, כי השורות שם אינן בנויות.
+      onKeyEvent: (node, event) {
+        final move = event is KeyUpEvent ? null : _focusMove(event);
+        if (move == null) return KeyEventResult.ignored;
+        final focused = FocusManager.instance.primaryFocus?.context;
+        final order = focused == null
+            ? null
+            : FocusTraversalOrder.maybeOf(focused);
+        final toTop =
+            event.logicalKey == LogicalKeyboardKey.tab &&
+            !HardwareKeyboard.instance.isShiftPressed &&
+            order is NumericFocusOrder &&
+            order.order < 0;
+        if (!toTop && _isInView(context.findRenderObject())) {
+          return KeyEventResult.ignored;
+        }
+        widget.reveal(
+          toTop: toTop,
+          then: () {
+            final focused = FocusManager.instance.primaryFocus;
+            if (focused != null) move(focused);
+          },
+        );
+        return KeyEventResult.handled;
       },
       child: widget.child,
     );
   }
+}
+
+/// שורה ברשימה העצלה שנשמרה בנויה מחוץ לחלון אינה פרוסה: מיקומה ישן או NaN.
+bool _isInView(RenderObject? box) {
+  if (box is! RenderBox || !box.hasSize) return false;
+  for (RenderObject? node = box; node != null; node = node.parent) {
+    final data = node.parentData;
+    if (data is SliverMultiBoxAdaptorParentData) return !data.keptAlive;
+  }
+  return true;
+}
+
+/// המעבר שמקש מבצע ב-dev (DirectionalFocusIntent / NextFocusIntent).
+void Function(FocusNode)? _focusMove(KeyEvent event) {
+  final keyboard = HardwareKeyboard.instance;
+  if (keyboard.isControlPressed ||
+      keyboard.isAltPressed ||
+      keyboard.isMetaPressed) {
+    return null;
+  }
+  final direction = switch (event.logicalKey) {
+    LogicalKeyboardKey.arrowDown => TraversalDirection.down,
+    LogicalKeyboardKey.arrowUp => TraversalDirection.up,
+    LogicalKeyboardKey.arrowLeft => TraversalDirection.left,
+    LogicalKeyboardKey.arrowRight => TraversalDirection.right,
+    _ => null,
+  };
+  if (direction != null) {
+    return keyboard.isShiftPressed
+        ? null
+        : (node) => node.focusInDirection(direction);
+  }
+  if (event.logicalKey != LogicalKeyboardKey.tab) return null;
+  return keyboard.isShiftPressed
+      ? (node) => node.previousFocus()
+      : (node) => node.nextFocus();
 }
