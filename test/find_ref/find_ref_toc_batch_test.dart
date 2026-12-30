@@ -170,4 +170,34 @@ void main() {
     await old;
     expect(batches, 1, reason: 'אין בקשה נוספת אחרי הביטול');
   });
+
+  // #8486: "תשובה קלג" נקראת "סימן קלג" רק אחרי שם הספר כולו.
+  test('"שאלה"/"תשובה" מבקשת "סימן" רק אחרי שם ספר מלא', () async {
+    seedLibrary(const [
+      (id: 1, title: 'שות הרשבא חלק א', acronyms: []),
+      (id: 2, title: 'עמק יהושע חלק א', acronyms: []),
+      (id: 3, title: 'עמק שאלה', acronyms: []),
+    ]);
+    final requests = <TocBatchRequest>[];
+    final repo = repoWith(
+      batch: (batch) {
+        requests.addAll(batch);
+        return fakeBatch(batch);
+      },
+    );
+    Future<Map<int, bool>> aliasFor(String query) async {
+      requests.clear();
+      await repo.findRefs(query);
+      return {for (final r in requests) r.bookId: r.responsaUnitAlias};
+    }
+
+    expect(await aliasFor('שות הרשבא תשובה קלג'), {1: true});
+    expect(await aliasFor('שות הרשבא חלק א שאלה קלג'), {1: true});
+    expect(
+      (await aliasFor('עמק שאלה א')).values,
+      everyElement(isFalse),
+      reason: '"שאלה" היא מילה משם הספר "עמק שאלה"',
+    );
+    expect((await aliasFor('עמק תשובה א'))[2], isFalse);
+  });
 }

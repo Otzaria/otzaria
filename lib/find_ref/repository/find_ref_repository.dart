@@ -2650,6 +2650,9 @@ class FindRefRepository {
       final remainingTokens = remainingByHit[hit]!;
       // זנב כינוי יכול לציין חלק בתוך הספר ("טור יורה דעה") או מילת קישור.
       final sectionTokens = _acronymSectionTokens(hit);
+      final phraseLength =
+          search.detection.secondaryPhraseTokenCount[hit] ??
+          search.detection.phraseTokenCount;
       final TocBatchRequest request = (
         bookId: hit.bookId,
         bookTitle: hit.title,
@@ -2661,6 +2664,7 @@ class FindRefRepository {
                 ..._spelledOutSection(hit.bookId, sectionTokens),
                 ...remainingTokens,
               ],
+        responsaUnitAlias: _readsWholeName(hit, queryTokens, phraseLength),
       );
       final existing = requests.indexWhere(
         (other) =>
@@ -2668,7 +2672,8 @@ class FindRefRepository {
             other.bookTitle == request.bookTitle &&
             listEquals(other.queryTokens, request.queryTokens) &&
             listEquals(other.fallbackTokens, request.fallbackTokens) &&
-            listEquals(other.altTocTokens, request.altTocTokens),
+            listEquals(other.altTocTokens, request.altTocTokens) &&
+            other.responsaUnitAlias == request.responsaUnitAlias,
       );
       plans[i] = _TocPlan.request(
         existing < 0 ? requests.length : existing,
@@ -2681,6 +2686,31 @@ class FindRefRepository {
   }
 
   static const _tocVolumesPerWork = 10;
+
+  /// "שאלה"/"תשובה" באה אחרי שם הספר כולו (בלי מספר הכרך שבסופו), ולא
+  /// כמילה מתוך שם שהשאילתה קוראת בו ("עמק שאלה", #8486).
+  bool _readsWholeName(
+    ReferenceBookHit hit,
+    List<String> queryTokens,
+    int phraseLength,
+  ) {
+    if (queryTokens.take(phraseLength).any(responsaUnitWords.contains)) {
+      return false;
+    }
+    if (hit.namesBookExactly) return true;
+    final List<String> name;
+    if (hit.matchRank == 1 && hit.isWholeTitlePrefix) {
+      name = hit.titleTokens;
+    } else if (hit.matchRank == 4 && hit.matchedTerm != null) {
+      name = _tokenize(normalizeForFindRefMatch(hit.matchedTerm!));
+    } else {
+      return false;
+    }
+    if (name.length < phraseLength) return false;
+    final rest = name.sublist(phraseLength);
+    return rest.isEmpty ||
+        (rest.length == 2 && findRefVolumes(rest).isNotEmpty);
+  }
 
   /// חיבור שתופס מעל עשר משבצות מפנה מקום לחיבור שטרם נבדק באיכות התאמה
   /// דומה. כיסוי של שתי מילים ומעלה מאפשר לפנות עוד משבצות, עד שנשארות עשר.
@@ -2973,6 +3003,7 @@ class FindRefRepository {
     int bookId,
     String bookTitle, {
     List<String>? queryTokens,
+    bool responsaUnitAlias = false,
   }) {
     final injected = getTocEntriesForReference;
     if (injected != null) {
@@ -2982,6 +3013,7 @@ class FindRefRepository {
       bookId,
       bookTitle,
       queryTokens: queryTokens,
+      responsaUnitAlias: responsaUnitAlias,
     );
   }
 
@@ -3017,6 +3049,7 @@ class FindRefRepository {
           book.bookId,
           book.bookTitle,
           queryTokens: book.queryTokens,
+          responsaUnitAlias: book.responsaUnitAlias,
         ),
       );
       final fallback = book.fallbackTokens;

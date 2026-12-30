@@ -2311,10 +2311,14 @@ extension BookAcronymRepository on SeforimRepository {
   /// בנייה ראשונית של ערכי ה-TOC (SQL + הרכבת reference + נורמליזציה)
   /// נשמרת במטמון פר-ספר. שיחות חוזרות (אופייניות בעת הקלדה הדרגתית של
   /// המשתמש) מסננות in-memory בלבד.
+  ///
+  /// [responsaUnitAlias] — שם הספר נקרא במלואו לפני "שאלה"/"תשובה", ובספר
+  /// [_TocBookCache.unitAsSiman] היא מחפשת גם "סימן" (#8486).
   Future<List<Map<String, dynamic>>> getTocEntriesForReference(
     int bookId,
     String bookTitle, {
     List<String>? queryTokens,
+    bool responsaUnitAlias = false,
   }) async {
     final cache = await _buildTocCacheForBook(bookId, bookTitle);
 
@@ -2340,6 +2344,8 @@ extension BookAcronymRepository on SeforimRepository {
           (e) => findRefHeadingHasLetterThousands(e.ownTokens, word: true),
         );
     for (final variantTokens in [
+      if (responsaUnitAlias && cache.unitAsSiman)
+        ?responsaUnitAsSiman(queryTokens),
       ?spelled,
       for (final (:tokens, :number, :needsLetterThousands)
           in findRefThousandsSpellings(queryTokens))
@@ -3254,7 +3260,11 @@ extension BookAcronymRepository on SeforimRepository {
           : rootEntries.single.ownTokens,
       hasBareDafHeadings: hasBareDafMark('.') && hasBareDafMark(':'),
       titleTokenCount: findRefHeadingTokens(bookTitle, wholePath: true).length,
-      isResponsa: db.select(_responsaBookSql, [bookId]).isNotEmpty,
+      // ספר שיש בו כותרת "שאלה"/"תשובה" משלו קורא לתשובה בשם זה, ו"סימן"
+      // שבו הוא חיבור אחר (הגהות, מפתחות).
+      unitAsSiman:
+          !built.any((e) => responsaUnitWords.any(e.ownTokens.contains)) &&
+          db.select(_responsaBookSql, [bookId]).isNotEmpty,
     );
     _putTocCache(bookId, cache);
     return cache;
@@ -3289,7 +3299,6 @@ extension BookAcronymRepository on SeforimRepository {
     List<_CachedTocEntry>? roots,
   }) {
     final rootEntries = roots ?? cache.rootEntries;
-    final responsaQuery = cache.isResponsa ? tokens : const <String>[];
     // קיצור ציטוט-דף: כשהרמה העליונה מורכבת מערכי "דף" (מסכת גמרא רגילה)
     // והשאילתה היא ציטוט דף, התאמה מיקומית מכריעה — גם כשהתוצאה ריקה.
     // נפילה לחיפוש הרגיל הייתה מציפה: טוקן "ב" בודד נתפס ע"י סימון צד ע"ב
@@ -3358,16 +3367,12 @@ extension BookAcronymRepository on SeforimRepository {
 
       // "סימן מז" מול "שאלה מז", "כלל לה" מול "שער לה": רק בכותרת שבה גם
       // המספר שאחריו.
-      if (found.isEmpty && hasStructureAlias(token) && i + 1 < tokens.length) {
+      if (found.isEmpty && isStructureWord(token) && i + 1 < tokens.length) {
         final next = hebrewTokenAlternatives(tokens[i + 1]);
         found = searchScope
             .where(
               (e) =>
-                  matchesOtherStructureWord(
-                    token,
-                    e.ownTokens,
-                    queryTokens: responsaQuery,
-                  ) &&
+                  matchesOtherStructureWord(token, e.ownTokens) &&
                   next.any(e.ownTokens.contains),
             )
             .toList();
@@ -3488,12 +3493,7 @@ extension BookAcronymRepository on SeforimRepository {
 
     // שם חלופי למילת מבנה ("סימן מז" מול "שאלה מז") — רק בכותרת העלה עצמה.
     bool isAlias(String token, _CachedTocEntry e) =>
-        structureAliases &&
-        matchesOtherStructureWord(
-          token,
-          e.ownTokens,
-          queryTokens: cache.isResponsa ? tokens : const [],
-        );
+        structureAliases && matchesOtherStructureWord(token, e.ownTokens);
     final cite = parseDafCitation(tokens);
     final implicitDaf = cache.hasBareDafHeadings && tokens.contains('דף');
     final lastAlts = hebrewTokenAlternatives(tokens.last);
@@ -3538,7 +3538,7 @@ extension BookAcronymRepository on SeforimRepository {
     // "תשובה ב" רק כשאין בספר "סימן ב" מילולי.
     if (matches.isNotEmpty ||
         structureAliases ||
-        !tokens.any(hasStructureAlias)) {
+        !tokens.any(isStructureWord)) {
       return matches;
     }
     return _searchTocFlat(
@@ -4032,7 +4032,6 @@ class _AltTocTokenPool {
 
 final _bareDafHeadingPattern = RegExp(r'^(?:תלמוד )?[א-ת]{1,3}([.:])$');
 
-/// קאש TOC לספר יחיד: רשימה שטוחה + מבנה היררכי לחיפוש.
 /// האם הספר [bookId] תחת קטגוריית השורש "שו"ת".
 const _responsaBookSql = '''
   WITH RECURSIVE up(id, parentId, title) AS (
@@ -4046,6 +4045,7 @@ const _responsaBookSql = '''
   LIMIT 1
 ''';
 
+/// קאש TOC לספר יחיד: רשימה שטוחה + מבנה היררכי לחיפוש.
 class _TocBookCache {
   /// כל ערכי ה-TOC (ממוינים לפי segment).
   final List<_CachedTocEntry> all;
@@ -4065,9 +4065,9 @@ class _TocBookCache {
   /// מספר הטוקנים של שם הספר שבראש כל `reference`.
   final int titleTokenCount;
 
-  /// הספר בקטגוריית שו"ת: שם היחידה בו "סימן" או "תשובה"/"שאלה" לפי
-  /// המהדורה (שו"ת הרשב"א חלקים א-ג מול ד-ז, #8486).
-  final bool isResponsa;
+  /// ספר שו"ת שאין בו כותרות "שאלה"/"תשובה": "תשובה קלג" בשאילתה היא
+  /// "סימן קלג" שלו (שו"ת הרשב"א חלקים א-ג מול ד-ז, #8486).
+  final bool unitAsSiman;
 
   /// כותרות דף בלי "דף" בשני העמודים ("ב." וגם "ב:") — ספר שבנוי מדפים, ולא
   /// סעיפים ממוספרים ("א.", "ב.").
@@ -4087,7 +4087,7 @@ class _TocBookCache {
     this.hasBareDafHeadings = false,
     this.titleHeadingTokens = const [],
     this.titleTokenCount = 0,
-    this.isResponsa = false,
+    this.unitAsSiman = false,
   });
 }
 

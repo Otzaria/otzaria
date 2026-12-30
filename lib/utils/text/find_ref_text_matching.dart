@@ -193,36 +193,29 @@ bool _isSiman(String token) => token == 'סימן' || token == 'סי';
 bool isStructureWord(String token) =>
     _isSiman(token) || _structureWordGroups.any((g) => g.contains(token));
 
-/// מילה שיכולה להתאים לכותרת בשם חלופי: מילת מבנה, או "שאלה"/"תשובה"
-/// מול "סימן" (בשו"ת הרשב"א חלק א "סימן", ושאר החלקים "תשובה", #8486).
-bool hasStructureAlias(String token) =>
-    isStructureWord(token) || responsaUnitWords.contains(token);
-
 /// האם כותרת הערך [ownTokens] נקראת בשם חלופי של מילת המבנה [token].
-/// ל"סימן" החלופות הן [responsaUnitWords]. להן "סימן", רק כשב-[queryTokens]
-/// אחריהן מספר שגם הוא בכותרת ("תשובה קלג" מול "סימן קלג"), ו"סימן" אינו
-/// כתוב בשאילתה עצמה.
-bool matchesOtherStructureWord(
-  String token,
-  List<String> ownTokens, {
-  List<String> queryTokens = const [],
-}) {
+/// ל"סימן" החלופות הן [responsaUnitWords].
+bool matchesOtherStructureWord(String token, List<String> ownTokens) {
   if (_isSiman(token)) return responsaUnitWords.any(ownTokens.contains);
-  if (responsaUnitWords.contains(token)) {
-    final at = queryTokens.indexOf(token);
-    return at >= 0 &&
-        at + 1 < queryTokens.length &&
-        !queryTokens.any(_isSiman) &&
-        ownTokens.contains('סימן') &&
-        readsAsHebrewNumber(queryTokens[at + 1]) &&
-        hebrewTokenAlternatives(queryTokens[at + 1]).any(ownTokens.contains);
-  }
   for (final group in _structureWordGroups) {
     if (group.contains(token)) {
       return ownTokens.any((t) => t != token && group.contains(t));
     }
   }
   return false;
+}
+
+/// [tokens] כש"שאלה"/"תשובה" שאחריה מספר נקראת "סימן" ("תשובה קלג" ←
+/// "סימן קלג", #8486), או null כשאין כזו או ש"סימן" כתוב בשאילתה.
+List<String>? responsaUnitAsSiman(List<String> tokens) {
+  if (tokens.any(_isSiman)) return null;
+  for (var i = 0; i + 1 < tokens.length; i++) {
+    if (responsaUnitWords.contains(tokens[i]) &&
+        hebrewTokenAlternatives(tokens[i + 1]).any(readsAsHebrewNumber)) {
+      return [...tokens.take(i), 'סימן', ...tokens.skip(i + 1)];
+    }
+  }
+  return null;
 }
 
 /// מחזיר טוקן + גרסת טרנספוזיציה לאותיות עבריות דו-תווניות.
