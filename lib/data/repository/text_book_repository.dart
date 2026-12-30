@@ -149,6 +149,21 @@ class TextBookRepository {
     required int endLine,
     int? maxChars,
     bool budgetFromEnd = false,
+  }) => _getBookContentRange(
+    book,
+    startLine: startLine,
+    endLine: endLine,
+    maxChars: maxChars,
+    budgetFromEnd: budgetFromEnd,
+  );
+
+  Future<BookContentRange?> _getBookContentRange(
+    TextBook book, {
+    required int startLine,
+    required int endLine,
+    int? maxChars,
+    bool budgetFromEnd = false,
+    bool preserveEmptyLine = false,
   }) async {
     final categoryId = book.categoryId;
     final fileType = book.fileType ?? 'txt';
@@ -212,8 +227,9 @@ class TextBookRepository {
       categoryId: book.categoryId,
       fileType: book.fileType ?? 'txt',
       preferSource: book.source,
+      requireLines: preserveEmptyLine,
     );
-    if (range == null || range.text.isEmpty) {
+    if (range == null || (range.text.isEmpty && !preserveEmptyLine)) {
       return null;
     }
 
@@ -944,5 +960,18 @@ class TextBookRepository {
 
   Future<void> saveBookContent(TextBook book, String content) async {
     await _fileSystem.saveBookText(book.title, content);
+  }
+}
+
+/// קריאת שורה יחידה שומרת שורה ריקה ומבחינה בינה לבין שורה חסרה.
+extension TextBookRepositoryLines on TextBookRepository {
+  Future<String?> getBookContentLine(TextBook book, int index) async {
+    final range = await _getBookContentRange(
+      book,
+      startLine: index,
+      endLine: index,
+      preserveEmptyLine: true,
+    );
+    return range?.startLine == index ? range?.lines.firstOrNull : null;
   }
 }

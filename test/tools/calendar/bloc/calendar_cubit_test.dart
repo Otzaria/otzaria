@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
@@ -8,6 +9,7 @@ import 'package:googleapis/calendar/v3.dart' as cal;
 import 'package:hive_ce/hive.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/hive_data_provider.dart';
+import 'package:otzaria/plugins/adapters/plugin_calendar_adapter.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/settings_exports.dart';
@@ -60,6 +62,30 @@ class _CountingEvent extends CustomEvent {
 
 /// Mock שמחזיר תשובות מוגדרות מראש לפי סדר הקריאה.
 /// כל תשובה היא Future — אפשר להשתמש ב-Future.delayed כדי להאט קריאה.
+/// רשומות שכל קריאה שלהן תופסת 1ms, כדי שהבדיקה לא תלויה במהירות המחשב.
+class _SlowRecords extends ListBase<Map<String, dynamic>> {
+  _SlowRecords(this.length);
+
+  @override
+  int length;
+
+  @override
+  Map<String, dynamic> operator [](int index) {
+    final busy = Stopwatch()..start();
+    while (busy.elapsedMicroseconds < 1000) {}
+    return {
+      'plugin_id': 'org.example.plugin',
+      'key': '$index',
+      'scope': 'global',
+      'payload_json': '{"title":"$index","startsAt":"2026-12-20T10:00:00"}',
+    };
+  }
+
+  @override
+  void operator []=(int index, Map<String, dynamic> value) =>
+      throw UnsupportedError('read-only');
+}
+
 class _SequencedPluginAdapter implements CalendarPluginSource {
   final List<Future<List<CustomEvent>>> _responses;
   int _call = 0;

@@ -202,10 +202,18 @@ class ReplaceFacetCounts extends SearchEvent {
 
   /// חתימת החיפוש שעבורו חושבו הספירות (ראו SearchBloc._facetRecountSignature).
   final String? signature;
+
+  /// ספירות המנוע לפי ספר שמהן נבנו [facetCounts].
+  final Map<String, int>? bookCounts;
+
+  /// טעינת הקטלוג שממנה נבנו [facetCounts].
+  final Object? catalog;
   ReplaceFacetCounts(
     this.facetCounts, {
     required this.requestId,
     this.signature,
+    this.bookCounts,
+    this.catalog,
   });
 }
 

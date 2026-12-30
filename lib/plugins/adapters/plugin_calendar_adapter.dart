@@ -62,7 +62,13 @@ class PluginCalendarAdapter {
           );
 
       final pluginEvents = <CustomEvent>[];
+      final sinceYield = Stopwatch()..start();
       for (final record in records) {
+        // המרת התאריכים יקרה; באלפי רשומות היא הייתה עוצרת את הממשק.
+        if (sinceYield.elapsedMilliseconds >= 8) {
+          await Future<void>.delayed(Duration.zero);
+          sinceYield.reset();
+        }
         try {
           final pluginId = record['plugin_id'] as String;
           final key = record['key'] as String;

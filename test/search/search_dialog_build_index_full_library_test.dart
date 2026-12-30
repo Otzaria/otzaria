@@ -22,6 +22,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
+import 'package:otzaria/widgets/controls/action_buttons.dart';
 
 import '../support/search_engine_test_init.dart';
 import '../test_helpers/memory_cache_provider.dart';
@@ -45,6 +46,7 @@ Future<_MockIndexingBloc> _pumpMissingIndexDialog(
   WidgetTester tester, {
   required Library fullLibrary,
   required Library visibleLibrary,
+  IndexingState? indexingState,
 }) async {
   final previousLibrary = DataRepository.instance.cachedLibraryFutureForTesting;
   DataRepository.instance.library = Future.value(fullLibrary);
@@ -66,7 +68,7 @@ Future<_MockIndexingBloc> _pumpMissingIndexDialog(
   whenListen(
     indexingBloc,
     const Stream<IndexingState>.empty(),
-    initialState: IndexingInitial(),
+    initialState: indexingState ?? IndexingInitial(),
   );
   whenListen(
     navigationBloc,
@@ -81,7 +83,9 @@ Future<_MockIndexingBloc> _pumpMissingIndexDialog(
   addTearDown(() async {
     provider.isInitialized.value = previousInitialized;
     provider.isIndexingDeferred.value = false;
-    provider.indexedFilePaths.addAll(previousPaths);
+    provider.indexedFilePaths
+      ..clear()
+      ..addAll(previousPaths);
     if (previousLibrary != null) {
       DataRepository.instance.library = previousLibrary;
     } else {
@@ -145,6 +149,31 @@ Future<void> main() async {
     final added = verify(() => indexingBloc.add(captureAny())).captured;
     final start = added.whereType<StartIndexing>().single;
     expect(start.library, same(fullLibrary));
+  }, skip: !engineReady);
+
+  testWidgets('החלונית שכבר פתוחה מגיבה לספר הראשון באינדקס', (tester) async {
+    final library = Library(categories: [])
+      ..books.add(TextBook(id: 1, title: 'ספר'));
+    final provider = TantivyDataProvider.instance;
+    addTearDown(() => provider.isIndexing.value = false);
+    provider.isIndexing.value = true;
+    await _pumpMissingIndexDialog(
+      tester,
+      fullLibrary: library,
+      visibleLibrary: library,
+      indexingState: const IndexingInProgress(totalBooks: 60),
+    );
+
+    final submit = find.byKey(const ValueKey('search-dialog-submit'));
+    expect(tester.widget<ActionButton>(submit).onPressed, isNull);
+    expect(find.text('אינדקס החיפוש בבנייה'), findsOneWidget);
+
+    // An index commit need not coincide with a progress event from the bloc.
+    provider.addBuiltLibraryKeys(['id:1']);
+    await tester.pumpAndSettle();
+
+    expect(find.text('אינדקס החיפוש בבנייה'), findsNothing);
+    expect(tester.widget<ActionButton>(submit).onPressed, isNotNull);
   }, skip: !engineReady);
 
   // עדכון הספרייה סוגר ומחליף את המסד שהאינדוקס היה קורא ממנו.

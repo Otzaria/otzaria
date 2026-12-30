@@ -4946,10 +4946,22 @@ class PluginBridgeAdapter {
               tab.index == sectionIndex
           ? await resolveTextReaderRef(tab)
           : null;
+      // שורה שהקורא שחרר או עוד לא טען מוחזקת כמחרוזת ריקה; קוראים אותה
+      // מהספר, ונשארים עם הגדרות התצוגה של הכרטיסייה.
+      final rawLine = state.isContentLineLoaded(sectionIndex)
+          ? state.content[sectionIndex]
+          : await TextBookRepository(fileSystem: FileSystemData.instance)
+                .getBookContentLine(state.book, sectionIndex);
+      if (rawLine == null) {
+        throw const PluginTextOccurrenceException(
+          'error.not_found',
+          'section was not found',
+        );
+      }
       final profile = PluginDivineNamesFilter.readerProfile(state);
       return (
         rawText: injectDivineNameMarkers(
-          state.content[sectionIndex],
+          rawLine,
           state.divineNames,
           sectionIndex,
         ),
@@ -4989,7 +5001,9 @@ class PluginBridgeAdapter {
           startLine: sectionIndex,
           endLine: sectionIndex + 1,
         );
-    if (range == null || range.lines.isEmpty) {
+    if (range == null ||
+        range.startLine != sectionIndex ||
+        range.lines.isEmpty) {
       throw const PluginTextOccurrenceException(
         'error.not_found',
         'section was not found',
@@ -8369,7 +8383,7 @@ class PluginBridgeAdapter {
         );
         // רענון חי של לוח השנה כשמדובר באירוע לוח
         if (type == 'calendar.event') {
-          _dependencies.calendarCubit.refreshPluginEvents(
+          _dependencies.calendarCubit.schedulePluginEventsRefresh(
             currentBookId: _currentBookId(),
             currentBookUid: _currentBookUid(),
             currentWorkspaceId: _currentWorkspaceId(),
@@ -8387,7 +8401,7 @@ class PluginBridgeAdapter {
         await _pluginRepo.unpublishRecord(plugin.pluginId, type, scope, key);
         // רענון חי של לוח השנה
         if (type == 'calendar.event') {
-          _dependencies.calendarCubit.refreshPluginEvents(
+          _dependencies.calendarCubit.schedulePluginEventsRefresh(
             currentBookId: _currentBookId(),
             currentBookUid: _currentBookUid(),
             currentWorkspaceId: _currentWorkspaceId(),
