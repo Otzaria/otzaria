@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/services/commentary_service.dart';
@@ -272,7 +273,12 @@ class SiblingCommentariesController {
           removePunctuation: removePunctuation,
           maxFontSize: maxFontSize,
           onTap: () => onNavigate(link),
-          onReportTarget: reportActionForLink?.call(link),
+          onReportTarget: switch (TextBookRepository.siblingDatabaseLink(
+            link,
+          )) {
+            final databaseLink? => reportActionForLink?.call(databaseLink),
+            null => null,
+          },
         ),
       );
     }

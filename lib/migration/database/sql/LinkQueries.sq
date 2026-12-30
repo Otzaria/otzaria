@@ -84,7 +84,9 @@ SELECT l.targetBookId, b.title AS targetBookTitle,
        MAX(tl.lineIndex) AS maxTargetLineIndex,
        MIN(CASE WHEN sl.lineIndex = ?1 THEN tl.lineIndex END) AS exactTargetLineIndex,
        GROUP_CONCAT(tl.lineIndex ORDER BY tl.lineIndex) FILTER (WHERE sl.lineIndex = ?1) AS exactTargetLineIndexes,
-       GROUP_CONCAT(tl.lineIndex ORDER BY tl.lineIndex) FILTER (WHERE sl.lineIndex != ?1) AS otherTargetLineIndexes
+       GROUP_CONCAT(tl.lineIndex ORDER BY tl.lineIndex) FILTER (WHERE sl.lineIndex != ?1) AS otherTargetLineIndexes,
+       COUNT(CASE WHEN sl.lineIndex = ?1 THEN 1 END) AS exactLinkCount,
+       MIN(CASE WHEN sl.lineIndex = ?1 THEN ct.name END) AS exactConnectionType
 FROM link l
 JOIN connection_type ct ON l.connectionTypeId = ct.id
 JOIN book b ON l.targetBookId = b.id
@@ -109,7 +111,9 @@ SELECT l.targetBookId, b.title AS targetBookTitle,
        MAX(tl.lineIndex) AS maxTargetLineIndex,
        MIN(CASE WHEN sl.lineIndex = ?1 THEN tl.lineIndex END) AS exactTargetLineIndex,
        GROUP_CONCAT(tl.lineIndex ORDER BY tl.lineIndex) FILTER (WHERE sl.lineIndex = ?1) AS exactTargetLineIndexes,
-       GROUP_CONCAT(tl.lineIndex ORDER BY tl.lineIndex) FILTER (WHERE sl.lineIndex != ?1) AS otherTargetLineIndexes
+       GROUP_CONCAT(tl.lineIndex ORDER BY tl.lineIndex) FILTER (WHERE sl.lineIndex != ?1) AS otherTargetLineIndexes,
+       COUNT(CASE WHEN sl.lineIndex = ?1 THEN 1 END) AS exactLinkCount,
+       MIN(CASE WHEN sl.lineIndex = ?1 THEN ct.name END) AS exactConnectionType
 FROM line sl
 CROSS JOIN link l ON l.sourceLineId = sl.id AND +l.sourceBookId = sl.bookId
 JOIN connection_type ct ON l.connectionTypeId = ct.id
