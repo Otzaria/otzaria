@@ -2730,6 +2730,45 @@ export interface InstalledPlugin {
   toolTabIconName: string;
 }
 
+/**
+ * Memory and CPU of one running plugin, from `plugin.getResourceUsage`.
+ * The numbers are `null` when the plugin runs but no process was matched to it.
+ */
+export interface PluginResourceUsageEntry {
+  pluginId: string;
+  /** Measured page (renderer) processes. */
+  processCount: number;
+  /** Private commit, in bytes. */
+  privateBytes: number | null;
+  /** Working set, in bytes. Includes pages shared between processes. */
+  workingSetBytes: number | null;
+  /** CPU time since the processes started. Drops when one of them is replaced. */
+  cpuTimeMs: number | null;
+}
+
+/** Result of `plugin.getResourceUsage`. */
+export interface PluginResourceUsageResult {
+  /** `false` outside Windows and on WebView2 runtimes without page information. */
+  supported: boolean;
+  /** When the sample was taken, in milliseconds since the epoch. */
+  sampledAt: number;
+  /** Logical processors, for a percentage of the whole machine. */
+  processorCount: number;
+  /** Running plugins only. */
+  plugins: PluginResourceUsageEntry[];
+}
+
+/** Disk usage of one installed plugin, from `plugin.getStorageUsage`. */
+export interface PluginStorageUsageEntry {
+  pluginId: string;
+  /** Extracted package files, in bytes. `null` for a development plugin. */
+  packageBytes: number | null;
+  /** The plugin's data folder (`fs.writeFile` and friends), in bytes. */
+  dataBytes: number | null;
+  /** Values saved with `storage.set`, in bytes. */
+  storageBytes: number;
+}
+
 /** Where a `shortcut.create` deep-link shortcut is placed. `startMenu` is Windows-only. */
 export type ShortcutLocation = 'desktop' | 'startMenu';
 
@@ -3349,6 +3388,8 @@ export type OtzariaMethod =
   | 'events.setOptions'
   | 'plugin.setRestoreState'
   | 'plugin.listInstalled'
+  | 'plugin.getResourceUsage'
+  | 'plugin.getStorageUsage'
   | 'reader.addContextMenuItem'
   | 'reader.removeContextMenuItem'
   | 'reader.updateContextMenuItem'
@@ -3578,6 +3619,24 @@ export interface OtzariaGlobal {
     method: 'plugin.listInstalled',
     payload?: Record<string, unknown>
   ): Promise<OtzariaResponse<InstalledPlugin[]>>;
+
+  /**
+   * Memory and CPU of every running plugin. Windows only: check `supported`.
+   * Since 0.9.99. Requires `plugin.usage.read`.
+   */
+  call(
+    method: 'plugin.getResourceUsage',
+    payload?: Record<string, unknown>
+  ): Promise<OtzariaResponse<PluginResourceUsageResult>>;
+
+  /**
+   * Disk usage of every installed plugin, without browser storage.
+   * Since 0.9.99. Requires `plugin.usage.read`.
+   */
+  call(
+    method: 'plugin.getStorageUsage',
+    payload?: Record<string, unknown>
+  ): Promise<OtzariaResponse<{ plugins: PluginStorageUsageEntry[] }>>;
 
   /** Writes `before + text + after` into the field of an open session. */
   call(

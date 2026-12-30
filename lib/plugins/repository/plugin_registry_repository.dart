@@ -432,6 +432,9 @@ class PluginRegistryRepository {
     return _db.getPluginKVMany(pluginId, namespace, keys);
   }
 
+  /// סך הבתים ששמר כל תוסף ב-`storage.set`. תוסף בלי ערכים חסר מהמפה.
+  Future<Map<String, int>> getKVBytesByPlugin() => _db.getKVBytesByPlugin();
+
   Future<void> removeKV(String pluginId, String namespace, String key) async {
     await _db.removePluginKV(pluginId, namespace, key);
   }

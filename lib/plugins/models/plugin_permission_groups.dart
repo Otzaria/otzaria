@@ -57,6 +57,7 @@ enum PluginPermissionGroup {
   general('כללי', [
     'navigation.write',
     pluginOpenOtherPermission,
+    pluginUsageReadPermission,
     'app.info.read',
     'settings.read',
     'calendar.read',

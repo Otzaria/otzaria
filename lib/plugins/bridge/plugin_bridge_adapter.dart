@@ -158,6 +158,7 @@ import 'package:otzaria/plugins/models/plugin_toolbar_item.dart';
 import 'package:otzaria/plugins/models/plugin_when_condition.dart';
 import 'package:otzaria/plugins/services/context_menu_registry.dart';
 import 'package:otzaria/plugins/services/plugin_toolbar_registry.dart';
+import 'package:otzaria/plugins/services/plugin_resource_usage.dart';
 import 'package:otzaria/plugins/services/plugin_restore_state_store.dart';
 import 'package:otzaria/plugins/services/plugin_unsaved_changes_registry.dart';
 import 'package:otzaria/plugins/services/plugin_tab_info.dart';
@@ -176,6 +177,7 @@ import 'package:otzaria/plugins/services/plugin_network_gate.dart';
 import 'package:otzaria/plugins/services/plugin_file_download_service.dart';
 import 'package:otzaria/plugins/services/plugin_download_cancellation.dart';
 import 'package:otzaria/plugins/services/plugin_install_report_service.dart';
+import 'package:otzaria/plugins/services/plugin_storage_usage.dart';
 import 'package:otzaria/plugins/services/plugin_store_link_parser.dart';
 import 'package:otzaria/plugins/services/plugin_report_service.dart';
 import 'package:otzaria/plugins/services/plugin_book_correction_service.dart';
@@ -9789,6 +9791,13 @@ class PluginBridgeAdapter {
               },
             )
             .toList();
+      case 'getResourceUsage':
+        return PluginResourceUsage.instance.read(
+          plugins: await _pluginRepo.getAllPlugins(),
+          runningPluginIds: PluginRuntimeDispatcher.instance.runningPluginIds,
+        );
+      case 'getStorageUsage':
+        return PluginStorageUsage.instance.read(_pluginRepo);
       case 'setNewTabPage':
         final enabled = args['enabled'];
         final newTab = args['newTab'];

@@ -41,6 +41,7 @@ void main() {
         pluginRunOnStartupPermission,
         'notifications.system',
         'history.read',
+        pluginUsageReadPermission,
       ]) {
         expect(pluginBaselinePermissions, isNot(contains(sensitive)));
       }

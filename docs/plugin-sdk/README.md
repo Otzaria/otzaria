@@ -888,6 +888,7 @@ const { data: keys } = await Otzaria.call('storage.list');
 | `reader.fixed_page` | מידע על צורת הדף, ניווט בה ופריסת העמוד עם הטקסט שאינו מוגן; מ־0.9.99 |
 | `navigation.write` | ניווט בין מסכים |
 | `plugin.open_other` | פתיחת דף של תוסף אחר המותקן אצל המשתמש (`plugin.openOther`), כולל הפעלת הקוד שלו |
+| `plugin.usage.read` | צפייה באילו תוספים פועלים כרגע ובצריכת הזיכרון, המעבד והדיסק של כל תוסף (`plugin.getResourceUsage`, `plugin.getStorageUsage`); מ־0.9.99 |
 | `notes.read` | קריאת הערות אישיות |
 | `notes.write` | הוספה/עדכון/מחיקה של הערות |
 | `calendar.read` | גישה לנתוני לוח שנה |

@@ -341,6 +341,13 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
         'התוסף יכול לפתוח דף של תוסף אחר שמותקן אצלך, והתוסף שנפתח יתחיל '
         'לפעול. הוא פועל רק לפי ההרשאות שלו עצמו',
   ),
+  pluginUsageReadPermission: PluginPermissionInfo(
+    label: 'צריכת המשאבים של התוספים',
+    icon: FluentIcons.data_usage_24_regular,
+    description:
+        'התוסף יכול לראות אילו תוספים פועלים אצלך כרגע, וכמה זיכרון, מעבד '
+        'ומקום בדיסק תופס כל תוסף. הוא אינו רואה את התוכן ששמור בהם',
+  ),
 
   // ===== שולחנות עבודה =====
   'workspace.read': PluginPermissionInfo(

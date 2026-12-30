@@ -62,6 +62,14 @@ void main() {
     );
   });
 
+  test('סך הבתים לכל תוסף: בתים ולא תווים, מכל ה-namespaces', () {
+    _seed(db, 'p1', 'default', 'a', '"שבת"');
+    _seed(db, 'p1', 'other', 'b', '12');
+    _seed(db, 'p2', 'default', 'a', '1');
+
+    expect(PluginSystemDatabase.selectKVBytesByPlugin(db), {'p1': 10, 'p2': 1});
+  });
+
   test('רשימה ריקה אינה מריצה שאילתה', () {
     expect(
       PluginSystemDatabase.selectKVMany(db, 'p1', 'default', const []),

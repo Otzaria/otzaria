@@ -23,6 +23,7 @@ import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/services/plugin_headless_shell.dart';
+import 'package:otzaria/plugins/services/plugin_resource_usage.dart';
 import 'package:otzaria/plugins/services/webview_backend_observation.dart';
 import 'package:otzaria/plugins/view/webview_environment_holder.dart';
 import 'package:path/path.dart' as p;
@@ -118,6 +119,7 @@ void main() {
       InstalledPlugin plugin,
       String body, {
       bool background = false,
+      Future<void> Function()? whileOpen,
     }) {
       final path = plugin.manifest.headless
           ? pluginHeadlessShellPath(plugin.resolvedRootPath)
@@ -130,6 +132,7 @@ void main() {
         plugin,
         pluginEntrypointUriFor(plugin, path),
         body,
+        whileOpen: whileOpen,
       );
     }
 
@@ -213,6 +216,39 @@ void main() {
       await run(legacyHeadless, "return localStorage.getItem('draft');"),
       'legacy headless',
     );
+
+    // plugin.getResourceUsage: דפים פתוחים יחד משויכים כל אחד לתוסף שלו.
+    final open = [oldA, newA, newB];
+    late final Map<String, Object?> usage;
+    Future<void> openAndMeasure(int index) async {
+      if (index == open.length) {
+        usage = await PluginResourceUsage().read(
+          plugins: open,
+          runningPluginIds: {for (final plugin in open) plugin.pluginId},
+        );
+        return;
+      }
+      await run(
+        open[index],
+        'return true;',
+        whileOpen: () => openAndMeasure(index + 1),
+      );
+    }
+
+    await openAndMeasure(0);
+    _report({'phase': 'pluginResourceUsage', 'usage': usage});
+    expect(usage['supported'], isTrue);
+    final entries = (usage['plugins']! as List).cast<Map<String, Object?>>();
+    expect(entries.map((entry) => entry['pluginId']), [
+      for (final plugin in open) plugin.pluginId,
+    ]);
+    for (final entry in entries) {
+      expect(entry['processCount'], 1, reason: '$entry');
+      expect(entry['privateBytes'], greaterThan(1 << 20), reason: '$entry');
+      expect(entry['workingSetBytes'], greaterThan(1 << 20), reason: '$entry');
+      expect(entry['cpuTimeMs'], inInclusiveRange(1, 600000), reason: '$entry');
+    }
+
     final reinstalledLegacy = await install(oldA.pluginId, isolated: true);
     expect(await run(reinstalledLegacy, read), [null, null]);
     final reinstalledIsolated = await install(newB.pluginId, isolated: true);
@@ -1526,8 +1562,9 @@ Future<Object?> _storagePage(
   WebViewEnvironment environment,
   InstalledPlugin plugin,
   WebUri url,
-  String body,
-) async {
+  String body, {
+  Future<void> Function()? whileOpen,
+}) async {
   final ready = Completer<InAppWebViewController>();
   final view = HeadlessInAppWebView(
     webViewEnvironment: environment,
@@ -1564,6 +1601,7 @@ Future<Object?> _storagePage(
         .callAsyncJavaScript(functionBody: body)
         .timeout(_loadDeadline);
     expect(result?.error, isNull);
+    await whileOpen?.call();
     return result?.value;
   } finally {
     await view.dispose();

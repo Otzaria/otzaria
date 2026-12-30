@@ -56,6 +56,10 @@ const pluginSearchFieldActionsPermission = 'search.field_actions';
 /// כי היא מפעילה את ה-WebView של תוסף שלישי, ולא רק מזיזה את המשתמש בין מסכים.
 const pluginOpenOtherPermission = 'plugin.open_other';
 
+/// צפייה בצריכת הזיכרון, המעבד והדיסק של כל התוספים. נפרדת מ-`app.info.read`
+/// כי היא מסגירה אילו תוספים פועלים כרגע וכמה נשמר בכל אחד.
+const pluginUsageReadPermission = 'plugin.usage.read';
+
 /// החלטת המשתמש על כפתור '+'; נוצרת רק אחרי בקשת רישום של התוסף.
 const pluginNewTabPagePermission = 'plugin.new_tab_page';
 const pluginNewTabPagePreferenceKey = 'newTab';
@@ -220,6 +224,9 @@ const pluginValidPermissions = <String>[
 
   /// פתיחת דף של תוסף אחר המותקן אצל המשתמש
   pluginOpenOtherPermission,
+
+  /// צריכת הזיכרון, המעבד והדיסק של התוספים המותקנים
+  pluginUsageReadPermission,
 
   // ===== שולחנות עבודה =====
   /// קריאת רשימת שולחנות העבודה, כולל שמותיהם

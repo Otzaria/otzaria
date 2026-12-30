@@ -388,6 +388,8 @@ if (response.success) {
 | `plugin.backgroundDone` | 0.9.97 |
 | `plugin.setRestoreState` | 0.9.98.1 |
 | `plugin.listInstalled` | 0.9.97 |
+| `plugin.getResourceUsage` | 0.9.99 |
+| `plugin.getStorageUsage` | 0.9.99 |
 | `events.setOptions` | 0.9.98.1 |
 | `notes.list` | 0.9.89 |
 | `notes.getBookNotesSummary` | 0.9.89 |
@@ -4067,6 +4069,135 @@ for (const plugin of data) {
 1. **סדר התצוגה** — תוסף שהמשתמש סידר ידנית (גרירה) מקבל ערך ≥ 1000; תוסף שלא סודר ידנית מקבל את הערך שהוצהר ב-`toolTab.order` במניפסט (ברירת מחדל: 900). ערך נמוך יותר = מוקדם יותר.
 2. **תאריך התקנה** (tie-breaker) — כשלשניים אותו ערך סדר, הישן מגיע ראשון.
 3. **`pluginId`** (tie-breaker אחרון) — סדר לקסיקוגרפי; מבטיח תוצאה זהה בכל הרצה.
+
+---
+
+### `plugin.getResourceUsage`
+**הרשאה:** `plugin.usage.read` · **מגרסה:** 0.9.99
+
+מחזיר כמה זיכרון ומעבד צורך כל תוסף שפועל כרגע. **נתמך ב-Windows בלבד.**
+
+```javascript
+const { data } = await Otzaria.call('plugin.getResourceUsage');
+if (data.supported) {
+  for (const p of data.plugins) {
+    console.log(p.pluginId, p.privateBytes, p.cpuTimeMs);
+  }
+}
+```
+
+**תוצאה לדוגמה:**
+
+```json
+{
+  "supported": true,
+  "sampledAt": 1798624800000,
+  "processorCount": 8,
+  "plugins": [
+    {
+      "pluginId": "example-plugin",
+      "processCount": 1,
+      "privateBytes": 48234496,
+      "workingSetBytes": 91226112,
+      "cpuTimeMs": 1530
+    }
+  ]
+}
+```
+
+**שדות התוצאה:**
+
+| שדה | סוג | תיאור |
+|-----|-----|--------|
+| `supported` | `boolean` | `false` כשאי אפשר למדוד: מערכת שאינה Windows, או WebView2 ישן שאינו מוסר איזה דף רץ בכל תהליך. אז `plugins` ריק. |
+| `sampledAt` | `number` | זמן הדגימה, במילישניות מאז 1970. |
+| `processorCount` | `number` | מספר המעבדים הלוגיים, לחישוב אחוז מכלל המחשב. |
+| `plugins[].pluginId` | `string` | מזהה התוסף. |
+| `plugins[].processCount` | `number` | מספר התהליכים שנמדדו לתוסף. |
+| `plugins[].privateBytes` | `number \| null` | הזיכרון שהוקצה לתהליכי התוסף בלבד (private commit), בבתים. |
+| `plugins[].workingSetBytes` | `number \| null` | הזיכרון הפיזי שהתהליכים מחזיקים כרגע (working set), בבתים. כולל דפים שמשותפים לכמה תהליכים, ולכן סיכום שלו בין תוספים גבוה מהצריכה האמיתית. |
+| `plugins[].cpuTimeMs` | `number \| null` | זמן המעבד המצטבר מאז שהתהליכים עלו, במילישניות. |
+
+**איך לקרוא את המספרים:**
+
+- תוסף שאינו פועל אינו ברשימה. תוסף שפועל אך לא נמצא לו תהליך מוחזר עם
+  `processCount: 0` וערכי `null`. הציגו „לא ידוע”, ולא 0.
+- המדידה היא של תהליך הדף (renderer). תהליכי הדפדפן, הכרטיס הגרפי והרשת
+  משותפים לכל התוספים ואינם נכללים, וכך גם iframe של אתר חיצוני שרץ בתהליך
+  נפרד. לכן סכום השורות נמוך מהצריכה הכוללת של WebView2.
+- המנוע רשאי להריץ כמה דפים בתהליך אחד. אז כל התהליך נזקף לתוסף שהמנוע דיווח
+  עליו, ותוסף אחר עשוי להופיע עם `null`.
+- דגימה אחת משרתת את כל הקריאות באותה שנייה. קריאה תכופה יותר מחזירה אותה
+  תוצאה, עם אותו `sampledAt`.
+
+**אחוז מעבד** מחושבים משתי דגימות. `cpuTimeMs` יורד כשתהליך של התוסף נסגר או
+נטען מחדש, ואז מתחילים מדידה חדשה:
+
+```javascript
+function cpuPercent(before, after, pluginId) {
+  const find = (sample) => sample.plugins.find((p) => p.pluginId === pluginId);
+  const a = find(before)?.cpuTimeMs;
+  const b = find(after)?.cpuTimeMs;
+  const elapsed = after.sampledAt - before.sampledAt;
+  if (a == null || b == null || b < a || elapsed <= 0) return null;
+  return ((b - a) / elapsed / after.processorCount) * 100;
+}
+```
+
+דגמו רק כשהמסך שלכם מוצג, כל כמה שניות, ועצרו ב-`plugin.suspended`.
+
+**שגיאות:** `error.unavailable` — רשימת התהליכים לא התקבלה מ-WebView2; אפשר
+לנסות שוב.
+
+**פרטיות:** אין בתשובה מזהי תהליכים, כתובות של דפים או נתיבים.
+
+---
+
+### `plugin.getStorageUsage`
+**הרשאה:** `plugin.usage.read` · **מגרסה:** 0.9.99
+
+מחזיר כמה מקום בדיסק תופס כל תוסף מותקן, גם אם הוא מושבת. נתמך בכל הפלטפורמות.
+
+```javascript
+const { data } = await Otzaria.call('plugin.getStorageUsage');
+for (const p of data.plugins) {
+  console.log(p.pluginId, p.packageBytes, p.dataBytes, p.storageBytes);
+}
+```
+
+**תוצאה לדוגמה:**
+
+```json
+{
+  "plugins": [
+    {
+      "pluginId": "example-plugin",
+      "packageBytes": 2411724,
+      "dataBytes": 10485760,
+      "storageBytes": 5120
+    }
+  ]
+}
+```
+
+**שדות התוצאה:**
+
+| שדה | סוג | תיאור |
+|-----|-----|--------|
+| `pluginId` | `string` | מזהה התוסף. |
+| `packageBytes` | `number \| null` | גודל קובצי החבילה אחרי החילוץ, בבתים. `null` בתוסף פיתוח, שנטען מתיקייה של המפתח או משרת מקומי. |
+| `dataBytes` | `number \| null` | גודל תיקיית הנתונים של התוסף: הקבצים שיצר דרך `fs.writeFile` וחבריו. |
+| `storageBytes` | `number` | גודל הערכים ששמר התוסף דרך `storage.set`. |
+
+- הגודל הוא סכום אורכי הקבצים, ולא המקום המעוגל שהדיסק מקצה להם. `null`
+  בשדה של תיקייה פירושו שלא היה אפשר לקרוא אותה.
+- **לא נכללים:** האחסון של הדפדפן (`localStorage`, IndexedDB, Cache), שנשמר
+  בפרופיל משותף, וקבצים שהתוסף כתב בתיקייה או בקובץ שהמשתמש בחר. את אחסון
+  הדפדפן שלו עצמו תוסף יכול להעריך דרך `navigator.storage.estimate()`.
+- הקריאה סורקת את תיקיות כל התוספים, ברקע. קראו לה בפתיחת המסך או בלחיצה על
+  רענון, ולא בטיימר.
+
+**פרטיות:** מוחזרים גדלים בלבד, בלי שמות קבצים, נתיבים או תוכן.
 
 ---
 

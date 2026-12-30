@@ -15,6 +15,20 @@ Future<WebViewProcessSnapshot> _listProcesses() =>
 
 final _pendingProcessLists = Expando<Future<List<BrowserProcessInfo>>>();
 
+/// תהליכי ה-WebView של [environment]. בקשה אחת בכל רגע: מי שמבקש באמצע
+/// מצטרף אליה.
+Future<List<BrowserProcessInfo>> requestPluginProcessInfos(
+  WebViewEnvironment environment,
+) {
+  if (_pendingProcessLists[environment] case final pending?) return pending;
+  final request = Future<List<BrowserProcessInfo>>.sync(
+    environment.getProcessInfos,
+  );
+  _pendingProcessLists[environment] = request;
+  request.whenComplete(() => _pendingProcessLists[environment] = null).ignore();
+  return request;
+}
+
 /// בקשה אחת לכל סביבה, גם אם הדוגם הפסיק להמתין לתשובה שלה.
 Future<WebViewProcessSnapshot> collectPluginWebViewProcesses(
   WebViewEnvironment? environment,
@@ -35,15 +49,9 @@ Future<WebViewProcessSnapshot> collectPluginWebViewProcesses(
       ),
     );
   }
-  final pending = Future<List<BrowserProcessInfo>>.sync(
-    environment.getProcessInfos,
+  return pluginWebViewProcessSnapshot(
+    await requestPluginProcessInfos(environment),
   );
-  _pendingProcessLists[environment] = pending;
-  try {
-    return pluginWebViewProcessSnapshot(await pending);
-  } finally {
-    _pendingProcessLists[environment] = null;
-  }
 }
 
 /// חוזה ה-native מבחין בין רשימה ריקה שהושלמה לבין כשל במנייה.

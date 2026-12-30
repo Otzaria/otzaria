@@ -195,6 +195,10 @@ class PluginRuntimeDispatcher {
     if (keys != null && keys.isEmpty) _instancesByPlugin.remove(key.pluginId);
   }
 
+  /// התוספים שיש להם מנוע חי, קדמי או ברקע, בכל החלונות.
+  Set<String> get runningPluginIds =>
+      _instancesByPlugin.keys.where(_hasAnyRuntime).toSet();
+
   bool _hasAnyRuntime(String pluginId) {
     final keys = _instancesByPlugin[pluginId];
     if (keys == null) return false;

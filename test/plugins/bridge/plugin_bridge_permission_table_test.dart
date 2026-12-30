@@ -192,6 +192,9 @@ void main() {
         );
       }
       expect(table['plugin.listInstalled'], 'app.info.read');
+      // לא הרשאת בסיס: המידע הוא על תוספים אחרים, והמשתמש צריך לאשר אותו.
+      expect(table['plugin.getResourceUsage'], pluginUsageReadPermission);
+      expect(table['plugin.getStorageUsage'], pluginUsageReadPermission);
       expect(table['plugin.requestInstall'], 'app.info.read');
     });
 

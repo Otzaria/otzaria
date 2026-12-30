@@ -1546,6 +1546,25 @@ class PluginSystemDatabase {
       if (row['v'] case final String value) row['key'] as String: value,
   };
 
+  /// סך הבתים של ערכי ה-KV לכל תוסף. תוסף בלי ערכים חסר מהמפה.
+  Future<Map<String, int>> getKVBytesByPlugin() async {
+    await database;
+    return _readInIsolate(_selectKVBytesRequest, null);
+  }
+
+  static Map<String, int> _selectKVBytesRequest(Database db, Object? _) =>
+      selectKVBytesByPlugin(db);
+
+  @visibleForTesting
+  static Map<String, int> selectKVBytesByPlugin(Database db) => {
+    // octet_length אינו טוען את דפי ה-overflow של הערך.
+    for (final row in db.select(
+      'SELECT plugin_id, SUM(octet_length(value_json)) AS bytes '
+      'FROM plugin_kv_store GROUP BY plugin_id',
+    ))
+      row['plugin_id'] as String: row['bytes'] as int,
+  };
+
   static Iterable<Row> _selectKV(
     Database db,
     String value,

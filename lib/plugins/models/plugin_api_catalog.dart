@@ -736,6 +736,8 @@ const Map<String, PluginApiMethod> pluginApiMethods = {
     hasPermissionHint: true,
   ),
   'plugin.listInstalled': PluginApiMethod('app.info.read', '0.9.97'),
+  'plugin.getResourceUsage': PluginApiMethod('plugin.usage.read', '0.9.99'),
+  'plugin.getStorageUsage': PluginApiMethod('plugin.usage.read', '0.9.99'),
   // קריאה פנימית של החנות: מוכרת בגשר, ללא בדיקת הרשאה בעת אריזה.
   'plugin.requestInstall': PluginApiMethod(
     'app.info.read',
