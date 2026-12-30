@@ -1289,6 +1289,18 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
   }
 
+  // window_manager בולע את המזעור, ובלי ההודעה הזו המנוע ממשיך לצייר בחלון
+  // ממוזער. נמסר רק מצב ה-view, בלי לשנות את גודלו.
+  if (flutter_controller_ && flutter_controller_->engine() &&
+      (message == WM_SHOWWINDOW ||
+       (message == WM_SIZE && (wparam == SIZE_MINIMIZED ||
+                               wparam == SIZE_RESTORED ||
+                               wparam == SIZE_MAXIMIZED)))) {
+    flutter_controller_->engine()->ProcessExternalWindowMessage(
+        flutter_controller_->view()->GetNativeWindow(), message, wparam,
+        lparam);
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
