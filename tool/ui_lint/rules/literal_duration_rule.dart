@@ -4,12 +4,15 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import '../ast_helpers.dart';
 import '../ui_lint.dart';
 
-/// UIL-023: משך אנימציה ליטרלי (`Duration(milliseconds: 200)`) בפרמטר
+/// UIL-023: משך אנימציה ליטרלי (`Duration(milliseconds: 200)`), או טוקן משך
+/// שלא עובר דרך AppMotion (`AppTokens.anim*`, `Durations.*` של Flutter,
+/// `kThemeAnimationDuration`, גם כענף של תנאי), בפרמטר
 /// `duration:`/`reverseDuration:` של אנימציית ממשק:
 /// - רכיב `Animated*` או `TweenAnimationBuilder`;
 /// - `AnimationController(...)`;
-/// - גלילה מונפשת: `animateTo`, `scrollTo`, `animateToPage`, `nextPage`,
-///   `previousPage`, `ensureVisible`.
+/// - גלילה מונפשת ותנועת בקר: `animateTo`, `animateBack`, `scrollTo`,
+///   `animateScroll`, `moveTo`, `animateToPage`, `nextPage`, `previousPage`,
+///   `ensureVisible`.
 ///
 /// משך של אנימציית ממשק עובר דרך `AppMotion.duration(context, AppTokens.anim*)`,
 /// שמכבד הפחתת תנועה (DD-21). גם `AppMotion.duration(context, const
@@ -18,8 +21,10 @@ import '../ui_lint.dart';
 /// ממשק (`duration: _kAnimDuration`) הוא משך ליטרלי שהוסתר מאחורי שם.
 ///
 /// גלילה לשורה (`scrollToLine(duration:)`) היא ניווט ולא אנימציית ממשק
-/// (הכרעת בעל הפרויקט 18.11): הכלל לא מסתכל עליה. מי שרוצה קפיצה בלי אנימציה
-/// כותב `Duration.zero` במפורש.
+/// (הכרעת בעל הפרויקט 18.11): הכלל לא מסתכל עליה, כי `LineScrollController`
+/// עצמו מעביר את המשך דרך `AppMotion.controller` (motion30b). מי שרוצה קפיצה
+/// בלי אנימציה כותב `Duration.zero` במפורש.
+/// משך הצגה של הודעה (`UiSnack.show(duration:)`) אינו אנימציה ולא נתפס.
 /// timeout, debounce, `Future.delayed` ו־`waitDuration` של Tooltip אינם
 /// אנימציה ולא נתפסים. `Duration.zero` ו־0 מותרים.
 class LiteralDurationRule extends UiLintRule {
@@ -36,8 +41,8 @@ class LiteralDurationRule extends UiLintRule {
 
   @override
   String get hint =>
-      'AppMotion.duration(context, AppTokens.anim*) (DESIGN_SYSTEM.md §2.5.5, '
-      'DD-21)';
+      'AppMotion.duration(context, AppTokens.anim*), בבקר AppMotion.controller, '
+      'בגלילה AppMotion.scroll (DESIGN_SYSTEM.md §2.5.5, DD-21)';
 
   @override
   void check(UiLintFile file) {
@@ -73,7 +78,10 @@ class _Visitor extends RecursiveAstVisitor<void> {
   static const _names = {'duration', 'reverseDuration'};
   static const _scrollMethods = {
     'animateTo',
+    'animateBack',
     'scrollTo',
+    'animateScroll',
+    'moveTo',
     'animateToPage',
     'nextPage',
     'previousPage',
@@ -108,12 +116,29 @@ class _Visitor extends RecursiveAstVisitor<void> {
     });
   }
 
+  /// טוקן משך שלא עבר דרך AppMotion: אותו משך גם בהפחתת אנימציות.
+  static bool _isBareToken(Expression e) {
+    if (e is PrefixedIdentifier) {
+      return (e.prefix.name == 'AppTokens' &&
+              e.identifier.name.startsWith('anim')) ||
+          e.prefix.name == 'Durations';
+    }
+    return e is SimpleIdentifier && e.name == 'kThemeAnimationDuration';
+  }
+
+  bool _isBare(Expression e) {
+    final value = e.unParenthesized;
+    if (value is ConditionalExpression) {
+      return _isBare(value.thenExpression) || _isBare(value.elseExpression);
+    }
+    return _isLiteralDuration(value) ||
+        _isBareToken(value) ||
+        (value is SimpleIdentifier && constants.contains(value.name));
+  }
+
   @override
   void visitNamedArgument(NamedArgument node) {
-    final value = node.argumentExpression.unParenthesized;
-    if (_names.contains(node.name.lexeme) &&
-        (_isLiteralDuration(value) ||
-            (value is SimpleIdentifier && constants.contains(value.name)))) {
+    if (_names.contains(node.name.lexeme) && _isBare(node.argumentExpression)) {
       final owner = node.parent?.parent;
       if (owner != null && _isAnimation(owner)) file.report(rule, node);
     }

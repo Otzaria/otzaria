@@ -2559,7 +2559,7 @@ class ToolTile extends StatelessWidget {
   }) {
     return AnimatedOpacity(
       opacity: visible ? 1 : 0,
-      duration: Durations.short3,
+      duration: AppMotion.duration(context, Durations.short3),
       child: SizedBox(
         width: menuButtonSize,
         height: menuButtonSize,
