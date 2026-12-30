@@ -31,7 +31,8 @@ class ReportsCard extends StatefulWidget {
 
 class _ReportsCardState extends State<ReportsCard> {
   ReportCounts? _counts;
-  int _loads = 0;
+  bool _loading = false;
+  bool _dirty = false;
 
   /// The settings page stays alive, and book and plugin reports are made
   /// elsewhere, so the counts follow the stores and not only this card.
@@ -62,10 +63,31 @@ class _ReportsCardState extends State<ReportsCard> {
 
   Future<void> _loadCounts() async {
     if (!mounted) return;
-    // Writes come in bursts; only the latest load may show its counts.
-    final load = ++_loads;
-    final counts = await widget.loadCounts();
-    if (mounted && load == _loads) setState(() => _counts = counts);
+    // A burst of writes needs at most one additional load while one is active.
+    if (_loading) {
+      _dirty = true;
+      return;
+    }
+    _loading = true;
+    try {
+      do {
+        _dirty = false;
+        try {
+          final counts = await widget.loadCounts();
+          if (mounted && !_dirty) setState(() => _counts = counts);
+        } catch (error, stack) {
+          FlutterError.reportError(
+            FlutterErrorDetails(
+              exception: error,
+              stack: stack,
+              library: 'reports card',
+            ),
+          );
+        }
+      } while (mounted && _dirty);
+    } finally {
+      _loading = false;
+    }
   }
 
   /// A [ReportsTab] name opens that tab; any other section opens the default.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -675,6 +676,47 @@ void main() {
     await reportIo(tester, () => service.markPendingReportAsSent(report));
     await settleReports(tester);
     expect(find.textContaining('אין דיווחים שמורים בתור · 1 נשלחו'), findsOne);
+  });
+
+  _reportWidgets('the card coalesces changes during a count load', (
+    tester,
+  ) async {
+    final bloc = _FakeSettingsBloc();
+    addTearDown(bloc.close);
+    final loads = <Completer<ReportCounts>>[];
+    await tester.pumpWidget(
+      BlocProvider<SettingsBloc>.value(
+        value: bloc,
+        child: MaterialApp(
+          locale: const Locale('he', 'IL'),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ReportsCard(
+                loadCounts: () {
+                  final load = Completer<ReportCounts>();
+                  loads.add(load);
+                  return load.future;
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(loads, hasLength(1));
+    await addReport(tester, ReportsTab.books);
+    await addReport(tester, ReportsTab.plugins);
+    await tester.pump();
+    expect(loads, hasLength(1));
+
+    loads.first.complete(const ReportCounts());
+    await tester.pump();
+    expect(loads, hasLength(2));
+    expect(find.textContaining('אין דיווחים שמורים בתור'), findsNothing);
+    loads.last.complete(const ReportCounts(books: 1, plugins: 1));
+    await settleReports(tester);
+    expect(find.textContaining('2 שמורים בתור'), findsOneWidget);
+    expect(loads, hasLength(2));
   });
 
   _reportWidgets('sent book search opens books despite a pending app report', (
