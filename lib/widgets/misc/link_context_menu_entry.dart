@@ -63,16 +63,22 @@ AppContextMenuEntry buildLinkContextMenuEntry({
   String labelPrefix = '',
   IconData? icon,
 }) {
+  final fallbackLabel = '$labelPrefix${link.fallbackDisplayReference}';
+  var resolvedLabel = fallbackLabel;
+  final labelFuture = link.displayReference.then(
+    (ref) => resolvedLabel = '$labelPrefix$ref',
+  )..ignore();
   return AppContextMenuEntry(
-    label: '$labelPrefix${link.fallbackDisplayReference}',
+    label: fallbackLabel,
     labelWidget: FutureBuilder<String>(
-      future: link.displayReference,
-      builder: (context, snapshot) => Text(
-        '$labelPrefix${snapshot.data ?? link.fallbackDisplayReference}',
+      future: labelFuture,
+      builder: (_, _) => Text(
+        resolvedLabel,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
     ),
+    labelFuture: labelFuture,
     icon: icon,
     onTap: onTap,
     hoverPreviewBuilder: (context) => LinkHoverPreviewContent(
