@@ -202,6 +202,30 @@ void main() {
     expect((await aliasFor('עמק תשובה א'))[2], isFalse);
   });
 
+  // #8486: "שות" הוא שם הקטגוריה, גם כשהוא כינוי של ספר בנתונים (ב-v44 של
+  // "שו"ת רב פעלים" ושל עוד שישה ספרים): "שות תשובה יב" אינה קוראת שם ספר.
+  test('"שות" לבדו אינו שם ספר מלא לחלופת "סימן"', () async {
+    seedLibrary(const [
+      (id: 1, title: 'שות רב פעלים', acronyms: ['שות', 'רפם']),
+    ]);
+    final requests = <TocBatchRequest>[];
+    final repo = repoWith(
+      batch: (batch) {
+        requests.addAll(batch);
+        return fakeBatch(batch);
+      },
+    );
+    Future<bool?> aliasFor(String query) async {
+      requests.clear();
+      await repo.findRefs(query);
+      return {for (final r in requests) r.bookId: r.responsaUnitAlias}[1];
+    }
+
+    expect(await aliasFor('שות תשובה יב'), isFalse);
+    expect(await aliasFor('שו"ת שאלה יב'), isFalse);
+    expect(await aliasFor('רפם תשובה יב'), isTrue);
+  });
+
   // #8486: "רשב תשובה יב" — שורות "סימן" שנוספו לא דוחקות מחוץ לחיתוך את
   // "שו״ת רשב״ן ... תשובה י״ב", שורה מלאה ש-dev מחזיר.
   test('שורות "סימן" במקום "תשובה" אינן תופסות מקום בחיתוך התוצאות', () async {
