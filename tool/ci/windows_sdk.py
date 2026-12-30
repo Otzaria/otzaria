@@ -20,7 +20,7 @@ MANIFEST = ROOT / ".github/otzaria-engine/releases.json"
 SPEC = importlib.util.spec_from_file_location("otzaria_windows_engine_overlay", Path(__file__).with_name("windows_engine_overlay.py"))
 overlay = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(overlay)
-CONTENT = "494f14a1179a5f47df171505853830661a09226b"
+CONTENT = "2525d2db4629005f7bc07f89f97568ed80d27dbc"
 MODES = {"windowsRelease": "custom", "windowsDebug": "official", "windowsProfile": "official", "flutterTester": "official"}
 
 
@@ -55,12 +55,12 @@ def load_contract(sdk_pin=None):
             and contract.get("nativeModeScope") == MODES
             and contract.get("historicalReleaseApproval") is False,
             "The permanent Windows artifacts differ from the reviewed SDK/native composition.")
-    base = "https://github.com/palmoni5/flutter/releases/download/otzaria-3.50.1-"
-    require(contract.get("releaseUrl") == base + "native.2"
-            and contract.get("sdkReleaseUrl") == base + "sdk.2"
+    base = "https://github.com/palmoni5/flutter/releases/download/otzaria-3.50.4-"
+    require(contract.get("releaseUrl") == base + "native.1"
+            and contract.get("sdkReleaseUrl") == base + "sdk.1"
             and set(contract.get("architectures", {})) == {"x64", "arm64"}, "Unexpected permanent release URLs or targets.")
     for arch, item in contract["architectures"].items():
-        for key, name in (("sdkArchive", f"flutter-otzaria-3.50.1-windows-{arch}-native-test-candidate.zip"),
+        for key, name in (("sdkArchive", f"flutter-otzaria-3.50.4-windows-{arch}-native-test-candidate.zip"),
                           ("engineArchive", f"flutter_windows-windows-{arch}-release.zip")):
             archive = item.get(key, {})
             require(archive.get("name") == name and type(archive.get("bytes")) is int and archive["bytes"] > 0
@@ -143,7 +143,7 @@ def verify(sdk, arch, *, contract=None, runtime=True, precache=False):
             text = run_sdk(sdk, arch, ["--version", "--machine"])
             metadata = json.loads(text[text.index("{"):])
             require(metadata.get("frameworkRevision") == overlay.FRAMEWORK and metadata.get("engineRevision") == overlay.ENGINE
-                    and metadata.get("dartSdkVersion") == "3.14.0" and Path(metadata.get("flutterRoot", "")).resolve() == sdk,
+                    and metadata.get("dartSdkVersion") == "3.14.4" and Path(metadata.get("flutterRoot", "")).resolve() == sdk,
                     "The invoked Flutter SDK is not the selected permanent SDK.")
             dart = subprocess.run([str(sdk / "bin/cache/dart-sdk/bin/dart.exe"), "--version"], cwd=sdk,
                                   capture_output=True, text=True, encoding="utf-8-sig", check=True)

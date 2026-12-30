@@ -399,7 +399,7 @@ jobs:
       - name: Set up Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache: true
 
       - name: Download library assets
@@ -567,7 +567,7 @@ jobs:
       - name: Set up Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache: true
           # מפתח נפרד: ה-SDK כאן נשמר עם ה-DLL המתוקן ואסור שיגיע ל-jobs אחרים.
           cache-suffix: patched-engine
@@ -1183,7 +1183,7 @@ jobs:
       - name: Set up permanent Flutter SDK (arm64)
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache-suffix: patched-engine
           cache: false
 
@@ -1617,7 +1617,7 @@ jobs:
         if: matrix.arch != 'aarch64'
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache: true
 
       # אותו מקור SDK מוצמד; ה-bootstrap מוריד ומאמת Dart נייטיבי ל-arm64.
@@ -1625,7 +1625,7 @@ jobs:
         if: matrix.arch == 'aarch64'
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache: false
 
       - name: Create Google Calendar Credentials
@@ -2562,7 +2562,7 @@ jobs:
       - name: Set up Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
 
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
@@ -3044,7 +3044,7 @@ jobs:
       - name: Set up Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           # ב-macOS ה-cache (~2.5GB) כמעט לא נמצא בין ריצות, ושמירתו איטית מהתקנה.
           cache: false
 
@@ -3937,7 +3937,7 @@ jobs:
       - name: Set up Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache: true
 
       - name: Publish differential update packages
@@ -4017,7 +4017,7 @@ jobs:
       - name: Set up Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache: true
 
       - name: Publish differential update packages (Linux)
@@ -4095,7 +4095,7 @@ jobs:
       - name: Set up Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache: true
 
       - name: Publish differential update packages (macOS)
@@ -4216,7 +4216,7 @@ jobs:
       - name: Set up Flutter for the release manifest
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
 
       # כל job שבנה נכסי שחרור חייב רשומה. חסר או גודל שגוי מפילים כאן, לפני
       # הפרסום; "Re-run failed jobs" מעלה מחדש עם clobber.

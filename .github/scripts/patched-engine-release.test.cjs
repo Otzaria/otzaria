@@ -121,8 +121,8 @@ for (const arch of ['x64', 'arm64']) {
   test(`permanent ${arch} release binds native source and DLL to the SDK`, t => {
     const { root, manifest } = permanentFixture(t);
     const selected = selectRelease(root, arch, manifest.engineRevision);
-    assert.equal(selected.releaseUrl, 'https://github.com/palmoni5/flutter/releases/download/otzaria-3.50.1-native.2');
-    assert.equal(selected.sourceCommit, '6d5933cd65030228e234b9cae389bf6c4eaf071e');
+    assert.equal(selected.releaseUrl, 'https://github.com/palmoni5/flutter/releases/download/otzaria-3.50.4-native.1');
+    assert.equal(selected.sourceCommit, '4ca13354db3c3077408524535fcc8e00410ed2e6');
     assert.equal(selected.sha256, manifest.architectures[arch].engineArchive.sha256);
     assert.equal(selected.dllSha256, manifest.architectures[arch].engineBinarySha256['flutter_windows.dll']);
   });
