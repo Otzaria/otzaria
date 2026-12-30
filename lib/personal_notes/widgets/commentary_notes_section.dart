@@ -22,6 +22,9 @@ import 'package:otzaria/widgets/misc/app_selection_area.dart';
 class CommentaryNotesSection extends StatefulWidget {
   /// מפתחות ההערות של המפרשים, לפי סדר התצוגה.
   final List<String> bookIds;
+
+  /// מפרשי־על נטענים בטור דרך המפרש הראשי שלהם.
+  final Map<String, String> superCommentatorParents;
   final void Function(String bookId, int lineNumber) onOpenNote;
   final PersonalNotesLoader loader;
 
@@ -31,6 +34,7 @@ class CommentaryNotesSection extends StatefulWidget {
   CommentaryNotesSection({
     super.key,
     required this.bookIds,
+    this.superCommentatorParents = const {},
     required this.onOpenNote,
     this.loader = loadStoredPersonalNotes,
     ValueListenable<int>? revision,
@@ -121,7 +125,11 @@ class _CommentaryNotesSectionState extends State<CommentaryNotesSection> {
 
   List<PersonalNote> _visibleNotes(String bookId, List<PersonalNote> notes) {
     final links = _visibleLinks;
-    if (links == null) return notes;
+    // קישורי מפרשי־העל אינם ב-state.links. עד לשיתוף קישורי הטור,
+    // שומרים עבורם על התנהגות ההצגה הקודמת.
+    if (links == null || widget.superCommentatorParents.containsKey(bookId)) {
+      return notes;
+    }
     final segments = [
       for (final link in links)
         if (utils.getTitleFromPath(link.path2) == bookId)

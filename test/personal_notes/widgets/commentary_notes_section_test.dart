@@ -52,13 +52,17 @@ void main() {
     opened.clear();
   });
 
-  Widget build(List<String> bookIds) => MaterialApp(
+  Widget build(
+    List<String> bookIds, {
+    Map<String, String> superCommentatorParents = const {},
+  }) => MaterialApp(
     home: Scaffold(
       body: Directionality(
         textDirection: TextDirection.rtl,
         child: SingleChildScrollView(
           child: CommentaryNotesSection(
             bookIds: bookIds,
+            superCommentatorParents: superCommentatorParents,
             revision: revision,
             loader: (bookId, {categoryId}) async => store[bookId] ?? const [],
             onOpenNote: (bookId, line) => opened.add((bookId, line)),
@@ -224,6 +228,7 @@ void main() {
       required bool showOnlyVisible,
       required List<int> visibleIndices,
       Stream<List<int>> scrolls = const Stream.empty(),
+      Map<String, String> superCommentatorParents = const {},
     }) async {
       final links = [rashi(1, 4), rashi(30, 9)];
       final reader = _MockTextBookBloc();
@@ -265,13 +270,19 @@ void main() {
           _note('רש"י על בראשית', 9, 'על שורה רחוקה'),
         ],
       };
+      for (final bookId in superCommentatorParents.keys) {
+        store[bookId] = [_note(bookId, 20, 'הערה על $bookId')];
+      }
       await tester.pumpWidget(
         MultiBlocProvider(
           providers: [
             BlocProvider<TextBookBloc>.value(value: reader),
             BlocProvider<PersonalNotesBloc>.value(value: notes),
           ],
-          child: build(['רש"י על בראשית']),
+          child: build(
+            ['רש"י על בראשית', ...superCommentatorParents.keys],
+            superCommentatorParents: superCommentatorParents,
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -309,6 +320,21 @@ void main() {
 
       expect(find.text('על השורה הנראית'), findsNothing);
       expect(find.text('על שורה רחוקה'), findsOneWidget);
+    });
+
+    testWidgets('מפרש־על מוכר נשאר גלוי בלי לבטל סינון של מפרש ישיר', (
+      tester,
+    ) async {
+      await pumpInReader(
+        tester,
+        showOnlyVisible: true,
+        visibleIndices: [0],
+        superCommentatorParents: const {'שער הציון': 'משנה ברורה'},
+      );
+
+      expect(find.text('הערה על שער הציון'), findsOneWidget);
+      expect(find.text('על השורה הנראית'), findsOneWidget);
+      expect(find.text('על שורה רחוקה'), findsNothing);
     });
 
     testWidgets('כשהסינון כבוי, מוצגות כל ההערות כמו קודם', (tester) async {
