@@ -464,4 +464,102 @@ void main() {
       },
     );
   });
+  test('שמות שונים אינם דורסים זה את זה גם כשאחד הוא Headings', () async {
+    List<UserAltTocStructureData> build(String rows) {
+      final parsed = UserImportParser.parseHeadings(
+        'מבנה,כותרת,שורה\n$rows',
+        requireBook: false,
+      );
+      return UserHeadingsBuilder.build(parsed.rows, ['א', 'ב']).structures;
+    }
+
+    final repo = UserContentRepository(db);
+    for (final hebrewFirst in [true, false]) {
+      await repo.replaceBookHeadings(bookId, [], source: 'hebrew');
+      await repo.replaceBookHeadings(bookId, [], source: 'english');
+      Future<void> writeHebrew() => repo.replaceBookHeadings(
+        bookId,
+        build('כותרות,פרק א,1\n'),
+        source: 'hebrew',
+      );
+      Future<void> writeEnglish() => repo.replaceBookHeadings(
+        bookId,
+        build('Headings,פרק ב,2\n'),
+        source: 'english',
+      );
+      if (hebrewFirst) {
+        await writeHebrew();
+        await writeEnglish();
+      } else {
+        await writeEnglish();
+        await writeHebrew();
+      }
+      await writeHebrew();
+      await writeEnglish();
+      final structures = (await reader.structures(bookId))
+          .where((s) => s.heTitle == 'כותרות' || s.heTitle == 'Headings')
+          .toList();
+      expect(
+        structures.map((s) => s.heTitle),
+        unorderedEquals(['כותרות', 'Headings']),
+      );
+      expect(structures.map((s) => s.key).toSet(), hasLength(2));
+      expect(
+        structures.singleWhere((s) => s.heTitle == 'Headings').key,
+        'Headings',
+      );
+      for (final structure in structures) {
+        final entries = await reader.entries(structure.id);
+        expect(entries, hasLength(1));
+        expect(
+          entries.single.text,
+          structure.heTitle == 'כותרות' ? 'פרק א' : 'פרק ב',
+        );
+      }
+    }
+    await repo.replaceBookHeadings(
+      bookId,
+      build('כותרות,פרק א,1\nHeadings,פרק ב,2\n'),
+      source: 'both',
+    );
+    final structures = (await reader.structures(bookId))
+        .where((s) => s.heTitle == 'כותרות' || s.heTitle == 'Headings');
+    expect(structures, hasLength(2));
+  });
+  test('גם שמות משתמש הזהים למפתחות חלופיים נשמרים בייבוא חוזר', () async {
+    final names = [
+      'כותרות',
+      'Headings',
+      'Headings:כותרות',
+      'Headings:כותרות:כותרות',
+      'Headings:כותרות:כותרות:2',
+    ];
+    final repo = UserContentRepository(db);
+    for (final order in [names, names.reversed.toList()]) {
+      final parsed = UserImportParser.parseHeadings(
+        'מבנה,כותרת,שורה\n${order.map((name) => '$name,פרק,1').join('\n')}',
+        requireBook: false,
+      );
+      final built = UserHeadingsBuilder.build(parsed.rows, ['א']);
+      for (var i = 0; i < 2; i++) {
+        await repo.replaceBookHeadings(
+          bookId,
+          built.structures,
+          source: 'many',
+        );
+        final structures = (await reader.structures(bookId))
+            .where((s) => names.contains(s.heTitle))
+            .toList();
+        expect(structures.map((s) => s.heTitle), unorderedEquals(names));
+        expect(structures.map((s) => s.key).toSet(), hasLength(names.length));
+        expect(
+          structures.singleWhere((s) => s.heTitle == 'Headings').key,
+          'Headings',
+        );
+        for (final structure in structures) {
+          expect(await reader.entries(structure.id), hasLength(1));
+        }
+      }
+    }
+  });
 }
