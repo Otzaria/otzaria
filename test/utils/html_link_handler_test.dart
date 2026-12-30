@@ -53,6 +53,56 @@ void main() {
       'יורה דעה': {'סימן פט': {}},
     });
 
+    test('קישור ממוספר קודם ותווית מלאה פונים לאותו שער', () {
+      final amended = _buildToc({'שער א — שער הגאוה': {}});
+      for (final target in ['שער א', 'שער-א', 'שער א — שער הגאוה']) {
+        final result = HtmlLinkHandler.resolveHeaderPath(amended, [target]);
+        expect(result.index, 1);
+        expect(result.missingSegment, isNull);
+      }
+      expect(HtmlLinkHandler.resolveHeaderPath(amended, ['שער']).index, isNull);
+      expect(
+        HtmlLinkHandler.resolveHeaderPath(amended, ['שער יא']).index,
+        isNull,
+      );
+    });
+
+    test('נתיב ממוספר שומר על הענף ועל התאמה מלאה', () {
+      final amended = _buildToc({
+        'חלק ראשון': {'פרק א — ענוה': {}},
+        'חלק שני': {'פרק א — אהבה': {}, 'פרק ב — שמחה': {}},
+        'חלק שלישי': {
+          'פרק א — כעס': {},
+          'תת־חלק': {'פרק א': {}},
+        },
+      });
+      expect(
+        HtmlLinkHandler.resolveHeaderPath(amended, ['חלק שני', 'פרק א']).index,
+        4,
+      );
+      // An existing exact target beats the new alias even one level deeper.
+      expect(
+        HtmlLinkHandler.resolveHeaderPath(amended, [
+          'חלק שלישי',
+          'פרק א',
+        ]).index,
+        9,
+      );
+      final missing = HtmlLinkHandler.resolveHeaderPath(amended, [
+        'חלק ראשון',
+        'פרק ב',
+      ]);
+      expect(missing.missingSegment, 'פרק ב');
+    });
+
+    test('כותרת מילולית עם מקף ארוך אינה מקבלת כינוי', () {
+      final amended = _buildToc({'מבוא — מהדורה שנייה': {}});
+      expect(
+        HtmlLinkHandler.resolveHeaderPath(amended, ['מבוא']).index,
+        isNull,
+      );
+    });
+
     test('רמה אחת - מחזיר את השורש', () {
       final result = HtmlLinkHandler.resolveHeaderPath(toc, ['יורה דעה']);
       expect(result.missingSegment, isNull);

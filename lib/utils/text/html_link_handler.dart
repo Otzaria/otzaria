@@ -523,8 +523,15 @@ class HtmlLinkHandler {
     for (final entry in candidates) {
       if (isHeaderMatch(entry.text, segment)) return entry;
     }
-    for (final entry in flattenToc(candidates)) {
+    final descendants = flattenToc(candidates);
+    for (final entry in descendants) {
       if (isHeaderMatch(entry.text, segment)) return entry;
+    }
+    for (final entry in candidates) {
+      if (_matchesNumberedHeadingAlias(entry.text, segment)) return entry;
+    }
+    for (final entry in descendants) {
+      if (_matchesNumberedHeadingAlias(entry.text, segment)) return entry;
     }
     return null;
   }
@@ -609,6 +616,18 @@ class HtmlLinkHandler {
     final cleanHeader = headerName.trim().replaceAll(_whitespaceRun, '');
     if (cleanText == cleanHeader) return true;
     return headingSlug(text) == slugHeader;
+  }
+
+  // Sefaria's section topics keep the original numbered heading before the
+  // separator. Resolve that alias only in the TOC, after full matches.
+  static final _numberedHeading = RegExp(r'^(?:פרק|שער|מאמר) [א-ת]{1,4}$');
+
+  static bool _matchesNumberedHeadingAlias(String text, String target) {
+    final separator = text.indexOf(' — ');
+    if (separator < 0) return false;
+    final original = text.substring(0, separator);
+    return _numberedHeading.hasMatch(original) &&
+        isHeaderMatch(original, target);
   }
 
   /// מספר התווים (בלי רווחים) ב-[trimmed] שנשמרים ב-slug בתו אחד בוודאות: חסם
