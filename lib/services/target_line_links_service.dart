@@ -116,18 +116,21 @@ class TargetLineLinksService {
 
   /// ספר היעד של הקישור — הספר שעליו נפתח תפריט ההקשר.
   static TextBook targetBookOf(Link link) => TextBook(
+    id: link.targetBookId,
     title: utils.getTitleFromPath(link.path2),
     categoryId: link.targetCategoryId,
     fileType: link.targetFileType,
     source: link.targetSource,
   );
 
-  /// זהות היעד כוללת אישי/רשמי וסוג קובץ: מזהי הקטגוריה של user_books.db הם
-  /// מרחב נפרד, ובלעדיהם שני ספרים שונים באותה כותרת היו חולקים ערך במטמון.
+  /// זהות היעד כוללת את מזהה הספר, אישי/רשמי וסוג קובץ: שני ספרים באותה
+  /// כותרת, קטגוריה וסוג נבדלים רק במזהה (#8494), ומזהי הקטגוריה של
+  /// user_books.db הם מרחב נפרד.
   static String _cacheKey(Link link) {
     final title = utils.getTitleFromPath(link.path2);
     final target =
-        '${link.targetSource.wireKey}_${link.targetCategoryId ?? ''}'
+        '${link.targetSource.wireKey}_${link.targetBookId ?? ''}'
+        '_${link.targetCategoryId ?? ''}'
         '_${link.targetFileType ?? ''}';
     return '$title|$target|${link.index2}|${link.index2End}';
   }
