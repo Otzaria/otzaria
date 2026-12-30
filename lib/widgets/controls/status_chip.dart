@@ -6,7 +6,8 @@ import 'package:otzaria/widgets/controls/contained_tooltip.dart';
 enum StatusChipTone { primary, error }
 
 /// "גלולת מצב" לחיצה בשורת הכותרת (עדכון זמין, מוריד, מוכן להתקנה):
-/// משטח primaryContainer עם מסגרת primary, אייקון ותווית מודגשת.
+/// משטח secondaryContainer בלי מסגרת, אייקון ב-primary ותווית w600, כדי
+/// שתשתלב בשורת הכותרת ליד הכפתורים השקופים.
 ///
 /// [tone] [StatusChipTone.error] צובע במשטח וגבול השגיאה של ערכת הנושא.
 /// [onPressed] null מצייר את הגלולה מושבתת. [icon] הוא Widget כדי שאפשר יהיה
@@ -43,15 +44,17 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final (container, accent, onContainer) = switch (tone) {
+    final (container, border, onContainer, iconColor) = switch (tone) {
       StatusChipTone.primary => (
-        cs.primaryContainer,
+        cs.secondaryContainer,
+        BorderSide.none,
+        cs.onSecondaryContainer,
         cs.primary,
-        cs.onPrimaryContainer,
       ),
       StatusChipTone.error => (
         cs.errorContainer,
-        cs.error,
+        BorderSide(color: cs.error),
+        cs.onErrorContainer,
         cs.onErrorContainer,
       ),
     };
@@ -64,14 +67,15 @@ class StatusChip extends StatelessWidget {
         disabledBackgroundColor: container,
         shape: RoundedRectangleBorder(
           borderRadius: AppTokens.borderRadiusAll,
-          side: BorderSide(color: accent, width: 1.2),
+          side: border,
         ),
         foregroundColor: onContainer,
+        iconColor: iconColor,
         textStyle: theme.textTheme.labelLarge?.copyWith(
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
         ),
         disabledForegroundColor: busy ? onContainer : null,
-        disabledIconColor: busy ? onContainer : null,
+        disabledIconColor: busy ? iconColor : null,
         minimumSize: const Size(0, 32),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       ),
