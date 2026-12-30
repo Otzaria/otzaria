@@ -589,7 +589,10 @@ class _TextCorrectionEditorState extends State<TextCorrectionEditor> {
     final colorScheme = Theme.of(context).colorScheme;
     final original = widget.original;
     final baseStyle = _textStyle(context);
-    final textStyle = AppFonts.taamimSafeStyle(baseStyle, original.originalLine);
+    final textStyle = AppFonts.taamimSafeStyle(
+      baseStyle,
+      original.originalLine,
+    );
     final sourceDirection = reportContentDirection(
       original.originalLine,
       isHtml: true,

@@ -546,7 +546,10 @@ void main() {
       final previous = Settings.getValue<String>(
         SettingsRepository.keyFontFamily,
       );
-      await Settings.setValue<String>(SettingsRepository.keyFontFamily, 'Rubik');
+      await Settings.setValue<String>(
+        SettingsRepository.keyFontFamily,
+        'Rubik',
+      );
       addTearDown(
         () => Settings.setValue<String>(
           SettingsRepository.keyFontFamily,
