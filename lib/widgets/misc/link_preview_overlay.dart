@@ -608,9 +608,15 @@ class _LinkPreviewPanelState extends State<_LinkPreviewPanel> {
       // משלו — הריווח הזה הוא המרווח בינו לבין הטקסט.
       child = _ScrollPadding(
         padding: EdgeInsets.zero.copyWith(right: padding.right),
-        child: ScrollConfiguration(
-          behavior: const EdgeScrollbarBehavior.right(reserveGutter: false),
-          child: child,
+        // הפס גלוי גם בלי תנועה, כדי שייראה שיש המשך לתוכן שנחתך.
+        child: ScrollbarTheme(
+          data: ScrollbarTheme.of(context).copyWith(
+            thumbVisibility: const WidgetStatePropertyAll(true),
+          ),
+          child: ScrollConfiguration(
+            behavior: const EdgeScrollbarBehavior.right(reserveGutter: false),
+            child: child,
+          ),
         ),
       );
       padding = padding.copyWith(right: 0);
