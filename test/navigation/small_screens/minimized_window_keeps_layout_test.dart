@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 
@@ -106,6 +108,35 @@ void main() {
     expect(await minimizeAndRestore(tester, size), 0);
     expect(bar.mounted, isTrue);
     expect(themeEvents.length, atStart);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('שינוי ערכת נושא בזמן המזעור שולח לתוספים את הצפיפות שמוצגת', (
+    tester,
+  ) async {
+    const size = Size(1280, 800);
+    final themeEvents = await pumpApp(
+      tester,
+      screen: SmallScreen.reader,
+      size: size,
+    );
+    final settings = tester
+        .element(find.byType(MainWindowScreen))
+        .read<SettingsBloc>();
+    tester.view.physicalSize = Size.zero;
+    await settle(tester);
+    // למשל מחלון שני: theme.changed נשלח בזמן שהחלון הזה ממוזער.
+    // ignore: invalid_use_of_visible_for_testing_member
+    settings.emit(settings.state.copyWith(seedColor: Colors.teal));
+    await settle(tester);
+    tester.view.physicalSize = size;
+    await settle(tester);
+    final atRestore = themeEvents.length;
+
+    // הצפיפות שבפועל מתהפכת לקומפקטית: התוספים חייבים לשמוע על זה.
+    tester.view.physicalSize = const Size(1200, 450);
+    await settle(tester);
+    expect(themeEvents.length, atRestore + 1);
     expect(tester.takeException(), isNull);
   });
 }
