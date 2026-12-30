@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
+import 'package:collection/collection.dart' show ListExtensions;
 import 'package:flutter/foundation.dart'
     show ValueListenable, visibleForTesting;
 import 'package:flutter/cupertino.dart' show InheritedCupertinoTheme;
@@ -97,6 +98,9 @@ class ReadingScreenState extends State<ReadingScreen>
   // PageView ולא TabBarView: TabBarView מקבע לילדים מפתח לפי אינדקס, והזזת או
   // סגירת טאב סמוך הורסת את ה-State של ה-PDF (המסמך נטען מחדש).
   PageController? _pageController;
+  final _visiblePanes = ValueNotifier<Set<OpenedTab>>(const {});
+  OpenedTab? _firstVisibleTab;
+  OpenedTab? _lastVisibleTab;
   bool _routeWasCurrent = true;
   OpenedTab? _paneBeforeModal;
 
@@ -418,6 +422,7 @@ class ReadingScreenState extends State<ReadingScreen>
       }
     }
     _pageController?.dispose();
+    _visiblePanes.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -449,7 +454,33 @@ class ReadingScreenState extends State<ReadingScreen>
   }
 
   void _ensurePageController(int initialIndex) {
-    _pageController ??= PageController(initialPage: initialIndex);
+    _pageController ??= PageController(initialPage: initialIndex)
+      ..addListener(_updateVisiblePanes);
+  }
+
+  // ה-PageView מצייר גם את העמוד הנכנס, לפני ש-TabsBloc בוחר בו.
+  void _updateVisiblePanes() {
+    final controller = _pageController;
+    final tabs = context.read<TabsBloc>().state.tabs;
+    final page =
+        controller != null &&
+            controller.hasClients &&
+            controller.position.hasContentDimensions
+        ? controller.page
+        : null;
+    final first = page == null ? null : tabs.elementAtOrNull(page.floor());
+    final last = page == null ? null : tabs.elementAtOrNull(page.ceil());
+    if (identical(first, _firstVisibleTab) &&
+        identical(last, _lastVisibleTab)) {
+      return;
+    }
+    _firstVisibleTab = first;
+    _lastVisibleTab = last;
+    _visiblePanes.value = Set<OpenedTab>.identity()
+      ..addAll([
+        if (first != null) ...leafPanes(first),
+        if (last != null && !identical(first, last)) ...leafPanes(last),
+      ]);
   }
 
   /// קפיצת סנכרון תוכנתית מתבצעת כעת — הדיווח שלה ב-onPageChanged אינו
@@ -509,6 +540,11 @@ class ReadingScreenState extends State<ReadingScreen>
   Widget build(BuildContext context) {
     return MultiBlocListener(
       listeners: [
+        BlocListener<TabsBloc, TabsState>(
+          listenWhen: (previous, current) =>
+              !identical(previous.tabs, current.tabs),
+          listener: (_, _) => _updateVisiblePanes(),
+        ),
         // תוספים שמוצגים בטאב הפעיל ממשיכים לרוץ; השאר מושהים. כולל טאב
         // מפוצל, שבו יכולים להיות כמה תוספים בו-זמנית.
         BlocListener<TabsBloc, TabsState>(
@@ -802,6 +838,7 @@ class ReadingScreenState extends State<ReadingScreen>
             },
             tab: tab,
             isInCombinedView: isInCombinedView,
+            visiblePanes: _visiblePanes,
           ),
         ),
       );
