@@ -164,7 +164,6 @@ const aboutAdditionalSourcesLabel =
 const aboutMainSources = <Map<String, String>>[
   {
     'name': 'ספריא',
-    'url': 'https://www.sefaria.org/texts',
     'logo': 'assets/logo_books/safria.svg',
   },
   {
@@ -239,7 +238,6 @@ const aboutAdditionalSources = <Map<String, String>>[
   },
   {
     'name': 'פרויקט בן י.',
-    'url': 'https://github.com/projectbenyehuda/public_domain_dump',
   },
   {
     'name': 'ים החכמה',
