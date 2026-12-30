@@ -273,7 +273,7 @@ void main() {
     await expectAllowed(inB, {'bookUid': uid(b)});
   });
 
-  test('הערה מלפני רישום התיקייה, או של ספר שהוסר, נשארת נגישה', () async {
+  test('הערה של ספר שהוסר נגישה דרך המפתח המשותף', () async {
     final a = await addBook('א');
     final b = await addBook('ב');
     final old = await noteIn(a);
@@ -284,7 +284,12 @@ void main() {
     await userBooks.deleteBookCompletely(a.id!);
     catalog.remove(a);
     publish();
-    await expectAllowed(removed, {'bookUid': uid(b)});
+    await expectRefused(removed, {'bookUid': uid(b)});
+    const key = {'bookId': '$_title|user'};
+    await call('update', {...key, 'noteId': removed, 'content': 'נערך'});
+    expect((await notes.getNote(removed))!.content, 'נערך');
+    await call('delete', {...key, 'noteId': removed});
+    expect(await notes.getNote(removed), isNull);
   });
 
   test('מחיקה של הערה שכבר נמחקה מצליחה, כמו קודם', () async {

@@ -5894,6 +5894,7 @@ class PluginBridgeAdapter {
               sourceOffset: anchor?.offset,
               occurrenceIndex: anchor?.occurrence,
               requireOwner: true,
+              ownerBookDbId: target.book?.id,
             ),
           );
         } on StateError {
@@ -5921,6 +5922,7 @@ class PluginBridgeAdapter {
             contentPlain: content,
             contentFormat: PersonalNoteContentFormat.plain,
             requireOwner: true,
+            ownerBookDbId: target.book?.id,
           );
         } on StateError {
           throw _noteNotInBook;
@@ -5935,9 +5937,9 @@ class PluginBridgeAdapter {
         try {
           await repo.deleteNote(
             bookId: target.key,
-            categoryId: target.book?.categoryId,
             noteId: noteId,
             requireOwner: true,
+            ownerBookDbId: target.book?.id,
           );
         } on StateError {
           throw _noteNotInBook;

@@ -155,29 +155,29 @@ class PersonalNotesRepository {
           ?.identity ??
       _keyOf(record, record.book.id);
 
-  /// אילו הערות הן של הספר [bookId], וכשספרים אישיים חולקים את המפתח — של זה
-  /// שבתיקייה [categoryId]. הערה שלא נרשם באיזה מהם נכתבה, או שהספר שלה כבר
-  /// אינו בספרייה, אינה נחשבת של ספר אחר.
-  Future<NoteOwnership> _ownership(String bookId, int? categoryId) async {
+  /// ספר שנמסר במזהה נבדק מול זהות המהדורה שנשמרה בהערה. מפתח משותף
+  /// מאפשר גישה גם להערה של ספר שהוסר.
+  Future<NoteOwnership> _ownership(String bookId, int? ownerBookDbId) async {
     final (:title, :source) = parsePersonalNotesBookKey(bookId);
-    final record = source == null || categoryId == null
+    final record = source == null || ownerBookDbId == null
         ? null
-        : await BookDatabaseResolver.resolveBook(
-            title: title,
-            categoryId: categoryId,
-            preferSource: source,
+        : await BookDatabaseResolver.resolveBookById(
+            ownerBookDbId,
+            source: source,
           );
-    final editions = record == null || record.source != source
-        ? const <({int id, int? category, String identity})>[]
-        : await _textEditions(record);
+    final identity = record == null || record.book.title != title
+        ? null
+        : await _identityOf(record);
     return (note) {
-      bool isOf(({int id, int? category, String identity}) book) =>
-          note.evidence!.isOf(book.identity, shared: true);
       if (note.bookId != bookId) return false;
-      if (note.evidence == null) return true;
-      final owners = editions.where(isOf);
-      return owners.isEmpty ||
-          owners.any((book) => book.category == categoryId);
+      final evidence = note.evidence;
+      if (source == null ||
+          ownerBookDbId == null ||
+          evidence == null ||
+          evidence.source.isEmpty) {
+        return true;
+      }
+      return identity != null && evidence.isOf(identity, shared: true);
     };
   }
 
@@ -282,6 +282,7 @@ class PersonalNotesRepository {
     List<String>? tags,
     int? categoryId,
     bool requireOwner = false,
+    int? ownerBookDbId,
   }) async {
     await _service.persistNote(
       bookId: bookId,
@@ -290,7 +291,7 @@ class PersonalNotesRepository {
       contentPlain: contentPlain,
       contentFormat: contentFormat,
       tags: tags,
-      owns: requireOwner ? await _ownership(bookId, categoryId) : null,
+      owns: requireOwner ? await _ownership(bookId, ownerBookDbId) : null,
     );
     return _placedNotes(bookId, categoryId: categoryId);
   }
@@ -334,10 +335,11 @@ class PersonalNotesRepository {
     required String noteId,
     int? categoryId,
     bool requireOwner = false,
+    int? ownerBookDbId,
   }) async => _service.deleteNote(
     bookId: bookId,
     noteId: noteId,
-    owns: requireOwner ? await _ownership(bookId, categoryId) : null,
+    owns: requireOwner ? await _ownership(bookId, ownerBookDbId) : null,
   );
 
   /// מסיים לאחר המחיקה; המאזינים לשינויים מרעננים בנפרד.
@@ -391,8 +393,9 @@ class PersonalNotesRepository {
     int? occurrenceIndex,
     int? categoryId,
     bool requireOwner = false,
+    int? ownerBookDbId,
   }) async {
-    final owns = requireOwner ? await _ownership(bookId, categoryId) : null;
+    final owns = requireOwner ? await _ownership(bookId, ownerBookDbId) : null;
     final book = scope == PersonalNoteScope.book
         ? const NotesBookText('')
         : await _bookForPlace(bookId, categoryId);

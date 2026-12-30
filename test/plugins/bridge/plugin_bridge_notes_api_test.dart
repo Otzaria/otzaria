@@ -143,6 +143,7 @@ class _Repository extends PersonalNotesRepository {
     int? occurrenceIndex,
     int? categoryId,
     bool requireOwner = false,
+    int? ownerBookDbId,
   }) {
     writes.add(categoryId);
     return service.setNoteLocation(
