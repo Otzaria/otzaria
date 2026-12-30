@@ -894,9 +894,10 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
     ], hidden: const HiddenLibraryStore().load())?.toSet();
     if (target == null || target.isEmpty) return null;
     bool inTarget(int book) => target.contains(sdb.sourceBookOf(book) ?? book);
+    final token = _token(r);
     try {
       // the same request again: the engine holds it and searches nothing
-      final list = await _lib.search(o).last;
+      final list = await _lib.search(o, cancel: token).last;
       final counts = list.counts;
       if (counts == null || list.length != counts.total) return null;
 
@@ -924,19 +925,16 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
       }
       if (row >= list.length) return null;
       final around = await _lib.rows(list, row == 0 ? 0 : row - 1, 2);
-      final first = around.last;
-      final before = row == 0 ? null : around.first;
-      if (row == 0 && around.isNotEmpty && !inTarget(around.first.bookId)) {
-        return null;
+      if (row == 0) {
+        return around.isNotEmpty && inTarget(around.first.bookId) ? row : null;
       }
-      if (row > 0 && (!inTarget(first.bookId) || inTarget(before!.bookId))) {
-        return null;
-      }
-      return row;
-    } on se.SearchCancelledException {
-      return null;
-    } on sdb.SearchEndedError {
-      return null;
+      return around.length == 2 &&
+              !inTarget(around.first.bookId) &&
+              inTarget(around.last.bookId)
+          ? row
+          : null;
+    } finally {
+      _release(r, token);
     }
   }
 

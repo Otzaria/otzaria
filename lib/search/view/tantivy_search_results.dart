@@ -397,7 +397,11 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
 
   /// גלילה לשורה [row] של הרשימה המלאה אחרי הבנייה הבאה, רק אם היא עדיין
   /// שייכת לאותה הרצה ולאותו חלון, והבקר מחובר לרשימה.
-  void _scrollToRow(int row, bool Function(SearchState state) stillValid) {
+  void _scrollToRow(
+    int row,
+    int run,
+    bool Function(SearchState state) stillValid,
+  ) {
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
         if (!mounted ||
@@ -405,9 +409,13 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
             !_engineListController.isAttached) {
           return;
         }
-        final state = context.read<SearchBloc>().state;
+        final bloc = context.read<SearchBloc>();
+        final state = bloc.state;
         final index = row - state.resultsStart;
-        if (!stillValid(state) || index < 0 || index >= state.results.length) {
+        if (bloc.searchRunId != run ||
+            !stillValid(state) ||
+            index < 0 ||
+            index >= state.results.length) {
           return;
         }
         _engineListController.jumpToItem(
@@ -1201,12 +1209,17 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
               _handledJump = jump;
               _scrollToRow(
                 jump.row,
-                (s) => identical(s.jump, jump) && jump.run == run,
+                jump.run,
+                (s) => identical(s.jump, jump),
               );
             } else if (state.resultsStart < _shownStart) {
               // עמוד קודם נוסף מעל: התוצאה שהייתה ראשונה נשארת במקומה.
               final results = state.results;
-              _scrollToRow(_shownStart, (s) => identical(s.results, results));
+              _scrollToRow(
+                _shownStart,
+                run,
+                (s) => identical(s.results, results),
+              );
             }
             _shownStart = state.resultsStart;
 

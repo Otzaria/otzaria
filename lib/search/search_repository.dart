@@ -105,7 +105,11 @@ class SearchRepository {
     final engine = await _engine(request: request);
     final expected = request.expectedSnapshot;
     if (expected != null) await _verifySnapshot(engine, expected, request);
-    return _gateway.firstRowOf(engine, request, facet);
+    final row = await _gateway.firstRowOf(engine, request, facet);
+    if (expected != null) {
+      await _verifySnapshot(await _engine(), expected, request);
+    }
+    return row;
   }
 
   /// תבנית לקורא PDF מהמילים שהמנוע התאים בו (הדגשת מילים בעמוד).

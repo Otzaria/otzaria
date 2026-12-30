@@ -1228,7 +1228,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
 
   /// הלחיצה האחרונה על קטגוריה, והלחיצה שעמוד שלה בטעינה (#7625).
   int _jumpRequest = 0;
-  int? _jumpLoading;
+  ({int run, int id})? _jumpLoading;
 
   /// מזהה ההרצה של החיפוש הנוכחי. משתנה בכל הרצה חדשה, גם של אותו ביטוי,
   /// בסינון מקומי, באיפוס ובעצירה, ולא בעמוד המשך (#7625).
@@ -1519,34 +1519,40 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     SearchPageEvent event, {
     required int offset,
     required int limit,
-  }) => SearchEngineRequest(
-    query: SearchQueryBuilder.engineQuery(state.searchQuery),
-    facets: state.currentFacets,
-    limit: limit,
-    offset: offset,
-    distance: state.distance,
-    negativeQuery: SearchQueryBuilder.sanitizeQuery(state.negativeQuery),
-    negativeDistance: state.distance,
-    scope: state.proximityScope,
-    negativeScope: state.proximityScope,
-    searchMode: state.configuration.searchMode,
-    order: state.sortBy,
-    customSpacing: event.customSpacing ?? const {},
-    alternativeWords: event.alternativeWords ?? const {},
-    searchOptions: event.searchOptions ?? const {},
-    negativeCustomSpacing: event.negativeCustomSpacing ?? const {},
-    negativeAlternativeWords: event.negativeAlternativeWords ?? const {},
-    negativeSearchOptions: event.negativeSearchOptions ?? const {},
-    grouping: state.configuration.resultGrouping.engineGrouping,
-    wordMatchMode: state.wordMatchMode,
-    wordMatchCount: state.wordMatchCount,
-    anyOrder: state.configuration.appliesAnyOrder(
-      customSpacing: event.customSpacing ?? const {},
-      query: state.searchQuery,
-    ),
-    cancelRequestId: _engineRequestId,
-    expectedSnapshot: _searchSnapshot,
-  );
+  }) =>
+      _appliedSearch?.request.copyWith(
+        offset: offset,
+        limit: limit,
+        expectedSnapshot: _searchSnapshot,
+      ) ??
+      SearchEngineRequest(
+        query: SearchQueryBuilder.engineQuery(state.searchQuery),
+        facets: state.currentFacets,
+        limit: limit,
+        offset: offset,
+        distance: state.distance,
+        negativeQuery: SearchQueryBuilder.sanitizeQuery(state.negativeQuery),
+        negativeDistance: state.distance,
+        scope: state.proximityScope,
+        negativeScope: state.proximityScope,
+        searchMode: state.configuration.searchMode,
+        order: state.sortBy,
+        customSpacing: event.customSpacing ?? const {},
+        alternativeWords: event.alternativeWords ?? const {},
+        searchOptions: event.searchOptions ?? const {},
+        negativeCustomSpacing: event.negativeCustomSpacing ?? const {},
+        negativeAlternativeWords: event.negativeAlternativeWords ?? const {},
+        negativeSearchOptions: event.negativeSearchOptions ?? const {},
+        grouping: state.configuration.resultGrouping.engineGrouping,
+        wordMatchMode: state.wordMatchMode,
+        wordMatchCount: state.wordMatchCount,
+        anyOrder: state.configuration.appliesAnyOrder(
+          customSpacing: event.customSpacing ?? const {},
+          query: state.searchQuery,
+        ),
+        cancelRequestId: _engineRequestId,
+        expectedSnapshot: _searchSnapshot,
+      );
 
   Future<void> _onLoadMoreResults(
     LoadMoreResults event,
@@ -1644,9 +1650,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     JumpToFacet event,
     Emitter<SearchState> emit,
   ) async {
+    bool canJump() => !state.isLoading || _jumpLoading?.run == event.run;
     if (event.run != _searchRequestId ||
         state.searchQuery.isEmpty ||
-        state.isLoading) {
+        !canJump()) {
       return;
     }
     // לחיצה חדשה מחליפה לחיצה שעוד מחכה למנוע.
@@ -1660,13 +1667,18 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         event.run == _searchRequestId &&
         identical(state.results, results);
 
+    void jumpWithinWindow(int row) {
+      _jumpLoading = null;
+      emit(state.copyWith(jump: SearchJump(row, event.run), isLoading: false));
+    }
+
     // בחלון מאמצע הרשימה התוצאה הראשונה של הקטגוריה יכולה להיות לפניו.
     final loaded = start > 0
         ? -1
         : await firstResultIndexIn(event.facet, results);
-    if (!current()) return;
+    if (!current() || !canJump()) return;
     if (loaded >= 0) {
-      emit(state.copyWith(jump: SearchJump(start + loaded, event.run)));
+      jumpWithinWindow(start + loaded);
       return;
     }
     if (start == 0 && !state.hasMoreEngineResults) return;
@@ -1683,24 +1695,49 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       }
       return;
     }
-    if (!current()) return;
+    if (!current() || !canJump()) return;
     if (row != null && row >= start && row < start + results.length) {
-      emit(state.copyWith(jump: SearchJump(row, event.run)));
+      jumpWithinWindow(row);
       return;
     }
-    if (row == null) {
+    if (row == null || row >= state.pageableTotal) {
+      final dimensions = FacetHelper.dimensionFacetsOf(state.currentFacets);
+      if (dimensions.isNotEmpty) {
+        final categories = intersectFacetWithScope(
+          event.facet,
+          FacetHelper.categoryFacetsOf(state.searchScopeFacets),
+        );
+        add(
+          SetFacetsWithoutSearch(
+            [
+              ...(categories.isEmpty ? const ['/'] : categories),
+              ...dimensions,
+            ],
+            keepScope: true,
+          ),
+        );
+        add(const RerunSearch());
+        return;
+      }
+      final parameters = SearchQueryBuilder.normalizeParametersForMode(
+        state.configuration.searchMode,
+        customSpacing: event.customSpacing,
+        alternativeWords: event.alternativeWords,
+        searchOptions: event.searchOptions,
+      );
       add(
         SetFacet(
           event.facet,
-          customSpacing: event.customSpacing,
-          alternativeWords: event.alternativeWords,
-          searchOptions: event.searchOptions,
+          customSpacing: parameters.customSpacing,
+          alternativeWords: parameters.alternativeWords,
+          searchOptions: parameters.searchOptions,
         ),
       );
       return;
     }
 
-    _jumpLoading = jumpId;
+    final loading = (run: event.run, id: jumpId);
+    _jumpLoading = loading;
     emit(state.copyWith(isLoading: true));
     try {
       final page = await _repository.searchTexts(
@@ -1717,7 +1754,11 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       if (event.run != _searchRequestId || emit.isDone) return;
       if (jumpId != _jumpRequest) {
         // הלחיצה החדשה לא טוענת עמוד משלה (גלילה בחלון, או סינון).
-        if (_jumpLoading == jumpId) emit(state.copyWith(isLoading: false));
+        if (_jumpLoading == loading) emit(state.copyWith(isLoading: false));
+        return;
+      }
+      if (page.isEmpty) {
+        emit(state.copyWith(isLoading: false));
         return;
       }
       emit(
@@ -1731,7 +1772,9 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     } catch (e) {
       if (event.run != _searchRequestId || emit.isDone) return;
       if (!isSearchCancelledError(e)) debugPrint('⚠️ Jump to facet: $e');
-      if (_jumpLoading == jumpId) emit(state.copyWith(isLoading: false));
+      if (_jumpLoading == loading) emit(state.copyWith(isLoading: false));
+    } finally {
+      if (_jumpLoading == loading) _jumpLoading = null;
     }
   }
 
@@ -1750,6 +1793,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         _pageRequest(event, offset: from, limit: start - from),
       );
       if (requestId != _searchRequestId || emit.isDone) return;
+      if (page.length != start - from) {
+        emit(state.copyWith(isLoading: false));
+        return;
+      }
       emit(
         state.copyWith(
           results: SearchResultPages.append(page, state.results),

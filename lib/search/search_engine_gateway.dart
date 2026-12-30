@@ -496,14 +496,16 @@ class SearchEngineGateway {
     SearchEngineOperations engine,
     SearchEngineRequest request,
     String facet,
-  ) async =>
-      engine is SearchRowLocatorOperations &&
-          !UserRegexQuery.isValid(request.query)
-      ? (engine as SearchRowLocatorOperations).firstRowOf(
-          _withHolyNames(request),
-          facet,
-        )
-      : null;
+  ) => _track(
+    () async =>
+        engine is SearchRowLocatorOperations &&
+            !UserRegexQuery.isValid(request.query)
+        ? (engine as SearchRowLocatorOperations).firstRowOf(
+            _withHolyNames(request),
+            facet,
+          )
+        : null,
+  );
 
   Future<List<SearchResult>> search(
     SearchEngineOperations engine,

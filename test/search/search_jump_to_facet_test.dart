@@ -171,6 +171,39 @@ void main() {
     },
   );
 
+  test('לחיצה חדשה בזמן טעינת העמוד גוברת על העמוד הישן', () async {
+    bloc.add(JumpToFacet('/ב', run: bloc.searchRunId));
+    await until(() => repository.rows.isNotEmpty);
+    repository.rows.single.row.complete(7);
+    await until(() => repository.pages.isNotEmpty);
+
+    try {
+      bloc.add(JumpToFacet('/א', run: bloc.searchRunId));
+      await until(() => bloc.state.jump?.row == 0);
+    } finally {
+      repository.pages.single.result.complete([_result(2, 7), _result(2, 8)]);
+    }
+
+    await until(() => !bloc.state.isLoading);
+    expect(bloc.state.resultsStart, 0);
+    expect(bloc.state.jump?.row, 0);
+  });
+
+  test('שורה מעבר למגבלת הדפדוף משתמשת בסינון הקיים', () async {
+    bloc.publish(
+      bloc.state.copyWith(
+        totalResults: SearchState.engineResultWindow + 1,
+      ),
+    );
+    bloc.add(JumpToFacet('/ב', run: bloc.searchRunId));
+    await until(() => repository.rows.isNotEmpty);
+    repository.rows.single.row.complete(SearchState.engineResultWindow);
+
+    await until(() => bloc.received.any((event) => event is SetFacet));
+    expect(repository.pages, isEmpty);
+    expect(bloc.state.isLoading, isFalse);
+  });
+
   test('הרצה חדשה בזמן האיתור: הקפיצה הישנה אינה חלה עליה', () async {
     bloc.add(JumpToFacet('/ב', run: bloc.searchRunId));
     await until(() => repository.rows.isNotEmpty);
@@ -210,6 +243,26 @@ void main() {
     expect(repository.pages, isEmpty);
   });
 
+  test('הסינון החלופי שומר על ממדים פעילים ועל ההיקף', () async {
+    bloc.publish(
+      bloc.state.copyWith(
+        configuration: const SearchConfiguration(
+          currentFacets: ['/', '/base'],
+          searchScopeFacets: ['/', '/base'],
+        ),
+      ),
+    );
+    bloc.add(JumpToFacet('/ב', run: bloc.searchRunId));
+    await until(() => repository.rows.isNotEmpty);
+    repository.rows.single.row.complete(null);
+
+    await until(() => bloc.received.any((event) => event is RerunSearch));
+    final filter = bloc.received.whereType<SetFacetsWithoutSearch>().single;
+    expect(filter.facets, ['/ב', '/base']);
+    expect(filter.keepScope, isTrue);
+    expect(bloc.received.whereType<SetFacet>(), isEmpty);
+  });
+
   test('בלי שורה מדויקת (רלוונטיות, איחוד) הלחיצה מסננת כמו קודם', () async {
     bloc.add(JumpToFacet('/ב', run: bloc.searchRunId));
     await until(() => repository.rows.isNotEmpty);
@@ -234,7 +287,7 @@ class _Bloc extends SearchBloc {
   void add(SearchEvent event) {
     received.add(event);
     // הסינון עצמו אינו נבדק כאן
-    if (event is! SetFacet) super.add(event);
+    if (event is! SetFacet && event is! RerunSearch) super.add(event);
   }
 }
 
