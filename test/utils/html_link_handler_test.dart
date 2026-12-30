@@ -75,24 +75,52 @@ void main() {
           'פרק א — כעס': {},
           'תת־חלק': {'פרק א': {}},
         },
+        'חלק רביעי': {
+          'פרק א — שמחה': {},
+          'פרק א': {},
+        },
       });
       expect(
         HtmlLinkHandler.resolveHeaderPath(amended, ['חלק שני', 'פרק א']).index,
         4,
       );
-      // An existing exact target beats the new alias even one level deeper.
+      // The direct heading remains ahead of a same-numbered heading deeper down.
       expect(
         HtmlLinkHandler.resolveHeaderPath(amended, [
           'חלק שלישי',
           'פרק א',
         ]).index,
-        9,
+        7,
+      );
+      // A full match still wins over an alias among siblings.
+      expect(
+        HtmlLinkHandler.resolveHeaderPath(amended, [
+          'חלק רביעי',
+          'פרק א',
+        ]).index,
+        12,
       );
       final missing = HtmlLinkHandler.resolveHeaderPath(amended, [
         'חלק ראשון',
         'פרק ב',
       ]);
       expect(missing.missingSegment, 'פרק ב');
+    });
+
+    test('שער בגוף פרדס רמונים קודם לשער בעל אותו מספר במפתח', () {
+      final amended = _buildToc({
+        'פרדס רמונים': {
+          'סימני הספר': {'שער א': {}},
+          'שער א — עשר ולא תשע': {'פרק א': {}},
+        },
+      });
+      final chapter = HtmlLinkHandler.resolveHeaderPath(amended, [
+        'פרדס רמונים',
+        'שער א',
+        'פרק א',
+      ]);
+      expect(chapter.index, 5);
+      expect(chapter.missingSegment, isNull);
     });
 
     test('כותרת מילולית עם מקף ארוך אינה מקבלת כינוי', () {

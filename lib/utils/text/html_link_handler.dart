@@ -523,12 +523,14 @@ class HtmlLinkHandler {
     for (final entry in candidates) {
       if (isHeaderMatch(entry.text, segment)) return entry;
     }
+    // The alias belonged to this level before the label was enriched. Keep
+    // it ahead of identical numbers in a deeper branch, such as a book index.
+    for (final entry in candidates) {
+      if (_matchesNumberedHeadingAlias(entry.text, segment)) return entry;
+    }
     final descendants = flattenToc(candidates);
     for (final entry in descendants) {
       if (isHeaderMatch(entry.text, segment)) return entry;
-    }
-    for (final entry in candidates) {
-      if (_matchesNumberedHeadingAlias(entry.text, segment)) return entry;
     }
     for (final entry in descendants) {
       if (_matchesNumberedHeadingAlias(entry.text, segment)) return entry;
@@ -619,7 +621,7 @@ class HtmlLinkHandler {
   }
 
   // Sefaria's section topics keep the original numbered heading before the
-  // separator. Resolve that alias only in the TOC, after full matches.
+  // separator. The original numeric label is an alias in the TOC.
   static final _numberedHeading = RegExp(r'^(?:פרק|שער|מאמר) [א-ת]{1,4}$');
 
   static bool _matchesNumberedHeadingAlias(String text, String target) {
