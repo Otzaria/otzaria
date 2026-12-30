@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -5,8 +7,10 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria/app_report/services/crash_report_decision.dart';
 import 'package:otzaria/core/user_state/pending_report_store.dart';
+import 'package:otzaria/core/user_state/user_state_list_store.dart';
 import 'package:otzaria/plugins/services/plugin_report_service.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
+import 'package:otzaria/services/sent_reports_counter.dart';
 import 'package:otzaria/settings/engine/settings_engine_exports.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/panels/app_reports_panel.dart';
@@ -66,6 +70,15 @@ class ReportCounts {
       sent: sent.fold(0, (a, b) => a + b),
     );
   }
+
+  /// Calls [onChange] after every write to the report queues, the sent
+  /// history and the sent counter, wherever the report was made (issue #8421).
+  static List<StreamSubscription<Object?>> watch(VoidCallback onChange) => [
+    PendingReportStore.instance.changes.listen((_) => onChange()),
+    UserStateListStore.instance.changes
+        .where((change) => change.key == SentReportsCounter.defaultKey)
+        .listen((_) => onChange()),
+  ];
 }
 
 /// Opens the reports dialog on [initialTab], or on the first tab with saved
