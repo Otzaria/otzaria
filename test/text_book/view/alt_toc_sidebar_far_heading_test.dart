@@ -42,15 +42,16 @@ class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>
 }
 
 const _line = 'שורה';
-const _roots = 697;
+const _roots = 160;
 const _sizes = [0, 3, 40, 200];
-const _targetRoot = 691; // 691 % 4 == 3: ענף של 200 סעיפים
+const _targetRoot = 155; // 155 % 4 == 3: ענף של 200 סעיפים
 const _targetChild = 180;
 var _targetId = 0;
 
 /// #5994 (סבב שני, PR #8535): ברשימה עצלה הגלילה לכותרת רחוקה ניחשה לפי
 /// גובה השורות הבנויות וויתרה אחרי 4 קפיצות. בענפים בגבהים שונים (כמו
-/// סעיפי משנה ברורה: 697 סימנים) הכותרת לא נבנתה, והסימון כבר עודכן.
+/// סעיפי משנה ברורה, 697 סימנים; כאן 160, כ-9,700 כותרות) הכותרת לא נבנתה,
+/// והסימון כבר עודכן.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -201,6 +202,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Finder list() => find
+      .descendant(
+        of: find.byType(NavTreeFocusGroup),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+
   Finder targetTile() => find.ancestor(
     of: find.text('סעיף ${_targetRoot + 1}/${_targetChild + 1}'),
     matching: find.byType(NavTreeTile),
@@ -243,9 +251,12 @@ void main() {
       final bloc = await pumpSidebar(tester);
       await expandAll(tester);
       await readAt(tester, bloc, 2);
-      // גלילה ידנית רחוק מהסעיף המסומן
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, 30000));
+      // גלילה רחוק מהסעיף המסומן, לראש הרשימה, וגרירה ידנית קטנה בסופה
+      tester.state<ScrollableState>(list()).position.jumpTo(0);
       await tester.pumpAndSettle();
+      await tester.drag(list(), const Offset(0, 100));
+      await tester.pumpAndSettle();
+      expect(find.text('סימן 1'), findsOneWidget);
       expect(targetTile(), findsNothing);
       await readAt(tester, bloc, 1);
       await readAt(tester, bloc, 2);
