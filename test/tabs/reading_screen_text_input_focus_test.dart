@@ -176,13 +176,19 @@ void main() {
     );
     await tester.pumpWidget(wrap?.call(screen) ?? screen);
     await tester.pump(const Duration(milliseconds: 500));
-    // טווח שהוחל מוכיח שהספר נטען בטווחים, תנאי לשחרור התוכן בטאב רקע.
+    // טווח שהוחל מוכיח שהספר נטען בטווחים, תנאי לשחרור התוכן בטאב רקע. כל
+    // הספר עובר דרך ה-bloc, כמו באפליקציה: כך כל שורה שבתוכן מסומנת כטעונה,
+    // ושורה טעונה שנשארה בחלון לא מוצגת כריקה אחרי השחרור.
     for (final tab in tabs) {
       tab.bloc.add(
         ApplyBookContentRanges(
           bookTitle: tab.book.title,
           ranges: [
-            (startLine: 1500, totalLines: _lineCount, lines: [_line(1500)]),
+            (
+              startLine: 0,
+              totalLines: _lineCount,
+              lines: [for (var i = 0; i < _lineCount; i++) _line(i)],
+            ),
           ],
         ),
       );
