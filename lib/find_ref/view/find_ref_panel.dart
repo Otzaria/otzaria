@@ -1715,6 +1715,9 @@ class _FindRefPanelState extends State<FindRefPanel> {
         clipBehavior: Clip.antiAlias,
         child: ListTile(
           selected: highlighted,
+          // במצב סימון השורה היא תיבת סימון; עם isButton המנוע של Windows
+          // היה מקריא "לחצן" בלי המצב.
+          internalAddSemanticForOnTap: _checked.value.isEmpty,
           // selected צובע את כפתור המפרשים ב-primary; שומרים על צבעו הרגיל.
           selectedColor: colorScheme.onSurfaceVariant,
           hoverColor: showButton || openTab != null || hasOtherEdition
