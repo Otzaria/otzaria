@@ -97,6 +97,9 @@ void main() {
         final original = UrlLauncherPlatform.instance;
         UrlLauncherPlatform.instance = launcher;
         addTearDown(() => UrlLauncherPlatform.instance = original);
+        await tester.ensureVisible(find.text('הצג מקורות'));
+        await tester.tap(find.text('הצג מקורות'));
+        await tester.pumpAndSettle();
         final source = find.text(biography.sources.single.title!);
         await tester.ensureVisible(source);
         await tester.tap(source);
