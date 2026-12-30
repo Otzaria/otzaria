@@ -29,6 +29,7 @@ import 'package:otzaria/migration/models/category.dart' as db_models;
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/text_book/view/sibling_commentaries_menu.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
@@ -2559,6 +2560,34 @@ void main() {
       // שורה בקטע שאין לה קישור משלה: הקטע מוצג, אבל אינו קישור של השורה.
       final segmentOnly = await sibling(0);
       expect(TextBookRepository.siblingDatabaseLink(segmentOnly), isNull);
+
+      // תת-התפריט האמיתי: הפעולה נבנית רק לקישור מהמסד, עם השורה והסוג שלו.
+      for (final (line, expected) in [(1, real), (2, null)]) {
+        final controller = SiblingCommentariesController(
+          loadSiblings: (_) async => [await sibling(line)],
+        );
+        addTearDown(controller.dispose);
+        final reported = <Link>[];
+        final entry = controller.buildEntry(
+          sourceLink: Link(
+            heRef: 'בראשית',
+            index1: 1,
+            path2: 'בראשית',
+            index2: line + 1,
+            connectionType: 'SOURCE',
+          ),
+          onNavigate: (_) {},
+          reportActionForLink: (link) {
+            reported.add(link);
+            return () {};
+          },
+        )!;
+        entry.childrenBuilder!();
+        await pumpEventQueue();
+        final children = entry.childrenBuilder!();
+        expect(children, isNotEmpty);
+        expect(reported, [?expected], reason: 'שורת מקור $line');
+      }
     });
 
     test('טווחי טקסט וקישורים נטענים דרך ה-worker', () async {
