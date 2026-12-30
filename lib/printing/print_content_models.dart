@@ -32,6 +32,25 @@ typedef PrintBookNote = ({
   int? markerEnd,
 });
 
+/// איך בלוק בעל צבע מודפס: [filled] על רקע בצבע, [detail] שורת פרטים
+/// קטנה, [body] טקסט רגיל. לכולם פס בצבע בצד, כך שבלוקים רצופים נראים יחד.
+enum PrintAccentStyle { filled, detail, body }
+
+/// צבע של תוכן המשתמש (למשל סימון במרקר) שהבלוק מודפס בו.
+class PrintAccent {
+  final int argb;
+  final PrintAccentStyle style;
+
+  const PrintAccent(this.argb, this.style);
+
+  @override
+  bool operator ==(Object other) =>
+      other is PrintAccent && other.argb == argb && other.style == style;
+
+  @override
+  int get hashCode => Object.hash(argb, style);
+}
+
 class PrintBlock {
   final PrintBlockKind kind;
   final String text;
@@ -39,6 +58,7 @@ class PrintBlock {
   final List<PrintFootnote> footnotes;
   final List<PrintBookNote> bookNotes;
   final String? sourceLink;
+  final PrintAccent? accent;
 
   /// HTML של שורות המקור בפסקה רציפה. כל שורה מפוענחת בנפרד בייצוא ל-Word.
   final List<String> paragraphLines;
@@ -51,7 +71,25 @@ class PrintBlock {
     this.bookNotes = const [],
     this.sourceLink,
     this.paragraphLines = const [],
+    this.accent,
   });
+
+  PrintBlock copyWith({
+    String? text,
+    List<PrintFootnote>? footnotes,
+    List<PrintBookNote>? bookNotes,
+  }) {
+    return PrintBlock(
+      kind: kind,
+      text: text ?? this.text,
+      headingLevel: headingLevel,
+      footnotes: footnotes ?? this.footnotes,
+      bookNotes: bookNotes ?? this.bookNotes,
+      sourceLink: sourceLink,
+      paragraphLines: paragraphLines,
+      accent: accent,
+    );
+  }
 
   Map<String, Object?> toJson() {
     return {
@@ -71,12 +109,17 @@ class PrintBlock {
         ],
       if (sourceLink != null) 'sourceLink': sourceLink,
       if (paragraphLines.isNotEmpty) 'paragraphLines': paragraphLines,
+      if (accent case final accent?) ...{
+        'accent': accent.argb,
+        'accentStyle': accent.style.name,
+      },
     };
   }
 
   factory PrintBlock.fromJson(Map<String, Object?> json) {
     final footnotesJson = json['footnotes'] as List<dynamic>? ?? const [];
     final bookNotesJson = json['bookNotes'] as List<dynamic>? ?? const [];
+    final accent = json['accent'];
     return PrintBlock(
       kind: PrintBlockKind.values.byName(json['kind']! as String),
       text: json['text'] as String? ?? '',
@@ -100,6 +143,13 @@ class PrintBlock {
           .whereType<Map<String, Object?>>()
           .map(PrintFootnote.fromJson)
           .toList(growable: false),
+      accent: accent is int
+          ? PrintAccent(
+              accent,
+              PrintAccentStyle.values.asNameMap()[json['accentStyle']] ??
+                  PrintAccentStyle.body,
+            )
+          : null,
     );
   }
 }

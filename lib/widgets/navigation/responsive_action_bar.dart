@@ -17,6 +17,7 @@ enum ToolbarActionId {
   plugin,
   // העתקת הבחירה בצורת הדף; זמינה גם ב-Ctrl+C ובתפריט ההקשר
   copy,
+  marker,
   search,
   handMode,
   zoomOut,
@@ -74,6 +75,7 @@ enum ToolbarActionId {
 const List<ToolbarActionId> toolbarOverflowOrder = [
   ToolbarActionId.plugin,
   ToolbarActionId.copy,
+  ToolbarActionId.marker,
   ToolbarActionId.search,
   ToolbarActionId.handMode,
   ToolbarActionId.zoomOut,

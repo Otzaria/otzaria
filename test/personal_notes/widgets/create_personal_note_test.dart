@@ -10,6 +10,8 @@ import 'package:otzaria/personal_notes/bloc/personal_notes_event.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/personal_notes/services/personal_note_draft_service.dart';
+import 'package:otzaria/personal_notes/services/personal_notes_service.dart'
+    show NoteWordsNotFoundError;
 import 'package:otzaria/personal_notes/utils/create_personal_note.dart';
 import 'package:otzaria/personal_notes/widgets/inline_note_editor.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
@@ -632,6 +634,99 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  group('המילים שנבחרו לא אותרו בספר', () {
+    void notFound({int? line = 6, int? endLine, bool wholeLines = false}) {
+      repository.onAdd = () async {
+        if (!repository.requiredWords.last) return;
+        throw NoteWordsNotFoundError(
+          lineNumber: line,
+          endLineNumber: endLine,
+          wholeLines: wholeLines,
+        );
+      };
+    }
+
+    Future<void> save(WidgetTester tester) async {
+      await type(tester, 'מה שנכתב');
+      await pressAction(tester, 'שמור');
+    }
+
+    for (final panel in [false, true]) {
+      final place = panel ? 'בחלונית' : 'בחלון הצף';
+
+      testWidgets('ביטול $place משאיר את העורך עם מה שנכתב', (tester) async {
+        notFound();
+        await open(tester, panelOpen: panel, retargetSidebar: panel);
+        await tester.pumpAndSettle();
+        await save(tester);
+        expect(find.text('המילים לא אותרו בספר'), findsOneWidget);
+        expect(repository.writes, isEmpty);
+
+        await pressAction(tester, 'ביטול');
+        expect(find.text('המילים לא אותרו בספר'), findsNothing);
+        expect(repository.writes, isEmpty);
+        expect(
+          editor(tester).controller.document.toPlainText().trim(),
+          'מה שנכתב',
+        );
+        expect(editor(tester).controller.readOnly, isFalse);
+        expect(find.textContaining('שגיאה'), findsNothing);
+      });
+
+      testWidgets('אישור $place שומר על השורה שנבחרה', (tester) async {
+        notFound();
+        await open(tester, panelOpen: panel, retargetSidebar: panel);
+        await tester.pumpAndSettle();
+        await save(tester);
+        await pressAction(tester, 'הערה על השורה');
+        final note = repository.writes.single;
+        expect(note.lineNumber, 6);
+        expect(note.selectedText, isNull);
+        expect(note.sourceSelectedText, isNull);
+        expect(note.contentPlain.trim(), 'מה שנכתב');
+        expect(note.categoryId, _categoryId);
+      });
+    }
+
+    testWidgets('כמה שורות שלמות נשמרות בלי שאלה', (tester) async {
+      notFound(endLine: 8, wholeLines: true);
+      await open(tester);
+      await save(tester);
+      expect(find.text('הבחירה חוצה שורות'), findsNothing);
+      expect(repository.writes.single.lineNumber, 6);
+      expect(repository.endLines.last, 8);
+    });
+
+    testWidgets('חלק מכמה שורות מורחב לכולן רק באישור', (tester) async {
+      notFound(endLine: 8);
+      await open(tester);
+      await save(tester);
+      expect(find.text('הבחירה חוצה שורות'), findsOneWidget);
+      await pressAction(tester, 'ביטול');
+      expect(repository.writes, isEmpty);
+      expect(
+        editor(tester).controller.document.toPlainText().trim(),
+        'מה שנכתב',
+      );
+      await pressAction(tester, 'שמור');
+      await pressAction(tester, 'הערה על כל השורות');
+      expect(repository.writes.single.lineNumber, 6);
+      expect(repository.endLines.last, 8);
+    });
+
+    testWidgets('כשטקסט הספר לא נקרא אין שמירה, והכתוב נשאר', (tester) async {
+      notFound(line: null);
+      await open(tester);
+      await save(tester);
+      expect(repository.writes, isEmpty);
+      expect(
+        editor(tester).controller.document.toPlainText().trim(),
+        'מה שנכתב',
+      );
+      expect(editor(tester).controller.readOnly, isFalse);
+    });
+  });
+
   testWidgets('כשל מחיקת טיוטה לאחר שמירה אינו מאפשר יצירת עותק נוסף', (
     tester,
   ) async {
@@ -805,6 +900,8 @@ class _NotesRepository extends PersonalNotesRepository {
   int attempts = 0;
   Future<void> Function()? onAdd;
   final writes = <AddPersonalNote>[];
+  final requiredWords = <bool>[];
+  final endLines = <int?>[];
 
   @override
   Future<List<PersonalNote>> loadNotes(
@@ -832,6 +929,8 @@ class _NotesRepository extends PersonalNotesRepository {
     bool requireWordAnchor = false,
   }) async {
     attempts++;
+    requiredWords.add(requireWordAnchor);
+    endLines.add(endLineNumber);
     await onAdd?.call();
     writes.add(
       AddPersonalNote(

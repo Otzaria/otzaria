@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/book_common/utils/commentary_plugin_menu_entries.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
@@ -33,8 +34,14 @@ CommentaryNotesByLine indexCommentaryNotesByLine(List<PersonalNote> notes) =>
 @visibleForTesting
 List<PersonalNote> commentaryNotesForLine(
   CommentaryNotesByLine notesByLine,
-  int lineNumber,
-) => notesByLine[lineNumber] ?? const <PersonalNote>[];
+  int lineNumber, [
+  int? lastLineNumber,
+]) => lastLineNumber == null || lastLineNumber <= lineNumber
+    ? notesByLine[lineNumber] ?? const <PersonalNote>[]
+    : {
+        for (var line = lineNumber; line <= lastLineNumber; line++)
+          ...?notesByLine[line],
+      }.toList();
 
 @visibleForTesting
 ValueChanged<int>? commentaryNoteTapHandler(
@@ -182,6 +189,24 @@ class _CommentaryContentState extends State<CommentaryContent>
     );
   }
 
+  /// שורות הספר שמהן [data] חובר; null לקטע של כמה שורות שעוד לא ידועות.
+  List<String>? _sourceLines(String data) {
+    if (widget.link.index2End == null) return [data];
+    final lines = widget.link.loadedContentLines;
+    if (lines == null || lines.isEmpty) return null;
+    final contents = [for (final line in lines) line.content];
+    return contents.join('<br>') == data ? contents : null;
+  }
+
+  /// שורות הקטע שמהן [data] חובר, עם מקומן בספר המפרש.
+  List<({int section, String raw})>? _highlightLines(String data) {
+    if (_sourceLines(data) == null) return null;
+    return [
+      for (final line in widget.link.loadedContentLines!)
+        (section: line.lineIndex, raw: line.content),
+    ];
+  }
+
   Widget _buildContent(BuildContext context) {
     return GestureDetector(
       onDoubleTap: () {
@@ -261,15 +286,25 @@ class _CommentaryContentState extends State<CommentaryContent>
                   final notesForLine = commentaryNotesForLine(
                     snapshot.data ?? const <int, List<PersonalNote>>{},
                     widget.link.index2,
+                    widget.link.index2End,
                   );
                   final displayData = buildAnnotatedLineHtml(
                     rawLine: injectAnchorLinks(data),
                     sourceLine: data,
+                    sourceLines: _sourceLines(data),
                     notesForLine: notesForLine,
                     lineIndex0: widget.link.index2 - 1,
                     underlineColor: Theme.of(context).colorScheme.primary,
                   );
                   _reportRenderedText(displayData, renderSettings);
+                  // הדגשה מתייחסת לשורה, ולכן בקטע של כמה שורות כל שורה
+                  // נצבעת לפי שלה; בלי השורות שנטענו אין ציור.
+                  final passage = widget.link.index2End != null;
+                  final lines = passage ? _highlightLines(data) : null;
+                  final highlightBook =
+                      data.startsWith('שגיאה') || (passage && lines == null)
+                      ? null
+                      : commentaryTargetForLink(widget.link).book;
 
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -278,6 +313,15 @@ class _CommentaryContentState extends State<CommentaryContent>
                         child: SmartTextWidget(
                           text: displayData,
                           settings: renderSettings,
+                          highlightBookId: highlightBook?.title,
+                          highlightBookUid: highlightBook == null
+                              ? null
+                              : commentaryBookUid(highlightBook),
+                          highlightSectionIndex:
+                              lines?.first.section ?? widget.link.index2 - 1,
+                          highlightSourceText: data,
+                          highlightLines: lines,
+                          highlightCommentary: true,
                           onAnchorTap: !hasPanelLinks
                               ? null
                               : (url) {

@@ -85,6 +85,9 @@ import 'package:otzaria/core/messages/pdf_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/printing/commentary_print_builder.dart';
 import 'package:otzaria/printing/view/printing_screen.dart';
+import 'package:otzaria/marker/view/reader/marker_commentary_menu.dart';
+import 'package:otzaria/marker/view/reader/marker_notes_section.dart';
+import 'package:otzaria/marker/view/reader/marker_reader_menu.dart';
 
 import 'dart:async';
 
@@ -1220,26 +1223,45 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     BuildContext menuCtx,
     Link link, {
     LinkTargetReportContext? reportContext,
+    required Offset tapPosition,
   }) {
     return ContextMenuUtils.buildCommentaryContextMenu(
-      context: menuCtx,
-      link: link,
-      linkReportContext: reportContext,
-      openBookCallback: widget.openBookCallback,
-      fontSize: widget.fontSize,
-      displayProfile: widget.displayProfile,
-      copyDisplayProfile: widget.copyDisplayProfile,
-      savedSelectedText: _currentSelectedText,
-      onNavigateToLink: _navigateToLink,
-      onCopySelected: () => _copySelection(menuCtx, link),
-      onCopySelectedWithoutNikud: () =>
-          _copySelection(menuCtx, link, removeNikud: true),
-    )..addAll(_pluginEntries(menuCtx, link));
+        context: menuCtx,
+        link: link,
+        linkReportContext: reportContext,
+        openBookCallback: widget.openBookCallback,
+        fontSize: widget.fontSize,
+        displayProfile: widget.displayProfile,
+        copyDisplayProfile: widget.copyDisplayProfile,
+        savedSelectedText: _currentSelectedText,
+        onNavigateToLink: _navigateToLink,
+        onCopySelected: () => _copySelection(menuCtx, link),
+        onCopySelectedWithoutNikud: () =>
+            _copySelection(menuCtx, link, removeNikud: true),
+      )
+      ..insertMarker(
+        buildCommentaryLinkMarkerEntries(
+          context: menuCtx,
+          link: link,
+          selectedText: _restoreLineBreaks(_currentSelectedText),
+          selectedLink: _lastSelectedLink,
+          itemKeys: _itemKeys,
+          linkKey: _getLinkKey,
+          displayProfile: widget.displayProfile,
+          fontSize: widget.fontSize,
+          tapPosition: tapPosition,
+        ),
+      )
+      ..addAll(_pluginEntries(menuCtx, link, tapPosition));
   }
 
   /// פריטי התוספים בהקשרי המפרש, על הספר הנקרא — ה-PDF בעמוד הנוכחי. עם
   /// סימון — על המפרש המסומן, כמו בהעתקה.
-  List<AppContextMenuEntry> _pluginEntries(BuildContext menuCtx, Link link) {
+  List<AppContextMenuEntry> _pluginEntries(
+    BuildContext menuCtx,
+    Link link,
+    Offset tapPosition,
+  ) {
     if (!hasPluginContextMenuItems) return const [];
     final tab = widget.tab;
     final text = _restoreLineBreaks(_currentSelectedText) ?? '';
@@ -1271,6 +1293,15 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
         );
       },
       menuContext: menuCtx,
+      place: commentaryListPlace(
+        link: target,
+        selectedText: text,
+        itemKeys: _itemKeys,
+        linkKey: _getLinkKey,
+        displayProfile: widget.displayProfile,
+        fontSize: widget.fontSize,
+        tapPosition: tapPosition,
+      ),
     );
   }
 
@@ -2072,10 +2103,11 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
             settingsState: settingsState,
             fontSize: widget.fontSize,
             openBookCallback: widget.openBookCallback,
-            buildContextMenu: (context, link) =>
+            buildContextMenu: (context, link, tapPosition) =>
                 _buildCommentaryContextMenuEntries(
                   context,
                   link,
+                  tapPosition: tapPosition,
                   reportContext: reportContextForLink(link),
                 ),
             getSavedSelectedText: () => _currentSelectedText,
@@ -2172,6 +2204,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       visiblePdfPages: widget.visiblePdfPages ?? [widget.tab.pageNumber],
       onReanchorNote: widget.onReanchorNote,
       visibleLineIndices: _getVisibleLineIndicesForCurrentPage(),
+      header: MarkerNotesSection.pdf(widget.tab),
       onNavigateToLine: (lineNumber, {note}) {
         final anchor = note?.pdfAnchor;
         if (anchor != null) {
@@ -2527,7 +2560,8 @@ class _PdfCommentaryLinkItem extends StatelessWidget {
   final SettingsState settingsState;
   final double fontSize;
   final Function(OpenedTab) openBookCallback;
-  final List<AppContextMenuEntry> Function(BuildContext, Link) buildContextMenu;
+  final List<AppContextMenuEntry> Function(BuildContext, Link, Offset)
+  buildContextMenu;
   final String? Function() getSavedSelectedText;
   final String searchQuery;
   final Function(Link, int)? onSearchResultsCountUpdate;
@@ -2640,7 +2674,8 @@ class _PdfCommentaryLinkItem extends StatelessWidget {
                     ) ??
                     true; // לא הוכרע — סלחני
               },
-              menuBuilder: (menuCtx, _) => buildContextMenu(menuCtx, link),
+              menuBuilder: (menuCtx, tapPosition) =>
+                  buildContextMenu(menuCtx, link, tapPosition),
               child: CommentaryContent(
                 key: ValueKey(commentaryLinkKey(link)),
                 link: link,

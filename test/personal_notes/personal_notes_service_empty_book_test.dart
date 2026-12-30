@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/personal_notes/models/notes_book_text.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/services/personal_notes_service.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
@@ -26,10 +27,13 @@ class _MemoryNotesDb implements PersonalNotesDatabase {
   }
 
   @override
-  Future<void> batchUpdateNotes(List<PersonalNote> changed) async {
-    for (final note in changed) {
+  Future<Set<String>> updateNoteLocations(
+    List<({PersonalNote was, PersonalNote now})> changed,
+  ) async {
+    for (final note in changed.map((c) => c.now)) {
       notes[note.id] = note;
     }
+    return const {};
   }
 
   @override
@@ -67,13 +71,13 @@ void main() {
     final database = _MemoryNotesDb();
     final service = PersonalNotesService(database: database);
     var contentLoads = 0;
-    Future<String> loadContent() async {
+    Future<NotesBookText> loadContent() async {
       contentLoads++;
-      return 'שורה 1\nשורה 2';
+      return const NotesBookText('שורה 1\nשורה 2');
     }
 
     expect(
-      await service.loadNotes(bookId: 'ספר', loadBookContent: loadContent),
+      await service.loadNotes(bookId: 'ספר', loadBook: loadContent),
       isEmpty,
     );
     expect(contentLoads, 0);
@@ -89,7 +93,7 @@ void main() {
     ).copyWith(pdfAnchor: const PdfNoteAnchor(pageNumber: 99, x: 0.2, y: 0.3));
     final unanchored = await service.loadNotes(
       bookId: 'ספר',
-      loadBookContent: loadContent,
+      loadBook: loadContent,
     );
     expect(unanchored, unorderedEquals(database.notes.values));
     expect(contentLoads, 0);
@@ -99,7 +103,7 @@ void main() {
     database.notes['b'] = _note('b', 2);
     final reconciled = await service.loadNotes(
       bookId: 'ספר',
-      loadBookContent: loadContent,
+      loadBook: loadContent,
     );
     expect(reconciled, unorderedEquals(database.notes.values));
     expect(contentLoads, 1);
@@ -112,10 +116,10 @@ void main() {
     database.notes['a'] = _note('a', 9);
     database.notes['deleted'] = _note('deleted', 9);
     final started = Completer<void>();
-    final content = Completer<String>();
+    final content = Completer<NotesBookText>();
     final loading = service.loadNotes(
       bookId: 'ספר',
-      loadBookContent: () {
+      loadBook: () {
         started.complete();
         return content.future;
       },
@@ -127,7 +131,7 @@ void main() {
     ).copyWith(content: 'עריכה חדשה', contentPlain: 'עריכה חדשה');
     database.notes.remove('deleted');
     database.revision.value++;
-    content.complete('שורה 1');
+    content.complete(const NotesBookText('שורה 1'));
     final loaded = await loading;
 
     expect(loaded.single.contentPlain, 'עריכה חדשה');
@@ -149,7 +153,7 @@ void main() {
 
     final loaded = await service.loadNotes(
       bookId: 'ספר',
-      loadBookContent: () async => 'שורה 1',
+      loadBook: () async => const NotesBookText('שורה 1'),
     );
 
     expect(loaded.single.lineNumber, 1);

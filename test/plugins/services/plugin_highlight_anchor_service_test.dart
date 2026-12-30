@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/models/plugin_reader_selection.dart';
 import 'package:otzaria/plugins/models/text_source_map.dart';
 import 'package:otzaria/plugins/services/plugin_highlight_anchor_service.dart';
+import 'package:otzaria/plugins/services/reader_selection_service.dart';
 
 void main() {
   const service = PluginHighlightAnchorService();
@@ -31,7 +32,7 @@ void main() {
     );
 
     expect(result.status, 'active');
-    expect(result.strategy, 'unique-exact-text');
+    expect(result.strategy, 'exact-text-and-context');
     expect(
       result.range?.start.grapheme,
       newSource.characters.toList().indexOf('מ'),
@@ -48,7 +49,7 @@ void main() {
     );
 
     expect(result.status, 'active');
-    expect(result.strategy, 'context-or-occurrence');
+    expect(result.strategy, 'exact-text-and-context');
     final start = result.range!.start.grapheme;
     expect(newSource.characters.skip(start).take(4).join(), 'מטרה');
     expect(start, greaterThan(0));
@@ -65,7 +66,7 @@ void main() {
 
       expect(result.status, 'stale');
       expect(result.range, isNull);
-      expect(result.strategy, 'ambiguous-exact-text');
+      expect(result.strategy, 'context-changed');
     },
   );
 
@@ -82,8 +83,29 @@ void main() {
     );
 
     expect(result.status, 'active');
-    expect(result.strategy, 'unique-normalized-text');
+    expect(result.strategy, 'letters-and-context');
     expect(result.range?.exactText, 'שלום');
+  });
+
+  test('a mark survives a nikud change under the strict profile', () {
+    final result = service.resolve(
+      anchor: _anchor('תנו רבנן שָׁלוֹם רב לאוהבי תורתך', 'שָׁלוֹם'),
+      sourceText: 'שנינו: תנו רבנן שלום רב לאוהבי תורתך',
+    );
+
+    expect(result.status, 'active');
+    expect(result.strategy, 'letters-and-context');
+    expect(result.range?.exactText, 'שלום');
+  });
+
+  test('a marked word is not the same letters inside a longer word', () {
+    final result = service.resolve(
+      anchor: _anchor('שנו חכמים כל ישראל', 'כל'),
+      sourceText: 'שנו חכמים כלי ישראל',
+    );
+
+    expect(result.status, isNot('active'));
+    expect(result.range, isNull);
   });
 
   test('marks missing text as failed_to_anchor', () {
@@ -101,22 +123,21 @@ void main() {
     'keeps overlapping exact occurrences when rebuilding a moved anchor',
     () {
       final result = service.resolve(
-        anchor: _anchor('פתיחה ארוכה אָ🙂אָ', 'אָ🙂אָ', occurrenceIndex: 1),
-        sourceText: '#🙂אָ🙂אָ🙂אָ',
+        anchor: _anchor('🙂פתח אָ🙂אָ', 'אָ🙂אָ', occurrenceIndex: 1),
+        sourceText: '#🙂אָ🙂אָ 🙂פתח אָ🙂אָ',
       );
 
       expect(result.status, 'active');
-      expect(result.strategy, 'context-or-occurrence');
-      expect(result.confidence, 0.85);
+      expect(result.strategy, 'exact-text-and-context');
       expect(result.range?.start.toJson(), {
-        'grapheme': 4,
-        'codePoint': 5,
-        'utf16': 7,
+        'grapheme': 11,
+        'codePoint': 13,
+        'utf16': 16,
       });
       expect(result.range?.end.toJson(), {
-        'grapheme': 7,
-        'codePoint': 10,
-        'utf16': 13,
+        'grapheme': 14,
+        'codePoint': 18,
+        'utf16': 22,
       });
       expect(result.range?.exactText, 'אָ🙂אָ');
       expect(result.range?.occurrenceIndexInSection, 1);
@@ -130,13 +151,13 @@ void main() {
     final anchor = _anchor('ג$exact', exact);
     final result = service.resolve(
       anchor: anchor,
-      sourceText: '${List.filled(1200, 'א').join()}ב',
+      sourceText: '${List.filled(1000, 'א').join()}ג$exact',
     );
 
     expect(result.status, 'active');
-    expect(result.strategy, 'unique-exact-text');
-    expect(result.range?.start.grapheme, 1000);
-    expect(result.range?.end.grapheme, 1201);
+    expect(result.strategy, 'exact-text-and-context');
+    expect(result.range?.start.grapheme, 1001);
+    expect(result.range?.end.grapheme, 1202);
     expect(result.range?.occurrenceCountInSection, 1);
     final missing = service.resolve(
       anchor: anchor,
@@ -151,32 +172,29 @@ void main() {
     () {
       final result = service.resolve(
         anchor: _anchor('פתיחה אָ🙂ב', 'אָ🙂ב', normalizationProfile: 'search'),
-        sourceText: '🙃אֱ#אַ🙂ב',
+        sourceText: '🙃#פתיחה אַ🙂ב',
       );
 
       expect(result.status, 'active');
-      expect(result.strategy, 'unique-normalized-text');
-      expect(result.confidence, 0.75);
+      expect(result.strategy, 'letters-and-context');
       expect(result.range?.start.toJson(), {
-        'grapheme': 3,
-        'codePoint': 4,
-        'utf16': 5,
+        'grapheme': 8,
+        'codePoint': 8,
+        'utf16': 9,
       });
       expect(result.range?.end.toJson(), {
-        'grapheme': 6,
-        'codePoint': 8,
-        'utf16': 10,
+        'grapheme': 11,
+        'codePoint': 12,
+        'utf16': 14,
       });
       expect(result.range?.exactText, 'אַ🙂ב');
       expect(result.range?.occurrenceIndexInSection, 0);
       expect(result.range?.occurrenceCountInSection, 1);
       final ambiguous = service.resolve(
         anchor: _anchor('פתיחה אָאָ', 'אָאָ', normalizationProfile: 'search'),
-        sourceText: 'אאא',
+        sourceText: 'פתיחה אאא',
       );
-      expect(ambiguous.status, 'stale');
-      expect(ambiguous.strategy, 'ambiguous-normalized-text');
-      expect(ambiguous.confidence, 0.4);
+      expect(ambiguous.status, isNot('active'));
     },
   );
 
@@ -191,54 +209,52 @@ void main() {
     expect(result.range?.occurrenceIndexInSection, 1);
   });
 
-  test('tied positive context falls back to occurrence or stays stale', () {
-    for (final occurrence in [1, -1, 2]) {
-      final result = service.resolve(
-        anchor: _anchor('aaXbb', 'X', occurrenceIndex: occurrence),
-        sourceText: '#aaXbb|aaXbb',
-      );
-
-      if (occurrence == 1) {
-        expect(result.status, 'active');
-        expect(result.range?.start.grapheme, 9);
-      } else {
-        expect(result.status, 'stale');
-        expect(result.range, isNull);
-        expect(result.strategy, 'ambiguous-exact-text');
-      }
-    }
-  });
-
-  test('zero context falls back to occurrence or stays stale', () {
-    for (final occurrence in [1, -1, 2]) {
-      final result = service.resolve(
-        anchor: _anchor('aXb', 'X', occurrenceIndex: occurrence),
-        sourceText: '##X|X',
-      );
-
-      if (occurrence == 1) {
-        expect(result.status, 'active');
-        expect(result.range?.start.grapheme, 4);
-      } else {
-        expect(result.status, 'stale');
-        expect(result.range, isNull);
-      }
-    }
-  });
-
-  test(
-    'a single candidate without context still requires a valid occurrence',
-    () {
+  test('מספר המופע אינו מכריע בין מקומות שווים או כשההקשר השתנה', () {
+    for (final (saved, now) in [
+      ('aaXbb', '#aaXbb|aaXbb'),
+      ('aXb', '##X|X'),
+      ('X', '#X'),
+    ]) {
       for (final occurrence in [0, 1]) {
         final result = service.resolve(
-          anchor: _anchor('X', 'X', occurrenceIndex: occurrence),
-          sourceText: '#X',
+          anchor: _anchor(saved, 'X', occurrenceIndex: occurrence),
+          sourceText: now,
         );
-        expect(result.status, occurrence == 0 ? 'active' : 'stale');
-        expect(result.range?.start.grapheme, occurrence == 0 ? 1 : null);
+        expect(result.status, 'stale', reason: '$saved → $now');
+        expect(result.range, isNull);
       }
-    },
-  );
+    }
+  });
+
+  test('פסקה שכולה סומנה נמצאת גם כשנוספה לה פתיחה', () {
+    const text = 'מאימתי קורין את שמע בערבית';
+    final result = service.resolve(
+      anchor: _anchor(text, text),
+      sourceText: 'משנה א: $text',
+    );
+    expect(result.status, 'active');
+    expect(result.range?.start.grapheme, 8);
+  });
+
+  test('אותה מילה בטקסט אחר אינה ההדגשה, גם באותו מקום או באותו מספר מופע', () {
+    PluginTextRangeAnchor anchor(String source, int start, int end) =>
+        const ReaderSelectionService().buildRangeAnchor(
+          text: source,
+          startGrapheme: start,
+          endGrapheme: end,
+          layer: 'source',
+          sourceTextHash: _hash(source),
+        )!;
+    const source = 'אמר רבי יוחנן אמר רב הלכה';
+    for (final (range, now) in [
+      (anchor(source, 14, 17), 'אמר רבי יוחנן ורב כתב כך'),
+      (anchor(source, 0, 3), 'אמר אביי איסורא איכא'),
+    ]) {
+      final result = service.resolve(anchor: range, sourceText: now);
+      expect(result.status, 'stale', reason: now);
+      expect(result.range, isNull);
+    }
+  });
 }
 
 PluginTextRangeAnchor _anchor(

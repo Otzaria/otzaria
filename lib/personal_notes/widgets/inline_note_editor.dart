@@ -6,6 +6,8 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/models/personal_note_edit.dart'
+    show NoteSaveCancelled;
 import 'package:otzaria/personal_notes/services/personal_note_draft_service.dart';
 import 'package:otzaria/personal_notes/widgets/note_draft_decision_dialog.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
@@ -254,6 +256,8 @@ class _InlineNoteEditorState extends State<InlineNoteEditor> {
         }
       }
       onSaved?.call();
+    } on NoteSaveCancelled {
+      // העורך נשאר פתוח עם מה שנכתב.
     } catch (error) {
       if (mounted) UiSnack.showError(TextBookMessages.noteSaveError(error));
     } finally {

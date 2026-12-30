@@ -5,9 +5,9 @@ library;
 import 'package:otzaria/text_book/utils/source_text_highlight.dart';
 
 import 'package:flutter/material.dart';
+import 'package:otzaria/book_common/highlights/reader_highlights.dart';
 import 'package:otzaria/book_common/selection/selected_text_restore.dart';
 import 'package:otzaria/plugins/models/plugin_book_identity.dart';
-import 'package:otzaria/plugins/services/plugin_highlight_registry.dart';
 import 'package:otzaria/plugins/services/plugin_highlight_renderer.dart';
 import 'package:otzaria/plugins/services/plugin_highlight_reveal_service.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -320,10 +320,11 @@ ContinuousReadingParagraphLine readerParagraphLine(
   var ranges = const <PluginHighlightRenderedRange>[];
   if (ctx.isMainText) {
     final book = ctx.state.book;
-    final uid = PluginBookIdentity.uidOf(book);
+    final target = readerHighlightTarget(ctx);
     syncReaderSectionForPlugins(
       bookId: book.title,
-      bookUid: uid,
+      bookUid: target.bookUid,
+      bookVersion: target.bookVersion,
       bookDbId: book.id,
       bookType: PluginBookIdentity.typeOf(book),
       bookSource: PluginBookIdentity.sourceOf(book),
@@ -332,10 +333,10 @@ ContinuousReadingParagraphLine readerParagraphLine(
       processedHtml: processed,
       renderingSignature: spec.settings.sectionContentRenderingSignature,
     );
-    final highlights = PluginHighlightRegistry.instance.getAllHighlights(
-      bookId: book.title,
-      sectionIndex: spec.lineIndex,
-      bookUid: uid,
+    final highlights = ReaderHighlights.forSection(
+      target,
+      spec.lineIndex,
+      sourceText: () => TextRendererService.stripHtml(spec.sourceText),
     );
     if (highlights.isNotEmpty) {
       final rendering = const PluginHighlightRenderer().renderWithRanges(
@@ -345,6 +346,10 @@ ContinuousReadingParagraphLine readerParagraphLine(
         processedHtml: processed,
         highlights: highlights,
         revealedHighlightId: PluginHighlightRevealService.instance.highlightId,
+        holyNames: PluginHighlightRenderer.holyNamesFor(
+          spec.html,
+          spec.settings,
+        ),
       );
       html = rendering.html;
       ranges = rendering.ranges;
@@ -380,6 +385,16 @@ ContinuousReadingParagraphLine readerParagraphLine(
   );
 }
 
+/// הספר של הטקסט הראשי, כפי שהדגשות הקורא מזהות אותו.
+ReaderHighlightTarget readerHighlightTarget(ReaderLineContext ctx) {
+  final book = ctx.state.book;
+  return (
+    bookTitle: book.title,
+    bookUid: PluginBookIdentity.uidOf(book),
+    bookVersion: book.versionTitle,
+  );
+}
+
 /// רצף שורות שמוצג כפסקה אחת. מאזין להדגשות התוספים ולתבנית החיפוש כמו
 /// [SmartTextWidget].
 class ReaderParagraphRun extends StatelessWidget {
@@ -406,16 +421,15 @@ class ReaderParagraphRun extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final baseStyle = readerParagraphBaseStyle(lineContext, colorScheme);
     final hasSearch = specs.any((spec) => spec.settings.searchText.isNotEmpty);
+    final target = lineContext.isMainText
+        ? readerHighlightTarget(lineContext)
+        : null;
     return ListenableBuilder(
       listenable: Listenable.merge([
         // ערוץ לכל קטע: מאזין לרישום הגלובלי בכל פסקה הופך פירוק לריבועי (#3145).
-        if (lineContext.isMainText)
+        if (target != null)
           for (final spec in specs)
-            PluginHighlightRegistry.instance.sectionListenable(
-              bookId: lineContext.state.book.title,
-              sectionIndex: spec.lineIndex,
-              bookUid: PluginBookIdentity.uidOf(lineContext.state.book),
-            ),
+            ReaderHighlights.sectionListenable(target, spec.lineIndex),
         if (hasSearch) utils.highlightPatternRevision,
       ]),
       builder: (context, _) => ContinuousReadingParagraph(

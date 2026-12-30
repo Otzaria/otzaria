@@ -23,6 +23,12 @@ import 'package:otzaria/settings/engine/settings_engine_exports.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/workspaces/workspace_repository.dart';
 import 'package:otzaria/workspaces/workspace.dart';
+import 'package:otzaria/marker/legacy/legacy_marker_import.dart'
+    show LegacyMarkerData;
+import 'package:otzaria/marker/repository/marker_repository.dart';
+import 'package:otzaria/marker/services/marker_library_check.dart';
+import 'package:otzaria/marker/services/marker_settings.dart';
+import 'package:otzaria/marker/services/marker_transfer.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/services/personal_note_draft_service.dart';
@@ -206,9 +212,11 @@ class BackupService {
         backupData['history'] = await _backupHistory();
       }
 
-      // Backup notes
+      // הערות אישיות וסימוני המרקר
       if (includeNotes) {
         backupData['notes'] = await _backupNotes();
+        final marker = await _backupMarker(skippedSections);
+        if (marker != null) backupData['marker'] = marker;
       }
 
       // Backup plugins
@@ -311,6 +319,7 @@ class BackupService {
     // הרשימות, סשני החלונות ותורי הדיווחים — כל אחד בסעיף משלו בקובץ.
     'user_state.db',
     'personal_notes.db',
+    'marker.db',
     'plugins_host.db',
     'user_books.db',
     'plugins',
@@ -360,6 +369,9 @@ class BackupService {
         'שאריות של חלונות נוספים מגרסה קודמת; נמחקות בהפעלה '
         '(deleteStaleWindowRoots)',
     'cache.db': 'קאש חישובים, נבנה מחדש לפי הצורך',
+    'marker_pending_checks.json':
+        'בדיקות סימונים מול ספרים שהשתנו בספרייה של מכשיר זה; '
+        'מתרוקן כשהבדיקה מסתיימת',
     'search_feedback':
         'זהות אנונימית של ההתקנה ותור משוב שלא נשלח — אסור שיעברו להתקנה אחרת',
     AppPaths.libraryDatabasePathRecordFileName:
@@ -646,6 +658,21 @@ class BackupService {
     }
 
     return result;
+  }
+
+  /// סימוני המרקר; כשל בקריאתם נרשם כסעיף חסר ואינו מכשיל את הגיבוי.
+  static Future<Map<String, Object?>?> _backupMarker(
+    List<String> skippedSections,
+  ) async {
+    try {
+      return await MarkerTransfer().backupSection(
+        MarkerSettings.instance.palette,
+      );
+    } catch (error) {
+      _logger.warning('Skipping marker backup: $error');
+      skippedSections.add('marker');
+      return null;
+    }
   }
 
   //גיבוי תוספים: גיבוי קבצים, תיקיית נתונים, הרשאות ונתוני DB
@@ -1031,7 +1058,7 @@ class BackupService {
       throw Exception('קובץ הגיבוי לא נמצא');
     }
 
-    final backupData = await _decodeBackupFile(backupPath);
+    final (:backupData, :marker) = await _decodeBackupForRestore(backupPath);
 
     // Validate backup version
     final version = backupData['version'] as String?;
@@ -1140,6 +1167,14 @@ class BackupService {
         (backupData['notes'] as List).cast<Map<String, dynamic>>(),
         counts: counts,
       );
+    }
+    if (includes['notes'] == true && marker != null) {
+      final restored = await _restoreMarker(
+        marker,
+        keepNewerLocal: isMerge,
+        counts: counts,
+      );
+      if (!restored) runtimeSkipped.add('marker');
     }
 
     // Restore workspaces
@@ -1516,6 +1551,40 @@ class BackupService {
   static const String _noteAnchorKey = 'anchorText';
   static const String _notePdfAnchorKey = 'pdfAnchor';
 
+  /// סימוני המרקר מהגיבוי; false כשלא שוחזרו, ושאר השחזור ממשיך בכל מקרה.
+  /// סימון מקומי שאינו בגיבוי נשאר, ובמיזוג גם סימון מקומי שנערך אחריו.
+  static Future<bool> _restoreMarker(
+    _MarkerSection section, {
+    required bool keepNewerLocal,
+    BackupImportCounts? counts,
+  }) async {
+    final data = section.data;
+    if (data == null) {
+      _logger.warning('Marker section was not restored: ${section.error}');
+      return false;
+    }
+    try {
+      final written = await MarkerRepository().restoreBackup(
+        data.highlights,
+        keepNewerLocal: keepNewerLocal,
+        importedLegacy: data.importedLegacy,
+      );
+      counts?.markerHighlights += written;
+      // הגיבוי אולי מספרייה בגרסה אחרת: נבדק מול הטקסט אחרי טעינת הספרייה.
+      if (written > 0) {
+        MarkerLibraryCheck.recordLibraryUpdate(const [], all: true);
+      }
+      return true;
+    } catch (error, stackTrace) {
+      _logger.warning(
+        'Marker section was not restored: $error',
+        error,
+        stackTrace,
+      );
+      return false;
+    }
+  }
+
   /// Restore notes to SQLite database.
   ///
   /// מחזיר את מספר ההערות שקובץ הגיבוי אינו יכול לבטא להן עיגון (ראה
@@ -1618,6 +1687,7 @@ class BackupService {
           anchorSuffix: existing.anchorSuffix,
           anchorStart: existing.anchorStart,
           anchorEnd: existing.anchorEnd,
+          evidence: existing.evidence,
         );
       }
       // אותו כלל כמו בייבוא ממנהל ההערות: שדה חסר אינו מבטל נקודה מקומית,
@@ -2056,8 +2126,9 @@ class BackupService {
     }
     if (history && (await _backupHistory()).isNotEmpty) return const [];
     if (notes &&
-        (await PersonalNotesDatabase.instance.listBooksWithNotes())
-            .isNotEmpty) {
+        ((await PersonalNotesDatabase.instance.listBooksWithNotes())
+                .isNotEmpty ||
+            await MarkerRepository().countAll() > 0)) {
       return const [];
     }
     if (plugins) {
@@ -2247,6 +2318,28 @@ class BackupService {
     }
   }
 
+  /// גם סעיף המרקר מנותח ב-isolate של הפענוח: העתקתו ל-isolate אחר הייתה
+  /// תוקעת את ה-UI כמו הניתוח עצמו (כ-0.7 שניות ל-50 אלף סימונים).
+  static Future<({Map<String, dynamic> backupData, _MarkerSection? marker})>
+  _decodeBackupForRestore(String path) => Isolate.run(() {
+    final data =
+        json.decode(File(path).readAsStringSync()) as Map<String, dynamic>;
+    final section = data['marker'];
+    return (
+      backupData: data,
+      marker: section is Map ? _parseMarkerSection(section) : null,
+    );
+  });
+
+  static _MarkerSection _parseMarkerSection(Object section) {
+    try {
+      return (data: parseMarkerBackup(section), error: null);
+    } catch (error) {
+      // השגיאה עוברת כטקסט: לא כל אובייקט שגיאה ניתן להעברה בין isolates.
+      return (data: null, error: '$error');
+    }
+  }
+
   // קובץ של עשרות MB מפוענח ב-isolate; התוצאה חוזרת ב-Isolate.exit בלי העתקה.
   static Future<Map<String, dynamic>> _decodeBackupFile(String path) =>
       Isolate.run(
@@ -2417,3 +2510,6 @@ class BackupService {
 }
 
 enum _UserBooksRestore { restored, missing, notReplaced }
+
+/// סעיף המרקר אחרי ניתוח, או השגיאה שמנעה אותו.
+typedef _MarkerSection = ({LegacyMarkerData? data, String? error});

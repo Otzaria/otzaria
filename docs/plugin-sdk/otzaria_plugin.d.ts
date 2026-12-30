@@ -1170,9 +1170,12 @@ export type ReaderSurface = 'combined' | 'pageShape' | 'fixedPage' | 'pdf';
 export interface HighlightCapabilities {
   /** null כשאין חלונית קריאה פתוחה. */
   surface: ReaderSurface | null;
-  /** הדגשות של תוספים מצוירות בטור הטקסט הראשי בתצוגה רגילה או בתצוגת טורים. */
+  /** האם `reader.setHighlight` ייראה במשטח הזה. */
   highlights: boolean;
-  /** יכולת הקריאה של בחירה בידי תוסף. ערך false ב-PDF ובצורת הדף. */
+  /** האזורים שבהם ההדגשות מצוירות. מ-0.9.99; בגרסה קודמת השדה חסר,
+   * וההדגשות מצוירות רק בטקסט הראשי. */
+  highlightAreas?: Array<'mainText' | 'commentary' | 'pdf'>;
+  /** האם `reader.getSelection` יכול להחזיר בחירה. ב-PDF — מ-0.9.99. */
   selection: boolean;
   /** האזורים שבמשטח הנוכחי שבהם פריטי תפריט הקשר של תוספים מוצגים:
    * `mainText` ו-`commentary` בקורא הטקסט הרגיל ובתצוגת טורים, ו-`pdf` בספר PDF. */
@@ -1812,8 +1815,9 @@ export interface ReaderSelection {
   direction?: 'rtl' | 'ltr' | 'mixed';
   /** ISO 8601 */
   createdAt?: string;
-  /** Multi-paragraph selection: one fully-anchored entry per section, in
-   * reading order. The top-level fields then carry no sourceRange. From 0.9.97. */
+  /** Multi-paragraph selection: one anchored entry per section, in reading
+   * order. The top-level fields then carry no sourceRange. From 0.9.97; in a
+   * commentary and, one entry per page, in a PDF — from 0.9.99. */
   sections?: ReaderSelectionSection[];
   /** `reader-highlight` context only: the plugin highlights found under the
    * click position. Act only on your own ids. From 0.9.97. */
@@ -1850,22 +1854,26 @@ export interface CommentaryMainBook extends BookIdentity {
 /** One section of a multi-paragraph selection (same shape as a verified
  * single-section selection, scoped to that section). */
 export interface ReaderSelectionSection {
-  schemaVersion: 1;
-  selectionId: string;
+  /** The optional fields are present in the main text only: a section of a
+   * commentary or a PDF carries the book, the place and the source text. */
+  schemaVersion?: 1;
+  selectionId?: string;
   bookId: string;
   bookTitle?: string;
   sectionIndex: number;
   /** Mirrors `sectionIndex` for legacy consumers. */
   currentIndex: number;
+  /** PDF only: the 1-based page of this section. */
+  pageNumber?: number;
   currentRef: string | null;
-  renderedSelectedText: string;
+  renderedSelectedText?: string;
   sourceSelectedText: string;
-  normalizedSelectedText: string;
+  normalizedSelectedText?: string;
   sourceRange: TextRangeAnchor;
-  renderedRange: TextRangeAnchor;
-  direction: 'rtl' | 'ltr' | 'mixed';
+  renderedRange?: TextRangeAnchor;
+  direction?: 'rtl' | 'ltr' | 'mixed';
   /** ISO 8601 */
-  createdAt: string;
+  createdAt?: string;
 }
 
 export interface ClickedHighlightRef {
@@ -1904,6 +1912,8 @@ export interface TextRangeAnchor {
   startWordIndex?: number;
   endWordIndex?: number;
   normalizationProfile?: 'strict' | 'display' | 'search' | 'lenient';
+  /** The book this range was handed out from. Keep it with the range. */
+  bookUid?: string;
 }
 
 export type NormalizationProfileName =
@@ -2062,7 +2072,10 @@ export interface SetHighlightArgs {
    * שם. הדגשה ישנה שנשמרה עם `bookId` (כותרת) בלבד ממשיכה להימצא כמקודם.
    */
   bookUid?: string;
-  sectionIndex: number;
+  /** השורה בספר, או בספר המפרש. בספר PDF אפשר להשמיט; אם נמסר — מספר העמוד. */
+  sectionIndex?: number;
+  /** חובה בהדגשה בספר PDF: העמוד, מ-1. מ-0.9.99. */
+  pageNumber?: number;
   range: TextRangeAnchor;
   style: HighlightStyle;
   metadata?: HighlightMetadataInput;
@@ -2085,6 +2098,8 @@ export interface HighlightRecord {
   /** מזהה ספר יציב, כשההדגשה נשמרה איתו. ראה `BookMeta.bookUid`. */
   bookUid?: string;
   sectionIndex: number;
+  /** בהדגשה בספר PDF בלבד: העמוד, מ-1 (גם ב-`sectionIndex`). */
+  pageNumber?: number;
   currentRef: string | null;
   range: TextRangeAnchor;
   style: HighlightStyle;
@@ -2126,7 +2141,8 @@ export type ContextMenuContext =
   | 'reader-selection'
   | 'reader-page-shape-selection'
   /** Right-click on a plugin highlight, with or without an active selection.
-   * The click payload carries `selection.clickedHighlights`. From 0.9.97. */
+   * The click payload carries `selection.clickedHighlights`. From 0.9.97; in
+   * a commentary and in a PDF — without a selection, from 0.9.99. */
   | 'reader-highlight'
   /** Right-click on a commentary (commentary list, page-shape column or the
    * PDF commentary pane) without a selection. Opt-in: an item without

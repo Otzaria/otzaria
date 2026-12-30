@@ -43,6 +43,8 @@ class _ServiceRepository extends PersonalNotesRepository {
   Future<List<PersonalNote>> deleteNote({
     required String bookId,
     required String noteId,
+    int? categoryId,
+    bool requireOwner = false,
   }) => service.deleteNote(bookId: bookId, noteId: noteId);
 }
 

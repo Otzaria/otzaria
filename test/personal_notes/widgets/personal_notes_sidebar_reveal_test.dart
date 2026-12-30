@@ -60,6 +60,7 @@ void main() {
     PersonalNotesBloc? notesBloc,
     bool isPdf = false,
     String? pdfDocumentId,
+    Widget? header,
   }) async {
     final bloc = notesBloc ?? PersonalNotesBloc(repository: _NotesRepository());
     addTearDown(bloc.close);
@@ -79,6 +80,7 @@ void main() {
                   pdfDocumentId: pdfDocumentId,
                   focusLineNumber: focusLineNumber,
                   onNavigateToLine: (_, {note}) {},
+                  header: header,
                 ),
               ),
             ),
@@ -108,6 +110,17 @@ void main() {
     expectVisible(tester, find.text('תוכן 35'));
     expect(controller(tester).scrollController!.offset, greaterThan(0));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('כותרת בראש הרשימה אינה מסיטה את הגלילה להערה', (tester) async {
+    await pumpSidebar(
+      tester,
+      focusLineNumber: 1,
+      header: const SizedBox(height: 1000, child: Text('כותרת')),
+    );
+
+    expectVisible(tester, find.text('תוכן 1'));
+    expect(controller(tester).scrollController!.offset, greaterThan(0));
   });
 
   testWidgets('עוגן PDF חסר נחשף אחרי כותרת וטופס, גם כשיש הערה באותו עמוד', (

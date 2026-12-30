@@ -77,9 +77,12 @@ void main() {
       expect(BooksCache.instance.isLoaded, isTrue);
       expect(BooksCache.instance.getBookById(bookId)!.filePath, isNull);
       final generation = BooksCache.instance.generation;
-      void mapProvider(DatabaseLibraryProvider value) {
+      void mapProvider(DatabaseLibraryProvider value, {TextBook? also}) {
         manager.seedMappingsForTesting(
-          mapping: {BookCompositeKey.fromBook(book)!: value},
+          mapping: {
+            BookCompositeKey.fromBook(book)!: value,
+            if (also != null) BookCompositeKey.fromBook(also)!: value,
+          },
           providers: [value],
         );
       }
@@ -132,12 +135,23 @@ void main() {
           lineIndex: 3,
         ),
       );
-      await provider.buildLibraryCatalog({}, temp.path);
-      mapProvider(provider);
-      expect(provider.resolvedSourceForBook(book), BookSource.user);
+      final both = await provider.buildLibraryCatalog({}, temp.path);
+      final personal = both.getAllBooks().whereType<TextBook>().singleWhere(
+        (other) => other.source.isUser,
+      );
+      expect(personal.title, book.title);
+      expect(personal.categoryId, book.categoryId);
+      mapProvider(provider, also: personal);
+      // אותה כותרת ואותו מזהה קטגוריה בשני המסדים: כל ספר נקרא ממסדו.
+      expect(provider.resolvedSourceForBook(book), BookSource.official);
+      expect(provider.resolvedSourceForBook(personal), BookSource.user);
       expect(BooksCache.instance.generation, generation);
       expect(
         (await repository.getTableOfContents(book)).single.text,
+        'פרק רשמי',
+      );
+      expect(
+        (await repository.getTableOfContents(personal)).single.text,
         'פרק אישי',
       );
 
@@ -149,7 +163,7 @@ void main() {
           lineIndex: 7,
         ),
       ]);
-      final updated = await repository.getTableOfContents(book);
+      final updated = await repository.getTableOfContents(personal);
       expect(updated.single.text, 'פרק אישי מעודכן');
       expect(updated.single.index, 7);
     },

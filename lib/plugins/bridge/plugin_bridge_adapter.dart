@@ -60,6 +60,7 @@ import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/migration/models/alt_toc_structure.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
+import 'package:otzaria/pdf_book/utils/pdf_plugin_menu_entries.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/utils/note_text_utils.dart';
@@ -211,6 +212,7 @@ import 'package:otzaria/plugins/services/plugin_highlight_reveal_service.dart';
 import 'package:otzaria/plugins/services/plugin_note_location.dart';
 import 'package:otzaria/plugins/models/plugin_text_normalization.dart';
 import 'package:otzaria/plugins/models/plugin_book_identity.dart';
+import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/plugins/declarative/services/declarative_library_book_access.dart';
 import 'package:otzaria/plugins/services/plugin_section_text_map_service.dart';
 import 'package:otzaria/plugins/services/plugin_text_occurrence_service.dart';
@@ -710,6 +712,9 @@ class _PluginNetworkRequest {
     required this.timeout,
   });
 }
+
+/// מפתח ההערות שתוסף ביקש, והספר כשהוא ידוע: כמה ספרים יכולים לחלוק מפתח.
+typedef _PluginNotesBook = ({String key, Book? book});
 
 // ===================================================================
 // Bridge Adapter
@@ -3227,6 +3232,48 @@ class PluginBridgeAdapter {
     _booksByIndexedPath = PluginSearchApi.booksByIndexedFilePath(library);
   }
 
+  /// הדגשה שנמסרה עם כותרת בלבד, עם מזהה הספר האישי או המצורף שלה: הספר
+  /// שהטווח נמסר ממנו, או היחיד בכותרת הזו. באחרת היא של ספר הספרייה.
+  Future<Map<String, dynamic>> _withHighlightBook(
+    Map<String, dynamic> args,
+  ) async {
+    final bookId = args['bookId'];
+    if (bookId is! String || args['bookUid'] != null) return args;
+    var uid = await _rangeBookUid(args, title: bookId);
+    if (uid == null) {
+      final library = await DataRepository.instance.librarySnapshotForRefresh();
+      if (library == null) return args;
+      _ensureBookIndex(library);
+      final uids = {
+        for (final book in [
+          ...?_booksByTitle[bookId],
+          ...library.offTreeBooks.where((book) => book.title == bookId),
+        ])
+          if ((book is PdfBook) == (args['pageNumber'] != null))
+            PluginBookIdentity.uidOf(book),
+      };
+      if (uids.length == 1) uid = uids.single;
+    }
+    return uid == null || BookIdentity.isLibraryKey(uid)
+        ? args
+        : {...args, 'bookUid': uid};
+  }
+
+  /// הספר שהטווח שב-[args] נמסר ממנו, או null כשאינו ידוע. טווח שהתוסף העביר
+  /// לספר בכותרת אחרת אינו מעיד על הספר הזה.
+  Future<String?> _rangeBookUid(
+    Map<String, dynamic> args, {
+    required String title,
+  }) async {
+    final uid = switch (args['range']) {
+      {'bookUid': final String uid} when uid.trim().isNotEmpty => uid.trim(),
+      _ => null,
+    };
+    if (uid == null) return null;
+    final book = await _catalogBookByUid(uid);
+    return book == null || book.title == title ? uid : null;
+  }
+
   Future<Book?> _catalogBookByUid(String uid) async {
     final library = await DataRepository.instance.librarySnapshotForRefresh();
     if (library == null) return null;
@@ -4293,6 +4340,9 @@ class PluginBridgeAdapter {
           );
         }
         final rawNames = _rawDivineNamesArg(args);
+        if (currentPane is PdfBookTab) {
+          return buildPdfCurrentSelection(currentPane, rawNames: rawNames);
+        }
         if (paneState is TextBookLoaded && paneState.showFixedPageView) {
           final flush = DafReaderCommands.forTab(currentPane!)?.flushSelection;
           if (flush != null && !await flush()) return null;
@@ -4400,6 +4450,7 @@ class PluginBridgeAdapter {
         await _trackWhenStorageKeys(Map<String, dynamic>.from(patch));
         return true;
       case 'setHighlight':
+        args = await _withHighlightBook(args);
         if (args['range'] is Map && args['style'] is Map) {
           return _highlightRegistry
               .setHighlight(
@@ -4474,10 +4525,9 @@ class PluginBridgeAdapter {
           ownerInstanceId: instanceId,
           includeStale: true,
         );
-        final highlight = matches.cast<dynamic>().firstWhere(
-          (item) => item.highlightId == highlightId,
-          orElse: () => null,
-        );
+        final highlight = matches
+            .where((item) => item.highlightId == highlightId)
+            .firstOrNull;
         if (highlight == null) {
           throw const PluginHighlightException(
             'error.highlight_not_found',
@@ -4485,14 +4535,16 @@ class PluginBridgeAdapter {
           );
         }
         final allBooks = (await DataRepository.instance.library).getAllBooks();
-        final highlightUid = highlight.bookUid as String?;
-        final book = allBooks.cast<dynamic>().firstWhere((item) {
-          if (item == null) return false;
-          if (highlightUid != null && highlightUid.isNotEmpty) {
-            return PluginBookIdentity.uidOf(item as Book) == highlightUid;
-          }
-          return item.title == highlight.bookId;
-        }, orElse: () => null);
+        final book = allBooks
+            .where(
+              (book) =>
+                  (book is PdfBook) == (highlight.pageNumber != null) &&
+                  highlight.belongsTo(
+                    bookId: book.title,
+                    uid: PluginBookIdentity.uidOf(book),
+                  ),
+            )
+            .firstOrNull;
         if (book == null) return false;
         _windowDependencies.bookOpenCoordinator.openBook(
           book,
@@ -4535,7 +4587,7 @@ class PluginBridgeAdapter {
           sectionIndex: legacyIndex,
           includeStale: true,
         );
-        for (final match in matches) {
+        for (final match in matches.where((m) => m.pageNumber == null)) {
           _highlightRegistry.clearHighlight(
             ownerPluginId: plugin.pluginId,
             ownerInstanceId: instanceId,
@@ -4883,6 +4935,7 @@ class PluginBridgeAdapter {
             query: query,
             normalize: options,
             currentRef: section.currentRef,
+            bookUid: section.bookUid,
             limit: limit,
             cursor: cursor as String?,
           )
@@ -4897,7 +4950,14 @@ class PluginBridgeAdapter {
 
   /// [rawText] נושא את סמני השמות, ולכן השכבה המוצגת מחליפה אותם לפי
   /// [RenderSettings]; שכבת המקור (הטקסט בלי התגים) נשארת כפי שנשמרה.
-  Future<({String rawText, RenderSettings settings, String? currentRef})>
+  Future<
+    ({
+      String rawText,
+      RenderSettings settings,
+      String? currentRef,
+      String bookUid,
+    })
+  >
   _loadPluginTextSection(
     String bookId,
     int sectionIndex, {
@@ -4969,6 +5029,7 @@ class PluginBridgeAdapter {
           rawNames ? PluginDivineNamesDisplay.raw.applyTo(profile) : profile,
         ),
         currentRef: currentRef,
+        bookUid: hasUid ? uid : PluginBookIdentity.uidOf(tab.book),
       );
     }
 
@@ -5022,6 +5083,7 @@ class PluginBridgeAdapter {
         rawNames ? PluginDivineNamesDisplay.raw.applyTo(profile) : profile,
       ),
       currentRef: null,
+      bookUid: PluginBookIdentity.uidOf(book),
     );
   }
 
@@ -5389,6 +5451,7 @@ class PluginBridgeAdapter {
             includeSourceMap: includeSourceMap,
             normalize: options,
             currentRef: section.currentRef,
+            bookUid: section.bookUid,
             limit: limit,
             cursor: cursor as String?,
           )
@@ -5672,27 +5735,103 @@ class PluginBridgeAdapter {
   // ----------------------------------------------------------------
   // notes.*
   // ----------------------------------------------------------------
-  /// מפתח ההערות מה-wire: `bookUid` נפתר לספר ולמפתח לפי מקורו (ספר ממסד
-  /// מצורף); אחרת `bookId` כמות שהוא, כמו מפתח שהוחזר מ-getBookNotesSummary.
-  Future<String?> _notesBookKey(Map<String, dynamic> args) async {
-    final bookUid = (args['bookUid'] as String?)?.trim();
-    if (bookUid != null && bookUid.isNotEmpty) {
-      _ensureBookIndex(await DataRepository.instance.library);
-      final book = _booksByUid[bookUid];
-      if (book != null) return personalNotesBookKey(book);
+  /// הספר שההערות שלו התבקשו: `bookUid` קובע לבדו, אחריו הספר שהטווח נמסר ממנו,
+  /// ואחרת `bookId` כמות שהוא, כמו מפתח שהוחזר מ-getBookNotesSummary. מזהה שאינו
+  /// בקטלוג אינו מוחלף בכותרת: ספר אחר יכול לשאת אותה.
+  Future<_PluginNotesBook?> _notesBook(Map<String, dynamic> args) async {
+    final bookId = args['bookId'] as String?;
+    var uid = (args['bookUid'] as String?)?.trim();
+    final fromRange = uid == null || uid.isEmpty;
+    if (fromRange) {
+      uid = bookId == null
+          ? null
+          : await _rangeBookUid(
+              args,
+              title: parsePersonalNotesBookKey(bookId).title,
+            );
     }
-    return args['bookId'] as String?;
+    if (uid == null) return bookId == null ? null : (key: bookId, book: null);
+    final bound = readerTab?.book;
+    _ensureBookIndex(await DataRepository.instance.library);
+    final book = bound != null && PluginBookIdentity.uidOf(bound) == uid
+        ? bound
+        : _booksByUid[uid];
+    if (book == null) {
+      throw Exception('error.not_found: book was not found: $uid');
+    }
+    final key = personalNotesBookKey(book);
+    // המפתח שהתוסף מסר הוא של ספר ממקור אחר; הטווח אינו מעיד עליו.
+    return fromRange &&
+            key != bookId &&
+            parsePersonalNotesBookKey(bookId!).source != null
+        ? (key: bookId, book: null)
+        : (key: key, book: book);
   }
+
+  /// מיקום נכתב רק לספר אחד. ספרים אישיים בכותרת אחת חולקים מפתח, ונבדלים
+  /// בתיקייה שלהם.
+  Future<void> _requireSingleNotesBook(_PluginNotesBook target) async {
+    final source = parsePersonalNotesBookKey(target.key).source;
+    final book = target.book;
+    if (source == null || book is PdfBook) return;
+    final library = await DataRepository.instance.library;
+    _ensureBookIndex(library);
+    final title = parsePersonalNotesBookKey(target.key).title;
+    final namesakes = {
+      for (final other in [
+        ...?_booksByTitle[title],
+        ...library.offTreeBooks.where((other) => other.title == title),
+      ])
+        if (other is! PdfBook &&
+            other.source == source &&
+            (book == null || other.categoryId == book.categoryId))
+          PluginBookIdentity.uidOf(other),
+    };
+    if (namesakes.length > 1) {
+      throw Exception(
+        book == null
+            ? 'error.invalid_params: several books share this bookId, '
+                  'pass bookUid'
+            : 'error.unavailable: another book in the same folder has this '
+                  'title',
+      );
+    }
+  }
+
+  Future<PluginNoteLocation> _notesLocation(
+    Map<String, dynamic> args,
+    _PluginNotesBook target,
+  ) async {
+    if (args['scope'] != PersonalNoteScope.book.name) {
+      await _requireSingleNotesBook(target);
+    }
+    return parsePluginNoteLocation(
+      args,
+      () async => splitBookContentIntoLines(
+        await _dependencies.personalNotesRepository.loadBookContent(
+          target.key,
+          categoryId: target.book?.categoryId,
+        ),
+      ),
+    );
+  }
+
+  static final _noteNotInBook = Exception(
+    'error.not_found: note was not found in this book',
+  );
 
   Future<dynamic> _handleNotes(String action, Map<String, dynamic> args) async {
     final repo = _dependencies.personalNotesRepository;
     switch (action) {
       case 'list':
-        final bookId = await _notesBookKey(args);
-        if (bookId == null) {
+        final target = await _notesBook(args);
+        if (target == null) {
           throw Exception("error.invalid_params: bookId required");
         }
-        final notes = await repo.loadNotes(bookId);
+        final notes = await repo.loadNotes(
+          target.key,
+          categoryId: target.book?.categoryId,
+        );
         return notes.map(pluginNoteJson).toList();
       case 'getBookNotesSummary':
         final summaries = await repo.listBooksWithNotes();
@@ -5706,23 +5845,20 @@ class PluginBridgeAdapter {
             )
             .toList();
       case 'add':
-        final bookId = await _notesBookKey(args);
+        final target = await _notesBook(args);
         final content = args['content'] as String?;
-        if (bookId == null ||
+        if (target == null ||
             content == null ||
             (args['lineNumber'] == null && args['scope'] == null)) {
           throw Exception("error.invalid_params: Missing arguments");
         }
-        final location = await parsePluginNoteLocation(
-          args,
-          () async =>
-              splitBookContentIntoLines(await repo.loadBookContent(bookId)),
-        );
+        final location = await _notesLocation(args, target);
         final anchor = location.anchor;
         final PersonalNote note;
         try {
           note = await repo.createNote(
-            bookId: bookId,
+            bookId: target.key,
+            categoryId: target.book?.categoryId,
             lineNumber: location.lineNumber,
             endLineNumber: location.endLineNumber,
             content: content,
@@ -5736,26 +5872,27 @@ class PluginBridgeAdapter {
             occurrenceIndex: anchor?.occurrence,
             requireWordAnchor: anchor != null,
           );
-        } on ArgumentError {
-          throw Exception('error.not_found: text was not found in the line');
+        } on ArgumentError catch (error) {
+          throw Exception(
+            error is RangeError || error.name == 'lineNumber'
+                ? 'error.invalid_params: lineNumber is outside the book'
+                : 'error.not_found: text was not found in the line',
+          );
         }
         return args['returnNote'] == true ? pluginNoteJson(note) : true;
       case 'setLocation':
-        final bookId = await _notesBookKey(args);
+        final target = await _notesBook(args);
         final noteId = args['noteId'];
-        if (bookId == null || noteId is! String || noteId.isEmpty) {
+        if (target == null || noteId is! String || noteId.isEmpty) {
           throw Exception('error.invalid_params: bookId and noteId required');
         }
-        final location = await parsePluginNoteLocation(
-          args,
-          () async =>
-              splitBookContentIntoLines(await repo.loadBookContent(bookId)),
-        );
+        final location = await _notesLocation(args, target);
         final anchor = location.anchor;
         try {
           return pluginNoteJson(
             await repo.setNoteLocation(
-              bookId: bookId,
+              bookId: target.key,
+              categoryId: target.book?.categoryId,
               noteId: noteId,
               scope: location.scope,
               lineNumber: location.lineNumber,
@@ -5763,10 +5900,11 @@ class PluginBridgeAdapter {
               sourceText: anchor?.text,
               sourceOffset: anchor?.offset,
               occurrenceIndex: anchor?.occurrence,
+              requireOwner: true,
             ),
           );
         } on StateError {
-          throw Exception('error.not_found: note was not found in this book');
+          throw _noteNotInBook;
         } on ArgumentError catch (error) {
           throw Exception(
             error.name == 'sourceText'
@@ -5775,27 +5913,42 @@ class PluginBridgeAdapter {
           );
         }
       case 'update':
-        final bookId = await _notesBookKey(args);
+        final target = await _notesBook(args);
         final noteId = args['noteId'] as String?;
         final content = args['content'] as String?;
-        if (bookId == null || noteId == null || content == null) {
+        if (target == null || noteId == null || content == null) {
           throw Exception("error.invalid_params: Missing arguments");
         }
-        await repo.updateNote(
-          bookId: bookId,
-          noteId: noteId,
-          content: content,
-          contentPlain: content,
-          contentFormat: PersonalNoteContentFormat.plain,
-        );
+        try {
+          await repo.updateNote(
+            bookId: target.key,
+            categoryId: target.book?.categoryId,
+            noteId: noteId,
+            content: content,
+            contentPlain: content,
+            contentFormat: PersonalNoteContentFormat.plain,
+            requireOwner: true,
+          );
+        } on StateError {
+          throw _noteNotInBook;
+        }
         return true;
       case 'delete':
-        final bookId = await _notesBookKey(args);
+        final target = await _notesBook(args);
         final noteId = args['noteId'] as String?;
-        if (bookId == null || noteId == null) {
+        if (target == null || noteId == null) {
           throw Exception("error.invalid_params: Missing arguments");
         }
-        await repo.deleteNote(bookId: bookId, noteId: noteId);
+        try {
+          await repo.deleteNote(
+            bookId: target.key,
+            categoryId: target.book?.categoryId,
+            noteId: noteId,
+            requireOwner: true,
+          );
+        } on StateError {
+          throw _noteNotInBook;
+        }
         return true;
       default:
         throw Exception(
@@ -9342,8 +9495,7 @@ class PluginBridgeAdapter {
         .toList();
   }
 
-  /// מה נתמך **בפועל** בהקשר הקריאה הנוכחי. הדגשות מצוירות רק בטור הטקסט
-  /// הראשי (תצוגה משולבת וצורת הדף), ואין ב-PDF הדגשות ובחירה דרך ה-API.
+  /// מה נתמך **בפועל** בהקשר הקריאה הנוכחי.
   Map<String, dynamic> _getHighlightCapabilities() {
     final pane = _windowDependencies.tabsBloc.state.readingPane;
     if (pane is TextBookTab) {
@@ -9357,6 +9509,7 @@ class PluginBridgeAdapter {
             ? 'pageShape'
             : 'combined',
         'highlights': true,
+        'highlightAreas': const ['mainText', 'commentary'],
         'selection': true,
         'contextMenu': fixedPage
             ? const ['mainText']
@@ -9366,14 +9519,16 @@ class PluginBridgeAdapter {
     if (pane is PdfBookTab) {
       return {
         'surface': 'pdf',
-        'highlights': false,
-        'selection': false,
+        'highlights': true,
+        'highlightAreas': const ['pdf', 'commentary'],
+        'selection': true,
         'contextMenu': const ['pdf', 'commentary'],
       };
     }
     return {
       'surface': null,
       'highlights': false,
+      'highlightAreas': const <String>[],
       'selection': false,
       'contextMenu': const <String>[],
     };
@@ -9501,6 +9656,7 @@ class PluginBridgeAdapter {
         renderedStartUtf16: start,
         renderedEndUtf16: end,
         currentRef: currentRef,
+        bookUid: PluginBookIdentity.uidOf(state.book),
       );
       if (selection != null) {
         return service.withDivineNames(

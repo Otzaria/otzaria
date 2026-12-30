@@ -1637,6 +1637,59 @@ Future<void> main() async {
       expect(sourceRange['occurrenceCountInSection'], 2);
     });
 
+    test('כל טווח שנמסר לתוסף נושא את הספר שממנו נלקח', () async {
+      final book = TextBook(id: 7, title: 'ספר אישי', source: BookSource.user);
+      final currentTab = TextBookTab(book: book, index: 0);
+      tabsBloc.currentState = TabsState(tabs: [currentTab], currentTabIndex: 0);
+      final loaded = TextBookLoaded.initial(
+        book: book,
+        index: 0,
+        showLeftPane: false,
+        splitView: false,
+      ).copyWith(content: const ['כותרת', 'אני אומר שאני יודע']);
+
+      List<Object?> uids(Object? value) => switch (value) {
+        {'type': 'text-range-v1'} => [value['bookUid']],
+        final Map map => [for (final item in map.values) ...uids(item)],
+        final List list => [for (final item in list) ...uids(item)],
+        _ => const [],
+      };
+      Future<void> check(String action, [Map<String, dynamic>? args]) async {
+        final found = uids(await adapter.execute('reader', action, args ?? {}));
+        expect(found, isNotEmpty, reason: '$action $args');
+        expect(found.toSet(), {
+          PluginBookIdentity.uidOf(book),
+        }, reason: '$action $args');
+      }
+
+      for (final (text, section, start) in [
+        ('אומר', 1, 4),
+        ('אומר', 1, null),
+        ('כותרת\nאני אומר', 0, null),
+      ]) {
+        currentTab.bloc.emit(
+          loaded.copyWith(
+            selectedTextForNote: text,
+            selectedTextSectionIndex: section,
+            selectedTextStart: start,
+            selectedTextEnd: start == null ? null : start + text.length,
+          ),
+        );
+        await check('getSelection');
+      }
+      await check('findTextOccurrences', {
+        'bookId': book.title,
+        'sectionIndex': 1,
+        'query': 'אומר',
+      });
+      await check('getSectionTextMap', {
+        'bookId': book.title,
+        'sectionIndex': 1,
+        'layer': 'both',
+        'includeWords': true,
+      });
+    });
+
     test('reader.getSelection בספר מוגן מחזיר רק עד המגבלה', () async {
       const limit = BookProtection.copySegmentLimit;
       final lines = [for (var i = 1; i <= limit + 2; i++) 'שורה $i'];

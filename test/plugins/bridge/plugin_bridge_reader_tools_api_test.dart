@@ -255,6 +255,7 @@ void main() {
       ) as Map<String, dynamic>;
       expect(data['surface'], 'combined');
       expect(data['highlights'], isTrue);
+      expect(data['highlightAreas'], ['mainText', 'commentary']);
       expect(data['selection'], isTrue);
       expect(data['contextMenu'], ['mainText', 'commentary']);
     });
@@ -361,7 +362,7 @@ void main() {
       expect(sections.last['sectionIndex'], BookProtection.copySegmentLimit);
     });
 
-    test('ב-PDF אין הדגשות ובחירה, ותפריט ההקשר בעמוד ובמפרשים', () async {
+    test('ב-PDF הדגשות, בחירה ותפריט הקשר בעמוד ובמפרשים', () async {
       tabsBloc.currentState = TabsState(
         tabs: [
           PdfBookTab(
@@ -377,8 +378,9 @@ void main() {
         {},
       ) as Map<String, dynamic>;
       expect(data['surface'], 'pdf');
-      expect(data['highlights'], isFalse);
-      expect(data['selection'], isFalse);
+      expect(data['highlights'], isTrue);
+      expect(data['highlightAreas'], ['pdf', 'commentary']);
+      expect(data['selection'], isTrue);
       expect(data['contextMenu'], ['pdf', 'commentary']);
     });
 
@@ -390,6 +392,7 @@ void main() {
       ) as Map<String, dynamic>;
       expect(data['surface'], isNull);
       expect(data['highlights'], isFalse);
+      expect(data['highlightAreas'], isEmpty);
     });
   });
 

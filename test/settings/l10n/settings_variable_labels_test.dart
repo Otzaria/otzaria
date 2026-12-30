@@ -19,6 +19,7 @@ import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/tabs/about_settings_data.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
+import 'package:otzaria/theme/marker_colors.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/tools/view/tools_launcher_panel.dart';
 import 'package:otzaria/tour/models/live_tip.dart';
@@ -106,6 +107,21 @@ void main() {
       for (final option in AppSeedColors.options) {
         expect(catalog, contains(option.name), reason: option.name);
       }
+    });
+
+    test('שמות צבעי ברירת המחדל של המרקר', () {
+      for (final color in MarkerColors.defaults) {
+        expect(catalog, contains(color.label), reason: color.id);
+      }
+    });
+
+    test('שמות הגוונים בעורך הצבעים של המרקר', () {
+      for (final preset in MarkerColors.presets) {
+        expect(catalog, contains(preset.name), reason: preset.name);
+        expect(catalog[preset.name], isNot(matches(RegExp(r'[א-ת]'))));
+      }
+      final names = {for (final preset in MarkerColors.presets) preset.name};
+      expect(names, hasLength(MarkerColors.presets.length));
     });
   });
 

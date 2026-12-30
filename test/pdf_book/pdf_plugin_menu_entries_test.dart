@@ -86,7 +86,7 @@ void main() {
       return buildPdfPluginMenuEntries(
         book: book,
         pageNumber: 3,
-        currentRef: 'עמוד 3',
+        refOf: (page) => 'עמוד $page',
         hasSelection: hasSelection,
         loadedText: loadedText,
         readSelectedText: readSelectedText ?? () async => 'נקרא בלחיצה',

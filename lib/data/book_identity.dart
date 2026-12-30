@@ -60,6 +60,11 @@ class BookIdentity {
     return '$title|${categoryKey ?? ''}|${fileTypeKey ?? ''}|${pathKey ?? ''}';
   }
 
+  /// [key] אינו של ספר אישי או מצורף. רשומה ישנה שנושאת רק כותרת מזהה ספר
+  /// כזה בלבד: כמה ספרים אישיים יכולים לשאת אותה כותרת, וגם את זו של ספר רשמי.
+  static bool isLibraryKey(String key) =>
+      !key.startsWith('uid:') && !key.startsWith('db:');
+
   /// מפתח ספר אישי (user_books.db) לפי id גולמי.
   static String userBookKey(int id) => 'uid:$id';
 
