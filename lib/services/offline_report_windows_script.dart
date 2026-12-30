@@ -25,12 +25,15 @@ $s = [hashtable]::Synchronized(@{
   Stop = $false
   Outcome = ''
   Stream = $null
+  Keep = [long]0
   CanEdit = $true
 })
 
 $library = {
   $utf8 = New-Object System.Text.UTF8Encoding($false)
 
+  # הקובץ נשאר פתוח בלי שיתוף כתיבה או מחיקה עד סוף השליחה, ולכן אוצריא
+  # אינה יכולה לשמור עליו ייצוא חדש באמצע.
   function Open-ReportFile {
     for ($try = 1; ; $try++) {
       try {
@@ -41,7 +44,7 @@ $library = {
         # 0x80070020: תוכנה אחרת מחזיקה את הקובץ. כל כשל אחר הוא הגנה מכתיבה.
         if ($cause.HResult -ne -2147024864) {
           $s.CanEdit = $false
-          $s.Stream = New-Object IO.FileStream($s.Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+          $s.Stream = New-Object IO.FileStream($s.Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
           return
         }
         if ($try -ge 10) { throw 'הקובץ פתוח כבר בחלון שליחה אחר או בתוכנה אחרת.' }
@@ -69,6 +72,7 @@ $library = {
       $offset += $length + $newline
       if (-not $inData) {
         $inData = $line -ceq $marker
+        $s.Keep = $offset
       } elseif ($null -ne $meta) {
         if ($length -gt 1 -and $line[0] -eq '{') {
           $title = [string]$meta.title
@@ -86,13 +90,15 @@ $library = {
             Next = $offset
             State = 'pending'
             Note = ''
-            Removed = ''
+            Removed = $false
           }))
-        }
+        } else { $s.Keep = $offset }
         $meta = $null
       } elseif ($length -gt 2 -and $line[0] -eq '#' -and $line[1] -eq '{') {
-        try { $meta = $line.Substring(1) | ConvertFrom-Json } catch { $meta = $null }
+        try { $meta = $line.Substring(1) | ConvertFrom-Json } catch { $s.Keep = $offset }
         $metaStart = $start
+      } elseif ($line.Trim()) {
+        $s.Keep = $offset
       }
     }
     $s.Newline = $newline
@@ -201,57 +207,24 @@ $engine = {
         $left -= $count
       }
       $s.Stream.Flush($true)
-      $item.Removed = 'blank'
+      $item.Removed = $true
     } catch { $s.CanEdit = $false }
   }
 
-  function Copy-Range($target, $from, $to, $buffer) {
-    $s.Stream.Position = $from
-    $left = $to - $from
-    while ($left -gt 0) {
-      $count = $s.Stream.Read($buffer, 0, [int][Math]::Min($left, $buffer.Length))
-      if ($count -eq 0) { break }
-      $target.Write($buffer, 0, $count)
-      $left -= $count
-    }
-  }
-
-  # מקצר את הקובץ בלי השורות שנמחקו. כשל כאן אינו מזיק: התוכן כבר נמחק.
-  function Compress-ReportFile {
-    $removed = @($s.Items | Where-Object { $_.Removed -eq 'blank' })
-    if (-not $s.CanEdit -or $removed.Count -eq 0) { return }
-    $temp = $s.Path + '.tmp'
-    $replaced = $false
+  # מקצר את סוף הקובץ שכבר נשלח. אסור להחליף את הקובץ או לשחרר אותו באמצע:
+  # ייצוא חדש מאוצריא לאותו נתיב היה נדרס.
+  function Trim-ReportFile {
+    if (-not $s.CanEdit) { return }
     try {
-      $target = [IO.File]::Create($temp)
-      try {
-        $buffer = New-Object byte[] 1048576
-        $position = [long]0
-        foreach ($item in $removed) {
-          Copy-Range $target $position $item.Start $buffer
-          $position = $item.Next
-        }
-        Copy-Range $target $position $s.Stream.Length $buffer
-      } finally { $target.Close() }
-      $s.Stream.Close()
-      try {
-        [IO.File]::Replace($temp, $s.Path, [NullString]::Value)
-        $replaced = $true
-      } finally { Open-ReportFile }
-    } catch {}
-    try { if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force } } catch {}
-    if (-not $replaced) { return }
-    $shift = [long]0
-    foreach ($item in $s.Items) {
-      if ($item.Removed -eq 'blank') {
-        $shift += $item.Next - $item.Start
-        $item.Removed = 'gone'
-      } elseif (-not $item.Removed) {
-        $item.Start -= $shift
-        $item.BodyStart -= $shift
-        $item.Next -= $shift
+      $end = $s.Keep
+      foreach ($item in $s.Items) {
+        if (-not $item.Removed) { $end = [Math]::Max($end, $item.Next) }
       }
-    }
+      if ($end -lt $s.Stream.Length) {
+        $s.Stream.SetLength($end)
+        $s.Stream.Flush($true)
+      }
+    } catch {}
   }
 
   $unanswered = 0
@@ -307,7 +280,7 @@ $engine = {
       if ($s.Stop) { $outcome = 'paused'; break }
     }
   } finally {
-    Compress-ReportFile
+    Trim-ReportFile
   }
   $s.Outcome = $outcome
 }
@@ -320,6 +293,16 @@ function Start-Sending {
   return @{ Shell = $shell; Handle = $shell.BeginInvoke() }
 }
 
+# סגירת הקובץ בזמן שליחה הייתה משאירה בו דיווח שכבר התקבל בשרת.
+function Close-ReportFile($worker) {
+  if ($worker) {
+    $s.Stop = $true
+    while (-not $worker.Handle.IsCompleted) { Start-Sleep -Milliseconds 50 }
+  }
+  if ($s.Stream) { $s.Stream.Close() }
+  $s.Stream = $null
+}
+
 function Get-LeftText($count) {
   if ($count -eq 1) { return 'נשאר בקובץ דיווח אחד.' }
   return "נשארו בקובץ $count דיווחים."
@@ -329,6 +312,7 @@ function Get-LeftText($count) {
 
 if ($mode -ne 'window') {
   $total = 0
+  $worker = $null
   try {
     Open-ReportFile
     Read-ReportIndex
@@ -362,7 +346,7 @@ if ($mode -ne 'window') {
   } catch {
     Write-Host $_.Exception.GetBaseException().Message
   } finally {
-    if ($s.Stream) { $s.Stream.Close() }
+    Close-ReportFile $worker
   }
   $left = @($s.Items | Where-Object { $_.State -ne 'sent' }).Count
   Write-Host ''
@@ -754,6 +738,7 @@ function Complete-Sending {
     Set-Buttons 'נסה שוב' $true
   } else {
     $ui.Window.TaskbarItemInfo.ProgressState = 'None'
+    Close-ReportFile
     $done = if ($s.CanEdit) { 'תודה! הדיווחים נמחקו מהקובץ, ואין בו עוד צורך.' } else { 'תודה! אין עוד צורך בקובץ.' }
     Set-Phase 'finished' 'כל הדיווחים נשלחו' $done
     Set-Buttons 'סגור' $false
@@ -800,7 +785,8 @@ function Request-Stop {
   $s.Stop = $true
   $ui.Primary.IsEnabled = $false
   $ui.Estimate.Text = ''
-  Set-Phase 'stopping' 'עוצרים' 'מסיימים את הדיווח שכבר בדרך לשרת.'
+  $next = if ($ui.Closing) { ' החלון ייסגר מעצמו.' } else { '' }
+  Set-Phase 'stopping' 'עוצרים' "מסיימים את הדיווח שכבר בדרך לשרת.$next"
 }
 
 $ui = @{ Phase = ''; Value = -1; Worker = $null; Closing = $false; Shown = $false }
@@ -826,10 +812,10 @@ try {
     elseif ($ui.Phase -eq 'stopped') { Start-WindowSending }
     elseif ($ui.Phase -eq 'finished') { $ui.Window.Close() }
   })
-  # סגירה באמצע ממתינה לסיום הדיווח הנוכחי; סגירה שנייה יוצאת מיד.
+  # סגירה באמצע, גם חוזרת, ממתינה לסיום הדיווח הנוכחי ולמחיקתו מהקובץ.
   $ui.Window.Add_Closing({
     param($source, $closing)
-    if ($null -ne $ui.Worker -and -not $ui.Closing) {
+    if ($null -ne $ui.Worker) {
       $closing.Cancel = $true
       $ui.Closing = $true
       Request-Stop
@@ -871,5 +857,5 @@ try {
     Start-Process -FilePath $env:ComSpec -ArgumentList '/d /c ""%OTZARIA_REPORTS_FILE%""'
   }
 }
-if ($s.Stream) { $s.Stream.Close() }
+Close-ReportFile $ui.Worker
 [Environment]::Exit([int]($s.Sent -lt $s.Items.Count))''';

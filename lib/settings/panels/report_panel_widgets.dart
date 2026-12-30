@@ -499,6 +499,9 @@ Future<void> exportOfflineSendScript(
     } else {
       UiSnack.showSuccess(savedMessage);
     }
+  } on PathAccessException {
+    // חלון השליחה מחזיק את הקובץ שלו עד סוף השליחה, כדי שלא יידרס באמצע.
+    if (context.mounted) UiSnack.showError(ReportMessages.scriptTargetInUse);
   } catch (e) {
     if (context.mounted) UiSnack.showError(ReportMessages.scriptSaveError(e));
   } finally {

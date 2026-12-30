@@ -194,6 +194,10 @@ abstract class ReportMessages {
   static String partialOfflineScriptSaved(String savedMessage) =>
       'חלק מהדיווחים השמורים לא נקראו ולא נכללו בסקריפט. $savedMessage';
 
+  static const String scriptTargetInUse =
+      'לא ניתן לשמור את הסקריפט בקובץ שנבחר. אם חלון השליחה של קובץ קודם '
+      'פתוח, סגרו אותו ונסו שוב, או שמרו בשם אחר.';
+
   static String scriptSaveError(Object error) => 'שגיאה בשמירת הסקריפט: $error';
 
   // ── דיווח על התוכנה (app_report) ───────────────────────────────────────
