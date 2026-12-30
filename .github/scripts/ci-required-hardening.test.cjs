@@ -212,9 +212,10 @@ test('the sweep workflow only reads, and hands the commits to the job that write
 
 test('the only workflow step that can push straight to a protected branch is the version bump of build-and-announce', () => {
   const pushing = fs.readdirSync(WORKFLOWS_DIR).filter(file => /^[^#\n]*\bgit push\b/m.test(text(file))).sort();
-  // dev_health pushes a revert/* branch and opens a PR,
+  // automerge pushes the PR's own branch, dev_health pushes a revert/* branch and opens a PR,
   // build-and-announce pushes to the branch the run was started from (an owner decision for the Ruleset).
-  assert.deepEqual(pushing, ['build-and-announce.yml', 'dev_health.yml']);
+  assert.deepEqual(pushing, ['automerge.yml', 'build-and-announce.yml', 'dev_health.yml']);
+  assert.match(text('automerge.yml'), /git push -q --force-with-lease="\$head_ref:\$head" origin "HEAD:\$head_ref"/);
   assert.match(text('dev_health.yml'), /git push -q origin "HEAD:refs\/heads\/\$branch"/);
   const bump = text('build-and-announce.yml');
   assert.match(bump, /git push origin "HEAD:\$BRANCH"/);
