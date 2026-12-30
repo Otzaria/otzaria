@@ -115,7 +115,10 @@ void main() {
     } catch (_) {}
   });
 
-  Future<_TestTextBookBloc> pumpSidebar(WidgetTester tester) async {
+  Future<_TestTextBookBloc> pumpSidebar(
+    WidgetTester tester, {
+    int visibleLine = 1,
+  }) async {
     final book = TextBook(
       title: SeforimFixtureIds.bereshitTitle,
       categoryId: SeforimFixtureIds.torahCategoryId,
@@ -124,7 +127,9 @@ void main() {
       mapping: {BookCompositeKey.fromBook(book)!: provider},
       providers: [provider],
     );
-    final bloc = _TestTextBookBloc(_loadedState(book, visibleLine: 1));
+    final bloc = _TestTextBookBloc(
+      _loadedState(book, visibleLine: visibleLine),
+    );
     addTearDown(bloc.close);
     final lines = LineScrollController();
     addTearDown(lines.dispose);
@@ -164,29 +169,37 @@ void main() {
     expect(builtTiles(), lessThan(60));
   });
 
-  testWidgets('מעבר בקריאה לכותרת רחוקה גולל אליה ומסמן אותה', (
-    tester,
-  ) async {
-    await tester.runAsync(setUpDb);
-    final bloc = await pumpSidebar(tester);
-    final book = (bloc.state as TextBookLoaded).book;
+  for (final startLine in [1, 0]) {
+    testWidgets(
+      'מעבר בקריאה לכותרת רחוקה גולל אליה ומסמן אותה (שורת פתיחה $startLine)',
+      (
+        tester,
+      ) async {
+        await tester.runAsync(setUpDb);
+        final bloc = await pumpSidebar(tester, visibleLine: startLine);
+        final book = (bloc.state as TextBookLoaded).book;
 
-    // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
-    bloc.emit(_loadedState(book, visibleLine: 2));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-    await _settleRealAsync(tester);
-    await tester.pumpAndSettle();
+        // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+        bloc.emit(_loadedState(book, visibleLine: 2));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        await _settleRealAsync(tester);
+        await tester.pumpAndSettle();
 
-    final target = find.text('סימן ${_count - 1}');
-    expect(target, findsOneWidget);
-    final tile = find.ancestor(of: target, matching: find.byType(NavTreeTile));
-    expect(tester.widget<NavTreeTile>(tile).isSelected, isTrue);
-    final rect = tester.getRect(tile);
-    expect(rect.top, greaterThanOrEqualTo(0));
-    expect(rect.bottom, lessThanOrEqualTo(800));
-    expect(builtTiles(), lessThan(60));
-  });
+        final target = find.text('סימן ${_count - 1}');
+        expect(target, findsOneWidget);
+        final tile = find.ancestor(
+          of: target,
+          matching: find.byType(NavTreeTile),
+        );
+        expect(tester.widget<NavTreeTile>(tile).isSelected, isTrue);
+        final rect = tester.getRect(tile);
+        expect(rect.top, greaterThanOrEqualTo(0));
+        expect(rect.bottom, lessThanOrEqualTo(800));
+        expect(builtTiles(), lessThan(60));
+      },
+    );
+  }
 }
 
 /// שאילתות המסד רצות ב-isolate וזקוקות לזמן אמיתי, בזו אחר זו.
