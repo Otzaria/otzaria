@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/core/windowing/multiview/view_window_registry.dart';
 
 /// פותח את מקלדת המגע של Windows בנגיעה מפורשת בשדה כתיבה (#6563).
 ///
@@ -24,9 +25,9 @@ class WindowsTouchKeyboard {
 
   final MethodChannel _channel;
   final bool _isSupported;
-  final Map<int, Offset> _downPositions = {};
+  final Map<int, (Offset, RenderEditable)> _taps = {};
   bool _installed = false;
-  bool _shown = false;
+  int? _shownViewId;
 
   /// מתחיל להאזין לנגיעות ולפוקוס. אחרי `WidgetsFlutterBinding.ensureInitialized`.
   void install() {
@@ -44,8 +45,8 @@ class WindowsTouchKeyboard {
       _handlePointerEvent,
     );
     FocusManager.instance.removeListener(_handleFocusChange);
-    _downPositions.clear();
-    _shown = false;
+    _taps.clear();
+    _shownViewId = null;
   }
 
   void _handlePointerEvent(PointerEvent event) {
@@ -54,27 +55,42 @@ class WindowsTouchKeyboard {
         event.kind != PointerDeviceKind.invertedStylus) {
       return;
     }
-    if (event is PointerDownEvent) {
-      _downPositions[event.pointer] = event.position;
+    if (event is PointerDownEvent && event.buttons == kPrimaryButton) {
+      final editable = _writableEditableAt(event.position, event.viewId);
+      if (editable != null) _taps[event.pointer] = (event.position, editable);
+    } else if (event is PointerMoveEvent) {
+      final tap = _taps[event.pointer];
+      if (tap != null && (event.position - tap.$1).distance > kTouchSlop) {
+        _taps.remove(event.pointer);
+      }
     } else if (event is PointerUpEvent) {
-      final down = _downPositions.remove(event.pointer);
-      if (down == null || (event.position - down).distance > kTouchSlop) {
+      final tap = _taps.remove(event.pointer);
+      if (tap == null || (event.position - tap.$1).distance > kTouchSlop) {
         return;
       }
       final editable = _writableEditableAt(event.position, event.viewId);
-      if (editable == null) return;
-      // הפוקוס עובר לשדה רק אחרי שזירת המחוות מכריעה ו-FocusManager מחיל
-      // את השינוי ב-microtask — לכן בודקים אותו באירוע הבא של הלולאה.
+      if (editable != tap.$2) return;
+      // הפוקוס מוחל במיקרו-משימה אחרי הכרעת זירת המחוות.
       Timer.run(() {
-        if (_focusedEditable() == editable) _setVisible(true);
+        if (_installed && _focusedEditable()?.renderEditable == editable) {
+          _shownViewId = event.viewId;
+          _setVisible(event.viewId, true);
+        }
       });
-    } else if (event is PointerCancelEvent) {
-      _downPositions.remove(event.pointer);
+    } else if (event is PointerCancelEvent || event is PointerRemovedEvent) {
+      _taps.remove(event.pointer);
     }
   }
 
   void _handleFocusChange() {
-    if (_shown && _focusedEditable() == null) _setVisible(false);
+    final shownViewId = _shownViewId;
+    if (shownViewId == null) return;
+    final focused = _focusedEditable();
+    if (focused != null && View.of(focused.context).viewId == shownViewId) {
+      return;
+    }
+    _shownViewId = null;
+    _setVisible(shownViewId, false);
   }
 
   RenderEditable? _writableEditableAt(Offset position, int viewId) {
@@ -87,17 +103,32 @@ class WindowsTouchKeyboard {
     return null;
   }
 
-  RenderEditable? _focusedEditable() {
+  EditableTextState? _focusedEditable() {
     final context = FocusManager.instance.primaryFocus?.context;
     final state = context?.findAncestorStateOfType<EditableTextState>();
-    if (state == null || !state.mounted || state.widget.readOnly) return null;
-    return state.renderEditable;
+    if (state == null ||
+        !state.mounted ||
+        state.widget.readOnly ||
+        state.widget.keyboardType == TextInputType.none) {
+      return null;
+    }
+    return state;
   }
 
-  void _setVisible(bool visible) {
-    _shown = visible;
+  void _setVisible(int viewId, bool visible) {
+    Map<String, int>? arguments;
+    if (viewId !=
+        WidgetsBinding.instance.platformDispatcher.implicitView?.viewId) {
+      for (final window in ViewWindowRegistry.instance.windows) {
+        final hwnd = window.handle.hwnd;
+        if (hwnd == null || window.handle.view.viewId != viewId) continue;
+        arguments = {'hwnd': hwnd};
+        break;
+      }
+      if (arguments == null) return;
+    }
     _channel
-        .invokeMethod<bool>(visible ? 'show' : 'hide')
+        .invokeMethod<bool>(visible ? 'show' : 'hide', arguments)
         .then<void>(
           (_) {},
           onError: (Object e) => debugPrint('touch keyboard failed: $e'),

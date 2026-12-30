@@ -8,18 +8,14 @@
 
 namespace touch_keyboard {
 
-bool SetVisible(HWND fallback, bool visible) {
+bool SetVisible(HWND window, bool visible) {
   using ABI::Windows::UI::ViewManagement::IInputPane;
   using ABI::Windows::UI::ViewManagement::IInputPane2;
   using Microsoft::WRL::ComPtr;
   using Microsoft::WRL::Wrappers::HStringReference;
 
-  // כל חלונות ה-Dart רצים על ה-thread הזה, ולכן GetFocus מחזיר את החלון
-  // שבו נמצא השדה שנגעו בו (גם בחלון משני), ו-InputPane שייך לחלון העליון.
-  HWND focus = ::GetFocus();
-  HWND window = focus ? ::GetAncestor(focus, GA_ROOT) : nullptr;
-  if (!window) window = fallback;
-  if (!window) return false;
+  if (!window || !::IsWindow(window)) return false;
+  if (visible && ::GetAncestor(::GetFocus(), GA_ROOT) != window) return false;
 
   ComPtr<IInputPaneInterop> interop;
   if (FAILED(::RoGetActivationFactory(

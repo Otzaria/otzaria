@@ -1157,8 +1157,12 @@ bool FlutterWindow::OnCreate() {
           result->NotImplemented();
           return;
         }
+        const flutter::EncodableValue* arguments = call.arguments();
+        const HWND window = arguments && !arguments->IsNull()
+                                ? OwnWindowArg(arguments, "hwnd")
+                                : GetHandle();
         result->Success(flutter::EncodableValue(
-            touch_keyboard::SetVisible(GetHandle(), method == "show")));
+            touch_keyboard::SetVisible(window, method == "show")));
       });
 
   SetChildContent(flutter_controller_->view()->GetNativeWindow());

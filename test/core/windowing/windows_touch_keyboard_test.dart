@@ -139,6 +139,18 @@ void main() {
     expect(calls, isEmpty);
   });
 
+  testWidgets('גרירה שחוזרת לנקודת ההתחלה לא פותחת', (tester) async {
+    await pumpFields(tester, autofocus: true);
+    await settle(tester);
+    final field = tester.getCenter(find.byKey(const Key('field')));
+    final gesture = await tester.startGesture(field);
+    await gesture.moveBy(const Offset(0, 60));
+    await gesture.moveTo(field);
+    await gesture.up();
+    await settle(tester);
+    expect(calls, isEmpty);
+  });
+
   testWidgets('נגיעה מחוץ לשדות לא פותחת', (tester) async {
     await pumpFields(tester);
     await tester.tap(

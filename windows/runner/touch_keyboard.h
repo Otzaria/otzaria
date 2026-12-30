@@ -8,9 +8,8 @@
 // בנגיעה מפורשת באצבע או בעט — ושולח show/hide בערוץ otzaria/touch_keyboard.
 namespace touch_keyboard {
 
-// [fallback] משמש כשאין חלון עם פוקוס ב-thread הזה. מחזיר אם המערכת הציגה
-// (או הסתירה) את המקלדת; כשל או גרסת Windows בלי InputPane מחזירים false.
-bool SetVisible(HWND fallback, bool visible);
+// מחזיר אם Windows קיבל את הבקשה עבור החלון הנתון.
+bool SetVisible(HWND window, bool visible);
 
 }  // namespace touch_keyboard
 
