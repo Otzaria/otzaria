@@ -838,10 +838,36 @@ class _SearchScopeMenuState extends State<SearchScopeMenu> {
         for (final top in tree.visibleChildren(null, onlyBooks: _baseFacets))
           switch (tree.singleBookOf(top, onlyBooks: _baseFacets)) {
             final book? => _bookRow(book),
-            null => _folderRow(top),
+            null => _baseFolderRow(top),
           },
       ]),
     ];
+  }
+
+  /// תיקייה ברשימת ספרי היסוד בוחרת את ספרי היסוד שבה, ולא את התיקייה כולה
+  /// עם המפרשים שבה (#8451).
+  _ScopeRow _baseFolderRow(ScopeNode node) {
+    final tree = _tree!;
+    final facets = [
+      for (final book in _baseBooks!)
+        if (book.facet.startsWith('${node.facet}/')) book.facet,
+    ];
+    final checked = _checked;
+    final states = {
+      for (final facet in facets) tree.isFacetCovered(facet, checked),
+    };
+    return _ScopeRow(
+      label: node.title,
+      icon: FluentIcons.folder_24_regular,
+      check: states.length == 1 ? states.single : null,
+      onToggle: (v) => _setCategories(
+        v
+            ? tree.selectFacets(facets, checked)
+            : tree.deselectFacets(facets, checked),
+      ),
+      onOpen: () => _open(node),
+      onOnly: () => _apply(tree.selectFacets(facets, <String>{})),
+    );
   }
 
   List<_ScopeGroup> _searchGroups(ScopeTree tree) {
