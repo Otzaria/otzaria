@@ -2803,6 +2803,9 @@ class FindRefRepository {
       final remainingTokens = remainingByHit[hit]!;
       // זנב כינוי יכול לציין חלק בתוך הספר ("טור יורה דעה") או מילת קישור.
       final sectionTokens = _acronymSectionTokens(hit);
+      final phraseLength =
+          search.detection.secondaryPhraseTokenCount[hit] ??
+          search.detection.phraseTokenCount;
       final TocBatchRequest request = (
         bookId: hit.bookId,
         bookTitle: hit.title,
@@ -2814,6 +2817,7 @@ class FindRefRepository {
                 ..._spelledOutSection(hit.bookId, sectionTokens),
                 ...remainingTokens,
               ],
+        responsaUnitAlias: _readsWholeName(hit, queryTokens, phraseLength),
       );
       final existing = requests.indexWhere(
         (other) =>
@@ -2821,7 +2825,8 @@ class FindRefRepository {
             other.bookTitle == request.bookTitle &&
             listEquals(other.queryTokens, request.queryTokens) &&
             listEquals(other.fallbackTokens, request.fallbackTokens) &&
-            listEquals(other.altTocTokens, request.altTocTokens),
+            listEquals(other.altTocTokens, request.altTocTokens) &&
+            other.responsaUnitAlias == request.responsaUnitAlias,
       );
       plans[i] = _TocPlan.request(
         existing < 0 ? requests.length : existing,
@@ -2834,6 +2839,33 @@ class FindRefRepository {
   }
 
   static const _tocVolumesPerWork = 10;
+
+  /// "שאלה"/"תשובה" באה אחרי שם הספר כולו (בלי מספר הכרך שבסופו), ולא
+  /// כמילה מתוך שם שהשאילתה קוראת בו ("עמק שאלה", #8486).
+  bool _readsWholeName(
+    ReferenceBookHit hit,
+    List<String> queryTokens,
+    int phraseLength,
+  ) {
+    final phrase = queryTokens.take(phraseLength);
+    // "שות" הוא שם הקטגוריה, גם כשהנתונים רושמים אותו ככינוי של ספר.
+    if (phrase.any(responsaUnitWords.contains) || phrase.join(' ') == 'שות') {
+      return false;
+    }
+    if (hit.namesBookExactly) return true;
+    final List<String> name;
+    if (hit.matchRank == 1 && hit.isWholeTitlePrefix) {
+      name = hit.titleTokens;
+    } else if (hit.matchRank == 4 && hit.matchedTerm != null) {
+      name = _tokenize(normalizeForFindRefMatch(hit.matchedTerm!));
+    } else {
+      return false;
+    }
+    if (name.length < phraseLength) return false;
+    final rest = name.sublist(phraseLength);
+    return rest.isEmpty ||
+        (rest.length == 2 && findRefVolumes(rest).isNotEmpty);
+  }
 
   /// חיבור שתופס מעל עשר משבצות מפנה מקום לחיבור שטרם נבדק באיכות התאמה
   /// דומה. כיסוי של שתי מילים ומעלה מאפשר לפנות עוד משבצות, עד שנשארות עשר.
@@ -3032,6 +3064,7 @@ class FindRefRepository {
           bookId: bookId,
           sourceLineId: entry['dbLineId'] as int? ?? 0,
           isPartialTocMatch: entry['partialMatch'] == true,
+          isUnitAlias: entry['unitAlias'] == true,
         ),
       );
     }
@@ -3126,6 +3159,7 @@ class FindRefRepository {
     int bookId,
     String bookTitle, {
     List<String>? queryTokens,
+    bool responsaUnitAlias = false,
   }) {
     final injected = getTocEntriesForReference;
     if (injected != null) {
@@ -3135,6 +3169,7 @@ class FindRefRepository {
       bookId,
       bookTitle,
       queryTokens: queryTokens,
+      responsaUnitAlias: responsaUnitAlias,
     );
   }
 
@@ -3170,6 +3205,7 @@ class FindRefRepository {
           book.bookId,
           book.bookTitle,
           queryTokens: book.queryTokens,
+          responsaUnitAlias: book.responsaUnitAlias,
         ),
       );
       final fallback = book.fallbackTokens;
@@ -4980,11 +5016,13 @@ class FindRefRepository {
           (r.bookId, r.source, r.title, r.isPdf, r.reference),
         ],
     };
+    // שורת [DbReferenceResult.isUnitAlias] אינה משנה את דירוג השאר (#8486).
     final hasExactAlias = results.any(
       (r) =>
-          bookMatchRanks[_bookKey(r.source, r.bookId, r.filePath)]
-              ?.exactAlias ??
-          false,
+          !r.isUnitAlias &&
+          (bookMatchRanks[_bookKey(r.source, r.bookId, r.filePath)]
+                  ?.exactAlias ??
+              false),
     );
 
     // מפתחות הכותרת פעם אחת לכל כותרת; השאילתה מנורמלת במלואה, וכותרת בנרמול
@@ -5152,30 +5190,40 @@ class FindRefRepository {
     // cap מודע-רלוונטיות: חותכים ב-[_baseResultCap], אך מרחיבים לכל מי שחולק
     // את מפתח-הרלוונטיות של התוצאה האחרונה שבחיתוך — כך שתוצאות שווֹת-רלוונטיות
     // מוצגות יחד. הרשימה נעצרת רק כשמגיעים לתוצאה *פחות* רלוונטית.
-    if (decorated.length <= _baseResultCap) {
-      if (personal == null) return decorated.map((d) => d.item).toList();
-      return _rankedItems(
-        decorated,
-        [for (var i = 0; i < decorated.length; i++) i],
-        decorated.length,
-        rankQuery,
-        personal,
-      );
-    }
-    final boundary = decorated[_baseResultCap - 1];
-    var end = _baseResultCap;
-    while (end < decorated.length &&
-        compareFindRefRelevance(decorated[end], boundary, rankQuery) == 0) {
-      end++;
-    }
-    if (end > _maxResultCap) {
-      debugPrint(
-        '[FindRef] relevance-tie cap truncated ${decorated.length} → $_maxResultCap',
-      );
-      end = _maxResultCap;
+    // סוף הרשימה אחרי [cap] שורות. שורת [DbReferenceResult.isUnitAlias] אינה
+    // נספרת: היא לא דוחקת החוצה שורה שהייתה מוצגת בלעדיה (#8486).
+    int capEnd(int cap) {
+      var counted = 0;
+      for (var i = 0; i < decorated.length; i++) {
+        if (!decorated[i].item.isUnitAlias && ++counted == cap) return i + 1;
+      }
+      return decorated.length;
     }
 
-    final kept = [for (var i = 0; i < end; i++) i];
+    var end = capEnd(_baseResultCap);
+    if (end < decorated.length) {
+      final boundary = decorated[end - 1];
+      while (end < decorated.length &&
+          compareFindRefRelevance(decorated[end], boundary, rankQuery) == 0) {
+        end++;
+      }
+      final maxEnd = capEnd(_maxResultCap);
+      if (end > maxEnd) {
+        debugPrint(
+          '[FindRef] relevance-tie cap truncated ${decorated.length} → $_maxResultCap',
+        );
+        end = maxEnd;
+      }
+    }
+
+    // שורות החלופה ממלאות רק את המקום שנשאר מתחת לתקרה העליונה.
+    var aliasRoom =
+        _maxResultCap -
+        decorated.take(end).where((d) => !d.item.isUnitAlias).length;
+    final kept = [
+      for (var i = 0; i < end; i++)
+        if (!decorated[i].item.isUnitAlias || aliasRoom-- > 0) i,
+    ];
 
     // issue #839: התאמות תת-מחרוזת מדורגות אחרי כל התאמות-התחילית, וחיתוך
     // שגבולו בתוכן מחק אותן כליל — מובטחת להן מכסה בזנב, בלי לשנות דירוג.

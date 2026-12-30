@@ -205,6 +205,24 @@ bool matchesOtherStructureWord(String token, List<String> ownTokens) {
   return false;
 }
 
+/// [tokens] כש"שאלה"/"תשובה" שאחריה מספר נקראת "סימן" ("תשובה קלג" ←
+/// "סימן קלג", #8486), או null כשאין כזו או ש"סימן" כתוב בשאילתה.
+List<String>? responsaUnitAsSiman(List<String> tokens) {
+  if (tokens.any(_isSiman)) return null;
+  for (var i = 0; i + 1 < tokens.length; i++) {
+    if (!responsaUnitWords.contains(tokens[i])) continue;
+    final next = tokens[i + 1];
+    if (hebrewTokenAlternatives(next).any(readsAsHebrewNumber) ||
+        (next.isNotEmpty &&
+            _thousandsWords.contains(next) &&
+            i + 2 < tokens.length &&
+            _thousandsRemainderValue(tokens[i + 2]) > 0)) {
+      return [...tokens.take(i), 'סימן', ...tokens.skip(i + 1)];
+    }
+  }
+  return null;
+}
+
 /// מחזיר טוקן + גרסת טרנספוזיציה לאותיות עבריות דו-תווניות.
 /// לדוגמה: "טל" → ["טל", "לט"] (שתי שיטות מניין עבריות ל-39).
 List<String> hebrewTokenAlternatives(String token) {

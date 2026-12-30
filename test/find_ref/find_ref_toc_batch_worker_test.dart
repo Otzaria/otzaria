@@ -88,6 +88,7 @@ void main() {
         queryTokens: ['ב'],
         fallbackTokens: null,
         altTocTokens: null,
+        responsaUnitAlias: false,
       ),
       (
         bookId: 1,
@@ -95,6 +96,7 @@ void main() {
         queryTokens: ['חלק', 'א'],
         fallbackTokens: ['א'],
         altTocTokens: ['נח'],
+        responsaUnitAlias: false,
       ),
       (
         bookId: 3,
@@ -102,6 +104,7 @@ void main() {
         queryTokens: ['ב'],
         fallbackTokens: null,
         altTocTokens: ['נח'],
+        responsaUnitAlias: false,
       ),
     ]);
 
@@ -160,6 +163,7 @@ void main() {
         queryTokens: ['פרק', 'לאקיים'],
         fallbackTokens: ['נח'],
         altTocTokens: null,
+        responsaUnitAlias: false,
       ),
     ]);
 
@@ -187,6 +191,7 @@ void main() {
             queryTokens: ['א'],
             fallbackTokens: null,
             altTocTokens: null,
+            responsaUnitAlias: false,
           ),
       ],
       searchScope: scope,
@@ -211,6 +216,7 @@ void main() {
           queryTokens: ['א'],
           fallbackTokens: null,
           altTocTokens: null,
+          responsaUnitAlias: false,
         ),
       ],
       searchScope: scope,
@@ -227,6 +233,7 @@ void main() {
         queryTokens: ['א'],
         fallbackTokens: null,
         altTocTokens: null,
+        responsaUnitAlias: false,
       ),
   ];
 
