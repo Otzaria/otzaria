@@ -48,7 +48,7 @@ class SystemCaretPosition {
 /// אחרי כל פריים השירות קורא את מקום הסמן של ה-[EditableText] שבפוקוס, ושולח
 /// אותו ל-runner (windows/runner/system_caret.cpp) רק כשהוא השתנה. כשהפוקוס
 /// עוזב את שדות הכתיבה הסמן חוזר ל-(0,0), כמו לפני.
-class WindowsSystemCaret {
+class WindowsSystemCaret with WidgetsBindingObserver {
   WindowsSystemCaret({MethodChannel? channel, bool? isSupported})
     : _channel = channel ?? const MethodChannel('otzaria/system_caret'),
       _isSupported = isSupported ?? (!kIsWeb && Platform.isWindows);
@@ -75,12 +75,24 @@ class WindowsSystemCaret {
       // אחרי ה-callback של הרינדור: הפריסה של הפריים הזה כבר גמורה.
       SchedulerBinding.instance.addPersistentFrameCallback((_) => _sync());
     }
+    WidgetsBinding.instance.addObserver(this);
   }
 
   /// מפסיק לעקוב (לבדיקות). את ה-callback הקבוע אי אפשר להסיר; הוא לא עושה כלום.
   void uninstall() {
+    if (!_installed) return;
     _installed = false;
     _sent = null;
+    WidgetsBinding.instance.removeObserver(this);
+  }
+
+  /// חזרה לחלון: המנוע יוצר את הסמן מחדש ב-(0,0) כשה-view מקבל פוקוס
+  /// (WM_SETFOCUS), ולכן שולחים שוב את המקום גם אם הוא לא השתנה.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || _sent == null) return;
+    _sent = null;
+    SchedulerBinding.instance.scheduleFrame();
   }
 
   void _sync() {

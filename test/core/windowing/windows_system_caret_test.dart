@@ -181,6 +181,24 @@ void main() {
     expect(caret.lastSent, isNull);
   });
 
+  testWidgets('coming back to the window sends the same place again', (
+    tester,
+  ) async {
+    await pumpFields(tester);
+    await tester.tap(find.byKey(const Key('field')));
+    await tester.pump();
+    final count = sets().length;
+    final last = sets().last.arguments;
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(sets(), hasLength(count));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(sets(), hasLength(count + 1));
+    expect(sets().last.arguments, last);
+  });
+
   testWidgets('a read-only field sends nothing', (tester) async {
     await pumpFields(tester, readOnly: true);
     await tester.tap(find.byKey(const Key('field')));
