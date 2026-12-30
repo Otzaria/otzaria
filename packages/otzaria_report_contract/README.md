@@ -87,11 +87,13 @@ The source retains its real `source_folder`, including Sefaria or Dicta.
 provider of an official target book, in the same form; it is absent when unknown
 and in reports of older clients. The website routes a link of Sefaria to Sefaria
 with a copy to Otzaria: not a missing link, both books in namespace `o`, both
-providers Sefaria, and a connection type that only Sefaria's export writes
-(`EIN_MISHPAT`, `MESORAT_HASHAS`, `QUOTATION`, `MISHNAH_IN_TALMUD`,
-`SUPER_COMMENTARY`, `SIFREI_MITZVOT`, `ESSAY`, `ALLUSION`, `LITURGY`,
-`ELUCIDATION`, `EXPLICATION`, `LAW`, `SUMMARY`). Every other link-target report
-goes to Otzaria only. `connectionType` is the stored type of the database; a
+providers Sefaria, and a connection type that Sefaria's export writes between
+Sefaria books (`COMMENTARY`, `SUPER_COMMENTARY`, `TARGUM`, `REFERENCE`,
+`MIDRASH`, `OTHER`, `QUOTATION`, `MESORAT_HASHAS`, `EIN_MISHPAT`,
+`MISHNAH_IN_TALMUD`, `SIFREI_MITZVOT`, `ESSAY`, `ALLUSION`, `LITURGY`,
+`ELUCIDATION`, `EXPLICATION`, `LAW`, `SUMMARY`). `LINKER`, `RELATED`,
+`FOOTNOTES`, `SOURCE` and unknown types, and every other link-target report,
+go to Otzaria only. `connectionType` is the stored type of the database; a
 mirrored link reads `SOURCE`. `sourceBook.source` and `targetBook.source` are
 database namespaces (`o`, `u`, or `d:<slug>`), not the text provider. Book IDs are local to those namespaces and library builds;
 source/target titles, locators, versions and the library version accompany them.
