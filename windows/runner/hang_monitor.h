@@ -23,11 +23,24 @@ void Stop();
 // איזו פקודה רצה ומתי התחילה (#8458).
 class SysCommandScope {
  public:
-  SysCommandScope(UINT message, WPARAM command);
-  ~SysCommandScope();
+  SysCommandScope(UINT message, WPARAM command) noexcept
+      : active_(message == WM_SYSCOMMAND) {
+    if (active_) Begin(command);
+  }
+
+  ~SysCommandScope() {
+    if (active_) End();
+  }
+
+  SysCommandScope(const SysCommandScope&) = delete;
+  SysCommandScope& operator=(const SysCommandScope&) = delete;
 
  private:
+  void Begin(WPARAM command) noexcept;
+  void End() noexcept;
+
   bool active_;
+  ULONGLONG on_return_;
 };
 
 }  // namespace hang_monitor

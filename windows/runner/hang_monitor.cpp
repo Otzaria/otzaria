@@ -48,9 +48,12 @@ constexpr DWORD kWaitChainTimeoutMs = 1000;
 HWND g_window = nullptr;
 HANDLE g_stop_event = nullptr;
 std::thread g_watcher;
-std::atomic<UINT> g_sys_command{0};
-std::atomic<ULONGLONG> g_sys_command_at{0};
-std::atomic<int> g_sys_command_depth{0};
+// עותק אחד כדי שהפקודה, הזמנים ומצב הטיפול ייקראו מאותה דגימה.
+constexpr ULONGLONG kSysCommandMask = 0xFFF0;
+constexpr ULONGLONG kSysCommandRunning = 0x10000;
+constexpr unsigned kSysCommandTimeShift = 17;
+static_assert(std::atomic<ULONGLONG>::is_always_lock_free);
+std::atomic<ULONGLONG> g_sys_command{0};
 
 // זמן ערות בלבד: בניגוד ל-GetTickCount64 אינו מתקדם בשינה של המערכת.
 ULONGLONG AwakeMs() {
@@ -468,11 +471,12 @@ void ReportHang(const std::vector<ULONG_PTR>& frames, bool first_report,
   std::string webview_call;
   AppendWebViewCall(g_webview_call_reader, ::GetTickCount64(), &webview_call);
   std::string ui_wait;
-  const ULONGLONG sys_command_at = g_sys_command_at.load();
-  if (sys_command_at != 0) {
+  const ULONGLONG sys_command = g_sys_command.load(std::memory_order_relaxed);
+  if (sys_command != 0) {
     ui_wait += ui_wait_chain::FormatSysCommand(
-        g_sys_command.load(), AwakeMs() - sys_command_at,
-        g_sys_command_depth.load() > 0);
+        static_cast<UINT>(sys_command & kSysCommandMask),
+        AwakeMs() - (sys_command >> kSysCommandTimeShift),
+        (sys_command & kSysCommandRunning) != 0);
   }
   ui_wait += ui_wait_chain::Describe(
       ::GetWindowThreadProcessId(g_window, nullptr), kWaitChainTimeoutMs);
@@ -662,16 +666,19 @@ void WatcherLoop() {
 
 void SetMainWindow(HWND window) { g_window = window; }
 
-SysCommandScope::SysCommandScope(UINT message, WPARAM command)
-    : active_(message == WM_SYSCOMMAND) {
-  if (!active_) return;
-  g_sys_command = static_cast<UINT>(command);
-  g_sys_command_at = AwakeMs();
-  ++g_sys_command_depth;
+void SysCommandScope::Begin(WPARAM command) noexcept {
+  const ULONGLONG current = (AwakeMs() << kSysCommandTimeShift) |
+      kSysCommandRunning | (command & kSysCommandMask);
+  // רק ה-thread של החלון כותב. ה-watcher קורא את הערך בלבד.
+  const ULONGLONG previous =
+      g_sys_command.exchange(current, std::memory_order_relaxed);
+  on_return_ = (previous & kSysCommandRunning) != 0
+                   ? previous
+                   : current & ~kSysCommandRunning;
 }
 
-SysCommandScope::~SysCommandScope() {
-  if (active_) --g_sys_command_depth;
+void SysCommandScope::End() noexcept {
+  g_sys_command.store(on_return_, std::memory_order_relaxed);
 }
 
 void Start() {
