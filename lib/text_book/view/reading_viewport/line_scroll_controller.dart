@@ -377,7 +377,7 @@ class LineScrollController {
       alignment: alignment,
       intraLineFraction: intraLineFraction,
       resolveFraction: resolveFraction,
-      duration: AppMotion.controller(duration),
+      duration: duration,
       curve: curve,
       viewHint: viewHint,
     );
@@ -655,7 +655,7 @@ class LineScrollController {
         lineIndex: target.line,
         alignment: target.alignment,
         intraLineFraction: fraction,
-        duration: target.duration,
+        duration: AppMotion.controller(target.duration),
         curve: target.curve,
         isCurrent: () => token == _token && !_disposed,
         measure: itemBoxes.lineExtent,
