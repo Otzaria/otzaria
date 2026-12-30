@@ -1,0 +1,225 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/windowing/windows_system_caret.dart';
+
+// סמן המערכת של Windows צריך ללכת אחרי הסמן של שדה הכתיבה שבפוקוס, כדי
+// שהזכוכית המגדלת ("עקוב אחרי סמן הטקסט") תדע איפה המשתמש כותב. המנוע
+// מזיז אותו רק בזמן IME, ולכן ה-Dart מוסר את המקום ל-runner.
+void main() {
+  const channel = MethodChannel('otzaria/system_caret');
+  late List<MethodCall> calls;
+  late WindowsSystemCaret caret;
+
+  setUp(() {
+    calls = [];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          return true;
+        });
+    caret = WindowsSystemCaret(channel: channel, isSupported: true)..install();
+  });
+
+  tearDown(() {
+    caret.uninstall();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+  });
+
+  Future<void> pumpFields(
+    WidgetTester tester, {
+    bool readOnly = false,
+    TextDirection direction = TextDirection.ltr,
+    TextEditingController? controller,
+    ScrollController? scroll,
+  }) {
+    return tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: direction,
+          child: Scaffold(
+            body: ListView(
+              controller: scroll,
+              children: [
+                const SizedBox(height: 120),
+                TextField(
+                  key: const Key('field'),
+                  controller: controller,
+                  readOnly: readOnly,
+                  maxLines: null,
+                ),
+                ElevatedButton(
+                  key: const Key('button'),
+                  onPressed: () {},
+                  child: const Text('x'),
+                ),
+                const SizedBox(height: 2000),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// המקום שהמשתמש רואה, בפיקסלים פיזיים ביחס ל-view.
+  Map<String, int> expectedCaret(WidgetTester tester) {
+    final state = tester.state<EditableTextState>(find.byType(EditableText));
+    final RenderEditable editable = state.renderEditable;
+    final rect = editable.getLocalRectForCaret(
+      state.textEditingValue.selection.extent,
+    );
+    final topLeft = editable.localToGlobal(rect.topLeft);
+    final bottom = editable.localToGlobal(rect.bottomLeft).dy;
+    final ratio = tester.view.devicePixelRatio;
+    return {
+      'x': (topLeft.dx * ratio).round(),
+      'y': (topLeft.dy * ratio).round(),
+      'height': ((bottom - topLeft.dy) * ratio).round(),
+    };
+  }
+
+  List<MethodCall> sets() => calls.where((c) => c.method == 'set').toList();
+
+  testWidgets('focusing a field moves the system caret to the Dart caret', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1.5;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await pumpFields(tester);
+    expect(calls, isEmpty);
+
+    await tester.tap(find.byKey(const Key('field')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(sets(), isNotEmpty);
+    expect(sets().last.arguments, expectedCaret(tester));
+    final args = sets().last.arguments as Map;
+    expect(args['y'], greaterThanOrEqualTo((120 * 1.5).round()));
+    expect(args['height'], greaterThan(1));
+  });
+
+  testWidgets('typing moves it, idle frames send nothing', (tester) async {
+    await pumpFields(tester);
+    await tester.tap(find.byKey(const Key('field')));
+    await tester.pump();
+    final before = sets().last.arguments as Map;
+
+    await tester.enterText(find.byKey(const Key('field')), 'abc def');
+    await tester.pump();
+    final after = sets().last.arguments as Map;
+    expect(after['x'], greaterThan(before['x'] as int));
+    expect(after, expectedCaret(tester));
+
+    final count = calls.length;
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 600)); // הבהוב הסמן
+    }
+    expect(calls.length, count, reason: 'only changes are sent');
+  });
+
+  testWidgets('a new line moves it down', (tester) async {
+    final controller = TextEditingController(text: 'first');
+    addTearDown(controller.dispose);
+    await pumpFields(tester, controller: controller);
+    await tester.tap(find.byKey(const Key('field')));
+    await tester.pump();
+    final before = sets().last.arguments as Map;
+
+    controller.value = const TextEditingValue(
+      text: 'first\nsecond',
+      selection: TextSelection.collapsed(offset: 12),
+    );
+    await tester.pump();
+    final after = sets().last.arguments as Map;
+    expect(after['y'], greaterThan(before['y'] as int));
+    expect(after, expectedCaret(tester));
+  });
+
+  testWidgets('RTL: the caret moves to the left while typing', (tester) async {
+    await pumpFields(tester, direction: TextDirection.rtl);
+    await tester.tap(find.byKey(const Key('field')));
+    await tester.pump();
+    final before = sets().last.arguments as Map;
+
+    await tester.enterText(find.byKey(const Key('field')), 'שלום עולם');
+    await tester.pump();
+    final after = sets().last.arguments as Map;
+    expect(after['x'], lessThan(before['x'] as int));
+    expect(after, expectedCaret(tester));
+  });
+
+  testWidgets('scrolling the page moves it with the field', (tester) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await pumpFields(tester, scroll: scroll);
+    await tester.tap(find.byKey(const Key('field')));
+    await tester.pump();
+    final before = sets().last.arguments as Map;
+
+    scroll.jumpTo(50);
+    await tester.pump();
+    final after = sets().last.arguments as Map;
+    expect(after['y'], lessThan(before['y'] as int));
+    expect(after, expectedCaret(tester));
+  });
+
+  testWidgets('leaving the field parks the caret once', (tester) async {
+    await pumpFields(tester);
+    await tester.tap(find.byKey(const Key('field')));
+    await tester.pump();
+    expect(sets(), isNotEmpty);
+
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(calls.where((c) => c.method == 'park'), hasLength(1));
+    expect(calls.last.method, 'park');
+    expect(caret.lastSent, isNull);
+  });
+
+  testWidgets('a read-only field sends nothing', (tester) async {
+    await pumpFields(tester, readOnly: true);
+    await tester.tap(find.byKey(const Key('field')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(calls, isEmpty);
+  });
+
+  testWidgets('a field in a dialog is followed too', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) =>
+                  const AlertDialog(content: TextField(autofocus: true)),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(sets(), isNotEmpty);
+    expect(sets().last.arguments, expectedCaret(tester));
+  });
+
+  testWidgets('not on Windows: nothing is sent', (tester) async {
+    caret.uninstall();
+    final other = WindowsSystemCaret(channel: channel, isSupported: false)
+      ..install();
+    addTearDown(other.uninstall);
+    await pumpFields(tester);
+    await tester.tap(find.byKey(const Key('field')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('field')), 'abc');
+    await tester.pump();
+    expect(calls, isEmpty);
+  });
+}
