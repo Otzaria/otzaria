@@ -148,7 +148,10 @@ void main() {
 
     await _expand(tester, 'דיבורי המתחיל');
 
-    expect(find.byType(NavTreeTile), findsNWidgets(984));
+    // הרשימה עצלה (#5994): נבנות רק השורות שבחלון, והאחרונה מושגת בגלילה.
+    final built = find.byType(NavTreeTile).evaluate().length;
+    expect(built, greaterThan(1));
+    expect(built, lessThan(984));
     expect(
       tester
           .widgetList<NavTreeTile>(find.byType(NavTreeTile))
@@ -157,6 +160,17 @@ void main() {
           .title,
       entries.first.text,
     );
+    await tester.scrollUntilVisible(
+      find.text(entries.last.text!),
+      500,
+      scrollable: find
+          .ancestor(
+            of: find.byType(NavTreeTile).first,
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text(entries.last.text!), findsWidgets);
   });
 
   testWidgets('שורשי כותרות לצד דיבור ישיר אינם חושפים דיבורים אוטומטית', (
