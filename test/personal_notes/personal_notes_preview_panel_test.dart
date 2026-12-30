@@ -2,10 +2,13 @@
 // שאומרת שזו הערה, ברוחב ההערה, ובגובה מוגבל עם פס גלילה גלוי.
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_content_view.dart';
@@ -174,6 +177,42 @@ void main() {
     expect(find.text('״אל משה״'), findsOneWidget);
     expect(tester.getSize(panel).width, lessThan(420));
   });
+
+  testWidgets('הכותרת אינה מעתיקה בחירה מגוף ההערה שנגלל תחתיה', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final clipboardWrites = <MethodCall>[];
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') clipboardWrites.add(call);
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await open(tester, [_note(longText)]);
+    final editor = tester.state<quill.QuillEditorState>(
+      find.byType(quill.QuillEditor),
+    );
+    editor.controller.updateSelection(
+      const TextSelection(baseOffset: 0, extentOffset: 4),
+      quill.ChangeSource.local,
+    );
+    positionOf(tester).jumpTo(40);
+    await tester.pumpAndSettle();
+    expect(editor.controller.getPlainText(), 'שורה');
+
+    await tester.tapAt(
+      tester.getCenter(find.text('הערה אישית')),
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('העתק'));
+    await tester.pumpAndSettle();
+
+    expect(clipboardWrites, isEmpty);
+  }, variant: desktop);
 
   testWidgets('בתחתית המסך החלונית נפתחת מעל העוגן ובתוך המסך', (
     tester,

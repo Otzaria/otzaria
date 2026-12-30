@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
@@ -176,6 +177,11 @@ class _PersonalNoteContentViewState extends State<PersonalNoteContentView> {
   bool _selectionSourceContainsPosition(Offset position) {
     final renderObject = _editorKey.currentContext?.findRenderObject();
     if (renderObject is! RenderBox || !renderObject.hasSize) return false;
+    // עורך שנגלל מתחת לכותרת נשאר בגודל מלא, גם כשהחלק שמאחוריה מוסתר.
+    if (RenderAbstractViewport.maybeOf(renderObject) case final RenderBox box
+        when !box.paintBounds.contains(box.globalToLocal(position))) {
+      return false;
+    }
     return (Offset.zero & renderObject.size).contains(
       renderObject.globalToLocal(position),
     );
