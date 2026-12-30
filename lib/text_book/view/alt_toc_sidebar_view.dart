@@ -1254,10 +1254,8 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
       structure.isUserBook &&
       structure.key == UserImportParser.defaultHeadingStructure;
 
-  /// שורות הרשימה אחרי הכותרת הראשית. כל כותרת ראשית (עם כותרות המשנה
-  /// הפתוחות שלה) היא פריט נפרד, כדי שהרשימה תבנה, תפרוס ותעבור בעץ הנגישות
-  /// רק על מה שבחלון. כשכל העץ היה פריט אחד, כל מעבר כותרת וכל גלילה עברו
-  /// על כל השורות (#5994).
+  /// שורות הרשימה אחרי הכותרת. כל כותרת ראשית היא פריט נפרד, כדי שגלילה
+  /// תבנה ותעדכן בעץ הנגישות רק את מה שבחלון (#5994).
   List<Widget Function()> _buildRows() {
     _rootRows.clear();
     final rows = <Widget Function()>[];
