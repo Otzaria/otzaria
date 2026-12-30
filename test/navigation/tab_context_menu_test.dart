@@ -27,6 +27,7 @@ import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/services/plugin_restore_state_store.dart';
+import 'package:otzaria/plugins/services/plugin_tab_closures.dart';
 import 'package:otzaria/navigation/view/tab_context_menu.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
@@ -854,6 +855,10 @@ class _FakeWindowOpener implements WindowOpener {
 class _TestPluginBloc extends Cubit<PluginSystemState>
     implements PluginSystemBloc {
   _TestPluginBloc(super.initialState);
+
+  @override
+  PluginTabClosureKind? closureSincePluginListRead(String pluginId) => null;
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
