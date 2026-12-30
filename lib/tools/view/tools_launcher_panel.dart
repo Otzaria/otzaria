@@ -2380,7 +2380,9 @@ class ToolTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    // הצבעים של מה שעל רקע הבחירה ([AppSurfaces.onSelectedTheme]).
+    final cs = (isHighlighted ? AppSurfaces.onSelectedTheme(theme) : theme)
+        .colorScheme;
     final folder = entry is PluginGroupCatalogEntry
         ? entry as PluginGroupCatalogEntry
         : null;
@@ -2545,7 +2547,7 @@ class ToolTile extends StatelessWidget {
         hoverDuration: Durations.medium1,
         // בהיר מרקע החלונית, כמו כרטיס בסימניות; ברירת המחדל כהה אותו.
         hoverColor: AppSurfaces.card(context),
-        child: child,
+        child: OnSelectedRow(selected: isHighlighted, child: child),
       ),
     );
   }

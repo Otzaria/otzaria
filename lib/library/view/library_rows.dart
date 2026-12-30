@@ -171,98 +171,110 @@ class _LibraryRowState extends State<LibraryRow> {
           onTap: widget.onTap,
           onHover: (value) => setState(() => _isHovered = value),
           onFocusChange: (value) => setState(() => _isFocused = value),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: isTouch && (isInner || isExpanded != null)
-                  ? kMinInteractiveDimension
-                  : isInner
-                  ? kLibraryInnerRowHeight
-                  : 0,
-            ),
-            child: Padding(
-              padding: isInner
-                  ? const EdgeInsetsDirectional.fromSTEB(
-                      AppTokens.spaceSM,
-                      AppTokens.spaceXS,
-                      AppTokens.space2XS,
-                      AppTokens.spaceXS,
-                    )
-                  : const EdgeInsetsDirectional.fromSTEB(
-                      AppTokens.spaceMD,
-                      AppTokens.spaceSM,
-                      AppTokens.spaceSM,
-                      AppTokens.spaceSM,
-                    ),
-              child: Row(
-                children: [
-                  Container(
-                    width: iconBox,
-                    height: iconBox,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: isMarked
-                          ? AppSurfaces.card(context)
-                          : widget.isCategory
-                          ? cs.secondaryContainer
-                          : cs.surfaceContainerHighest,
-                      borderRadius: AppTokens.borderRadiusAll,
-                    ),
-                    child: widget.icon,
+          child: OnSelectedRow(
+            selected: isMarked,
+            child: Builder(
+              builder: (context) {
+                final theme = Theme.of(context);
+                final cs = theme.colorScheme;
+                return ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: isTouch && (isInner || isExpanded != null)
+                        ? kMinInteractiveDimension
+                        : isInner
+                        ? kLibraryInnerRowHeight
+                        : 0,
                   ),
-                  const SizedBox(width: AppTokens.spaceSM),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                  child: Padding(
+                    padding: isInner
+                        ? const EdgeInsetsDirectional.fromSTEB(
+                            AppTokens.spaceSM,
+                            AppTokens.spaceXS,
+                            AppTokens.space2XS,
+                            AppTokens.spaceXS,
+                          )
+                        : const EdgeInsetsDirectional.fromSTEB(
+                            AppTokens.spaceMD,
+                            AppTokens.spaceSM,
+                            AppTokens.spaceSM,
+                            AppTokens.spaceSM,
+                          ),
+                    child: Row(
                       children: [
-                        LibraryOverflowTooltipText(
-                          text: widget.title,
-                          maxLines: 1,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: isTopCategory
-                                ? FontWeight.w700
-                                : FontWeight.w600,
-                            color: cs.onSurface,
+                        Container(
+                          width: iconBox,
+                          height: iconBox,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isMarked
+                                ? AppSurfaces.card(context)
+                                : widget.isCategory
+                                ? cs.secondaryContainer
+                                : cs.surfaceContainerHighest,
+                            borderRadius: AppTokens.borderRadiusAll,
+                          ),
+                          child: widget.icon,
+                        ),
+                        const SizedBox(width: AppTokens.spaceSM),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              LibraryOverflowTooltipText(
+                                text: widget.title,
+                                maxLines: 1,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: isTopCategory
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                  color: cs.onSurface,
+                                ),
+                              ),
+                              ...widget.details,
+                            ],
                           ),
                         ),
-                        ...widget.details,
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppTokens.spaceXS),
-                  // מוחרג ממסלול הפוקוס: Tab עוצר רק על השורה.
-                  ExcludeFocusTraversal(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (widget.info case final info?)
-                          _RevealedInfo(
-                            isVisible:
-                                isTouch || isMarked || _isHovered || _isFocused,
-                            child: info,
+                        const SizedBox(width: AppTokens.spaceXS),
+                        // מוחרג ממסלול הפוקוס: Tab עוצר רק על השורה.
+                        ExcludeFocusTraversal(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (widget.info case final info?)
+                                _RevealedInfo(
+                                  isVisible:
+                                      isTouch ||
+                                      isMarked ||
+                                      _isHovered ||
+                                      _isFocused,
+                                  child: info,
+                                ),
+                              // בקצה, אחרי המידע שמוסתר: אחרת נשאר לידן חור ריק.
+                              if (widget.keepsEdgeSlot)
+                                SizedBox(
+                                  width: _edgeSlot,
+                                  child: Center(child: widget.actions),
+                                )
+                              else
+                                ?widget.actions,
+                            ],
                           ),
-                        // בקצה, אחרי המידע שמוסתר: אחרת נשאר לידן חור ריק.
-                        if (widget.keepsEdgeSlot)
+                        ),
+                        if (isExpanded != null)
                           SizedBox(
-                            width: _edgeSlot,
-                            child: Center(child: widget.actions),
-                          )
-                        else
-                          ?widget.actions,
+                            width: isInner ? _edgeSlot : null,
+                            child: ExpandingChevron(
+                              isExpanded: isExpanded,
+                              style: ExpandingChevronStyle.tree,
+                              color: cs.onSurfaceVariant,
+                              size: AppTokens.iconSM,
+                            ),
+                          ),
                       ],
                     ),
                   ),
-                  if (isExpanded != null)
-                    SizedBox(
-                      width: isInner ? _edgeSlot : null,
-                      child: ExpandingChevron(
-                        isExpanded: isExpanded,
-                        style: ExpandingChevronStyle.tree,
-                        color: cs.onSurfaceVariant,
-                        size: AppTokens.iconSM,
-                      ),
-                    ),
-                ],
-              ),
+                );
+              },
             ),
           ),
         ),
@@ -405,7 +417,10 @@ class LibraryBookRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    // האייקון יושב על רקע הבחירה כשהשורה מסומנת.
+    final cs =
+        (isMarked ? AppSurfaces.onSelectedTheme(theme) : theme).colorScheme;
     final book = this.book;
     final isExternal = book is ExternalLibraryBook;
     final detailStyle = LibraryRow.detailStyle(context);
@@ -505,7 +520,11 @@ class LibraryShowMoreRow extends StatelessWidget {
     icon: Icon(
       FluentIcons.more_horizontal_24_regular,
       size: LibraryRow.iconSize,
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      color: isMarked
+          ? AppSurfaces.onSelectedTheme(
+              Theme.of(context),
+            ).colorScheme.onSurfaceVariant
+          : Theme.of(context).colorScheme.onSurfaceVariant,
     ),
     title: context.settingsText(
       'הצג עוד {count} ספרים',

@@ -136,7 +136,7 @@ class AppCard extends StatelessWidget {
       AppCardTone.inset => (cs.surfaceContainerHigh, null),
     };
     final color = selected ? AppSurfaces.selectedRow(cs) : toneColor;
-    Widget content = child!;
+    Widget content = OnSelectedRow(selected: selected, child: child!);
     if (onColor != null) {
       content = IconTheme.merge(
         data: IconThemeData(color: onColor),

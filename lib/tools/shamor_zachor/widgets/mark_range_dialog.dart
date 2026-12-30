@@ -151,7 +151,7 @@ class _MarkRangeFormState extends State<_MarkRangeForm> {
     final marking = widget.draft.value;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: cs.secondaryContainer.withValues(alpha: 0.6),
+        color: AppSurfaces.selectedTint(cs, 0.6),
         borderRadius: AppTokens.borderRadiusAll,
       ),
       child: Padding(

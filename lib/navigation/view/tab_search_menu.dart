@@ -499,7 +499,9 @@ class _TabRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    // הצבעים של מה שעל רקע הבחירה ([AppSurfaces.onSelectedTheme]).
+    final cs =
+        (isCurrent ? AppSurfaces.onSelectedTheme(theme) : theme).colorScheme;
     final icon =
         buildTabTypeIcon(context, tab, color: cs.onSurfaceVariant) ??
         buildTabFallbackIcon(context, color: cs.onSurfaceVariant);
@@ -517,39 +519,42 @@ class _TabRow extends StatelessWidget {
           onTap: onTap,
           child: Ink(
             color: isHighlighted ? AppSurfaces.focusedRow(cs) : null,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: _rowHeight(context)),
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: AppTokens.spaceSMD,
-                  end: AppTokens.space2XS,
-                ),
-                child: Row(
-                  children: [
-                    icon,
-                    const SizedBox(width: AppTokens.spaceSM),
-                    Expanded(
-                      child: Text(
-                        tabTitleBesideContentIcon(tab, tab.title),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: isCurrent
-                              ? AppSurfaces.onSelectedRow(cs)
-                              : cs.onSurface,
-                          fontWeight: isCurrent
-                              ? FontWeight.w600
-                              : FontWeight.normal,
+            child: OnSelectedRow(
+              selected: isCurrent,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: _rowHeight(context)),
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppTokens.spaceSMD,
+                    end: AppTokens.space2XS,
+                  ),
+                  child: Row(
+                    children: [
+                      icon,
+                      const SizedBox(width: AppTokens.spaceSM),
+                      Expanded(
+                        child: Text(
+                          tabTitleBesideContentIcon(tab, tab.title),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: isCurrent
+                                ? AppSurfaces.onSelectedRow(cs)
+                                : cs.onSurface,
+                            fontWeight: isCurrent
+                                ? FontWeight.w600
+                                : FontWeight.normal,
+                          ),
                         ),
                       ),
-                    ),
-                    AppIconButton(
-                      icon: Icon(trailingIcon),
-                      size: AppIconButtonSize.small,
-                      tooltip: trailingTooltip,
-                      onPressed: onTrailing,
-                    ),
-                  ],
+                      AppIconButton(
+                        icon: Icon(trailingIcon),
+                        size: AppIconButtonSize.small,
+                        tooltip: trailingTooltip,
+                        onPressed: onTrailing,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -39,7 +39,9 @@ class PluginGroupMemberTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    // הצבעים של מה שעל רקע הבחירה ([AppSurfaces.onSelectedTheme]).
+    final cs =
+        (selected ? AppSurfaces.onSelectedTheme(theme) : theme).colorScheme;
     final enabled = onToggle != null;
     final dimmed =
         !enabled ||
@@ -200,7 +202,7 @@ class _TileSurface extends StatelessWidget {
         },
         mouseCursor: onTap == null ? null : SystemMouseCursors.click,
         hoverDuration: Durations.medium1,
-        child: child,
+        child: OnSelectedRow(selected: selected, child: child),
       ),
     );
   }

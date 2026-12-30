@@ -18,6 +18,7 @@ import 'dart:math' as math;
 import 'package:otzaria/settings/l10n/chrome_directionality.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_input_tokens.dart';
+import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -553,7 +554,7 @@ class _CalendarTopBarState extends State<CalendarTopBar>
         ? scheme.errorContainer.withValues(alpha: 0.75)
         : isSyncing
         ? scheme.primaryContainer.withValues(alpha: 0.75)
-        : scheme.secondaryContainer.withValues(alpha: 0.55);
+        : AppSurfaces.selectedTint(scheme, 0.55);
     final foregroundColor = hasError
         ? scheme.onErrorContainer
         : isSyncing

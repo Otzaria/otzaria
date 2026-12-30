@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/contained_tooltip.dart';
 
@@ -49,7 +50,7 @@ class StatusChip extends StatelessWidget {
         cs.secondaryContainer,
         BorderSide.none,
         cs.onSecondaryContainer,
-        cs.primary,
+        AppSurfaces.onSelectedTheme(theme).colorScheme.primary,
       ),
       StatusChipTone.error => (
         cs.errorContainer,

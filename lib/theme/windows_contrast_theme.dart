@@ -69,6 +69,17 @@ class WindowsContrastTheme {
   }) {
     final cs = colors.toColorScheme();
     _activeScheme = cs;
+    _selectedScheme = colors.onHighlight.toColorScheme();
+    _selectedSource = (colors: colors, compactMenuMode: compactMenuMode);
+    _selectedTheme = null;
+    return _build(colors, cs, compactMenuMode: compactMenuMode);
+  }
+
+  static ThemeData _build(
+    WindowsSystemColors colors,
+    ColorScheme cs, {
+    required bool compactMenuMode,
+  }) {
     final theme = AppThemeData.light(
       cs,
       compactMenuMode: compactMenuMode,
@@ -77,6 +88,10 @@ class WindowsContrastTheme {
     final button = colors.readableButtonText;
     return theme.copyWith(
       disabledColor: colors.grayText,
+      // הלשונית הנבחרת יושבת על צבע הבחירה.
+      tabBarTheme: theme.tabBarTheme.copyWith(
+        labelColor: cs.onSecondaryContainer,
+      ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: theme.outlinedButtonTheme.style?.copyWith(
           foregroundColor: WidgetStateProperty.resolveWith(
@@ -88,10 +103,44 @@ class WindowsContrastTheme {
     );
   }
 
-  /// האם [cs] היא סכמת ערכת הניגודיות: גוונים שמחלישים טקסט (כותרות
-  /// בדרגות, קישור אפור) לא חלים עליה.
+  /// האם [cs] היא סכמת ערכת הניגודיות (או הסכמה שעל שורה נבחרת): גוונים
+  /// שמחלישים טקסט (כותרות בדרגות, קישור אפור) לא חלים עליה.
   static bool isContrastScheme(ColorScheme cs) =>
-      _activeScheme != null && cs == _activeScheme;
+      (_activeScheme != null && cs == _activeScheme) ||
+      (_selectedScheme != null && cs == _selectedScheme);
+
+  /// גוון שורה בספר (סימון, הדגשה זמנית) בערכת הניגודיות: צבע הקישור,
+  /// באטימות הגבוהה ביותר (עד 30%) שבה גם הטקסט וגם הקישור נשארים לפחות
+  /// 4.5:1 מעליו. בשורה כזו נשאר הטקסט של הספר, ולכן אי אפשר לצבוע אותה
+  /// בצבע הבחירה.
+  static Color lineTint(ColorScheme cs) {
+    for (final alpha in const [0.3, 0.25, 0.2, 0.15, 0.1]) {
+      final tint = cs.primary.withValues(alpha: alpha);
+      final bg = Color.alphaBlend(tint, cs.surface);
+      if (WindowsSystemColors._contrast(cs.onSurface, bg) >= 4.5 &&
+          WindowsSystemColors._contrast(cs.primary, bg) >= 4.5) {
+        return tint;
+      }
+    }
+    return const Color(0x00000000);
+  }
+
+  static ColorScheme? _selectedScheme;
+  static ({WindowsSystemColors colors, bool compactMenuMode})? _selectedSource;
+  static ThemeData? _selectedTheme;
+
+  /// מה שמצויר על רקע הבחירה ([ColorScheme.secondaryContainer]): בערכת
+  /// הניגודיות כל זוג בו הוא צבע הבחירה וטקסט הבחירה של Windows; אחרת
+  /// [theme] עצמו.
+  static ThemeData onSelected(ThemeData theme) {
+    final source = _selectedSource;
+    if (source == null || theme.colorScheme != _activeScheme) return theme;
+    return _selectedTheme ??= _build(
+      source.colors.onHighlight,
+      _selectedScheme!,
+      compactMenuMode: source.compactMenuMode,
+    );
+  }
 }
 
 /// שמונת צבעי המערכת שערכת ניגודיות קובעת.
@@ -165,6 +214,19 @@ class WindowsSystemColors {
       return nightSky;
     }
   }
+
+  /// הצבעים על רקע הבחירה: הרקע [highlight] וכל טקסט, קישור וקו
+  /// [highlightText], הזוג ש-Windows קובע לבחירה.
+  WindowsSystemColors get onHighlight => WindowsSystemColors(
+    window: highlight,
+    windowText: highlightText,
+    hotlight: highlightText,
+    grayText: highlightText,
+    highlight: highlight,
+    highlightText: highlightText,
+    buttonFace: highlight,
+    buttonText: highlightText,
+  );
 
   /// הבהירות לפי הרקע, לא לפי בחירת בהיר/כהה באפליקציה.
   Brightness get brightness => ThemeData.estimateBrightnessForColor(window);

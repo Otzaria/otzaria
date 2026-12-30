@@ -736,40 +736,42 @@ class _FindRefPanelState extends State<FindRefPanel> {
             color: AppSurfaces.selectedRow(cs),
             elevation: AppTokens.elevation2,
             borderRadius: AppTokens.borderRadiusAll,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppTokens.spaceSMD,
-                vertical: AppTokens.spaceSM,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        count == 1
-                            ? context.settingsText('ספר אחד נבחר')
-                            : context.settingsText(
-                                '{count} ספרים נבחרו',
-                                args: {'count': count},
-                              ),
-                        style: Theme.of(context).textTheme.titleSmall
-                            ?.copyWith(color: cs.onSecondaryContainer),
+            child: OnSelectedRow(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppTokens.spaceSMD,
+                  vertical: AppTokens.spaceSM,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          count == 1
+                              ? context.settingsText('ספר אחד נבחר')
+                              : context.settingsText(
+                                  '{count} ספרים נבחרו',
+                                  args: {'count': count},
+                                ),
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(color: cs.onSecondaryContainer),
+                        ),
                       ),
                     ),
-                  ),
-                  ActionButton.inline(
-                    text: context.settingsText('ביטול בחירה'),
-                    tooltip: context.settingsText('ביטול הבחירה (Esc)'),
-                    onPressed: _cancelChecked,
-                  ),
-                  const SizedBox(width: AppTokens.spaceSM),
-                  ActionButton.recommended(
-                    text: context.settingsText('פתח נבחרים'),
-                    icon: FluentIcons.open_24_regular,
-                    onPressed: _openChecked,
-                  ),
-                ],
+                    ActionButton.inline(
+                      text: context.settingsText('ביטול בחירה'),
+                      tooltip: context.settingsText('ביטול הבחירה (Esc)'),
+                      onPressed: _cancelChecked,
+                    ),
+                    const SizedBox(width: AppTokens.spaceSM),
+                    ActionButton.recommended(
+                      text: context.settingsText('פתח נבחרים'),
+                      icon: FluentIcons.open_24_regular,
+                      onPressed: _openChecked,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -1712,131 +1714,155 @@ class _FindRefPanelState extends State<FindRefPanel> {
           ),
         ),
         clipBehavior: Clip.antiAlias,
-        child: ListTile(
+        child: OnSelectedRow(
           selected: highlighted,
-          // selected צובע את כפתור המפרשים ב-primary; שומרים על צבעו הרגיל.
-          selectedColor: colorScheme.onSurfaceVariant,
-          hoverColor: showButton || openTab != null || hasOtherEdition
-              ? Colors.transparent
-              : null,
-          visualDensity: VisualDensity.compact,
-          contentPadding: const EdgeInsetsDirectional.fromSTEB(12, 4, 8, 4),
-          leading: Container(
-            width: 36,
-            height: 36,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: highlighted
-                  ? colorScheme.primaryContainer
-                  : colorScheme.surfaceContainerHigh,
-              borderRadius: AppTokens.borderRadiusAll,
-            ),
-            child: isChecked
-                ? Icon(
-                    FluentIcons.checkmark_24_regular,
-                    size: AppTokens.iconMD,
-                    color: colorScheme.onPrimaryContainer,
-                  )
-                : _buildResultIcon(
-                    ref,
-                    highlighted
-                        ? colorScheme.onPrimaryContainer
-                        : colorScheme.onSurfaceVariant,
-                  ),
-          ),
-          // reference ארוך (למשל AltToc עם שם הספר כתחילית) היה מותח שורה
-          // אחת על פני כל אזור התוצאות.
-          title: LibraryOverflowTooltipText(
-            text: ref.reference,
-            maxLines: 2,
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-              fontWeight: highlighted ? FontWeight.w600 : FontWeight.normal,
-              color: colorScheme.onSurface,
-            ),
-          ),
-          subtitle: FindRefResultSubtitle.hasContent(ref)
-              ? FindRefResultSubtitle(result: ref)
-              : null,
-          // רשימת המפרשים נטענת אחרי הרינדור, ולכן הופעת הכפתור הייתה מצמצמת
-          // את רוחב הכותרת ומזיזה את הטקסט. השורה שומרת את מקומו מהפריים
-          // הראשון לפי `eligible`, שידוע סינכרונית.
-          trailing: openTab == null && !eligible && !hasOtherEdition
-              ? null
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (openTab != null)
-                      IconButton(
-                        icon: const Icon(FluentIcons.tab_24_regular),
-                        tooltip: context.settingsText('עבור לכרטיסייה הפתוחה'),
-                        onPressed: interactive
-                            ? () => _focusOpenTab(ref)
-                            : null,
-                      ),
-                    if (eligible)
-                      Visibility(
-                        visible: showButton,
-                        maintainSize: true,
-                        maintainAnimation: true,
-                        maintainState: true,
-                        child: IconButton(
-                          key: menuButtonKey,
-                          icon: const Icon(FluentIcons.library_24_regular),
-                          tooltip: context.settingsText('הצג מפרשים זמינים'),
-                          onPressed: interactive && showButton
-                              ? () => _showCommentatorsMenu(
-                                  menuButtonKey,
-                                  cached,
-                                  ref,
-                                )
-                              : null,
-                        ),
-                      ),
-                    // אחרון בשורה, כלומר הקיצוני משמאל בממשק RTL.
-                    if (editionCatalog != null)
-                      IconButton(
-                        constraints: BoxConstraints(
-                          minWidth: AppDensity.minTapTarget(context),
-                          minHeight: AppDensity.minTapTarget(context),
-                        ),
-                        icon: identical(_openingFormatRef, ref)
-                            ? const SizedBox.square(
-                                dimension: AppTokens.iconMD,
-                                child: LoadingIndicator.inline(),
-                              )
-                            : Icon(
-                                ref.isPdf
-                                    ? OtzariaIcons
-                                          .document_bullet_list_24_regular
-                                    : OtzariaIcons.document_pdf_24_regular,
-                              ),
-                        tooltip: context.settingsText(
-                          ref.isPdf ? 'פתח בתצוגת טקסט' : 'פתח בתצוגת PDF',
-                        ),
-                        onPressed: interactive && !_openingResults
-                            ? () => unawaited(
-                                _openOtherEdition(ref, editionCatalog),
-                              )
-                            : null,
-                      ),
-                  ],
+          child: Builder(
+            builder: (context) {
+              final colorScheme = Theme.of(context).colorScheme;
+              return ListTile(
+                selected: highlighted,
+                // selected צובע את כפתור המפרשים ב-primary; שומרים על צבעו הרגיל.
+                selectedColor: colorScheme.onSurfaceVariant,
+                hoverColor: showButton || openTab != null || hasOtherEdition
+                    ? Colors.transparent
+                    : null,
+                visualDensity: VisualDensity.compact,
+                contentPadding: const EdgeInsetsDirectional.fromSTEB(
+                  12,
+                  4,
+                  8,
+                  4,
                 ),
-          onTap: interactive
-              ? () {
-                  final state = _findRefBloc.state;
-                  if (_openingResults ||
-                      !_isActive ||
-                      !_isCurrentSuccess(state) ||
-                      !identical((state as FindRefSuccess).refs, refs)) {
-                    return;
-                  }
-                  if (_selectionGesture) {
-                    _checkResult(index, refs);
-                  } else {
-                    unawaited(_openRef(ref));
-                  }
-                }
-              : null,
+                leading: Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: highlighted
+                        ? colorScheme.primaryContainer
+                        : colorScheme.surfaceContainerHigh,
+                    borderRadius: AppTokens.borderRadiusAll,
+                  ),
+                  child: isChecked
+                      ? Icon(
+                          FluentIcons.checkmark_24_regular,
+                          size: AppTokens.iconMD,
+                          color: colorScheme.onPrimaryContainer,
+                        )
+                      : _buildResultIcon(
+                          ref,
+                          highlighted
+                              ? colorScheme.onPrimaryContainer
+                              : colorScheme.onSurfaceVariant,
+                        ),
+                ),
+                // reference ארוך (למשל AltToc עם שם הספר כתחילית) היה מותח שורה
+                // אחת על פני כל אזור התוצאות.
+                title: LibraryOverflowTooltipText(
+                  text: ref.reference,
+                  maxLines: 2,
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    fontWeight: highlighted
+                        ? FontWeight.w600
+                        : FontWeight.normal,
+                    color: colorScheme.onSurface,
+                  ),
+                ),
+                subtitle: FindRefResultSubtitle.hasContent(ref)
+                    ? FindRefResultSubtitle(result: ref)
+                    : null,
+                // רשימת המפרשים נטענת אחרי הרינדור, ולכן הופעת הכפתור הייתה מצמצמת
+                // את רוחב הכותרת ומזיזה את הטקסט. השורה שומרת את מקומו מהפריים
+                // הראשון לפי `eligible`, שידוע סינכרונית.
+                trailing: openTab == null && !eligible && !hasOtherEdition
+                    ? null
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (openTab != null)
+                            IconButton(
+                              icon: const Icon(FluentIcons.tab_24_regular),
+                              tooltip: context.settingsText(
+                                'עבור לכרטיסייה הפתוחה',
+                              ),
+                              onPressed: interactive
+                                  ? () => _focusOpenTab(ref)
+                                  : null,
+                            ),
+                          if (eligible)
+                            Visibility(
+                              visible: showButton,
+                              maintainSize: true,
+                              maintainAnimation: true,
+                              maintainState: true,
+                              child: IconButton(
+                                key: menuButtonKey,
+                                icon: const Icon(
+                                  FluentIcons.library_24_regular,
+                                ),
+                                tooltip: context.settingsText(
+                                  'הצג מפרשים זמינים',
+                                ),
+                                onPressed: interactive && showButton
+                                    ? () => _showCommentatorsMenu(
+                                        menuButtonKey,
+                                        cached,
+                                        ref,
+                                      )
+                                    : null,
+                              ),
+                            ),
+                          // אחרון בשורה, כלומר הקיצוני משמאל בממשק RTL.
+                          if (editionCatalog != null)
+                            IconButton(
+                              constraints: BoxConstraints(
+                                minWidth: AppDensity.minTapTarget(context),
+                                minHeight: AppDensity.minTapTarget(context),
+                              ),
+                              icon: identical(_openingFormatRef, ref)
+                                  ? const SizedBox.square(
+                                      dimension: AppTokens.iconMD,
+                                      child: LoadingIndicator.inline(),
+                                    )
+                                  : Icon(
+                                      ref.isPdf
+                                          ? OtzariaIcons
+                                                .document_bullet_list_24_regular
+                                          : OtzariaIcons
+                                                .document_pdf_24_regular,
+                                    ),
+                              tooltip: context.settingsText(
+                                ref.isPdf
+                                    ? 'פתח בתצוגת טקסט'
+                                    : 'פתח בתצוגת PDF',
+                              ),
+                              onPressed: interactive && !_openingResults
+                                  ? () => unawaited(
+                                      _openOtherEdition(ref, editionCatalog),
+                                    )
+                                  : null,
+                            ),
+                        ],
+                      ),
+                onTap: interactive
+                    ? () {
+                        final state = _findRefBloc.state;
+                        if (_openingResults ||
+                            !_isActive ||
+                            !_isCurrentSuccess(state) ||
+                            !identical((state as FindRefSuccess).refs, refs)) {
+                          return;
+                        }
+                        if (_selectionGesture) {
+                          _checkResult(index, refs);
+                        } else {
+                          unawaited(_openRef(ref));
+                        }
+                      }
+                    : null,
+              );
+            },
+          ),
         ),
       ),
     );
@@ -1881,16 +1907,19 @@ class _FindRefPanelState extends State<FindRefPanel> {
         borderRadius: AppTokens.borderRadiusAll,
         side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
       ),
-      child: ListTile(
+      child: OnSelectedRow(
         selected: selected,
-        leading: const Icon(FluentIcons.book_open_24_regular),
-        title: LibraryOverflowTooltipText(text: hit.reference, maxLines: 2),
-        subtitle: Text(hit.providerTitle, maxLines: 1),
-        onTap: interactive
-            ? () {
-                if (!_selectionGesture) unawaited(_openExternal(hit));
-              }
-            : null,
+        child: ListTile(
+          selected: selected,
+          leading: const Icon(FluentIcons.book_open_24_regular),
+          title: LibraryOverflowTooltipText(text: hit.reference, maxLines: 2),
+          subtitle: Text(hit.providerTitle, maxLines: 1),
+          onTap: interactive
+              ? () {
+                  if (!_selectionGesture) unawaited(_openExternal(hit));
+                }
+              : null,
+        ),
       ),
     ),
   );

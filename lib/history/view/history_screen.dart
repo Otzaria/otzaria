@@ -367,7 +367,9 @@ class _HistoryViewState extends State<HistoryView> {
               context.settingsText(label),
               style: theme.textTheme.bodyMedium?.copyWith(
                 fontWeight: isSelected ? FontWeight.w600 : null,
-                color: isSelected ? cs.onSurface : cs.onSurfaceVariant,
+                color: isSelected
+                    ? AppSurfaces.onSelectedTheme(theme).colorScheme.onSurface
+                    : cs.onSurfaceVariant,
               ),
             ),
           ),

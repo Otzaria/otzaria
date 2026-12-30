@@ -251,6 +251,20 @@ class NavTreeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return Semantics(
+      selected: isSelected,
+      expanded: hasChildren ? isExpanded : null,
+      child: _NavTreeRowSurface(
+        isSelected: isSelected,
+        onTap: onTap,
+        focusOnTap: focusOnTap,
+        // הצבעים נקראים מתחת לרקע הבחירה ([OnSelectedRow]).
+        child: Builder(builder: _content),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final indent = level * indentPerLevel + extraIndent;
     final density = followsDensity
@@ -277,99 +291,90 @@ class NavTreeTile extends StatelessWidget {
                 ),
               ));
 
-    return Semantics(
-      selected: isSelected,
-      expanded: hasChildren ? isExpanded : null,
-      child: _NavTreeRowSurface(
-        isSelected: isSelected,
-        onTap: onTap,
-        focusOnTap: focusOnTap,
-        child: Container(
-          // במצומצם השורה יורדת עד יעד הלחיצה של הפלטפורמה, ולא גבוהה
-          // מהשורה הרגילה הנמוכה ביותר (42).
-          constraints: density.isCompact
-              ? BoxConstraints(
-                  minHeight: math.min(
-                    AppDensity.minTapTarget(context),
-                    2 * AppTokens.spaceSM + iconBoxSize,
+    return Container(
+      // במצומצם השורה יורדת עד יעד הלחיצה של הפלטפורמה, ולא גבוהה
+      // מהשורה הרגילה הנמוכה ביותר (42).
+      constraints: density.isCompact
+          ? BoxConstraints(
+              minHeight: math.min(
+                AppDensity.minTapTarget(context),
+                2 * AppTokens.spaceSM + iconBoxSize,
+              ),
+            )
+          : null,
+      padding: EdgeInsetsDirectional.only(
+        start: 12 + indent,
+        end: 12,
+        top: verticalPadding,
+        bottom: verticalPadding,
+      ),
+      // גובה מזערי כגובה קופסת האייקון — שורה ללא קופסה (TOC) שומרת על
+      // אותו קצב רשימה כמו שורה שיש בה קופסה.
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: iconBoxSize),
+        child: Row(
+          children: [
+            if (leadingWidget != null) ...[
+              leadingWidget,
+              const SizedBox(width: 9),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  OverflowTooltipText(
+                    text: title,
+                    maxLines: 1,
+                    triggerMode: titleTooltipTriggerMode,
+                    style: AppTextStyles.settingTitle.copyWith(
+                      fontWeight: isSelected ? FontWeight.w700 : fontWeight,
+                      color: cs.onSurface,
+                      fontSize: AppTokens.fontMD,
+                    ),
                   ),
-                )
-              : null,
-          padding: EdgeInsetsDirectional.only(
-            start: 12 + indent,
-            end: 12,
-            top: verticalPadding,
-            bottom: verticalPadding,
-          ),
-          // גובה מזערי כגובה קופסת האייקון — שורה ללא קופסה (TOC) שומרת על
-          // אותו קצב רשימה כמו שורה שיש בה קופסה.
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: iconBoxSize),
-            child: Row(
-              children: [
-                if (leadingWidget != null) ...[
-                  leadingWidget,
-                  const SizedBox(width: 9),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      OverflowTooltipText(
-                        text: title,
-                        maxLines: 1,
-                        triggerMode: titleTooltipTriggerMode,
-                        style: AppTextStyles.settingTitle.copyWith(
-                          fontWeight: isSelected ? FontWeight.w700 : fontWeight,
-                          color: cs.onSurface,
-                          fontSize: AppTokens.fontMD,
-                        ),
+                  if (subtitle != null && subtitle!.isNotEmpty)
+                    OverflowTooltipText(
+                      text: subtitle!,
+                      maxLines: 1,
+                      style: AppTextStyles.settingSubtitle.copyWith(
+                        color: cs.onSurfaceVariant,
+                        fontSize: AppTokens.fontSM,
                       ),
-                      if (subtitle != null && subtitle!.isNotEmpty)
-                        OverflowTooltipText(
-                          text: subtitle!,
-                          maxLines: 1,
-                          style: AppTextStyles.settingSubtitle.copyWith(
-                            color: cs.onSurfaceVariant,
-                            fontSize: AppTokens.fontSM,
-                          ),
-                        ),
-                    ],
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (trailing != null)
+              trailing!
+            else if (onClearFilter != null)
+              _ClearFilterButton(onTap: onClearFilter!)
+            else if (count != null && count! > 0)
+              Text(
+                '($count)',
+                style: TextStyle(
+                  fontSize: AppTokens.fontMD,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+            if (hasChildren) ...[
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: context.settingsText(isExpanded ? 'כווץ' : 'הרחב'),
+                // המצב שייך לשורה; הכפתור נקרא לפי הפעולה (הרחב/כווץ).
+                icon: ExcludeSemantics(
+                  child: ExpandingChevron(
+                    isExpanded: isExpanded,
+                    style: ExpandingChevronStyle.tree,
+                    color: cs.onSurfaceVariant,
+                    size: AppTokens.iconSM,
                   ),
                 ),
-                const SizedBox(width: 8),
-                if (trailing != null)
-                  trailing!
-                else if (onClearFilter != null)
-                  _ClearFilterButton(onTap: onClearFilter!)
-                else if (count != null && count! > 0)
-                  Text(
-                    '($count)',
-                    style: TextStyle(
-                      fontSize: AppTokens.fontMD,
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ),
-                if (hasChildren) ...[
-                  const SizedBox(width: 4),
-                  IconButton(
-                    tooltip: context.settingsText(isExpanded ? 'כווץ' : 'הרחב'),
-                    // המצב שייך לשורה; הכפתור נקרא לפי הפעולה (הרחב/כווץ).
-                    icon: ExcludeSemantics(
-                      child: ExpandingChevron(
-                        isExpanded: isExpanded,
-                        style: ExpandingChevronStyle.tree,
-                        color: cs.onSurfaceVariant,
-                        size: AppTokens.iconSM,
-                      ),
-                    ),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: onToggleExpand,
-                  ),
-                ],
-              ],
-            ),
-          ),
+                visualDensity: VisualDensity.compact,
+                onPressed: onToggleExpand,
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -441,7 +446,10 @@ class _NavTreeRowSurfaceState extends State<_NavTreeRowSurface> {
                   onTap();
                 },
           hoverColor: AppSurfaces.hoverRow(cs),
-          child: widget.child,
+          child: OnSelectedRow(
+            selected: widget.isSelected,
+            child: widget.child,
+          ),
         ),
       ),
     );

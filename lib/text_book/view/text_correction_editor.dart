@@ -921,10 +921,13 @@ class CorrectionHtml extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final onTarget = AppSurfaces.onSelectedTheme(theme).colorScheme;
     final styles = {
       _targetTag:
-          'font-weight:bold;background-color:${_css(colorScheme.secondaryContainer)}',
+          'font-weight:bold;background-color:${_css(colorScheme.secondaryContainer)}'
+          '${identical(onTarget, colorScheme) ? '' : ';color:${_css(onTarget.onSurface)}'}',
       _removedTag:
           'text-decoration:line-through;color:${_css(colorScheme.onErrorContainer)};background-color:${_css(colorScheme.errorContainer)}',
       _addedTag:

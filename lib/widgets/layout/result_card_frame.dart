@@ -35,7 +35,7 @@ class ResultCardFrame extends StatelessWidget {
               )
             : AppCard.shape(cs),
         clipBehavior: Clip.antiAlias,
-        child: child,
+        child: OnSelectedRow(selected: isPreviewed, child: child),
       ),
     );
   }

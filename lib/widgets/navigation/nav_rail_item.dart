@@ -16,6 +16,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/widgets/controls/contained_tooltip.dart';
@@ -191,7 +192,7 @@ class NavRailItem extends StatelessWidget {
                   curve: Curves.easeInOutCubicEmphasized,
                   style: Theme.of(context).textTheme.labelSmall!.copyWith(
                     color: isSelected
-                        ? cs.onSecondaryContainer
+                        ? AppSurfaces.selectedLabel(cs)
                         : isTourHighlighted
                         ? cs.primary
                         : cs.onSurfaceVariant,

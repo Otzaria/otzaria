@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/pdf_book/utils/bounded_image_cache.dart';
 import 'package:otzaria/pdf_book/utils/pdf_image_budget.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -216,27 +217,30 @@ class _ThumbnailsViewState extends State<ThumbnailsView>
                       borderRadius: AppTokens.borderRadiusAll,
                     )
                   : null,
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: 220,
-                    child: InkWell(
-                      onTap: () =>
-                          widget.onNavigateToPage?.call(index + 1) ??
-                          widget.controller?.goToPage(
-                            pageNumber: index + 1,
-                            anchor: PdfPageAnchor.top,
-                          ),
-                      child: document == null || !widget.isPaneOpen
-                          ? const SizedBox()
-                          : _PageThumbnail(
-                              page: document.pages[index],
-                              cache: _thumbnailCache,
+              child: OnSelectedRow(
+                selected: isSelected,
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: 220,
+                      child: InkWell(
+                        onTap: () =>
+                            widget.onNavigateToPage?.call(index + 1) ??
+                            widget.controller?.goToPage(
+                              pageNumber: index + 1,
+                              anchor: PdfPageAnchor.top,
                             ),
+                        child: document == null || !widget.isPaneOpen
+                            ? const SizedBox()
+                            : _PageThumbnail(
+                                page: document.pages[index],
+                                cache: _thumbnailCache,
+                              ),
+                      ),
                     ),
-                  ),
-                  Text('${index + 1}'),
-                ],
+                    Text('${index + 1}'),
+                  ],
+                ),
               ),
             );
           },

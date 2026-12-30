@@ -139,6 +139,30 @@ class AppSurfaces {
   /// טקסט ואייקון על [selectedRow].
   static Color onSelectedRow(ColorScheme cs) => cs.onSecondaryContainer;
 
+  /// טקסט של פריט נבחר שמצויר על רקע המשטח ולא על [selectedRow] (תווית
+  /// מתחת לגלולה בסרגל). בערכת ניגודיות של Windows טקסט הבחירה אינו קריא
+  /// על רקע החלון, ולכן שם זה צבע הטקסט.
+  static Color selectedLabel(ColorScheme cs) =>
+      WindowsContrastTheme.isContrastScheme(cs)
+      ? cs.onSurface
+      : cs.onSecondaryContainer;
+
+  /// גוון חצי שקוף של צבע הבחירה, כשהתוכן עליו ב-`onSecondaryContainer` או
+  /// עטוף ב-[OnSelectedRow]. בערכת ניגודיות של Windows הגוון אטום: צבע
+  /// הבחירה מעורבב ברקע החלון אינו קריא לא עם טקסט הבחירה ולא עם הטקסט.
+  static Color selectedTint(ColorScheme cs, double alpha) =>
+      WindowsContrastTheme.isContrastScheme(cs)
+      ? cs.secondaryContainer
+      : cs.secondaryContainer.withValues(alpha: alpha);
+
+  /// הערכה של מה שמצויר על [selectedRow] (או על `secondaryContainer`, גם
+  /// חצי שקוף). בערכת ניגודיות של Windows כל זוג בה הוא צבע הבחירה וטקסט
+  /// הבחירה של המערכת, גם `onSurface`, `onSurfaceVariant` ו-`primary`; בשאר
+  /// הערכות זו [theme] עצמה. רכיב שמחשב צבעים בעצמו לוקח אותם מכאן, ותוכן
+  /// שמגיע מבחוץ עטוף ב-[OnSelectedRow].
+  static ThemeData onSelectedTheme(ThemeData theme) =>
+      WindowsContrastTheme.onSelected(theme);
+
   /// מילוי שורה בפוקוס מקלדת (8% primary), יחד עם [focusRingDecoration].
   static Color focusedRow(ColorScheme cs, {bool focused = true}) =>
       focused ? cs.primary.withValues(alpha: 0.08) : Colors.transparent;
@@ -267,7 +291,7 @@ class AppSurfaces {
   /// רקע הסימון (?mark): השורה המסומנת, או הקטע המסומן בתוכה.
   static Color permanentMark(ColorScheme cs) =>
       WindowsContrastTheme.isContrastScheme(cs)
-      ? cs.primary.withValues(alpha: 0.3)
+      ? WindowsContrastTheme.lineTint(cs)
       : cs.isDark
       ? const Color(0xCC4A4300)
       : const Color(0xCCFBED87);
@@ -288,7 +312,9 @@ class AppSurfaces {
 
   /// רקע זמני לשורת ספר שהודגשה (מעבר מקישור/חיפוש/תוכן עניינים).
   static Color highlightedLineBackground(ColorScheme cs) =>
-      cs.secondaryContainer.withValues(alpha: 0.4);
+      WindowsContrastTheme.isContrastScheme(cs)
+      ? WindowsContrastTheme.lineTint(cs)
+      : cs.secondaryContainer.withValues(alpha: 0.4);
 
   /// רקע עדין לשורה הנבחרת בפסקה רציפה, בגוון סמן הבחירה שבשוליים.
   static Color selectedReaderLine(ColorScheme cs) =>
@@ -368,7 +394,7 @@ class AppSurfaces {
   /// רקע כרטיס זמן של יום מיוחד (הדלקת נרות, מוצאי שבת וחג). אטום מהתא
   /// ברשת, כי עליו טקסט רב.
   static Color calendarSpecialDayCard(ColorScheme cs) =>
-      cs.secondaryContainer.withValues(alpha: cs.isDark ? 0.82 : 0.55);
+      selectedTint(cs, cs.isDark ? 0.82 : 0.55);
 
   /// טקסט ראשי על [calendarSpecialDayCard].
   static Color onCalendarSpecialDayCard(ColorScheme cs) =>
@@ -398,4 +424,33 @@ class AppSurfaces {
   /// הדגשת קישור בתוך עמוד PDF בריחוף — 20% primary, קריא מעל עמוד סרוק.
   static Color pdfLinkHover(ColorScheme cs) =>
       cs.primary.withValues(alpha: 0.2);
+}
+
+/// תוכן שמצויר על [AppSurfaces.selectedRow]: בערכת ניגודיות של Windows הוא
+/// מקבל את [AppSurfaces.onSelectedTheme]; בשאר הערכות [child] כמו שהוא, בלי
+/// שום שכבה נוספת.
+class OnSelectedRow extends StatelessWidget {
+  const OnSelectedRow({super.key, this.selected = true, required this.child});
+
+  final bool selected;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!selected) return child;
+    final theme = Theme.of(context);
+    final on = AppSurfaces.onSelectedTheme(theme);
+    if (identical(on, theme)) return child;
+    final fg = on.colorScheme.onSurface;
+    return Theme(
+      data: on,
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: fg),
+        child: IconTheme.merge(
+          data: IconThemeData(color: fg),
+          child: child,
+        ),
+      ),
+    );
+  }
 }
