@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -143,45 +144,96 @@ void main() {
     expect(showSources, findsOneWidget);
   });
 
-  for (final scale in [1.0, 1.3, 2.0]) {
-    testWidgets('כפתור המקורות בשורה אחת עם התווית "מקורות" (גודל $scale)', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(800, 1600);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final bio = BiographiesCodec.decode(wiki).entries.single;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Directionality(
-            textDirection: TextDirection.rtl,
-            child: MediaQuery(
-              data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-              child: Scaffold(
-                body: ListView(
-                  children: [
-                    BiographyCard(biography: bio, initiallyExpanded: true),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      double baseline(String text) {
-        final box = tester.renderObject<RenderBox>(find.text(text));
-        return box.localToGlobal(Offset.zero).dy +
-            box.getDryBaseline(box.constraints, TextBaseline.alphabetic)!;
+  // גופנים אמיתיים: בלעדיהם גופן הבדיקה נותן לסמל ולטקסט אותו קו בסיס, והבדיקה
+  // לא מוכיחה דבר. Rubik (כלול באפליקציה) עומד במקום גופן הממשק.
+  Future<void> loadRealFonts() async {
+    final manifest =
+        jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
+    for (final entry in manifest.cast<Map<String, dynamic>>()) {
+      final family = entry['family'] as String;
+      final isIcons =
+          family.contains('FluentSystemIcons') ||
+          family.contains('OtzariaIcons');
+      if (!isIcons && family != 'Rubik') continue;
+      for (final name in isIcons ? [family] : ['Roboto', 'Segoe UI']) {
+        final loader = FontLoader(name);
+        for (final font in (entry['fonts'] as List).cast<Map>()) {
+          loader.addFont(rootBundle.load(font['asset'] as String));
+        }
+        await loader.load();
       }
-
-      // הסמל שליד התווית אינו גדל עם הטקסט, ולכן בגודל 2.0 נשארת סטייה קטנה.
-      expect(
-        baseline('הצג מקורות'),
-        moreOrLessEquals(baseline('מקורות'), epsilon: 3),
-      );
-    });
+    }
   }
+
+  group('כפתור המקורות על קו הבסיס של התווית "מקורות"', () {
+    setUpAll(loadRealFonts);
+
+    for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
+      for (final scale in [1.0, 1.3, 2.0, 3.0]) {
+        for (final dpr in [1.0, 1.25, 1.5]) {
+          testWidgets('${platform.name} גודל $scale DPR $dpr', (tester) async {
+            tester.view.physicalSize = Size(800 * dpr, 1600 * dpr);
+            tester.view.devicePixelRatio = dpr;
+            addTearDown(tester.view.reset);
+            final bio = BiographiesCodec.decode(wiki).entries.single;
+            for (final density in [
+              VisualDensity.standard,
+              VisualDensity.compact,
+            ]) {
+              debugDefaultTargetPlatformOverride = platform;
+              await tester.pumpWidget(
+                MaterialApp(
+                  theme: ThemeData(visualDensity: density),
+                  home: Directionality(
+                    textDirection: TextDirection.rtl,
+                    child: MediaQuery(
+                      data: MediaQueryData(
+                        textScaler: TextScaler.linear(scale),
+                      ),
+                      child: Scaffold(
+                        body: ListView(
+                          children: [
+                            BiographyCard(
+                              key: ValueKey(density),
+                              biography: bio,
+                              initiallyExpanded: true,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+              await tester.pumpAndSettle();
+              debugDefaultTargetPlatformOverride = null;
+              double baseline(String text) {
+                final box = tester.renderObject<RenderBox>(find.text(text));
+                return box.localToGlobal(Offset.zero).dy +
+                    box.getDryBaseline(
+                      box.constraints,
+                      TextBaseline.alphabetic,
+                    )!;
+              }
+
+              for (final open in [false, true]) {
+                final button = open ? 'הסתר מקורות' : 'הצג מקורות';
+                expect(
+                  baseline(button),
+                  moreOrLessEquals(baseline('מקורות'), epsilon: 0.5),
+                  reason: '$density open=$open',
+                );
+                if (!open) {
+                  await tester.tap(find.text(button));
+                  await tester.pumpAndSettle();
+                }
+              }
+            }
+          });
+        }
+      }
+    }
+  });
 
   testWidgets('מקור מוצג בשם האתר, לא בשם האדם ולא בכתובת', (tester) async {
     await pumpCard(
