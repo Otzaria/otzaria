@@ -232,6 +232,42 @@ void main() {
     verify(() => h.bloc.add(const UpdateFontSize(29))).called(1);
   });
 
+  testWidgets('חזרה לברירת המחדל בטאב רקע מבטלת גודל גופן מקומי', (
+    tester,
+  ) async {
+    final initial = SettingsState.initial();
+    final h = await pumpHiddenTab(
+      tester,
+      initialState: (book) => _loadedState(
+        book,
+        fontSize: initial.fontSize + 2,
+      ).copyWith(commentatorsFontSize: initial.commentatorsFontSize + 2),
+    );
+
+    h.settingsBloc.emitStateForTest(
+      initial.copyWith(
+        fontSize: initial.fontSize + 4,
+        commentatorsFontSize: initial.commentatorsFontSize + 4,
+      ),
+    );
+    await tester.pump();
+    h.settingsBloc.emitStateForTest(initial);
+    await tester.pump();
+    verifyNever(() => h.bloc.add(any(that: isA<UpdateFontSize>())));
+    verifyNever(() => h.bloc.add(any(that: isA<UpdateBookReadingMetrics>())));
+
+    h.shown.value = true;
+    await tester.pump();
+    verify(() => h.bloc.add(UpdateFontSize(initial.fontSize))).called(1);
+    verify(
+      () => h.bloc.add(
+        UpdateBookReadingMetrics(
+          commentatorsFontSize: initial.commentatorsFontSize,
+        ),
+      ),
+    ).called(1);
+  });
+
   testWidgets('הטאב הנוכחי מתחת למסך מכסה (TickerMode כבוי) מחיל מיד', (
     tester,
   ) async {
@@ -293,6 +329,9 @@ void main() {
       SettingsState.initial().copyWith(fontSize: 30),
     );
     await tester.pump();
+
+    // לפני טעינה ה-bloc שומר את העדכון בלי לפלוט מצב חדש.
+    verify(() => h.bloc.add(const UpdateFontSize(30))).called(1);
 
     // ה-builder של הקורא רץ שוב במצב התחלתי בלי שה-SettingsBloc בנה אותו.
     states.add(TextBookInitial(h.tab.book, 0, false, const []));

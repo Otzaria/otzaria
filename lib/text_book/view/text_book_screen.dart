@@ -175,12 +175,14 @@ class TextBookViewerBloc extends StatefulWidget {
   final void Function(OpenedTab) openBookCallback;
   final TextBookTab tab;
   final bool isInCombinedView;
+  final ValueListenable<Set<OpenedTab>>? visiblePanes;
 
   const TextBookViewerBloc({
     super.key,
     required this.openBookCallback,
     required this.tab,
     this.isInCombinedView = false,
+    this.visiblePanes,
   });
 
   @override
@@ -213,7 +215,11 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   late final ValueNotifier<double> _sidebarWidth;
   late final StreamSubscription<SettingsState> _settingsSub;
   late final StreamSubscription<TabsState> _tabsSub;
-  SettingsState? _fontDefaultsBeforeHidden;
+  double? _pendingBodyFontSize;
+  double? _pendingCommentaryFontSize;
+
+  bool get _hasPendingFontDefaults =>
+      _pendingBodyFontSize != null || _pendingCommentaryFontSize != null;
 
   bool _isShownIn(TabsState tabs) {
     final current = tabs.currentTab;
@@ -221,19 +227,30 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         leafPanes(current).any((pane) => identical(pane, widget.tab));
   }
 
+  bool get _isInReadingViewport =>
+      widget.visiblePanes?.value.contains(widget.tab) ?? false;
+
   bool _isHiddenTab() =>
       _tickerModeNotifier?.value.enabled == false &&
+      !_isInReadingViewport &&
       !_isShownIn(context.read<TabsBloc>().state);
 
+  void _onVisiblePanesChange() {
+    if (_isInReadingViewport) _applyFontDefaultsFromHidden();
+  }
+
   void _applyFontDefaultsFromHidden() {
-    final before = _fontDefaultsBeforeHidden;
-    if (before == null || !mounted) return;
-    _fontDefaultsBeforeHidden = null;
-    applyBookFontDefaults(
-      context.read<TextBookBloc>(),
-      before,
-      context.read<SettingsBloc>().state,
-    );
+    if (!_hasPendingFontDefaults || !mounted) return;
+    widget.visiblePanes?.removeListener(_onVisiblePanesChange);
+    final bloc = context.read<TextBookBloc>();
+    final body = _pendingBodyFontSize;
+    final commentary = _pendingCommentaryFontSize;
+    _pendingBodyFontSize = null;
+    _pendingCommentaryFontSize = null;
+    if (body != null) bloc.add(UpdateFontSize(body));
+    if (commentary != null) {
+      bloc.add(UpdateBookReadingMetrics(commentatorsFontSize: commentary));
+    }
   }
 
   late final StreamSubscription<TextBookState> _textBookSub;
@@ -457,10 +474,20 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       _sidebarWidth.value = state.sidebarWidth;
 
       if (!mounted) return;
-      // טאב רקע מחיל גודל גופן פעם אחת כשהוא מוצג, לא בכל שינוי (ובכל גרירה).
-      if (_isHiddenTab()) {
-        _fontDefaultsBeforeHidden ??= previousSettingsState;
+      if (textBookBloc.state is TextBookLoaded && _isHiddenTab()) {
+        final wasPending = _hasPendingFontDefaults;
+        if (previousSettingsState.fontSize != state.fontSize) {
+          _pendingBodyFontSize = state.fontSize;
+        }
+        if (previousSettingsState.commentatorsFontSize !=
+            state.commentatorsFontSize) {
+          _pendingCommentaryFontSize = state.commentatorsFontSize;
+        }
+        if (!wasPending && _hasPendingFontDefaults) {
+          widget.visiblePanes?.addListener(_onVisiblePanesChange);
+        }
       } else {
+        _applyFontDefaultsFromHidden();
         applyBookFontDefaults(textBookBloc, previousSettingsState, state);
       }
 
@@ -505,7 +532,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
     // נבחר בטאב: מחילים לפני הפריים שמציג אותו, כדי שלא יופיע בגופן הישן.
     _tabsSub = context.read<TabsBloc>().stream.listen((tabs) {
-      if (_fontDefaultsBeforeHidden != null && _isShownIn(tabs)) {
+      if (_hasPendingFontDefaults && _isShownIn(tabs)) {
         _applyFontDefaultsFromHidden();
       }
     });
@@ -848,6 +875,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   @override
   void dispose() {
     _tickerModeNotifier?.removeListener(_onTickerModeChanged);
+    widget.visiblePanes?.removeListener(_onVisiblePanesChange);
     _navPeek.dispose();
     // ביטול רישום ה-FocusNode מ-FocusRepository (שימוש בהפניה שנשמרה)
     _focusRepository?.unregisterBookContentFocusNode(_bookContentFocusNode);
