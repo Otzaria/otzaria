@@ -171,7 +171,7 @@ void main() {
     );
   });
 
-  group('הקובץ ל-Windows מתרוקן ככל שהדיווחים נשלחים', () {
+  group('שליחה מהקובץ ל-Windows', () {
     late Directory directory;
     late File file;
     late List<String> requests;
@@ -242,7 +242,7 @@ void main() {
     tearDown(() => directory.delete(recursive: true));
 
     test(
-      'דיווח שנכשל נשאר בקובץ, והרצה חוזרת שולחת רק אותו',
+      'דיווח שנכשל מדווח בסיכום, והקובץ אינו משתנה',
       () async {
         final reports = await prepare(
           (id, attempt) => id == 'corr-del' && attempt == 1 ? 500 : 200,
@@ -253,23 +253,20 @@ void main() {
         if (first == null) return;
         expect(first.exitCode, 1, reason: '${first.stdout}${first.stderr}');
         expect(first.stdout, contains('נכשל: corr-del (השרת החזיר שגיאה 500)'));
-        expect(first.stdout, contains('נותרו בקובץ: 1'));
-        final after = await file.readAsString();
-        expect(windowsReportPayloads(after), [
-          jsonEncode(reports[1].toApiPayload()),
-        ]);
-        const marker = '#OTZARIA_REPORTS_DATA\r\n';
-        expect(after.split(marker).first, before.split(marker).first);
-        expect(after.split(marker).last, isNot(contains('corr-1')));
-        expect(file.parent.listSync(), hasLength(1));
+        expect(first.stdout, contains('נותרו: 1'));
+        expect(await file.readAsString(), before);
 
+        // ההרצה החוזרת שולחת הכול; השרת מסנן דיווח שכבר התקבל.
         final second = await runWindowsReportScript(file);
         expect(second!.exitCode, 0, reason: '${second.stdout}');
-        expect(requests.skip(reports.length), ['corr-del']);
-        expect(
-          await file.readAsString(),
-          '${before.split(marker).first}$marker',
-        );
+        expect(requests.skip(reports.length), [
+          'corr-1',
+          'corr-del',
+          'corr-none',
+          'legacy',
+        ]);
+        expect(await file.readAsString(), before);
+        expect(file.parent.listSync(), hasLength(1));
       },
       timeout: const Timeout(Duration(minutes: 2)),
     );
@@ -290,25 +287,21 @@ void main() {
           'corr-none',
           'legacy',
         ]);
-        expect(windowsReportPayloads(await file.readAsString()), isEmpty);
       },
       timeout: const Timeout(Duration(minutes: 2)),
     );
 
     test(
-      'הפעלה רגילה פותחת חלון, שולחת ממנו ומרוקנת את הקובץ',
+      'הפעלה רגילה פותחת חלון ושולחת ממנו',
       () async {
         await prepare((_, _) => 200);
         // לא Process.run: החלון יורש את הפלט, והקריאה הייתה ממתינה לסגירתו.
         final launcher = await Process.start(file.path, const []);
         expect(await launcher.exitCode, 0);
         final deadline = DateTime.now().add(const Duration(seconds: 90));
-        var left = 4;
-        while (left > 0 && DateTime.now().isBefore(deadline)) {
+        while (requests.length < 4 && DateTime.now().isBefore(deadline)) {
           await Future<void>.delayed(const Duration(milliseconds: 500));
-          left = windowsReportPayloads(await file.readAsString()).length;
         }
-        expect(left, 0);
         expect(requests, ['corr-1', 'corr-del', 'corr-none', 'legacy']);
 
         // מסוף חלופי היה שולח גם הוא; החלון מזוהה לפי הכותרת שלו.
@@ -319,10 +312,10 @@ void main() {
     );
 
     test(
-      'סגירה חוזרת באמצע שליחה ממתינה לתשובה ומוחקת את הדיווח שנשלח',
+      'סגירה חוזרת באמצע שליחה ממתינה לתשובה על הדיווח הנוכחי',
       () async {
         final answer = Completer<int>();
-        final reports = await prepare((_, _) => answer.future);
+        await prepare((_, _) => answer.future);
         final launcher = await Process.start(file.path, const []);
         expect(await launcher.exitCode, 0);
         await waitForRequest();
@@ -333,10 +326,6 @@ void main() {
         expect(await closeWindow(times: 0), 0);
 
         expect(requests, ['corr-1']);
-        expect(windowsReportPayloads(await file.readAsString()), [
-          for (final report in reports.skip(1))
-            jsonEncode(report.toApiPayload()),
-        ]);
       },
       timeout: const Timeout(Duration(minutes: 3)),
       skip: Platform.isWindows ? false : 'WPF — Windows בלבד',
@@ -378,7 +367,7 @@ void main() {
             }
           }
           final result = await running;
-          expect(result!.stdout, contains('נותרו בקובץ: 1'));
+          expect(result!.stdout, contains('נותרו: 1'));
           expect(await file.readAsString(), 'ייצוא חדש');
           expect(file.parent.listSync(), hasLength(1));
         },

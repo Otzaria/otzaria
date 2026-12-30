@@ -25,15 +25,13 @@ $s = [hashtable]::Synchronized(@{
   Stop = $false
   Outcome = ''
   Stream = $null
-  Keep = [long]0
-  CanEdit = $true
 })
 
 $library = {
   $utf8 = New-Object System.Text.UTF8Encoding($false)
 
-  # הקובץ נשאר פתוח בלי שיתוף כתיבה או מחיקה עד סוף השליחה, ולכן אוצריא
-  # אינה יכולה לשמור עליו ייצוא חדש באמצע.
+  # הקובץ נקרא בלבד. הוא נפתח לכתיבה כדי שלא ייפתחו לו שני חלונות שליחה, ונשאר
+  # נעול עד סופה כדי שאוצריא לא תשמור עליו ייצוא חדש באמצע הקריאה.
   function Open-ReportFile {
     for ($try = 1; ; $try++) {
       try {
@@ -43,7 +41,6 @@ $library = {
         $cause = $_.Exception.GetBaseException()
         # 0x80070020: תוכנה אחרת מחזיקה את הקובץ. כל כשל אחר הוא הגנה מכתיבה.
         if ($cause.HResult -ne -2147024864) {
-          $s.CanEdit = $false
           $s.Stream = New-Object IO.FileStream($s.Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
           return
         }
@@ -65,14 +62,12 @@ $library = {
     $offset = [long]0
     $inData = $false
     $meta = $null
-    $metaStart = [long]0
     while ($null -ne ($line = $reader.ReadLine())) {
       $start = $offset
       $length = $utf8.GetByteCount($line)
       $offset += $length + $newline
       if (-not $inData) {
         $inData = $line -ceq $marker
-        $s.Keep = $offset
       } elseif ($null -ne $meta) {
         if ($length -gt 1 -and $line[0] -eq '{') {
           $title = [string]$meta.title
@@ -84,24 +79,17 @@ $library = {
             Endpoint = [string]$meta.endpoint
             Images = [int]$meta.images
             Link = [bool]$meta.link
-            Start = $metaStart
             BodyStart = $start
             BodyLength = $length
-            Next = $offset
             State = 'pending'
             Note = ''
-            Removed = $false
           }))
-        } else { $s.Keep = $offset }
+        }
         $meta = $null
       } elseif ($length -gt 2 -and $line[0] -eq '#' -and $line[1] -eq '{') {
-        try { $meta = $line.Substring(1) | ConvertFrom-Json } catch { $s.Keep = $offset }
-        $metaStart = $start
-      } elseif ($line.Trim()) {
-        $s.Keep = $offset
+        try { $meta = $line.Substring(1) | ConvertFrom-Json } catch {}
       }
     }
-    $s.Newline = $newline
     $reader.Dispose()
   }
 }
@@ -194,93 +182,55 @@ $engine = {
     return @{ Ok = $true; Status = $status; Note = '' }
   }
 
-  # מוחק את תוכן הדיווח מהקובץ במקום, כך שגם סגירה פתאומית לא תשלח אותו שוב.
-  function Clear-Report($item) {
-    if (-not $s.CanEdit) { return }
-    try {
-      $left = $item.Next - $s.Newline - $item.Start
-      $blank = $utf8.GetBytes(' ' * 65536)
-      $s.Stream.Position = $item.Start
-      while ($left -gt 0) {
-        $count = [int][Math]::Min($left, $blank.Length)
-        $s.Stream.Write($blank, 0, $count)
-        $left -= $count
-      }
-      $s.Stream.Flush($true)
-      $item.Removed = $true
-    } catch { $s.CanEdit = $false }
-  }
-
-  # מקצר את סוף הקובץ שכבר נשלח. אסור להחליף את הקובץ או לשחרר אותו באמצע:
-  # ייצוא חדש מאוצריא לאותו נתיב היה נדרס.
-  function Trim-ReportFile {
-    if (-not $s.CanEdit) { return }
-    try {
-      $end = $s.Keep
-      foreach ($item in $s.Items) {
-        if (-not $item.Removed) { $end = [Math]::Max($end, $item.Next) }
-      }
-      if ($end -lt $s.Stream.Length) {
-        $s.Stream.SetLength($end)
-        $s.Stream.Flush($true)
-      }
-    } catch {}
-  }
-
   $unanswered = 0
   $outcome = 'done'
-  try {
-    Update-FinishTime
-    for ($i = 0; $i -lt $s.Items.Count; $i++) {
-      $item = $s.Items[$i]
-      if ($item.State -ne 'pending') { continue }
-      if (-not $s.Attempts.ContainsKey($item.Endpoint)) {
-        $s.Attempts[$item.Endpoint] = New-Object System.Collections.ArrayList
-      }
-      $log = $s.Attempts[$item.Endpoint]
-      $s.Current = $i
-      $result = $null
-      for ($try = 1; $try -le 3; $try++) {
-        if ($log.Count -ge $s.Limit) {
-          Wait-Until ($log[$log.Count - $s.Limit] + $s.PauseSeconds) $i
-        }
-        if ($s.Stop) { break }
-        $item.State = 'sending'
-        Send-Event 'state' $i
-        $started = $s.Clock.Elapsed.TotalSeconds
-        [void]$log.Add($started)
-        $result = Send-Report $item
-        # 429: המכסה נוצלה כבר, למשל בהרצה קודמת של הקובץ. ממתינים ומנסים שוב.
-        if ($result.Status -ne 429 -or $try -eq 3) { break }
-        $item.State = 'pending'
-        Send-Event 'state' $i
-        $result = $null
-        $s.FinishAt += $s.PauseSeconds
-        Wait-Until ($s.Clock.Elapsed.TotalSeconds + $s.PauseSeconds) $i
-        if ($s.Stop) { break }
-      }
-      if ($null -eq $result) { $outcome = 'paused'; break }
-      $s.Average = 0.7 * $s.Average + 0.3 * ($s.Clock.Elapsed.TotalSeconds - $started)
-      if ($result.Ok) {
-        Clear-Report $item
-        $item.Note = ''
-        $item.State = 'sent'
-        $s.Sent++
-      } else {
-        $item.Note = $result.Note
-        $item.State = 'failed'
-        $s.Failed++
-      }
-      Send-Event 'state' $i
-      Update-FinishTime
-      $unanswered = if ($result.Status -eq 0) { $unanswered + 1 } else { 0 }
-      $isLast = @($s.Items | Where-Object { $_.State -eq 'pending' }).Count -eq 0
-      if ($isLast) { break }
-      if ($unanswered -ge 2) { $outcome = 'offline'; break }
-      if ($s.Stop) { $outcome = 'paused'; break }
+  Update-FinishTime
+  for ($i = 0; $i -lt $s.Items.Count; $i++) {
+    $item = $s.Items[$i]
+    if ($item.State -ne 'pending') { continue }
+    if (-not $s.Attempts.ContainsKey($item.Endpoint)) {
+      $s.Attempts[$item.Endpoint] = New-Object System.Collections.ArrayList
     }
-  } finally {
-    Trim-ReportFile
+    $log = $s.Attempts[$item.Endpoint]
+    $s.Current = $i
+    $result = $null
+    for ($try = 1; $try -le 3; $try++) {
+      if ($log.Count -ge $s.Limit) {
+        Wait-Until ($log[$log.Count - $s.Limit] + $s.PauseSeconds) $i
+      }
+      if ($s.Stop) { break }
+      $item.State = 'sending'
+      Send-Event 'state' $i
+      $started = $s.Clock.Elapsed.TotalSeconds
+      [void]$log.Add($started)
+      $result = Send-Report $item
+      # 429: המכסה נוצלה כבר, למשל בהרצה קודמת של הקובץ. ממתינים ומנסים שוב.
+      if ($result.Status -ne 429 -or $try -eq 3) { break }
+      $item.State = 'pending'
+      Send-Event 'state' $i
+      $result = $null
+      $s.FinishAt += $s.PauseSeconds
+      Wait-Until ($s.Clock.Elapsed.TotalSeconds + $s.PauseSeconds) $i
+      if ($s.Stop) { break }
+    }
+    if ($null -eq $result) { $outcome = 'paused'; break }
+    $s.Average = 0.7 * $s.Average + 0.3 * ($s.Clock.Elapsed.TotalSeconds - $started)
+    if ($result.Ok) {
+      $item.Note = ''
+      $item.State = 'sent'
+      $s.Sent++
+    } else {
+      $item.Note = $result.Note
+      $item.State = 'failed'
+      $s.Failed++
+    }
+    Send-Event 'state' $i
+    Update-FinishTime
+    $unanswered = if ($result.Status -eq 0) { $unanswered + 1 } else { 0 }
+    $isLast = @($s.Items | Where-Object { $_.State -eq 'pending' }).Count -eq 0
+    if ($isLast) { break }
+    if ($unanswered -ge 2) { $outcome = 'offline'; break }
+    if ($s.Stop) { $outcome = 'paused'; break }
   }
   $s.Outcome = $outcome
 }
@@ -293,7 +243,7 @@ function Start-Sending {
   return @{ Shell = $shell; Handle = $shell.BeginInvoke() }
 }
 
-# סגירת הקובץ בזמן שליחה הייתה משאירה בו דיווח שכבר התקבל בשרת.
+# הקובץ נסגר רק אחרי שהשליחה הסתיימה, כי הדיווחים נקראים ממנו תוך כדי.
 function Close-ReportFile($worker) {
   if ($worker) {
     $s.Stop = $true
@@ -304,8 +254,8 @@ function Close-ReportFile($worker) {
 }
 
 function Get-LeftText($count) {
-  if ($count -eq 1) { return 'נשאר בקובץ דיווח אחד.' }
-  return "נשארו בקובץ $count דיווחים."
+  if ($count -eq 1) { return 'נותר דיווח אחד.' }
+  return "נותרו $count דיווחים."
 }
 
 . $library
@@ -352,7 +302,7 @@ if ($mode -ne 'window') {
   Write-Host ''
   Write-Host "נשלחו בהצלחה: $($s.Sent)"
   Write-Host "נכשלו: $($s.Failed)"
-  Write-Host "נותרו בקובץ: $left"
+  Write-Host "נותרו: $left"
   Write-Host '__RERUN_NOTE__'
   if ($env:OTZARIA_REPORTS_HOLD) { [void](Read-Host 'לסגירה יש ללחוץ Enter') }
   if ($left -gt 0 -or $s.Outcome -ne 'done') { exit 1 }
@@ -689,9 +639,9 @@ function Set-Progress {
   }
   $ui.Percent.Text = "$([int][Math]::Floor($value))%"
   $ui.SentCount.Text = "נשלחו $($s.Sent)"
-  $ui.LeftCount.Text = "נותרו $($total - $s.Sent - $s.Failed)"
+  $ui.LeftCount.Text = "ממתינים $($total - $s.Sent - $s.Failed)"
   $ui.FailedCount.Text = if ($s.Failed) { "לא נשלחו $($s.Failed)" } else { '' }
-  $ui.Footer.Text = if ($s.CanEdit) { 'כל דיווח שנשלח נמחק מיד מהקובץ.' } else { 'אי אפשר למחוק מהקובץ את מה שנשלח, כי הוא מוגן מפני כתיבה. __RERUN_NOTE__' }
+  $ui.Footer.Text = if ($ui.Phase -eq 'running') { 'אפשר להשהות ולהמשיך מאותו מקום, כל עוד החלון פתוח.' } else { '' }
 }
 
 function Start-WindowSending {
@@ -727,20 +677,19 @@ function Complete-Sending {
     Set-Phase 'stopped' 'השליחה נעצרה' $problem
     Set-Buttons 'המשך' $true
   } elseif ($s.Outcome -eq 'paused') {
-    Set-Phase 'stopped' 'השליחה מושהית' "$left אפשר להמשיך עכשיו, או לסגור ולהפעיל את הקובץ שוב אחר כך."
+    Set-Phase 'stopped' 'השליחה מושהית' "$left כדי להמשיך מאותו מקום, יש להשאיר את החלון פתוח."
     Set-Buttons 'המשך' $true
   } elseif ($s.Outcome -eq 'offline') {
     Set-Phase 'stopped' 'אין תשובה מהשרת' "$left כדאי לבדוק את החיבור לאינטרנט וללחוץ על המשך."
     Set-Buttons 'המשך' $true
   } elseif ($s.Failed -gt 0) {
     $ui.Window.TaskbarItemInfo.ProgressState = 'Error'
-    Set-Phase 'stopped' "נשלחו $($s.Sent) מתוך $($s.Items.Count)" "$left אפשר לנסות שוב עכשיו, או לסגור ולהפעיל את הקובץ שוב אחר כך."
+    Set-Phase 'stopped' "נשלחו $($s.Sent) מתוך $($s.Items.Count)" "$left אפשר לנסות שוב עכשיו, או להפעיל את הקובץ שוב אחר כך. דיווח שכבר נשלח לא יירשם פעמיים."
     Set-Buttons 'נסה שוב' $true
   } else {
     $ui.Window.TaskbarItemInfo.ProgressState = 'None'
     Close-ReportFile
-    $done = if ($s.CanEdit) { 'תודה! הדיווחים נמחקו מהקובץ, ואין בו עוד צורך.' } else { 'תודה! אין עוד צורך בקובץ.' }
-    Set-Phase 'finished' 'כל הדיווחים נשלחו' $done
+    Set-Phase 'finished' 'כל הדיווחים נשלחו' 'תודה! אין עוד צורך בקובץ.'
     Set-Buttons 'סגור' $false
   }
 }
@@ -792,7 +741,14 @@ function Request-Stop {
 $ui = @{ Phase = ''; Value = -1; Worker = $null; Closing = $false; Shown = $false }
 try {
   Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+  # בלי זהות משלו החלון מופיע בשורת המשימות עם הסמל של PowerShell. המתודה של
+  # WPF חוסכת הידור של C#, שמאט את הפתיחה.
+  try {
+    $native = [Windows.Window].Assembly.GetType('Standard.NativeMethods')
+    [void]$native.GetMethod('SetCurrentProcessExplicitAppUserModelID', [Reflection.BindingFlags]'Static, NonPublic, Public').Invoke($null, @('Otzaria.ReportSender'))
+  } catch {}
   $ui.Window = [Windows.Markup.XamlReader]::Parse($xaml)
+  Set-WindowIcon
   foreach ($name in 'Minimize', 'CloseMark', 'Primary', 'Secondary', 'Footer', 'Percent', 'Headline', 'Subline', 'Progress', 'SentCount', 'LeftCount', 'FailedCount', 'Estimate', 'Reports') {
     $ui[$name] = $ui.Window.FindName($name)
   }
@@ -812,7 +768,7 @@ try {
     elseif ($ui.Phase -eq 'stopped') { Start-WindowSending }
     elseif ($ui.Phase -eq 'finished') { $ui.Window.Close() }
   })
-  # סגירה באמצע, גם חוזרת, ממתינה לסיום הדיווח הנוכחי ולמחיקתו מהקובץ.
+  # סגירה באמצע, גם חוזרת, ממתינה לסיום הדיווח הנוכחי.
   $ui.Window.Add_Closing({
     param($source, $closing)
     if ($null -ne $ui.Worker) {
@@ -827,7 +783,6 @@ try {
     $ui.Window.Topmost = $true
     [void]$ui.Window.Activate()
     $ui.Window.Topmost = $false
-    Set-WindowIcon
     try {
       Open-ReportFile
       Read-ReportIndex
@@ -839,7 +794,7 @@ try {
     foreach ($item in $s.Items) { $ui.Rows.Add((New-Row $item)) }
     Set-Progress
     if ($s.Items.Count -eq 0) {
-      Set-Phase 'finished' 'אין דיווחים לשליחה' 'כל הדיווחים שהיו בקובץ כבר נשלחו, ואין בו עוד צורך.'
+      Set-Phase 'finished' 'אין דיווחים לשליחה' 'לא נמצאו דיווחים בקובץ הזה.'
       Set-Buttons 'סגור' $false
       return
     }

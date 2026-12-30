@@ -280,7 +280,7 @@ String _crlf(String text) =>
     text.replaceAll('\r\n', '\n').replaceAll('\n', '\r\n');
 
 /// תחילת קובץ .bat קריא: שורת הפעלה שמחלצת את גוף ה-PowerShell שבין הסמנים.
-/// אחריו שתי שורות לכל דיווח, פרטים ו-JSON, שנמחקות מהקובץ כשהדיווח נשלח.
+/// אחריו שתי שורות לכל דיווח, פרטים ו-JSON.
 String _windowsStart() {
   // Windows פותח מסוף גלוי לכל bat. הוא נסגר מיד, והחלון נפתח ממסוף ממוזער
   // ש-PowerShell מסתיר, כך ש-PowerShell עולה פעם אחת בלבד.
