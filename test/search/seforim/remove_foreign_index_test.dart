@@ -35,6 +35,32 @@ void main() {
     expect(names(), ['.otzaria_prebuilt_index', 'library', 'user']);
   });
 
+  test('the book order files of the old engine go with its index', () async {
+    // otzaria_search_engine 7.x wrote them beside its segments (book_order.rs):
+    // the order file of library v41 is 543,320 bytes.
+    file('meta.json', '{}');
+    file('.managed.json', '[]');
+    file('$seg.idx');
+    file('otzaria_book_order.json', '{}');
+    file('otzaria_book_order.lock');
+    file('otzaria_book_numbers.json', '{}');
+    file('library/meta.json');
+    file('user/meta.json');
+    await SeforimBackend.removeForeignIndex(root.path);
+    expect(names(), ['library', 'user']);
+  });
+
+  test('book order files left by an earlier removal go too', () async {
+    // a build before this one removed the old index but left these
+    file('otzaria_book_order.json', '{}');
+    file('otzaria_book_order.lock');
+    file('otzaria_book_numbers.json', '{}');
+    file('.otzaria_prebuilt_index');
+    file('library/meta.json');
+    await SeforimBackend.removeForeignIndex(root.path);
+    expect(names(), ['.otzaria_prebuilt_index', 'library']);
+  });
+
   test('old index beside our root meta is still removed', () async {
     file('meta.json', '{}');
     file('.managed.json', '[]');
