@@ -178,6 +178,39 @@ void main() {
     );
   });
 
+  for (final locator in ['סימן', 'סי׳']) {
+    test('$locator מפורש אינו נקרא כקיצור מסכת', () async {
+      seedLibrary(const [
+        (
+          id: 8143,
+          title: 'חידושי הלכות מהר״ם חריף על בבא קמא',
+          acronyms: <String>[],
+        ),
+        (
+          id: 8146,
+          title: 'חידושי הלכות מהר״ם חריף על כתובות',
+          acronyms: <String>[],
+        ),
+      ]);
+      final results = await buildFindRefRepo(
+        tocEntries: const {
+          8146: [
+            {
+              'reference': 'סימן קב - מכרה שוה מנה במאתים או איפכא',
+              'segment': 1,
+              'level': 2,
+            },
+          ],
+        },
+      ).findRefs('מהר״ם חריף $locator ב״ק');
+
+      expect(
+        results.where((r) => r.bookId == 8146).map((r) => r.reference),
+        contains(contains('סימן קב - מכרה')),
+      );
+    });
+  }
+
   // --- 8437: מילות שם המסכת נספרו פעמיים ---
 
   // "רא"ש" נבלע במילה "ראש" של "על ראש השנה", ו"ר"ה" שוב כראשי התיבות של אותה

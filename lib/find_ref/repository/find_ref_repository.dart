@@ -2611,7 +2611,7 @@ class FindRefRepository {
       final initialsAt = rest.indexWhere(
         (t) =>
             blockingInitials.contains(t) &&
-            !_isExplicitPageToken(queryTokens, t) &&
+            !_isExplicitLocationToken(queryTokens, t) &&
             !_isTractateInitials(t, hit.titleTokens),
       );
       if (remainingTokens.isEmpty ||
@@ -4626,17 +4626,17 @@ class FindRefRepository {
           _isTractateInitials(t, titleTokens) &&
           !stripped.contains(t) &&
           !_namesTractate(queryTokens, titleTokens) &&
-          !_isExplicitPageToken(queryTokens, t),
+          !_isExplicitLocationToken(queryTokens, t),
     );
     if (initials != -1) remaining.removeAt(initials);
 
     return remaining;
   }
 
-  static bool _isExplicitPageToken(List<String> query, String token) {
+  static bool _isExplicitLocationToken(List<String> query, String token) {
+    const locationWords = {'דף', 'עמוד', 'סימן', 'סי'};
     for (var i = 1; i < query.length; i++) {
-      if (query[i] == token &&
-          (query[i - 1] == 'דף' || query[i - 1] == 'עמוד')) {
+      if (query[i] == token && locationWords.contains(query[i - 1])) {
         return true;
       }
     }
