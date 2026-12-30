@@ -120,4 +120,36 @@ void main() {
     );
     expect(reports, isEmpty);
   });
+
+  // QA: ערך שאי אפשר לקודד נכשל באותה שגיאה שהחבילה הייתה זורקת (שתיהן בתוך
+  // ה-try של flutter_inappwebview, שדוחה את ה-Promise בדף).
+  test('QA: ערך שאינו JSON נכשל כמו קודם, ובקשה בלי שיטה נרשמת כ-unknown', () {
+    expect(
+      () => PluginBridgeHandler.encodeReply(
+        {'data': Object()},
+        pluginId: 'p',
+        request: request('database.query'),
+      ),
+      throwsA(isA<JsonUnsupportedObjectError>()),
+    );
+    final big = 'x' * PluginReplySizeLog.largeReplyChars;
+    for (final req in <Object?>[null, 'not a map', <String, Object?>{}]) {
+      PluginReplySizeLog.resetForTesting();
+      PluginReplySizeLog.reportForTesting = reports.add;
+      PluginBridgeHandler.encodeReply(big, pluginId: 'p', request: req);
+    }
+    expect(reports.map((r) => r['Method']), ['unknown', 'unknown', 'unknown']);
+  });
+
+  test('QA: לכל היותר 20 רשומות בהפעלה, גם מתוספים רבים', () {
+    final big = 'x' * PluginReplySizeLog.largeReplyChars;
+    for (var i = 0; i < 30; i++) {
+      PluginBridgeHandler.encodeReply(
+        big,
+        pluginId: 'plugin.$i',
+        request: request('database.query'),
+      );
+    }
+    expect(reports, hasLength(20));
+  });
 }
