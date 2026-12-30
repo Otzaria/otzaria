@@ -88,6 +88,9 @@ class WindowsContrastTheme {
     final button = colors.readableButtonText;
     return theme.copyWith(
       disabledColor: colors.grayText,
+      // מילוי פוקוס המקלדת (ListTile ועוד): כמו גוון שורה, שהטקסט והקישור
+      // יישארו קריאים מעליו.
+      focusColor: lineTint(cs),
       // הלשונית הנבחרת יושבת על צבע הבחירה.
       tabBarTheme: theme.tabBarTheme.copyWith(
         labelColor: cs.onSecondaryContainer,

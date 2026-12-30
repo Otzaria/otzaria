@@ -307,6 +307,24 @@ List<Case> cases() => [
       ),
     ),
   (
+    name: 'ThemeData.focusColor',
+    build: () => Builder(
+      builder: (context) {
+        final theme = Theme.of(context);
+        final cs = theme.colorScheme;
+        return ColoredBox(
+          color: theme.focusColor,
+          child: Column(
+            children: [
+              Text('שורה בפוקוס', style: TextStyle(color: cs.onSurface)),
+              Text('קישור', style: TextStyle(color: cs.primary)),
+            ],
+          ),
+        );
+      },
+    ),
+  ),
+  (
     name: 'selectedRow + onSelectedRow',
     build: () => Builder(
       builder: (context) {
