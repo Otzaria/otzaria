@@ -76,26 +76,32 @@ class WorkStatusOverlay extends StatelessWidget {
                         // בחלון נמוך או בהודעה ארוכה הכרטיס מוגבל לגובה החלון,
                         // והתוכן נגלל.
                         child: SingleChildScrollView(
-                          child: isSingle
-                              ? _PrimaryItemRow(item: items.single)
-                              : Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    for (final (index, item)
-                                        in items.indexed) ...[
-                                      if (index > 0)
-                                        Divider(
-                                          height: 13,
-                                          color: colorScheme
-                                              .surfaceContainerHighest,
+                          child: _SteadySize(
+                            resetKey: [
+                              for (final item in items)
+                                _steadyKey(context, item),
+                            ].join(','),
+                            child: isSingle
+                                ? _PrimaryItemRow(item: items.single)
+                                : Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      for (final (index, item)
+                                          in items.indexed) ...[
+                                        if (index > 0)
+                                          Divider(
+                                            height: 13,
+                                            color: colorScheme
+                                                .surfaceContainerHighest,
+                                          ),
+                                        _WorkItemRow(
+                                          key: ValueKey(item.id),
+                                          item: item,
                                         ),
-                                      _WorkItemRow(
-                                        key: ValueKey(item.id),
-                                        item: item,
-                                      ),
+                                      ],
                                     ],
-                                  ],
-                                ),
+                                  ),
+                          ),
                         ),
                       ),
                     ),
@@ -225,11 +231,14 @@ class _PrimaryItemRow extends StatelessWidget {
                 ),
                 if (item.detail != null) ...[
                   const SizedBox(height: 4),
-                  Text(
-                    item.detail!,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: colorScheme.primary,
-                      fontWeight: FontWeight.w600,
+                  _SteadySize(
+                    resetKey: _steadyKey(context, item),
+                    child: Text(
+                      item.detail!,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -363,11 +372,14 @@ class _WorkItemRowState extends State<_WorkItemRow> {
             ],
             if (_expanded && item.detail != null) ...[
               const SizedBox(height: 6),
-              Text(
-                item.detail!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.primary,
-                  fontWeight: FontWeight.w600,
+              _SteadySize(
+                resetKey: _steadyKey(context, item),
+                child: Text(
+                  item.detail!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -422,5 +434,56 @@ class _ItemActionButton extends StatelessWidget {
             tooltip: action.tooltip,
             onPressed: action.onPressed,
           );
+  }
+}
+
+/// הכרטיס ושורת הפירוט לא מתכווצים כל עוד אותן עבודות רצות: שורת פירוט שמתארכת ומתקצרת
+/// (חילוץ PDF בין קובץ לקובץ, מספרים ברוחב משתנה) הזיזה את כל החלונית בכל
+/// עדכון (#8546). הכרטיס גדל פעם אחת ונשאר; מתאפס כשהעבודות, מצבן או גודל
+/// הטקסט משתנים.
+/// מתי [_SteadySize] מתאפס: עבודה אחרת, מצב אחר או גודל טקסט אחר.
+String _steadyKey(BuildContext context, WorkStatusItem item) =>
+    '${item.id}:${item.kind.name}:${MediaQuery.textScalerOf(context)}';
+
+class _SteadySize extends StatefulWidget {
+  const _SteadySize({required this.resetKey, required this.child});
+
+  final Object resetKey;
+  final Widget child;
+
+  @override
+  State<_SteadySize> createState() => _SteadySizeState();
+}
+
+class _SteadySizeState extends State<_SteadySize> {
+  final _key = GlobalKey();
+  Size _min = Size.zero;
+
+  @override
+  void didUpdateWidget(_SteadySize oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.resetKey != widget.resetKey) _min = Size.zero;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final size = _key.currentContext?.size;
+      if (!mounted || size == null) return;
+      final grown = Size(
+        size.width > _min.width ? size.width : _min.width,
+        size.height > _min.height ? size.height : _min.height,
+      );
+      // רק מה שהתכווץ נשען על המינימום; הגדילה כבר צוירה.
+      if (grown != _min) _min = grown;
+    });
+    return ConstrainedBox(
+      key: _key,
+      constraints: BoxConstraints(
+        minWidth: _min.width,
+        minHeight: _min.height,
+      ),
+      child: widget.child,
+    );
   }
 }
