@@ -175,7 +175,6 @@
       ],
       "lib/tools/calendar/widgets/calendar_top_bar.dart": [
         {"scope":"_CalendarTopBarState._buildGoogleSyncStatus","fp":"17cb6f38","n":1},
-        {"scope":"_CalendarTopBarState._buildGoogleSyncStatus","fp":"4f0c3e16","n":1},
         {"scope":"_CalendarTopBarState._buildGoogleSyncStatus","fp":"5a23db68","n":1},
         {"scope":"_CalendarTopBarState._buildGoogleSyncStatus","fp":"6a25d001","n":1},
         {"scope":"_CalendarTopBarState._buildTopBarDivider","fp":"376e4781","n":1}
@@ -203,9 +202,6 @@
         {"scope":"_BookCardWidgetState._buildProgressInfo","fp":"12f1a54c","n":1},
         {"scope":"_BookCardWidgetState._buildProgressInfo","fp":"8d7fa525","n":1},
         {"scope":"_CycleRing.build","fp":"23d1d32c","n":1}
-      ],
-      "lib/tools/shamor_zachor/widgets/mark_range_dialog.dart": [
-        {"scope":"_MarkRangeFormState._summary","fp":"56218c47","n":1}
       ],
       "lib/tour/widgets/live_tip_card.dart": [
         {"scope":"LiveTipCard.build","fp":"19ef0f17","n":1}
