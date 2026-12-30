@@ -160,6 +160,7 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
   final ItemScrollController _searchScrollController = ItemScrollController();
   // הרשימה עצמה מגיעה לכותרת ראשית לפי מיקומה ([_rootRows]), גם כשהיא רחוקה.
   final ItemScrollController _treeScrollController = ItemScrollController();
+  _TreeFocusRequest? _treeFocusRequest;
   final ItemPositionsListener _searchPositionsListener =
       ItemPositionsListener.create();
 
@@ -584,11 +585,8 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     final changed = matches
         .where((match) => _activeEntryIds[match.structureId] != match.entryId)
         .where(
-          (match) => !_keepsClickedEntry(
-            match.structureId,
-            match.entryId,
-            lineIndex,
-          ),
+          (match) =>
+              !_keepsClickedEntry(match.structureId, match.entryId, lineIndex),
         )
         .toList();
     if (changed.isEmpty) return;
@@ -760,25 +758,196 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     SchedulerBinding.instance.ensureVisualUpdate();
   }
 
-  /// הפוקוס נכנס לשורה בענף שנשמר בנוי מחוץ לחלון (כניסה לרשימה אחרי
-  /// גלילה ממנה, או מקש אחרי שגללו מהשורה שבפוקוס). לשורה כזו אין מיקום,
-  /// והחצים לא ימצאו את שכנותיה: קודם מביאים את הענף לחלון לפי מיקומו
-  /// ברשימה, ואז את השורה עצמה, כמו ב-Tab. [then] רץ אחרי שהשורה נפרסה.
-  /// [onlyRow]: רק מביאים את [row] לחלון (Tab מהשורה המסומנת, ראה [_KeptRoot]).
-  void _revealFocusedRow(int? row, [VoidCallback? then, bool onlyRow = false]) {
-    if (row == null || !_treeScrollController.isAttached) return;
-    _treeScrollController.jumpTo(index: row);
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      final focused = FocusManager.instance.primaryFocus?.context;
-      if (!mounted || focused == null || !focused.mounted) return;
-      if (!onlyRow) Scrollable.ensureVisible(focused, alignment: 0.5);
-      if (then == null) return;
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (mounted) then();
-      });
-      SchedulerBinding.instance.ensureVisualUpdate();
-    });
-    SchedulerBinding.instance.ensureVisualUpdate();
+  /// חושף את הענף, ואז את השורה עצמה. מעבר מקלדת שמחכה לפריסה
+  /// רשאי להמשיך רק כל עוד השורה המקורית עדיין ממוקדת באותה רשימה.
+  Future<bool> _revealFocusedRow(
+    int? row,
+    FocusNode source, {
+    bool onlyRow = false,
+  }) async {
+    final list = _treeScrollController.listController;
+    if (row == null || list == null || !list.isAttached) return false;
+    final isSameTree = _treeIdentityCheck();
+
+    bool isCurrent() =>
+        isSameTree() &&
+        list.isAttached &&
+        source.hasPrimaryFocus &&
+        source.context?.mounted == true;
+
+    await _treeScrollController.jumpToAsync(index: row);
+    FocusManager.instance.applyFocusChangesIfNeeded();
+    if (!isCurrent()) return false;
+    if (onlyRow) {
+      final visible = list.visibleRange;
+      return visible != null && row >= visible.first && row <= visible.last;
+    }
+    if (!_isInView(source.context!.findRenderObject())) return false;
+    await Scrollable.ensureVisible(source.context!, alignment: 0.5);
+    await SchedulerBinding.instance.endOfFrame;
+    FocusManager.instance.applyFocusChangesIfNeeded();
+    return isCurrent();
+  }
+
+  int? get _displayedStructureId =>
+      _usesStructureChips ? _selectedStructureId : _structures.singleOrNull?.id;
+
+  /// אותו מזהה מבנה יכול להופיע בעץ שנבנה מחדש או בספר אחר.
+  bool Function() _treeIdentityCheck() {
+    final book = widget.book;
+    final structureId = _displayedStructureId;
+    final tree = _trees[structureId];
+    final list = _treeScrollController.listController;
+    return () =>
+        mounted &&
+        identical(widget.book, book) &&
+        identical(_treeScrollController.listController, list) &&
+        _displayedStructureId == structureId &&
+        identical(_trees[structureId], tree);
+  }
+
+  /// חזרה מהחיפוש יכולה לבנות את העץ בלי הענף הפעיל. חושפים אותו רק
+  /// כשהחץ מבקש להעביר מיקוד משדה החיפוש אל התוכן.
+  void _focusTreeFromSearch(
+    NavPanelSearchHost host,
+    TraversalDirection direction,
+  ) {
+    final focus = FocusManager.instance;
+    final source = focus.primaryFocus;
+    final pending = _treeFocusRequest;
+    if (pending != null && pending.source == source && pending.isCurrent) {
+      pending.moves.add((
+        apply: (node) => node.focusInDirection(direction),
+        forwardTab: false,
+      ));
+      return;
+    }
+    final structureId = _displayedStructureId;
+    final active = _activeEntryIds[structureId];
+    final row = structureId == null || active == null
+        ? null
+        : _rootRows[_rootOf(structureId, active)];
+    if (source == null ||
+        structureId == null ||
+        active == null ||
+        row == null ||
+        host.paneFocusScope.focusedChild != source ||
+        !_isRevealed(structureId, active) ||
+        _itemKeys[active]?.currentContext != null) {
+      host.focusPaneContent();
+      return;
+    }
+
+    final request = _TreeFocusRequest(source, _treeIdentityCheck());
+    _treeFocusRequest = request;
+    unawaited(
+      _replayTreeMoves(
+        request,
+        enter: () async {
+          if (!await _revealFocusedRow(row, source, onlyRow: true) ||
+              _treeFocusRequest != request ||
+              _activeEntryIds[structureId] != active ||
+              _itemKeys[active]?.currentContext == null) {
+            return false;
+          }
+          host.focusPaneContent();
+          focus.applyFocusChangesIfNeeded();
+          final target = focus.primaryFocus;
+          final context = target?.context;
+          if (target == null ||
+              context == null ||
+              !context.mounted ||
+              context
+                      .findAncestorWidgetOfExactType<NavTreeTile>()
+                      ?.isSelected !=
+                  true) {
+            return false;
+          }
+          request.source = target;
+          await Scrollable.ensureVisible(context, alignment: 0.5);
+          await SchedulerBinding.instance.endOfFrame;
+          focus.applyFocusChangesIfNeeded();
+          return true;
+        },
+      ),
+    );
+  }
+
+  KeyEventResult _handleTreeFocusKey(FocusNode _, KeyEvent event) {
+    final apply = event is KeyUpEvent ? null : _focusMove(event);
+    final source = FocusManager.instance.primaryFocus;
+    final context = source?.context;
+    if (apply == null || source == null || context == null) {
+      return KeyEventResult.ignored;
+    }
+    final move = (
+      apply: apply,
+      forwardTab:
+          event.logicalKey == LogicalKeyboardKey.tab &&
+          !HardwareKeyboard.instance.isShiftPressed,
+    );
+    final pending = _treeFocusRequest;
+    if (pending != null && pending.source == source && pending.isCurrent) {
+      pending.moves.add(move);
+      return KeyEventResult.handled;
+    }
+    if (_revealBeforeMove(context, move) == null) return KeyEventResult.ignored;
+    final request = _TreeFocusRequest(source, _treeIdentityCheck())
+      ..moves.add(move);
+    _treeFocusRequest = request;
+    unawaited(_replayTreeMoves(request));
+    return KeyEventResult.handled;
+  }
+
+  ({_KeptRoot root, bool toTop})? _revealBeforeMove(
+    BuildContext context,
+    _TreeFocusMove move,
+  ) {
+    final root = context.findAncestorWidgetOfExactType<_KeptRoot>();
+    if (root == null) return null;
+    // סדר -1 קודם לשאר הרשימה. השורות הראשונות עלולות לא להיות בנויות.
+    final order = FocusTraversalOrder.maybeOf(context);
+    final toTop =
+        move.forwardTab && order is NumericFocusOrder && order.order < 0;
+    return toTop || !_rowInViewport(context)
+        ? (root: root, toTop: toTop)
+        : null;
+  }
+
+  Future<void> _replayTreeMoves(
+    _TreeFocusRequest request, {
+    Future<bool> Function()? enter,
+  }) async {
+    final focus = FocusManager.instance;
+    bool isCurrent() =>
+        identical(_treeFocusRequest, request) && request.isCurrent;
+
+    try {
+      if (enter != null && !await enter()) return;
+      while (isCurrent() && request.moves.isNotEmpty) {
+        final source = request.source;
+        final context = source.context;
+        if (context == null || !context.mounted) return;
+        final move = request.moves.removeAt(0);
+        final reveal = _revealBeforeMove(context, move);
+        if (reveal != null &&
+            !await reveal.root.reveal(source, toTop: reveal.toTop)) {
+          return;
+        }
+        if (!isCurrent()) return;
+        move.apply(source);
+        focus.applyFocusChangesIfNeeded();
+        final next = focus.primaryFocus;
+        if (next == null) return;
+        request.source = next;
+        if (request.moves.isNotEmpty) {
+          await SchedulerBinding.instance.endOfFrame;
+          focus.applyFocusChangesIfNeeded();
+        }
+      }
+    } finally {
+      if (identical(_treeFocusRequest, request)) _treeFocusRequest = null;
+    }
   }
 
   /// הכותרת הראשית שבענף שלה נמצא [entryId].
@@ -1075,6 +1244,10 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     }
 
     final isSearching = _searchController.text.isNotEmpty;
+    final searchHost = NavPanelSearchScope.hostOf(context);
+    VoidCallback? focusTree(TraversalDirection direction) => searchHost == null
+        ? null
+        : () => _focusTreeFromSearch(searchHost, direction);
 
     final delegate = NavPanelSearchDelegate(
       controller: _searchController,
@@ -1084,8 +1257,12 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
       onChanged: _onSearchChanged,
       onSubmitted: (_) => _openHighlightedMatch(),
       onClear: _clearSearch,
-      onArrowDown: isSearching ? () => _moveHighlightedMatch(1) : null,
-      onArrowUp: isSearching ? () => _moveHighlightedMatch(-1) : null,
+      onArrowDown: isSearching
+          ? () => _moveHighlightedMatch(1)
+          : focusTree(TraversalDirection.down),
+      onArrowUp: isSearching
+          ? () => _moveHighlightedMatch(-1)
+          : focusTree(TraversalDirection.up),
     );
 
     final collapseToggle = isSearching ? null : _buildCollapseToggle();
@@ -1141,14 +1318,11 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
                 } else {
                   // Debounce to prevent rapid updates during fast scrolling
                   _debounceTimer?.cancel();
-                  _debounceTimer = Timer(
-                    const Duration(milliseconds: 300),
-                    () {
-                      if (mounted) {
-                        _findAndHighlightEntry(index);
-                      }
-                    },
-                  );
+                  _debounceTimer = Timer(const Duration(milliseconds: 300), () {
+                    if (mounted) {
+                      _findAndHighlightEntry(index);
+                    }
+                  });
                 }
               },
               child: NotificationListener<ScrollNotification>(
@@ -1162,33 +1336,39 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
                   return false;
                 },
                 child: NavTreeFocusGroup(
-                  child: ScrollablePositionedList.builder(
-                    scrollController: _sidebarScrollController,
-                    itemScrollController: _treeScrollController,
-                    padding: kNavTreeListPadding,
-                    // +1 עבור הכותרת הראשית, שנגללת עם הרשימה.
-                    itemCount: rows.length + 1,
-                    itemBuilder: (context, index) {
-                      if (index == 0) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            NavTreeHeader(
-                              title: _displayTitle(widget.book.title),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  ?collapseToggle,
-                                  const NavPanelSearchToggle(),
-                                ],
+                  child: Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    includeSemantics: false,
+                    onKeyEvent: _handleTreeFocusKey,
+                    child: ScrollablePositionedList.builder(
+                      scrollController: _sidebarScrollController,
+                      itemScrollController: _treeScrollController,
+                      padding: kNavTreeListPadding,
+                      // +1 עבור הכותרת הראשית, שנגללת עם הרשימה.
+                      itemCount: rows.length + 1,
+                      itemBuilder: (context, index) {
+                        if (index == 0) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              NavTreeHeader(
+                                title: _displayTitle(widget.book.title),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ?collapseToggle,
+                                    const NavPanelSearchToggle(),
+                                  ],
+                                ),
                               ),
-                            ),
-                            if (_usesStructureChips) _buildStructureChips(),
-                          ],
-                        );
-                      }
-                      return rows[index - 1]();
-                    },
+                              if (_usesStructureChips) _buildStructureChips(),
+                            ],
+                          );
+                        }
+                        return rows[index - 1]();
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -1300,9 +1480,13 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
         _rootRows[root.id] = rows.length + 1;
         rows.add(
           () => _KeptRoot(
+            key: ValueKey((structureId, root.id)),
             activeChanged: _activeChanged,
-            reveal: ({toTop = false, then}) =>
-                _revealFocusedRow(toTop ? 0 : _rootRows[root.id], then, toTop),
+            reveal: (source, {toTop = false}) => _revealFocusedRow(
+              toTop ? 0 : _rootRows[root.id],
+              source,
+              onlyRow: toTop,
+            ),
             holdsActive: () {
               final active = _activeEntryIds[structureId];
               return active != null && _rootOf(structureId, active) == root.id;
@@ -1323,7 +1507,16 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
         addEntries(structure.id);
         continue;
       }
-      rows.add(() => _buildStructureItem(structure));
+      final row = rows.length + 1;
+      rows.add(
+        () => _KeptRoot(
+          key: ValueKey((structure.id, null)),
+          activeChanged: _activeChanged,
+          reveal: (source, {toTop = false}) =>
+              _revealFocusedRow(toTop ? 0 : row, source, onlyRow: toTop),
+          child: _buildStructureItem(structure),
+        ),
+      );
       if (_structureExpanded[structure.id] ?? false) addEntries(structure.id);
     }
     return rows;
@@ -1440,24 +1633,36 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
   }
 }
 
+typedef _TreeFocusMove = ({void Function(FocusNode) apply, bool forwardTab});
+
+class _TreeFocusRequest {
+  _TreeFocusRequest(this.source, this.isSameTree);
+
+  FocusNode source;
+  final bool Function() isSameTree;
+  final moves = <_TreeFocusMove>[];
+
+  bool get isCurrent => isSameTree() && source.hasPrimaryFocus;
+}
+
 /// כותרת ראשית ברשימה העצלה. הענף של הכותרת המסומנת ושל השורה שבפוקוס נשאר
 /// בנוי גם כשגוללים ממנו, כמו כשכל העץ היה פריט אחד: כניסה לרשימה בחיצים
 /// מגיעה לכותרת המסומנת, והפוקוס אינו אובד בגלילה (#3247). ענף שמחוץ לחלון
 /// אינו נכנס לעץ הנגישות.
 class _KeptRoot extends StatefulWidget {
   const _KeptRoot({
+    super.key,
     required this.activeChanged,
-    required this.holdsActive,
+    this.holdsActive,
     required this.reveal,
     required this.child,
   });
 
   final Listenable activeChanged;
-  final bool Function() holdsActive;
+  final bool Function()? holdsActive;
 
-  /// מביא את השורה שבפוקוס לחלון, או ([toTop]) את ראש הרשימה, ואז מריץ
-  /// את [then].
-  final void Function({bool toTop, VoidCallback? then}) reveal;
+  /// מביא את השורה שבפוקוס לחלון, או את ראש הרשימה כש-[toTop] נדרש.
+  final Future<bool> Function(FocusNode source, {bool toTop}) reveal;
   final Widget child;
 
   @override
@@ -1469,7 +1674,7 @@ class _KeptRootState extends State<_KeptRoot>
   bool _holdsFocus = false;
 
   @override
-  bool get wantKeepAlive => widget.holdsActive() || _holdsFocus;
+  bool get wantKeepAlive => _holdsFocus || widget.holdsActive?.call() == true;
 
   @override
   void initState() {
@@ -1503,36 +1708,12 @@ class _KeptRootState extends State<_KeptRoot>
       onFocusChange: (focused) {
         _holdsFocus = focused;
         updateKeepAlive();
-        if (focused && !_isInView(context.findRenderObject())) {
-          widget.reveal();
+        final source = FocusManager.instance.primaryFocus;
+        if (focused &&
+            source != null &&
+            !_isInView(context.findRenderObject())) {
+          unawaited(widget.reveal(source));
         }
-      },
-      // גללו מהשורה שבפוקוס: מקש מעבר ממתין עד שהשורה חוזרת לחלון.
-      // Tab מהשורה המסומנת (סדר -1) עובר לראש הרשימה, כמו כשכל העץ היה
-      // בנוי: מביאים אותו לחלון קודם, כי השורות שם אינן בנויות.
-      onKeyEvent: (node, event) {
-        final move = event is KeyUpEvent ? null : _focusMove(event);
-        if (move == null) return KeyEventResult.ignored;
-        final focused = FocusManager.instance.primaryFocus?.context;
-        final order = focused == null
-            ? null
-            : FocusTraversalOrder.maybeOf(focused);
-        final toTop =
-            event.logicalKey == LogicalKeyboardKey.tab &&
-            !HardwareKeyboard.instance.isShiftPressed &&
-            order is NumericFocusOrder &&
-            order.order < 0;
-        if (!toTop && _rowInViewport(focused)) {
-          return KeyEventResult.ignored;
-        }
-        widget.reveal(
-          toTop: toTop,
-          then: () {
-            final focused = FocusManager.instance.primaryFocus;
-            if (focused != null) move(focused);
-          },
-        );
-        return KeyEventResult.handled;
       },
       child: widget.child,
     );

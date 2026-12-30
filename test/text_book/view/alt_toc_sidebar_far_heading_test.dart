@@ -20,8 +20,10 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/alt_toc_sidebar_view.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
+import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
 import 'package:otzaria/widgets/navigation/nav_tree_collapse_all_button.dart';
 import 'package:path/path.dart' as p;
+import 'package:positioned_sliver_list/positioned_list.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
 import '../../helpers/seforim_fixture_db.dart';
@@ -64,7 +66,12 @@ void main() {
 
   /// [_roots] כותרות ראשיות עם 0, 3, 40 ו-200 סעיפים לסירוגין; שורה 1 ממופה
   /// לראשונה, שורה 2 לסעיף עמוק בענף גבוה בסוף הספר.
-  Future<void> setUpDb() async {
+  Future<void> setUpDb({
+    int rootCount = _roots,
+    List<int> sizes = _sizes,
+    int targetRoot = _targetRoot,
+    int targetChild = _targetChild,
+  }) async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
     tempDir = await Directory.systemTemp.createTemp('otzaria_alt_toc_far');
     final libraryPath = p.join(tempDir.path, 'library');
@@ -82,10 +89,10 @@ void main() {
     db.execute('DELETE FROM line_alt_toc');
     db.execute('BEGIN');
     var id = 100;
-    for (var r = 0; r < _roots; r++) {
+    for (var r = 0; r < rootCount; r++) {
       final rootId = id++;
-      if (r == _targetRoot - 1) _prevRootId = rootId;
-      final children = _sizes[r % _sizes.length];
+      if (r == targetRoot - 1) _prevRootId = rootId;
+      final children = sizes[r % sizes.length];
       db.execute('INSERT INTO tocText VALUES (?, ?)', [
         rootId,
         'סימן ${r + 1}',
@@ -106,8 +113,8 @@ void main() {
           'level, lineId, hasChildren) VALUES (?, 1, ?, ?, 2, 2, 0)',
           [childId, rootId, childId],
         );
-        if (r == _targetRoot && c == _targetChild) _targetId = childId;
-        if (r == _targetRoot && c == 10) _siblingId = childId;
+        if (r == targetRoot && c == targetChild) _targetId = childId;
+        if (r == targetRoot && c == 10) _siblingId = childId;
       }
     }
     db.execute('COMMIT');
@@ -156,6 +163,7 @@ void main() {
   Future<_TestTextBookBloc> pumpSidebar(
     WidgetTester tester, {
     int visibleLine = 1,
+    NavPanelSearchHost? searchHost,
   }) async {
     final book = TextBook(
       title: SeforimFixtureIds.bereshitTitle,
@@ -171,20 +179,23 @@ void main() {
     addTearDown(bloc.close);
     final lines = LineScrollController();
     addTearDown(lines.dispose);
+    final sidebar = SizedBox(
+      width: 400,
+      height: 800,
+      child: AltTocSidebarView(
+        book: book,
+        closeLeftPaneCallback: () {},
+        lines: lines,
+      ),
+    );
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: BlocProvider<TextBookBloc>.value(
             value: bloc,
-            child: SizedBox(
-              width: 400,
-              height: 800,
-              child: AltTocSidebarView(
-                book: book,
-                closeLeftPaneCallback: () {},
-                lines: lines,
-              ),
-            ),
+            child: searchHost == null
+                ? sidebar
+                : NavPanelSearchScope(host: searchHost, child: sidebar),
           ),
         ),
       ),
@@ -315,31 +326,27 @@ void main() {
       // השורה המסומנת לפי סדר המעבר שלה (-1); השורה צריכה להיות בנויה.
       expect(targetOnScreen(tester), isFalse);
       expect(offstageTarget(), findsOneWidget);
-      expect(
-        tester.widget<NavTreeTile>(offstageTarget()).isSelected,
-        isTrue,
-      );
+      expect(tester.widget<NavTreeTile>(offstageTarget()).isSelected, isTrue);
     },
   );
 
-  testWidgets(
-    'שורה שבפוקוס נשארת בפוקוס כשגוללים אותה מחוץ לחלון (#3247)',
-    (tester) async {
-      await tester.runAsync(setUpDb);
-      final bloc = await pumpSidebar(tester);
-      await expandAll(tester);
-      await readAt(tester, bloc, 2);
-      await tester.tap(targetTile());
-      await tester.pumpAndSettle();
-      final focused = FocusManager.instance.primaryFocus;
-      expect(focused?.context, isNotNull);
+  testWidgets('שורה שבפוקוס נשארת בפוקוס כשגוללים אותה מחוץ לחלון (#3247)', (
+    tester,
+  ) async {
+    await tester.runAsync(setUpDb);
+    final bloc = await pumpSidebar(tester);
+    await expandAll(tester);
+    await readAt(tester, bloc, 2);
+    await tester.tap(targetTile());
+    await tester.pumpAndSettle();
+    final focused = FocusManager.instance.primaryFocus;
+    expect(focused?.context, isNotNull);
 
-      await scrollToTop(tester);
+    await scrollToTop(tester);
 
-      expect(FocusManager.instance.primaryFocus, same(focused));
-      expect(focused!.context, isNotNull);
-    },
-  );
+    expect(FocusManager.instance.primaryFocus, same(focused));
+    expect(focused!.context, isNotNull);
+  });
 
   /// כותרות שבחלון בפועל (גם כשכל העץ הוא פריט אחד, כמו ב-dev).
   List<String> titlesOnScreen(WidgetTester tester) => [
@@ -536,6 +543,249 @@ void main() {
       expect(titlesOnScreen(tester), contains(focused?.title));
     },
   );
+
+  // מספיק ענפים כדי לצאת מהמטמון, בלי להרכיב אלפי כותרות בבדיקות המיקוד.
+  const compactTargetRoot = 39;
+  const compactTargetChild = 35;
+  Future<void> setUpCompactDb() => setUpDb(
+    rootCount: 44,
+    sizes: const [0, 3, 12, 50],
+    targetRoot: compactTargetRoot,
+    targetChild: compactTargetChild,
+  );
+
+  FocusNode rowNode(String title) =>
+      FocusManager.instance.rootScope.descendants.firstWhere(
+        (node) =>
+            node.debugLabel == 'navTreeRow' &&
+            node.context?.findAncestorWidgetOfExactType<NavTreeTile>()?.title ==
+                title,
+      );
+
+  String? currentTitle() => FocusManager.instance.primaryFocus?.context
+      ?.findAncestorWidgetOfExactType<NavTreeTile>()
+      ?.title;
+
+  String targetTitle(int delta) =>
+      'סעיף ${compactTargetRoot + 1}/${compactTargetChild + 1 + delta}';
+
+  testWidgets('כותרת המבנה שומרת מיקוד בזמן גלילה בתוך המבנה', (tester) async {
+    await tester.runAsync(setUpCompactDb);
+    await pumpSidebar(tester);
+    await expandAll(tester);
+    final category = rowNode('פרשה');
+    category.requestFocus();
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus, same(category));
+    final position = tester.state<ScrollableState>(list()).position;
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus, same(category));
+  });
+
+  testWidgets('שני חצים מהירים ממשיכים משורה שנגללה מחוץ לחלון', (
+    tester,
+  ) async {
+    await tester.runAsync(setUpCompactDb);
+    final bloc = await pumpSidebar(tester);
+    await expandAll(tester);
+    await readAt(tester, bloc, 2);
+    rowNode(targetTitle(0)).requestFocus();
+    await tester.pumpAndSettle();
+    await scrollToTop(tester);
+    expect(currentTitle(), targetTitle(0));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(currentTitle(), targetTitle(2));
+  });
+
+  testWidgets('חץ ואז Tab לפני גמר החשיפה מעבירים את המיקוד לראש הרשימה', (
+    tester,
+  ) async {
+    await tester.runAsync(setUpCompactDb);
+    final bloc = await pumpSidebar(tester);
+    await expandAll(tester);
+    await readAt(tester, bloc, 2);
+    rowNode(targetTitle(1)).requestFocus();
+    await tester.pumpAndSettle();
+    await scrollToTop(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final focused = FocusManager.instance.primaryFocus!.context!;
+    expect(
+      focused.findAncestorWidgetOfExactType<NavTreeCollapseAllButton>(),
+      isNotNull,
+    );
+    expect(find.text('סימן 1'), findsOneWidget);
+  });
+
+  for (final sameFrame in [false, true]) {
+    testWidgets('חץ מושהה לא מזיז מיקוד חדש (מיקוד לאחר הפריסה: $sameFrame)', (
+      tester,
+    ) async {
+      await tester.runAsync(setUpCompactDb);
+      final bloc = await pumpSidebar(tester);
+      await expandAll(tester);
+      await readAt(tester, bloc, 2);
+      rowNode(targetTitle(0)).requestFocus();
+      await tester.pumpAndSettle();
+      await scrollToTop(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      final newFocus = rowNode(targetTitle(1));
+      if (sameFrame) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => newFocus.requestFocus(),
+        );
+      } else {
+        newFocus.requestFocus();
+      }
+      await tester.pumpAndSettle();
+      expect(currentTitle(), targetTitle(1));
+    });
+  }
+
+  testWidgets('Tab מכותרת ענף מסומנת מציג את כפתור ההרחבה שקיבל מיקוד', (
+    tester,
+  ) async {
+    await tester.runAsync(setUpCompactDb);
+    final bloc = await pumpSidebar(tester);
+    await expandAll(tester);
+    await readAt(tester, bloc, 3);
+    final title = 'סימן $compactTargetRoot';
+    final heading = rowNode(title);
+    heading.requestFocus();
+    await tester.pumpAndSettle();
+    expect(currentTitle(), title);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(currentTitle(), title);
+    expect(FocusManager.instance.primaryFocus, isNot(same(heading)));
+    final context = FocusManager.instance.primaryFocus!.context!;
+    final box = context.findRenderObject()! as RenderBox;
+    final top = box.localToGlobal(Offset.zero).dy;
+    expect(top, greaterThan(0));
+    expect(top, lessThan(600));
+  });
+
+  for (final repeat in [false, true]) {
+    testWidgets(
+      'חץ אחרי ניקוי חיפוש מגיע לכותרת המסומנת (כולל חץ חוזר: $repeat)',
+      (tester) async {
+        await tester.runAsync(setUpCompactDb);
+        final host = NavPanelSearchHost();
+        addTearDown(host.dispose);
+        final bloc = await pumpSidebar(tester, searchHost: host);
+        await expandAll(tester);
+        await readAt(tester, bloc, 2);
+        expect(rowNode(targetTitle(0)), isNotNull);
+        await scrollToTop(tester);
+        expect(rowNode(targetTitle(0)), isNotNull);
+        await tester.enterText(find.byType(EditableText), 'סימן 1');
+        await _settleRealAsync(tester);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .controller
+              .text,
+          isEmpty,
+        );
+        expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .focusNode
+              .hasFocus,
+          isTrue,
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        if (repeat) await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        expect(currentTitle(), targetTitle(repeat ? 1 : 0));
+      },
+    );
+  }
+
+  testWidgets('קפיצה שבוטלה משחררת את הבקשה ואפשר להמשיך בחיצים', (
+    tester,
+  ) async {
+    await tester.runAsync(setUpCompactDb);
+    final bloc = await pumpSidebar(tester);
+    await expandAll(tester);
+    await readAt(tester, bloc, 2);
+    rowNode(targetTitle(0)).requestFocus();
+    await tester.pumpAndSettle();
+    await scrollToTop(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+
+    final tree = tester.widget<ScrollablePositionedList>(
+      find.byType(ScrollablePositionedList),
+    );
+    tree.itemScrollController!.listController!.cancelPositioning();
+    await tester.pumpAndSettle();
+    expect(currentTitle(), targetTitle(0));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(currentTitle(), targetTitle(1));
+  });
+
+  testWidgets('סגירת החלונית בזמן חשיפה מבטלת את מקש המעבר המושהה', (
+    tester,
+  ) async {
+    await tester.runAsync(setUpCompactDb);
+    final bloc = await pumpSidebar(tester);
+    await expandAll(tester);
+    await readAt(tester, bloc, 2);
+    rowNode(targetTitle(0)).requestFocus();
+    await tester.pumpAndSettle();
+    await scrollToTop(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+
+    final newFocus = FocusNode();
+    addTearDown(newFocus.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Focus(
+          focusNode: newFocus,
+          autofocus: true,
+          child: const SizedBox(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus, same(newFocus));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('החלפת ספר באותה חלונית מבטלת מעבר גם אם מזהה המבנה נשאר', (
+    tester,
+  ) async {
+    await tester.runAsync(setUpCompactDb);
+    final bloc = await pumpSidebar(tester);
+    await expandAll(tester);
+    await readAt(tester, bloc, 2);
+    rowNode(targetTitle(0)).requestFocus();
+    await tester.pumpAndSettle();
+    await scrollToTop(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+
+    // הבנייה החוזרת מוסרת מופע ספר אחר לאותו AltTocSidebarView.
+    final replacementBloc = await pumpSidebar(tester);
+    expect(
+      (replacementBloc.state as TextBookLoaded).book,
+      isNot(same((bloc.state as TextBookLoaded).book)),
+    );
+    expect(currentTitle(), targetTitle(0));
+    expect(tester.takeException(), isNull);
+  });
 }
 
 /// שאילתות המסד רצות ב-isolate וזקוקות לזמן אמיתי, בזו אחר זו.
