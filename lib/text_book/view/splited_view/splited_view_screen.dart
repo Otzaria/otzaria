@@ -363,9 +363,9 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
     _peek.buttonHoverChanged(inside);
   }
 
-  /// פעולה בתוך חלונית שנפתחה בהצצה משאירה אותה פתוחה לצד הטקסט.
-  void _keepPeekedPaneOpen() {
-    if (isPanePeeking) setState(() => _setPaneOpen(true));
+  /// מעבר למקום אחר מתוך חלונית מציצה סוגר אותה.
+  void _closePeekAfterNavigation() {
+    if (isPanePeeking) _peek.dismiss();
   }
 
   void _openPane() {
@@ -593,12 +593,16 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
                   // מקלדת (Shift+חץ) מדלגת עליו.
                   child: TabbedCommentaryPanel(
                     fontSize: state.fontSize,
-                    openBookCallback: widget.openBookCallback,
+                    openBookCallback: (tab) {
+                      _closePeekAfterNavigation();
+                      widget.openBookCallback(tab);
+                    },
+                    onNoteNavigated: _closePeekAfterNavigation,
                     showSearch: true,
                     highlightQueryListenable: _searchHighlightNotifier,
                     selectionSyncController: _selectionSyncController,
                     openFilterRequest: _openFilterRequest,
-                    onClosePane: _togglePane,
+                    onClosePane: isPanePeeking ? _peek.dismiss : _togglePane,
                     initialTabIndex: _currentTabIndex,
                     showSplitView: widget.showSplitView,
                     tab: widget.tab,
@@ -633,10 +637,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
                       }
                     },
                   ),
-                  builder: (context, selectedText, child) => Listener(
-                    onPointerUp: (_) => _keepPeekedPaneOpen(),
-                    child: child,
-                  ),
+                  builder: (context, selectedText, child) => child!,
                 ),
                 mainContent: _memoReader(
                   [

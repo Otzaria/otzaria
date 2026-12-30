@@ -383,8 +383,9 @@ void main() {
       expect(tab.commentaryPaneOpen, isTrue);
     });
 
-    testWidgets('פעולה בתוך החלונית המציצה משאירה אותה פתוחה', (tester) async {
-      await pumpSplitedView(tester, showSplitView: true);
+    testWidgets('הקשה בתוך החלונית המציצה אינה מקבעת אותה', (tester) async {
+      final tab = await pumpSplitedView(tester, showSplitView: true);
+      final savedBefore = tab.commentaryPaneOpen;
       final mouse = await addMouse(tester);
       await hoverHandle(tester, mouse);
 
@@ -394,18 +395,44 @@ void main() {
       await mouse.down(linksTab);
       await mouse.up();
       await tester.pumpAndSettle();
-      await mouse.moveTo(const Offset(1100, 700));
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pumpAndSettle();
-
       expect(pane(tester).isOpen, isTrue);
-      expect(pane(tester).floatOverContent, isFalse);
+      expect(pane(tester).floatOverContent, isTrue);
       expect(
         tester
             .widget<TabbedCommentaryPanel>(find.byType(TabbedCommentaryPanel))
             .initialTabIndex,
         kLinksTabIndex,
       );
+
+      await mouse.moveTo(const Offset(1100, 700));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      expect(pane(tester).isOpen, isFalse);
+      expect(tab.commentaryPaneOpen, savedBefore);
+    });
+
+    testWidgets('פתיחת ספר מתוך החלונית המציצה סוגרת אותה', (tester) async {
+      final tab = await pumpSplitedView(tester, showSplitView: true);
+      final mouse = await addMouse(tester);
+      await hoverHandle(tester, mouse);
+
+      tester
+          .widget<TabbedCommentaryPanel>(find.byType(TabbedCommentaryPanel))
+          .openBookCallback(tab);
+      await tester.pumpAndSettle();
+      expect(pane(tester).isOpen, isFalse);
+    });
+
+    testWidgets('מעבר אל הערה מתוך החלונית המציצה סוגר אותה', (tester) async {
+      await pumpSplitedView(tester, showSplitView: true);
+      final mouse = await addMouse(tester);
+      await hoverHandle(tester, mouse);
+
+      tester
+          .widget<TabbedCommentaryPanel>(find.byType(TabbedCommentaryPanel))
+          .onNoteNavigated!();
+      await tester.pumpAndSettle();
+      expect(pane(tester).isOpen, isFalse);
     });
 
     testWidgets('כפתור הסגירה סוגר גם חלונית מציצה', (tester) async {

@@ -97,15 +97,20 @@ class NavPanelSearchHost {
     return true;
   }
 
-  final Map<int, VoidCallback> _searchOpeners = {};
+  final Map<int, _NavPanelCollapsibleSearchState> _searches = {};
 
   /// מציג וממקד את החיפוש של הלשונית [tab], גם כששדה קבוע כבר גלוי.
   /// מחזיר שקר כשאין בלשונית חיפוש רשום.
   bool openCollapsibleSearch(int tab) {
-    final open = _searchOpeners[tab];
-    open?.call();
-    return open != null;
+    final search = _searches[tab];
+    search?._open();
+    return search != null;
   }
+
+  /// האם רשימת הלשונית [tab] מסוננת כרגע לפי שדה החיפוש שלה.
+  bool isSearching(int tab) =>
+      _searches[tab]?.widget.delegate.controller.text.trim().isNotEmpty ??
+      false;
 
   void dispose() => paneFocusScope.dispose();
 }
@@ -351,14 +356,14 @@ class _NavPanelCollapsibleSearchState extends State<NavPanelCollapsibleSearch> {
     _unregisterOpener();
     _host = host;
     _slot = slot;
-    if (host != null && slot != null) host._searchOpeners[slot] = _open;
+    if (host != null && slot != null) host._searches[slot] = this;
   }
 
   void _unregisterOpener() {
     final host = _host;
     final slot = _slot;
-    if (host != null && slot != null && host._searchOpeners[slot] == _open) {
-      host._searchOpeners.remove(slot);
+    if (host != null && slot != null && host._searches[slot] == this) {
+      host._searches.remove(slot);
     }
   }
 

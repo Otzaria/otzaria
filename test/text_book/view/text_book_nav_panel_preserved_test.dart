@@ -29,7 +29,9 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/models/search_results.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
+import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
+import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
@@ -292,6 +294,82 @@ void main() {
     expect(tile('כותרת א').isSelected, isFalse);
     expect(tile('כותרת ב').isSelected, isTrue);
     expect(tile('כותרת ג'), same(untouched));
+  });
+
+  group('הקשה בחלונית הניווט שנפתחה בריחוף', () {
+    late TestGesture mouse;
+
+    bool isPaneOpen(WidgetTester tester) => tester
+        .widget<AdaptiveSidePane>(
+          find
+              .descendant(
+                of: find.byType(NavSidePanel),
+                matching: find.byType(AdaptiveSidePane),
+              )
+              .first,
+        )
+        .isOpen;
+
+    Future<void> peekToc(WidgetTester tester) async {
+      await pumpScreen(tester, showLeftPane: false);
+      final bloc =
+          tester.element(find.byType(NavSidePanel)).read<TextBookBloc>()
+              as _TestTextBookBloc;
+      bloc.update(
+        (bloc.state as TextBookLoaded).copyWith(
+          tableOfContents: [
+            TocEntry(text: 'כותרת א', index: 0, level: 1),
+            TocEntry(text: 'כותרת ב', index: 1, level: 1),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(400, 600));
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byType(NavPanelToggleButton)));
+      await tester.pump(NavPanelPeekController.openDelay);
+      await tester.pumpAndSettle();
+      expect(isPaneOpen(tester), isTrue);
+    }
+
+    Future<void> clickHeading(WidgetTester tester, String title) async {
+      final row = tester.getCenter(
+        find.byWidgetPredicate((w) => w is NavTreeTile && w.title == title),
+      );
+      await mouse.moveTo(row);
+      await tester.pump();
+      await mouse.down(row);
+      await mouse.up();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('הקשה על כותרת עוברת אליה וסוגרת את החלונית', (tester) async {
+      await peekToc(tester);
+      await clickHeading(tester, 'כותרת ב');
+      expect(isPaneOpen(tester), isFalse);
+    });
+
+    testWidgets('כשמוצגות תוצאות חיפוש היא נסגרת רק כשהעכבר יוצא', (
+      tester,
+    ) async {
+      await peekToc(tester);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(TocViewer),
+          matching: find.byType(TextField),
+        ),
+        'כותרת',
+      );
+      await tester.pumpAndSettle();
+
+      await clickHeading(tester, 'כותרת ב');
+      expect(isPaneOpen(tester), isTrue);
+
+      await mouse.moveTo(const Offset(400, 600));
+      await tester.pumpAndSettle();
+      expect(isPaneOpen(tester), isFalse);
+    });
   });
 
   testWidgets('הקלדה בחיפוש-בספר שורדת את סיום בדיקת הכותרות החלופיות', (
