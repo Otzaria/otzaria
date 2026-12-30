@@ -204,21 +204,53 @@ class UserContentRepository {
 
     for (var position = 0; position < structures.length; position++) {
       final structure = structures[position];
-      final oldKey = structure.key == 'Parasha' ? 'פרשות' : structure.key;
-      // מבנה באותו שם ממקור אחר נדרס יחד עם כותרותיו, גם במפתח הישן.
+      // שמות שונים יכולים לקבל אותו מפתח קנוני. מחליפים רק מבנה באותו שם.
       db.execute(
         'DELETE FROM user_alt_toc_entry WHERE structureId IN '
-        '(SELECT id FROM user_alt_toc_structure WHERE bookId = ? AND key IN (?, ?))',
-        [bookId, structure.key, oldKey],
+        '(SELECT id FROM user_alt_toc_structure WHERE bookId = ? AND heTitle = ?)',
+        [bookId, structure.heTitle],
       );
       db.execute(
-        'DELETE FROM user_alt_toc_structure WHERE bookId = ? AND key IN (?, ?)',
-        [bookId, structure.key, oldKey],
+        'DELETE FROM user_alt_toc_structure WHERE bookId = ? AND heTitle = ?',
+        [bookId, structure.heTitle],
       );
+      String availableKey(String preferred, String title) {
+        // מפתח חלופי גלוי נוצר רק בהתנגשות. גם שם משתמש הזהה למפתח
+        // החלופי מקבל מפתח פנוי משלו, כדי שה-bridge יוכל לבחור כל מבנה במדויק.
+        var candidate = preferred;
+        var suffix = 1;
+        while (db.select(
+          'SELECT 1 FROM user_alt_toc_structure WHERE bookId = ? AND key = ?',
+          [bookId, candidate],
+        ).isNotEmpty) {
+          candidate = suffix == 1
+              ? '$preferred:$title'
+              : '$preferred:$title:$suffix';
+          suffix++;
+        }
+        return candidate;
+      }
+
+      // Headings היה גם שם משתמש חוקי לפני המיפוי החדש של כותרות.
+      // שומרים את המפתח הישן של השם האנגלי ומפנים לעברי מפתח אחר.
+      if (structure.heTitle == 'Headings' && structure.key == 'Headings') {
+        final old = db.select(
+          'SELECT id FROM user_alt_toc_structure '
+          "WHERE bookId = ? AND key = 'Headings' AND heTitle = 'כותרות'",
+          [bookId],
+        );
+        if (old.isNotEmpty) {
+          db.execute(
+            'UPDATE user_alt_toc_structure SET key = ? WHERE id = ?',
+            [availableKey('Headings:כותרות', 'כותרות'), old.single['id']],
+          );
+        }
+      }
+      final key = availableKey(structure.key, structure.heTitle);
       db.execute(
         'INSERT INTO user_alt_toc_structure '
         '(bookId, key, heTitle, position, source) VALUES (?, ?, ?, ?, ?)',
-        [bookId, structure.key, structure.heTitle, position, source],
+        [bookId, key, structure.heTitle, position, source],
       );
       final structureId = db.lastInsertRowId;
       final ids = <int>[];

@@ -31,6 +31,7 @@ import 'package:otzaria/semantic_search/models/semantic_search_request.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
+import 'package:otzaria/widgets/feedback/indexing_warning.dart';
 import 'package:otzaria_search/otzaria_search.dart' as se;
 import 'package:otzaria_search/seforim_db.dart'
     show IndexBuildCancelled, noteIdBase;
@@ -361,6 +362,60 @@ void main() {
     await index(progress: progress);
     expect(progress.first, (written.length, _books));
     expect(await found('שורה'), linesOf([1, 2, 3, 4]));
+  });
+
+  test('the books a running build wrote are searched', () async {
+    if (!engine) return markTestSkipped(searchEngineSkipReason);
+    const books = 60;
+    library.edit((db) {
+      for (var id = _books + 1; id <= books; id++) {
+        SmallSeforimLibrary.writeBook(db, id, [
+          for (var i = 0; i < 5; i++) 'שורה $i של ספר$id',
+        ]);
+      }
+    });
+    await library.loadLibrary();
+    final linesPerCommit = LibraryIndexJob.buildLinesPerCommit;
+    LibraryIndexJob.buildLinesPerCommit = 1;
+    addTearDown(() => LibraryIndexJob.buildLinesPerCommit = linesPerCommit);
+    bool blocked() => isSearchBlockedByMissingIndex(
+      providerInitialized: provider.isInitialized.value,
+    );
+    expect(blocked(), isTrue);
+
+    var paused = false;
+    final run = repository.runIndexing(
+      library.library,
+      onProgress: (_, _) {
+        if (!paused) repository.pauseIndexing();
+        paused = true;
+      },
+    );
+    final waited = Stopwatch()..start();
+    while (blocked() && waited.elapsed < const Duration(seconds: 10)) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(blocked(), isFalse);
+    expect(provider.isIndexing.value, isTrue);
+    expect(backend.needsLibraryBuild, isTrue);
+    expect(provider.indexedFilePaths.length, lessThan(books));
+    expect(
+      await found('שורה'),
+      containsAll(
+        linesOf([
+          for (final key in provider.indexedFilePaths)
+            int.parse(key.substring(3)),
+        ]),
+      ),
+    );
+
+    repository.resumeIndexing();
+    expect((await run).completed, isTrue);
+    await backend.buildLibraryIndex();
+    expect(
+      await found('שורה'),
+      linesOf([for (var id = 1; id <= books; id++) id]),
+    );
   });
 
   test(

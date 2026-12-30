@@ -233,6 +233,7 @@
 | App paths / install-mode detection | `test/core/app_paths_test.dart` |
 | חלונית הספרייה (עץ, פתיחת ספר, מקלדת, חיפוש); הרתמה המשותפת: `library_panel_harness.dart` | `test/library/view/library_panel_test.dart` |
 | עץ הספרייה: שורות, סדר, "הצג עוד", ומה שנזכר בין פתיחות | `test/library/models/library_tree_rows_test.dart`, `…library_panel_memory_test.dart` |
+| כותרות נדבקות, פתיחה וסגירה של תיקיות, רמזים בזמן גלילה וגיליון ההגדרות בספרייה; העזר המשותף: `library_tree_probe.dart` | `test/library/view/library_sticky_headers_test.dart`, `…library_drawer_motion_test.dart`, `…library_scroll_hints_test.dart`, `…library_settings_sheet_test.dart` |
 | תוצאות החיפוש בספרייה: סדר, סינון, צמצום, קישורי מחבר ותיקייה | `test/library/view/library_search_results_test.dart`, `…library_topics_chips_test.dart`, `…library_search_scope_test.dart`, `…library_search_result_links_test.dart` |
 | שורות הספרייה: סמלים, תפריט ⋮, תצוגה בריחוף | `test/library/view/library_items_test.dart`, `…book_hover_preview_test.dart` |
 | טעינה מחדש של הספרייה (F5 והכפתור) | `test/library/view/library_f5_refresh_test.dart`, `…library_reload_loading_test.dart` |
@@ -264,6 +265,7 @@
 | Plugin foreground suspend/resume | `test/plugins/services/plugin_runtime_dispatcher_test.dart` |
 | פוקוס מקלדת ל-WebView של תוסף (הקלדה מיד בפתיחה) | `test/plugins/services/plugin_webview_focus_test.dart`, `…plugin_keyboard_focus_test.dart` |
 | שחזור פוקוס ה-WebView של תוסף בחזרה לחלון (Alt-Tab) | `test/plugins/view/widgets/plugin_webview_focus_restorer_test.dart` |
+| תוספים והרחבות שאינם בשימוש (ספירת ימי שימוש, נקודות הכניסה שנחשבות שימוש, ההודעה, ההסרה המרוכזת והסימון בניהול) | `test/plugins/services/plugin_usage_tracker_test.dart`, `…plugin_usage_entry_points_test.dart`, `…unused_plugins_notifier_test.dart`, `test/plugins/view/unused_plugins_dialog_test.dart`, `test/settings/panels/tools_management_panel_test.dart` |
 | בדיקת עדכוני תוספים מהחנות (שירות batch, קוביט, צ'יפ "עדכון זמין") | `test/plugins/services/plugin_update_check_service_test.dart`, `test/plugins/bloc/plugin_updates_cubit_test.dart`, `test/plugins/view/plugin_update_chip_test.dart` |
 
 **Tools & plugins as reading tabs**
@@ -313,7 +315,7 @@
 | זרימת הקריסה בעלייה (never/ask/always, auto_crash, רישום במגבלה) | `test/app_report/crash_report_flow_test.dart` |
 | תיקוני טקסט — חוזה A (מודל schema 2, round-trip מדויק, null מול "", לקוח ישן, 409/413/429, `correction_supported`) | `test/models/direct_error_report_text_correction_test.dart`, `test/services/direct_error_report_service_test.dart` |
 | digest קנוני OCJ-1 מול ה-fixtures המשותפים לאתר | `test/utils/canonical_json_test.dart` |
-| סקריפט שליחה אופליין (bat/sh) — ה-payload מגיע לשרת כלשונו (הרצה אמיתית ב-bash/PowerShell) | `test/services/offline_report_script_payload_test.dart` |
+| סקריפט שליחה אופליין (bat/sh) — ה-payload מגיע לשרת כלשונו (הרצה אמיתית ב-bash/PowerShell), וחלון השליחה ב-Windows | `test/services/offline_report_script_payload_test.dart` |
 
 **Calendar (`lib/tools/calendar/`)**
 | Area | Test File |

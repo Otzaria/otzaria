@@ -728,21 +728,13 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
     return headingParagraphs(lines, headings, headingIdx, limit: limit);
   }
 
-  /// טווח שורות לחלונית המפרשים
+  /// טווח שורות לחלונית המפרשים, במספור של `Link.index1` (מאחת). הכותרות
+  /// והפסקאות הן אינדקסי שורות מאפס, ולכן מוסיפים להן 1.
   ({int start, int end}) _getLineRangeForPara(
     int headingIdx,
     List<({int lineIdx, String text})> paragraphs,
     int paraIdx,
   ) {
-    if (paraIdx != _kAllPara &&
-        paragraphs.isNotEmpty &&
-        paraIdx < paragraphs.length) {
-      final lineIdx = paragraphs[paraIdx].lineIdx;
-      final nextLineIdx = paraIdx + 1 < paragraphs.length
-          ? paragraphs[paraIdx + 1].lineIdx - 1
-          : lineIdx + 1;
-      return (start: lineIdx, end: nextLineIdx);
-    }
     final headings = _sortedHeadings;
     if (headings == null || headingIdx >= headings.length) {
       final fallback = widget.tab.sourceTab.currentTextLineNumber ?? 0;
@@ -756,7 +748,16 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
     final end = headingIdx + 1 < headings.length
         ? headings[headingIdx + 1].value - 1
         : (lastLineIndex >= start ? lastLineIndex : start);
-    return (start: start, end: end);
+    if (paraIdx != _kAllPara &&
+        paragraphs.isNotEmpty &&
+        paraIdx < paragraphs.length) {
+      final lineIdx = paragraphs[paraIdx].lineIdx;
+      final paraEnd = paraIdx + 1 < paragraphs.length
+          ? paragraphs[paraIdx + 1].lineIdx - 1
+          : end;
+      return (start: lineIdx + 1, end: paraEnd + 1);
+    }
+    return (start: start + 1, end: end + 1);
   }
 
   /// Ctrl (או Cmd ב-macOS) לחוץ כרגע — לזיהוי ריבוי-בחירה בלחיצת ניווט.

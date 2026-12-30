@@ -15,6 +15,7 @@ import 'package:otzaria/core/messages/pdf_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/dialog_owner.dart';
+import 'package:otzaria/printing/print_choices.dart';
 import 'package:otzaria/printing/view/printing_screen.dart';
 import 'package:otzaria/printing/view/widgets/printing_widgets.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -210,6 +211,8 @@ void main() {
   });
 
   setUp(() async {
+    // כל בדיקה מתחילה בלי הבחירות שבדיקה קודמת השאירה (#8476).
+    await Settings.setValue<String?>(PrintChoices.settingsKey, null);
     await Settings.setValue<int>('key-print-destination', 0);
     directory = Directory.systemTemp.createTempSync('otzaria-mobile-ui-');
     input = File('${directory.path}/input.pdf')..writeAsBytesSync(inputBytes);

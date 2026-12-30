@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/core/user_state/pending_report_store.dart';
+import 'package:otzaria/services/offline_report_windows_script.dart';
 
 /// מערכת ההפעלה של המחשב המחובר שאליו מיועד סקריפט השליחה האופליין.
 enum OfflineSendScriptTarget { windows, unix }
@@ -19,6 +20,8 @@ class OfflineSendScript {
 const String _psBodyMarker = 'OTZARIA_REPORTS_PS_BODY';
 const String _psDataMarker = 'OTZARIA_REPORTS_DATA';
 const String _psFileVariable = 'OTZARIA_REPORTS_FILE';
+const String _psModeVariable = 'OTZARIA_REPORTS_MODE';
+const String _psStyleVariable = 'OTZARIA_REPORTS_STYLE';
 
 /// שרת הדיווחים מגביל לכל כתובת IP עד [_rateLimitBatchSize] ניסיונות בדקה
 /// לכל נתיב דיווח; שליחה רצופה מעבר לכך נחסמת ב-429 (issue #1074).
@@ -40,20 +43,20 @@ const String _imagesNotConfirmed =
 /// הדיווחים השמורים של סוג אחד (ספרים, תוכנה או תוספים) לשליחה מהסקריפט.
 class OfflineReportBatch {
   /// [payloads] - גופי ה-JSON לשליחה, [ids] - מזהה קריא לכל דיווח (מיושר
-  /// ל-payloads), [idField] - שם שדה המזהה בתוך ה-payload (להצגה ב-PowerShell).
+  /// ל-payloads), [labels] - השם שמוצג לכל דיווח ופרט נוסף, למשל ספר ומיקום.
   /// [confirmsImages] - השרת מאשר כמה תמונות נשמרו, ובלי אישור מלא זה כשל.
   const OfflineReportBatch({
     required this.endpoint,
     required this.payloads,
     required this.ids,
-    required this.idField,
+    required this.labels,
     this.confirmsImages = false,
   });
 
   final String endpoint;
   final List<Map<String, dynamic>> payloads;
   final List<String> ids;
-  final String idField;
+  final List<({String title, String detail})> labels;
   final bool confirmsImages;
 
   int _expectedImages(int i) {
@@ -158,14 +161,13 @@ OfflineSendScript buildOfflineReportScript({
 }) {
   final nonEmpty = batches.where((b) => b.payloads.isNotEmpty).toList();
   final total = nonEmpty.fold<int>(0, (n, batch) => n + batch.payloads.length);
-  final buffer = StringBuffer(_scriptStart(target, nonEmpty, total));
+  final buffer = StringBuffer(_scriptStart(target, total));
   var index = 0;
   for (final batch in nonEmpty) {
     buffer.write(_scriptBatchStart(target, nonEmpty, batch));
     for (var i = 0; i < batch.payloads.length; i++) {
       buffer.write(_scriptItem(target, batch, i, index++));
     }
-    buffer.write(_scriptBatchEnd(target));
   }
   buffer.write(_scriptEnd(target));
   return OfflineSendScript(
@@ -188,7 +190,7 @@ Future<({int written, bool isPartial})> writeOfflineReportScript({
   var written = 0;
   var isPartial = false;
   try {
-    await output.writeString(_scriptStart(target, headers, total));
+    await output.writeString(_scriptStart(target, total));
     for (final (:queue, :rowIds) in nonEmpty) {
       await output.writeString(
         _scriptBatchStart(target, headers, queue.header),
@@ -209,7 +211,6 @@ Future<({int written, bool isPartial})> writeOfflineReportScript({
         await output.writeFrom(item);
         written++;
       }
-      await output.writeString(_scriptBatchEnd(target));
     }
     await output.writeString(_scriptEnd(target));
   } finally {
@@ -218,21 +219,18 @@ Future<({int written, bool isPartial})> writeOfflineReportScript({
   return (written: written, isPartial: isPartial);
 }
 
-String _scriptStart(
-  OfflineSendScriptTarget target,
-  List<OfflineReportBatch> batches,
-  int total,
-) => switch (target) {
-  OfflineSendScriptTarget.windows => _crlf(_windowsStart(batches, total)),
-  OfflineSendScriptTarget.unix => _unixStart(total),
-};
+String _scriptStart(OfflineSendScriptTarget target, int total) =>
+    switch (target) {
+      OfflineSendScriptTarget.windows => _crlf(_windowsStart()),
+      OfflineSendScriptTarget.unix => _unixStart(total),
+    };
 
 String _scriptBatchStart(
   OfflineSendScriptTarget target,
   List<OfflineReportBatch> batches,
   OfflineReportBatch batch,
 ) => switch (target) {
-  OfflineSendScriptTarget.windows => _crlf("\$payloadLines = @'\n"),
+  OfflineSendScriptTarget.windows => '',
   OfflineSendScriptTarget.unix =>
     "endpoint='${batch.endpoint}'\n"
         'endpoint_index='
@@ -247,28 +245,31 @@ String _scriptItem(
 ) {
   final payload = batch.payloads[i];
   final expectedImages = batch._expectedImages(i);
+  final requiresLinkTarget = payload['report_kind'] == 'link_target';
+  final linkProblem = payload['link_problem'];
+  final requiresLinkProblem =
+      requiresLinkTarget && linkProblem != null && linkProblem != 'target';
   switch (target) {
     case OfflineSendScriptTarget.windows:
-      // ConvertFrom-Json נכשל על JSON של מגה-בתים, ולכן המזהה בשורה נפרדת.
-      final id = batch.ids[i].replaceAll(RegExp(r'[\r\n]'), ' ');
-      final meta = expectedImages == 0
-          ? ''
-          : '#images=$expectedImages id=$id\n';
-      return _crlf('$meta${jsonEncode(payload)}\n');
+      // ConvertFrom-Json נכשל על JSON של מגה-בתים, ולכן פרטי הדיווח בשורה נפרדת.
+      final meta = jsonEncode({
+        'id': batch.ids[i],
+        'title': batch.labels[i].title,
+        'detail': batch.labels[i].detail,
+        'endpoint': batch.endpoint,
+        'images': expectedImages,
+        'link': requiresLinkTarget,
+        'linkProblem': requiresLinkProblem,
+      });
+      return _crlf('#$meta\n${jsonEncode(payload)}\n');
     case OfflineSendScriptTarget.unix:
-      final requiresLinkTarget = payload['report_kind'] == 'link_target';
       final delimiter = 'OTZARIA_PAYLOAD_$index';
       return 'send_one ${_shellSingleQuote(batch.ids[i])} '
-          "${requiresLinkTarget ? 1 : 0} $expectedImages <<'$delimiter'\n"
+          "${requiresLinkTarget ? 1 : 0} ${requiresLinkProblem ? 1 : 0} $expectedImages <<'$delimiter'\n"
           '${jsonEncode(payload)}\n'
           '$delimiter\n';
   }
 }
-
-String _scriptBatchEnd(OfflineSendScriptTarget target) => switch (target) {
-  OfflineSendScriptTarget.windows => _crlf("'@\n"),
-  OfflineSendScriptTarget.unix => '',
-};
 
 String _scriptEnd(OfflineSendScriptTarget target) => switch (target) {
   OfflineSendScriptTarget.windows => '',
@@ -280,135 +281,32 @@ String _crlf(String text) =>
     text.replaceAll('\r\n', '\n').replaceAll('\n', '\r\n');
 
 /// תחילת קובץ .bat קריא: שורת הפעלה שמחלצת את גוף ה-PowerShell שבין הסמנים.
-/// הדיווחים שאחריו נקראים שורה אחר שורה, ולכן הקובץ אינו נטען כולו לזיכרון.
-String _windowsStart(List<OfflineReportBatch> batches, int total) {
+/// אחריו שתי שורות לכל דיווח, פרטים ו-JSON.
+String _windowsStart() {
+  // Windows פותח מסוף גלוי לכל bat. הוא נסגר מיד, והחלון נפתח ממסוף ממוזער
+  // ש-PowerShell מסתיר, כך ש-PowerShell עולה פעם אחת בלבד.
   // chcp 65001 כדי שהודעות ההתקדמות בעברית יוצגו בקונסול ולא כג'יבריש.
   return '''@echo off
-chcp 65001>nul
+setlocal EnableExtensions DisableDelayedExpansion
 set "$_psFileVariable=%~f0"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "\$r=New-Object IO.StreamReader(\$env:$_psFileVariable,[Text.Encoding]::UTF8); \$s=[char]35+'$_psBodyMarker'; \$e=[char]35+'$_psDataMarker'; while((\$l=\$r.ReadLine()) -ne \$null -and \$l -cne \$s){}; \$b=New-Object Text.StringBuilder; while((\$l=\$r.ReadLine()) -ne \$null -and \$l -cne \$e){[void]\$b.AppendLine(\$l)}; \$r.Close(); iex \$b.ToString()"
+if not defined $_psModeVariable set "$_psModeVariable=window" & set "$_psStyleVariable=-WindowStyle Hidden" & start "" /min "%ComSpec%" /d /v:off /c ""%%$_psFileVariable%%"" & exit /b
+chcp 65001>nul
+powershell %$_psStyleVariable% -NoProfile -ExecutionPolicy Bypass -Command "\$r=New-Object IO.StreamReader(\$env:$_psFileVariable,[Text.Encoding]::UTF8); \$s=[char]35+'$_psBodyMarker'; \$e=[char]35+'$_psDataMarker'; while((\$l=\$r.ReadLine()) -ne \$null -and \$l -cne \$s){}; \$b=New-Object Text.StringBuilder; while((\$l=\$r.ReadLine()) -ne \$null -and \$l -cne \$e){[void]\$b.AppendLine(\$l)}; \$r.Close(); iex \$b.ToString()"
 exit /b %ERRORLEVEL%
 #$_psBodyMarker
-${_windowsPowerShellBody(batches, total)}
+${_windowsPowerShellBody()}
 #$_psDataMarker
 ''';
 }
 
-String _windowsPowerShellBody(List<OfflineReportBatch> batches, int total) {
-  final batchesCode = [
-    for (final batch in batches)
-      "\$batches += ,@('${batch.endpoint}', '${batch.idField}')",
-  ].join('\n');
-  // שורת JSON לכל דיווח, שנשלחת כמות שהיא: פענוח וקידוד מחדש ב-PowerShell
-  // עלולים לשנות ערכים, והשרת מאמת digest על התוכן.
-  return '''Add-Type -AssemblyName System.Windows.Forms | Out-Null
-\$ErrorActionPreference = 'Stop'
-try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-
-function Get-RootValue(\$content, \$name) {
-  try {
-    \$decoded = \$content | ConvertFrom-Json
-    if (\$content.TrimStart().StartsWith('{') -and \$decoded -is [PSCustomObject]) {
-      \$property = @(\$decoded.PSObject.Properties | Where-Object { \$_.Name -ceq \$name })
-      if (\$property.Count -eq 1) { return ,(\$property[0].Value) }
-    }
-  } catch {}
-  return \$null
-}
-
-\$batches = @()
-$batchesCode
-\$total = $total
-\$sent = 0
-\$failed = 0
-\$index = 0
-\$lines = @()
-\$attemptsByEndpoint = @{}
-\$batchIndex = -1
-\$inPayloads = \$false
-\$nextImages = 0
-\$nextId = '?'
-\$scriptFile = \$env:$_psFileVariable
-if (-not \$scriptFile) { \$scriptFile = \$PSCommandPath }
-\$reader = New-Object System.IO.StreamReader(\$scriptFile, [System.Text.Encoding]::UTF8)
-while (\$null -ne (\$body = \$reader.ReadLine())) {
-  if (-not \$inPayloads) {
-    if (\$body -ceq "`\$payloadLines = @'") {
-      \$inPayloads = \$true
-      \$batchIndex++
-    }
-    continue
-  }
-  if (\$body -ceq "'@") {
-    \$inPayloads = \$false
-    continue
-  }
-  if (\$body -cmatch '^#images=(\\d+) id=(.*)\$') {
-    \$nextImages = [int]\$Matches[1]
-    \$nextId = \$Matches[2]
-    continue
-  }
-  \$expectedImages = \$nextImages
-  \$reportId = \$nextId
-  \$nextImages = 0
-  \$nextId = '?'
-  \$endpoint = \$batches[\$batchIndex][0]
-  \$idField = \$batches[\$batchIndex][1]
-  \$index++
-  Write-Host ('שולח דיווח ' + \$index + ' מתוך ' + \$total + '...')
-  \$requiresLinkTarget = \$false
-  if (\$expectedImages -eq 0) {
-    try {
-      \$payload = \$body | ConvertFrom-Json
-      \$reportId = \$payload.\$idField
-      \$requiresLinkTarget = \$payload.report_kind -eq 'link_target'
-    } catch {}
-  }
-  try {
-    \$attempts = [int]\$attemptsByEndpoint[\$endpoint]
-    if (\$attempts -gt 0 -and (\$attempts % $_rateLimitBatchSize) -eq 0) {
-      Write-Host '$_pauseExplanation'
-      Start-Sleep -Seconds $_rateLimitPauseSeconds
-    }
-    \$bodyBytes = [System.Text.Encoding]::UTF8.GetBytes(\$body)
-    \$attemptsByEndpoint[\$endpoint] = \$attempts + 1
-    \$response = Invoke-WebRequest -Uri \$endpoint -Method Post -ContentType 'application/json; charset=utf-8' -Body \$bodyBytes -UseBasicParsing
-    \$supported = \$true
-    if (\$requiresLinkTarget) {
-      \$ack = Get-RootValue \$response.Content 'link_target_supported'
-      \$supported = (\$ack -is [bool]) -and \$ack
-    } elseif (\$expectedImages -gt 0) {
-      \$success = Get-RootValue \$response.Content 'success'
-      \$images = Get-RootValue \$response.Content 'images'
-      \$supported = (\$success -is [bool]) -and \$success -and ((\$images -is [int]) -or (\$images -is [long])) -and (\$images -ge \$expectedImages)
-    }
-    if (\$response.StatusCode -eq 200 -and \$supported) {
-      \$sent++
-      \$line = 'נשלח: ' + \$reportId
-    } else {
-      \$failed++
-      \$line = 'נכשל: ' + \$reportId + ' (סטטוס ' + \$response.StatusCode + ')'
-      if (\$requiresLinkTarget -and -not \$supported) {
-        \$line = 'נכשל: ' + \$reportId + ' (השרת לא אישר תמיכה בהצעות קישור)'
-      } elseif (-not \$supported) {
-        \$line = 'נכשל: ' + \$reportId + ' ($_imagesNotConfirmed)'
-      }
-    }
-  } catch {
-    \$failed++
-    \$line = 'נכשל: ' + \$reportId + ' (' + \$_.Exception.Message + ')'
-  }
-  \$lines += \$line
-  Write-Host \$line
-}
-\$reader.Close()
-
-\$summary = "נשלחו בהצלחה: \$sent`r`nנכשלו: \$failed`r`n`r`n" + (\$lines -join "`r`n") + "`r`n`r`n$_rerunSafeNote"
-[System.Windows.Forms.MessageBox]::Show(\$summary, '${ReportMessages.offlineScriptWindowTitle}') | Out-Null
-if (\$failed -gt 0) { exit 1 }
-exit 0''';
-}
+String _windowsPowerShellBody() => offlineReportWindowsScriptBody
+    .replaceAll('__RATE_LIMIT__', '$_rateLimitBatchSize')
+    .replaceAll('__PAUSE_SECONDS__', '$_rateLimitPauseSeconds')
+    .replaceAll('__IMAGES_NOTE__', _imagesNotConfirmed)
+    .replaceAll('__PAUSE_NOTE__', _pauseExplanation)
+    .replaceAll('__RERUN_NOTE__', _rerunSafeNote)
+    .replaceAll('__DATA_MARKER__', _psDataMarker)
+    .replaceAll('__WINDOW_TITLE__', ReportMessages.offlineScriptWindowTitle);
 
 /// תחילת קובץ .sh ל-Linux/macOS: הפונקציה ששולחת דיווח אחד ב-curl.
 String _unixStart(int total) {
@@ -428,7 +326,8 @@ String _unixStart(int total) {
     ..writeln('send_one() {')
     ..writeln('  local id="\$1"')
     ..writeln('  local requires_link_target="\$2"')
-    ..writeln('  local expected_images="\$3"')
+    ..writeln('  local requires_link_problem="\$3"')
+    ..writeln('  local expected_images="\$4"')
     ..writeln('  local body code line supported transport_ok')
     ..writeln('  body="\$(cat)"')
     ..writeln('  index=\$((index + 1))')
@@ -462,7 +361,7 @@ String _unixStart(int total) {
     ..writeln('    if [ "\$requires_link_target" = "1" ]; then')
     ..writeln('      supported=0')
     ..writeln(
-      '''      if python3 -c 'import json,sys; value=json.load(sys.stdin); sys.exit(0 if isinstance(value,dict) and value.get("link_target_supported") is True else 1)' < "\$response_file" 2>/dev/null; then supported=1; fi''',
+      '''      if python3 -c 'import json,sys; value=json.load(sys.stdin); sys.exit(0 if isinstance(value,dict) and value.get("link_target_supported") is True and (sys.argv[1] == "0" or value.get("link_problem_supported") is True) else 1)' "\$requires_link_problem" < "\$response_file" 2>/dev/null; then supported=1; fi''',
     )
     ..writeln('    elif [ "\$expected_images" -gt 0 ]; then')
     ..writeln('      supported=0')

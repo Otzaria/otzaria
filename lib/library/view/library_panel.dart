@@ -1,7 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -24,8 +25,11 @@ import 'package:otzaria/library/models/library_panel_memory.dart';
 import 'package:otzaria/library/models/library_tree_rows.dart';
 import 'package:otzaria/library/view/book_hover_preview.dart';
 import 'package:otzaria/library/view/category_details_dialog.dart';
+import 'package:otzaria/library/view/library_branch_surface.dart';
+import 'package:otzaria/library/view/library_drawer_motion.dart';
 import 'package:otzaria/library/view/library_result_filters.dart';
 import 'package:otzaria/library/view/library_rows.dart';
+import 'package:otzaria/library/view/library_sticky_headers.dart';
 import 'package:otzaria/library/view/otzar_book_dialog.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
@@ -53,11 +57,14 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tour/tour_target_keys.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
+import 'package:otzaria/widgets/feedback/edge_scrollbar_behavior.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
+import 'package:otzaria/widgets/layout/scroll_edge_shadow.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/widgets/misc/middle_click_open.dart';
+import 'package:otzaria/widgets/misc/smooth_wheel_scroll.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -87,7 +94,8 @@ class LibraryPanel extends StatefulWidget {
 /// שורה בתוצאות החיפוש: תיקייה או ספר.
 typedef _ResultRow = ({Category? category, Book? book});
 
-class _LibraryPanelState extends State<LibraryPanel> {
+class _LibraryPanelState extends State<LibraryPanel>
+    with TickerProviderStateMixin {
   late final FocusRepository _focus = FocusRepository.of(context);
   late final LibraryPanelMemory _memory = LibraryPanelMemory.forWindow(
     AppWindowKeys.of(context),
@@ -107,6 +115,10 @@ class _LibraryPanelState extends State<LibraryPanel> {
   bool _openFirstWhenReady = false;
 
   bool _isSettingsOpen = false;
+  final _settingsFocus = FocusScopeNode(debugLabel: 'library_settings');
+  final _settingsButtonFocus = FocusNode(
+    debugLabel: 'library_settings_button',
+  );
 
   /// נשמר כי ב-dispose אסור לחפש ב-context.
   late final AppWindowKeys _window;
@@ -119,7 +131,16 @@ class _LibraryPanelState extends State<LibraryPanel> {
 
   final _listController = ItemScrollController();
   final _listPositions = ItemPositionsListener.create();
+  final _sticky = LibraryStickyHeaders();
   bool _showsTree = false;
+
+  late final _drawers = LibraryDrawerMotions(
+    vsync: this,
+    onRowsChanged: () => setState(() {}),
+  );
+
+  /// השורות שברשימת העץ; בזמן תנועה של מגירה הן שונות מ-[_treeRows].
+  List<LibraryTreeEntry> _treeEntries = const [];
 
   TextEditingController get _query => _focus.librarySearchController;
 
@@ -139,12 +160,14 @@ class _LibraryPanelState extends State<LibraryPanel> {
     _focus.registerLibraryHomeHandler(_goHome);
     _focusRestorer = _focus.registerActiveRestorer(
       restore: () {
-        if (mounted) _focus.librarySearchFocusNode.requestFocus();
+        if (!mounted) return;
+        (_isSettingsOpen ? _settingsFocus : _focus.librarySearchFocusNode)
+            .requestFocus();
       },
       canRestore: () =>
           mounted &&
           SidePanelScope.isSurfaceActive(context) &&
-          _focus.librarySearchFocusNode.canRequestFocus,
+          (_isSettingsOpen || _focus.librarySearchFocusNode.canRequestFocus),
     );
     // autofocus לבדו נכשל כשהמסך שמתחת לחלונית כבר מחזיק את הפוקוס.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -170,6 +193,10 @@ class _LibraryPanelState extends State<LibraryPanel> {
     LinkPreviewOverlay.dismiss(window: _window);
     _reloadRequestId.dispose();
     _marked.dispose();
+    _drawers.finish();
+    _sticky.dispose();
+    _settingsFocus.dispose();
+    _settingsButtonFocus.dispose();
     super.dispose();
   }
 
@@ -198,9 +225,12 @@ class _LibraryPanelState extends State<LibraryPanel> {
     setState(() => _deathYears = years);
   }
 
-  List<LibraryTreeRow> _treeRows(Library library) => buildLibraryTreeRows(
+  List<LibraryTreeRow> _treeRows(
+    Library library, {
+    Iterable<String> closingPaths = const [],
+  }) => buildLibraryTreeRows(
     root: library,
-    expandedPaths: _memory.expandedPaths,
+    expandedPaths: {..._memory.expandedPaths, ...closingPaths},
     fullPaths: _memory.fullPaths,
     bookSortOrder: context.read<SettingsBloc>().state.bookSortOrder,
     deathYears: _deathYears,
@@ -312,6 +342,7 @@ class _LibraryPanelState extends State<LibraryPanel> {
   void _goHome() {
     if (!mounted) return;
     _memory.reset();
+    _drawers.finish();
     _marked.value = -1;
     _showTree();
     if (_listController.isAttached) _listController.jumpTo(index: 0);
@@ -323,22 +354,103 @@ class _LibraryPanelState extends State<LibraryPanel> {
     final library = _bloc.state.library;
     if (target == null || library == null) return;
     _pendingReveal = null;
+    _drawers.finish();
     final path = target.path;
-    final index = _treeRows(
-      library,
-    ).indexWhere((row) => row.category?.path == path);
+    final rows = _treeRows(library);
+    final index = rows.indexWhere((row) => row.category?.path == path);
     if (index < 0) return;
     _marked.value = index;
+    final inset = _sticky.insetOf(rows[index].level);
     _memory
       ..topRow = index
-      ..topRowAlignment = 0;
+      ..topRowAlignment = 0
+      ..topRowOffset = inset;
     if (_showsTree && _listController.isAttached) {
-      _listController.jumpTo(index: index);
+      _sticky.expect(index);
+      _listController.jumpTo(index: index, offset: inset);
     }
   }
 
   void _toggleCategory(Category category) {
-    setState(() => _memory.toggle(category));
+    final path = category.path;
+    final header = _treeEntries.indexWhere(
+      (entry) => entry.row.category?.path == path,
+    );
+    final headerRow = _rowOfItem(header);
+    final marked = _marked.value;
+    final movesMark = headerRow >= 0 && marked > headerRow;
+    final countBefore = movesMark ? _rowCount : 0;
+    final isOpening = !_memory.expandedPaths.contains(path);
+    final fold = isOpening ? null : _sticky.foldOf(header);
+    _sticky
+      ..held = fold?.key
+      ..expect(header);
+    setState(() {
+      _memory.toggle(category);
+      _drawers.toggle(
+        context,
+        path,
+        isOpening: isOpening,
+        visibleExtent: fold == null
+            ? _extentBelowItem(header)
+            : fold.start == null
+            ? null
+            : fold.visibleExtent,
+        start: fold?.start,
+      );
+    });
+    if (fold != null) _returnHeaderToList(header, fold);
+    if (!movesMark) return;
+    final added = _rowCount - countBefore;
+    // סימון על שורה שבתוך המגירה שנסגרה עובר לתיקייה.
+    _marked.value = marked <= headerRow - added ? headerRow : marked + added;
+  }
+
+  /// מציב את השורה של כותרת דבוקה שנסגרה בדיוק במקום שבו היא נראית.
+  void _returnHeaderToList(int header, LibraryStickyFold fold) {
+    _listController.restoreAnchor(
+      ListAnchor(index: header, offsetInItem: -fold.itemTop, itemExtent: 0),
+    );
+    // כותרת שכבר נדחפה מעט החוצה חוזרת למקומה יחד עם הסגירה.
+    if ((fold.itemTop - fold.restingTop).abs() < 0.5) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_showsTree || !_listController.isAttached) return;
+      unawaited(
+        AppMotion.scroll(
+          context,
+          AppTokens.animFast,
+          animate: (duration) => _listController.scrollTo(
+            index: header,
+            offset: fold.restingTop,
+            duration: duration,
+            curve: AppTokens.curveExit,
+          ),
+          jump: () => _listController.jumpTo(
+            index: header,
+            offset: fold.restingTop,
+          ),
+        ),
+      );
+    });
+  }
+
+  /// השורה ב-[_treeRows] או ב-[_resultRows] שפריט [item] ברשימה מציג.
+  int _rowOfItem(int item) => !_showsTree
+      ? item
+      : item >= 0 && item < _treeEntries.length
+      ? _treeEntries[item].index
+      : -1;
+
+  /// הגובה שבין תחתית הפריט לתחתית התצוגה; null כשהפריט אינו נראה.
+  double? _extentBelowItem(int item) {
+    final scroll = _listController.scrollController;
+    if (scroll == null || !scroll.hasClients) return null;
+    for (final position in _listPositions.itemPositions.value) {
+      if (position.index != item) continue;
+      final share = math.max(0.0, 1 - position.itemTrailingEdge);
+      return share * scroll.position.viewportDimension;
+    }
+    return null;
   }
 
   void _rememberTreePosition() {
@@ -348,10 +460,12 @@ class _LibraryPanelState extends State<LibraryPanel> {
       if (position.itemTrailingEdge <= 0) continue;
       if (top == null || position.index < top.index) top = position;
     }
-    if (top == null) return;
+    final row = top == null ? -1 : _rowOfItem(top.index);
+    if (top == null || row < 0) return;
     _memory
-      ..topRow = top.index
-      ..topRowAlignment = top.itemLeadingEdge;
+      ..topRow = row
+      ..topRowAlignment = top.itemLeadingEdge
+      ..topRowOffset = 0;
   }
 
   void _showAuthor(String author) {
@@ -385,16 +499,51 @@ class _LibraryPanelState extends State<LibraryPanel> {
     final index = target.clamp(0, count - 1);
     _marked.value = index;
     if (!_listController.isAttached) return;
+    // השורה המסומנת אינה נעצרת בתוך הצל שבראש הרשימה.
+    const edge = AppShadows.scrollEdgeExtent;
+    final viewport =
+        _listController.scrollController?.position.viewportDimension ?? 1;
+    final covered =
+        ((_showsTree ? _sticky.stackExtent : 0) + edge - 0.5) / viewport;
     for (final position in _listPositions.itemPositions.value) {
-      if (position.index != index) continue;
-      if (position.itemLeadingEdge >= 0 && position.itemTrailingEdge <= 1) {
+      if (_rowOfItem(position.index) != index) continue;
+      if (position.itemLeadingEdge >= covered &&
+          position.itemTrailingEdge <= 1) {
         return;
       }
     }
+    if (_showsTree &&
+        _sticky.isStuckInView(
+          _treeEntries.indexWhere((entry) => entry.index == index),
+        )) {
+      return;
+    }
     final movesUp = _listPositions.itemPositions.value.any(
-      (position) => position.index > index,
+      (position) => _rowOfItem(position.index) > index,
     );
-    _listController.jumpTo(index: index, alignment: movesUp ? 0 : 0.85);
+    void jump() {
+      final library = _bloc.state.library;
+      var inset = 0.0;
+      if (_showsTree && library != null) {
+        _sticky.expect(index);
+        inset = _sticky.insetOf(_treeRows(library)[index].level);
+      }
+      _listController.jumpTo(
+        index: index,
+        alignment: movesUp ? 0 : 0.85,
+        offset: movesUp ? inset + edge : 0,
+      );
+    }
+
+    if (_drawers.isEmpty) {
+      jump();
+      return;
+    }
+    // בזמן תנועה חלק מהשורות עוד אינן ברשימה.
+    setState(_drawers.finish);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _listController.isAttached) jump();
+    });
   }
 
   /// פותח את השורה המסומנת. לפני שהתוצאות הגיעו — את הראשונה, כשיגיעו.
@@ -468,7 +617,6 @@ class _LibraryPanelState extends State<LibraryPanel> {
   KeyEventResult _onPanelKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (event.logicalKey == LogicalKeyboardKey.escape && _closeSettings()) {
-      _refocusField();
       return KeyEventResult.handled;
     }
     final refresh = ShortcutValidator.getShortcutValue(
@@ -487,7 +635,16 @@ class _LibraryPanelState extends State<LibraryPanel> {
   bool _closeSettings() {
     if (!_isSettingsOpen) return false;
     setState(() => _isSettingsOpen = false);
+    _settingsButtonFocus.requestFocus();
     return true;
+  }
+
+  void _toggleSettings() {
+    if (_closeSettings()) return;
+    setState(() => _isSettingsOpen = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _isSettingsOpen) _settingsFocus.requestFocus();
+    });
   }
 
   static bool get _isBackgroundOpenPressed {
@@ -735,12 +892,26 @@ class _LibraryPanelState extends State<LibraryPanel> {
   @override
   Widget build(BuildContext context) {
     final tourKeys = AppWindowKeys.of(context).tour;
+    final isLibraryEmpty = context.select(
+      (NavigationBloc bloc) => bloc.state.isLibraryEmpty,
+    );
     return MultiBlocListener(
       listeners: [
+        BlocListener<NavigationBloc, NavigationState>(
+          listenWhen: (previous, current) =>
+              !previous.isLibraryEmpty && current.isLibraryEmpty,
+          listener: (_, _) {
+            if (_isSettingsOpen) setState(() => _isSettingsOpen = false);
+          },
+        ),
         BlocListener<LibraryBloc, LibraryState>(
           listenWhen: (previous, current) =>
               !identical(previous.library, current.library),
-          listener: (_, _) => _refreshChronology(),
+          listener: (_, _) {
+            // כותרת שחוזרת למקומה הייתה נגללת לפי השורות של הספרייה הקודמת.
+            _sticky.list.cancelPositioning();
+            _refreshChronology();
+          },
         ),
         BlocListener<SettingsBloc, SettingsState>(
           listenWhen: (previous, current) =>
@@ -779,24 +950,44 @@ class _LibraryPanelState extends State<LibraryPanel> {
           listener: (_, state) => _onScanCompleted(state),
         ),
       ],
-      child: Focus(
-        canRequestFocus: false,
-        skipTraversal: true,
-        onKeyEvent: _onPanelKey,
-        child: SidePanelFrame(
-          surfaceKey: tourKeys.libraryPanel,
-          icon: FluentIcons.library_24_regular,
-          title: context.settingsText('ספרייה'),
-          trailing: _SettingsButton(
-            isOpen: _isSettingsOpen,
-            isReloading: _reloadRequestId,
-            onPressed: () => setState(() => _isSettingsOpen = !_isSettingsOpen),
-          ),
-          child: BlocBuilder<NavigationBloc, NavigationState>(
-            buildWhen: (p, c) => p.isLibraryEmpty != c.isLibraryEmpty,
-            builder: (context, navigation) => navigation.isLibraryEmpty
+      child: LinkPreviewLayer(
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: _onPanelKey,
+          child: SidePanelFrame(
+            surfaceKey: tourKeys.libraryPanel,
+            icon: FluentIcons.library_24_regular,
+            title: context.settingsText('ספרייה'),
+            trailing: isLibraryEmpty
+                ? null
+                : _SettingsButton(
+                    isOpen: _isSettingsOpen,
+                    isReloading: _reloadRequestId,
+                    focusNode: _settingsButtonFocus,
+                    onPressed: _toggleSettings,
+                  ),
+            child: isLibraryEmpty
                 ? const LibrarySetupHost()
-                : _buildBody(tourKeys),
+                : Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ExcludeFocus(
+                        excluding: _isSettingsOpen,
+                        child: ExcludeSemantics(
+                          excluding: _isSettingsOpen,
+                          child: _buildBody(tourKeys),
+                        ),
+                      ),
+                      _LibrarySettingsSheet(
+                        isOpen: _isSettingsOpen,
+                        focusScopeNode: _settingsFocus,
+                        onClose: _closeSettings,
+                        isReloading: _reloadRequestId,
+                        onReload: _reload,
+                      ),
+                    ],
+                  ),
           ),
         ),
       ),
@@ -816,58 +1007,39 @@ class _LibraryPanelState extends State<LibraryPanel> {
     _activateMarked();
   }
 
-  Widget _buildBody(TourTargetKeys tourKeys) {
-    return LayoutBuilder(
-      builder: (context, constraints) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppTokens.spaceMD,
-              AppTokens.spaceSM,
-              AppTokens.spaceMD,
-              AppTokens.spaceSM,
+  Widget _buildBody(TourTargetKeys tourKeys) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppTokens.spaceMD,
+          AppTokens.spaceSM,
+          AppTokens.spaceMD,
+          AppTokens.spaceSM,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            KeyedSubtree(
+              key: tourKeys.librarySearchField,
+              child: _buildSearchField(),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                KeyedSubtree(
-                  key: tourKeys.librarySearchField,
-                  child: _buildSearchField(),
-                ),
-                TypingLayoutFixSuggestion(
-                  controller: _query,
-                  fieldFocusNode: _focus.librarySearchFocusNode,
-                  onApplied: _onLayoutFixApplied,
-                ),
-              ],
+            TypingLayoutFixSuggestion(
+              controller: _query,
+              fieldFocusNode: _focus.librarySearchFocusNode,
+              onApplied: _onLayoutFixApplied,
             ),
-          ),
-          AnimatedSize(
-            duration: AppMotion.duration(context, AppTokens.animFast),
-            alignment: Alignment.topCenter,
-            child: _isSettingsOpen
-                ? ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: constraints.maxHeight * 0.6,
-                    ),
-                    child: _LibrarySettingsSection(
-                      isReloading: _reloadRequestId,
-                      onReload: _reload,
-                    ),
-                  )
-                : const SizedBox(width: double.infinity),
-          ),
-          Expanded(
-            child: KeyedSubtree(
-              key: tourKeys.libraryTree,
-              child: _buildContent(),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
-    );
-  }
+      Expanded(
+        child: KeyedSubtree(
+          key: tourKeys.libraryTree,
+          child: _buildContent(),
+        ),
+      ),
+    ],
+  );
 
   Widget _buildSearchField() => Focus(
     canRequestFocus: false,
@@ -903,7 +1075,8 @@ class _LibraryPanelState extends State<LibraryPanel> {
         p.searchCategoryResults != c.searchCategoryResults ||
         p.selectedTopics != c.selectedTopics ||
         p.searchScope != c.searchScope ||
-        p.selectedMatchFilters != c.selectedMatchFilters,
+        // לפי תוכן: קבוצה ריקה חדשה מגיעה בכל חיפוש ובאות שאחריו.
+        !setEquals(p.selectedMatchFilters, c.selectedMatchFilters),
     builder: (context, state) {
       _showsTree = false;
       final library = state.library;
@@ -947,8 +1120,10 @@ class _LibraryPanelState extends State<LibraryPanel> {
   );
 
   Widget _buildTree(Library library) {
-    final rows = _treeRows(library);
-    if (rows.isEmpty) {
+    final entries = _drawers.entriesOf(
+      _treeRows(library, closingPaths: _drawers.closingPaths),
+    );
+    if (entries.isEmpty) {
       return OtzariaEmptyState(
         icon: FluentIcons.library_24_regular,
         title: context.settingsText('אין ספרים בספרייה'),
@@ -956,44 +1131,86 @@ class _LibraryPanelState extends State<LibraryPanel> {
       );
     }
     _showsTree = true;
+    _treeEntries = entries;
+    _sticky.minRowHeight = BarButton.isTouch(context)
+        ? kMinInteractiveDimension
+        : 0;
+    if (!_sticky.list.isAttached) _sticky.expect(_memory.topRow);
+    _sticky.setEntries(entries);
+    final itemOfKey = {
+      for (final (item, entry) in entries.indexed) entry.key: item,
+    };
     return _buildList(
       key: const ValueKey('library-tree'),
-      itemCount: rows.length,
+      itemCount: entries.length,
+      keyOfItem: (item) => entries[item].key,
+      itemOfKey: (key) => itemOfKey[key],
       initialIndex: _memory.topRow,
       initialAlignment: _memory.topRowAlignment,
-      itemBuilder: (context, index, isMarked) {
-        final row = rows[index];
-        return _RowCard(
-          key: ValueKey((
-            row.parentPath,
-            row.kind,
-            row.category?.path ?? identityHashCode(row.book),
-          )),
-          isStart: row.isGroupStart,
-          isEnd: row.isGroupEnd,
-          child: switch (row.kind) {
-            LibraryTreeRowKind.category => _categoryRow(
-              row.category!,
-              level: row.level,
-              isExpanded: row.isExpanded,
-              isMarked: isMarked,
-              onTap: () => _toggleCategory(row.category!),
-            ),
-            LibraryTreeRowKind.book => _bookRow(
-              row.book!,
-              index: index,
-              level: row.level,
-              isMarked: isMarked,
-            ),
-            LibraryTreeRowKind.showMore => LibraryShowMoreRow(
-              hiddenBooks: row.hiddenBooks,
-              level: row.level,
-              isMarked: isMarked,
-              onTap: () =>
-                  setState(() => _memory.fullPaths.add(row.parentPath)),
-            ),
-          },
-        );
+      initialOffset: _memory.topRowOffset,
+      listController: _sticky.list,
+      wrapList: (list) => LibraryStickyTree(
+        headers: _sticky,
+        headerBuilder: (item) => ValueListenableBuilder(
+          valueListenable: _marked,
+          builder: (context, marked, _) => _treeRow(
+            entries[item],
+            isMarked: marked >= 0 && marked == entries[item].index,
+            isSticky: true,
+          ),
+        ),
+        child: list,
+      ),
+      itemBuilder: (context, item, isMarked) => Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        includeSemantics: false,
+        // Tab גולל רק עד קצה הרשימה, שהכותרות הדבוקות מכסות.
+        onFocusChange: (hasFocus) {
+          if (hasFocus) _sticky.uncover(item);
+        },
+        child: LibraryDrawerSlice(
+          slots: entries[item].slots,
+          child: _treeRow(entries[item], isMarked: isMarked),
+        ),
+      ),
+    );
+  }
+
+  /// שורה בעץ. ב-[isSticky] ראש המגירה שמעל השורה מצויר עם הכותרת שמעליה.
+  Widget _treeRow(
+    LibraryTreeEntry entry, {
+    required bool isMarked,
+    bool isSticky = false,
+  }) {
+    final row = entry.row;
+    return LibraryBranchSurface(
+      level: row.level,
+      isGroupStart: row.isGroupStart,
+      isGroupEnd: row.isGroupEnd,
+      isBranchStart: row.isBranchStart && !isSticky,
+      opensBranch: row.opensBranch,
+      closedBranches: row.closedBranches,
+      child: switch (row.kind) {
+        LibraryTreeRowKind.category => _categoryRow(
+          row.category!,
+          level: row.level,
+          isExpanded: _memory.expandedPaths.contains(row.category!.path),
+          isMarked: isMarked,
+          onTap: () => _toggleCategory(row.category!),
+        ),
+        LibraryTreeRowKind.book => _bookRow(
+          row.book!,
+          index: entry.index,
+          level: row.level,
+          isMarked: isMarked,
+        ),
+        LibraryTreeRowKind.showMore => LibraryShowMoreRow(
+          hiddenBooks: row.hiddenBooks,
+          level: row.level,
+          isMarked: isMarked,
+          onTap: () => setState(() => _memory.fullPaths.add(row.parentPath)),
+        ),
       },
     );
   }
@@ -1030,29 +1247,29 @@ class _LibraryPanelState extends State<LibraryPanel> {
                   title: context.settingsText('הסינון מסתיר את כל התוצאות'),
                   isCompact: true,
                 )
-              : _buildList(
-                  key: const ValueKey('library-results'),
-                  itemCount: rows.length,
-                  itemBuilder: (context, index, isMarked) {
-                    final row = rows[index];
-                    return _RowCard(
-                      key: ObjectKey(row.category ?? row.book),
-                      isStart: true,
-                      isEnd: true,
-                      child: row.category != null
-                          ? _categoryRow(
-                              row.category!,
-                              isMarked: isMarked,
-                              onTap: () => _showTree(reveal: row.category),
-                            )
-                          : _bookRow(
-                              row.book!,
-                              index: index,
-                              showPath: true,
-                              isMarked: isMarked,
-                            ),
-                    );
-                  },
+              : ScrollEdgeShadow(
+                  child: _buildList(
+                    key: const ValueKey('library-results'),
+                    itemCount: rows.length,
+                    itemBuilder: (context, index, isMarked) {
+                      final row = rows[index];
+                      return LibraryBranchSurface(
+                        key: ObjectKey(row.category ?? row.book),
+                        child: row.category != null
+                            ? _categoryRow(
+                                row.category!,
+                                isMarked: isMarked,
+                                onTap: () => _showTree(reveal: row.category),
+                              )
+                            : _bookRow(
+                                row.book!,
+                                index: index,
+                                showPath: true,
+                                isMarked: isMarked,
+                              ),
+                      );
+                    },
+                  ),
                 ),
         ),
       ],
@@ -1092,29 +1309,49 @@ class _LibraryPanelState extends State<LibraryPanel> {
     required int itemCount,
     required Widget Function(BuildContext, int index, bool isMarked)
     itemBuilder,
+    Key Function(int item)? keyOfItem,
+    int? Function(Key key)? itemOfKey,
     int initialIndex = 0,
     double initialAlignment = 0,
-  }) => ScrollablePositionedListScrollbar(
-    key: key,
-    scrollController: _listController,
-    itemCount: itemCount,
-    child: ScrollablePositionedList.builder(
+    double initialOffset = 0,
+    ListController? listController,
+    Widget Function(Widget list)? wrapList,
+  }) {
+    final hasInitial = initialIndex < itemCount;
+    final list = ScrollablePositionedList.builder(
       itemScrollController: _listController,
       itemPositionsListener: _listPositions,
+      listController: listController,
       initialScrollIndex: initialIndex.clamp(0, itemCount - 1),
-      initialAlignment: initialIndex < itemCount ? initialAlignment : 0,
+      initialAlignment: hasInitial ? initialAlignment : 0,
+      initialOffset: hasInitial ? initialOffset : 0,
       padding: const EdgeInsets.symmetric(
         horizontal: AppTokens.spaceMD,
         vertical: AppTokens.spaceXS,
       ),
       itemCount: itemCount,
-      itemBuilder: (context, index) => ValueListenableBuilder(
+      // המפתחות שומרים את מצב השורות שזזות כשתיקייה מעליהן נפתחת.
+      findChildIndexCallback: itemOfKey,
+      itemBuilder: (context, item) => ValueListenableBuilder(
+        key: keyOfItem?.call(item),
         valueListenable: _marked,
-        builder: (context, marked, _) =>
-            itemBuilder(context, index, marked == index),
+        builder: (context, marked, _) => itemBuilder(
+          context,
+          item,
+          marked >= 0 && marked == _rowOfItem(item),
+        ),
       ),
-    ),
-  );
+    );
+    final content = wrapList?.call(list) ?? list;
+    return ScrollablePositionedListScrollbar(
+      key: key,
+      scrollController: _listController,
+      itemCount: itemCount,
+      hideThumb: _isSettingsOpen,
+      // בלי החלקה כל נקישת גלגלת מחליפה כותרת דבוקה שלמה בפריים אחד.
+      child: SmoothWheelScroll(child: LibraryScrollActivity(child: content)),
+    );
+  }
 
   Widget _categoryRow(
     Category category, {
@@ -1185,53 +1422,18 @@ class _LibraryPanelState extends State<LibraryPanel> {
   }
 }
 
-/// הרקע של שורה: שורות של אותה תיקייה עליונה נראות ככרטיס אחד.
-class _RowCard extends StatelessWidget {
-  const _RowCard({
-    super.key,
-    required this.isStart,
-    required this.isEnd,
-    required this.child,
-  });
-
-  final bool isStart;
-  final bool isEnd;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = AppTokens.borderRadiusAll;
-    return Padding(
-      padding: EdgeInsets.only(bottom: isEnd ? AppTokens.spaceXS : 0),
-      child: Material(
-        color: AppSurfaces.card(context),
-        clipBehavior: isStart || isEnd ? Clip.antiAlias : Clip.none,
-        borderRadius: BorderRadius.vertical(
-          top: isStart ? radius.topLeft : Radius.zero,
-          bottom: isEnd ? radius.bottomLeft : Radius.zero,
-        ),
-        child: isEnd
-            ? child
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [child, AppCard.sectionDivider(context)],
-              ),
-      ),
-    );
-  }
-}
-
 /// כפתור הגדרות הספרייה; בזמן טעינה מחדש מוצג במקומו מחוון.
 class _SettingsButton extends StatelessWidget {
   const _SettingsButton({
     required this.isOpen,
     required this.isReloading,
+    required this.focusNode,
     required this.onPressed,
   });
 
   final bool isOpen;
   final ValueNotifier<int?> isReloading;
+  final FocusNode focusNode;
   final VoidCallback onPressed;
 
   @override
@@ -1244,12 +1446,13 @@ class _SettingsButton extends StatelessWidget {
           : const Icon(FluentIcons.settings_24_regular),
       tooltip: context.settingsText('הגדרות הספרייה'),
       isSelected: isOpen,
+      focusNode: focusNode,
       onPressed: onPressed,
     ),
   );
 }
 
-/// הגדרות הספרייה, נפתחות בתוך החלונית מתחת לשדה החיפוש.
+/// התוכן הנגלל של [_LibrarySettingsSheet].
 class _LibrarySettingsSection extends StatelessWidget {
   const _LibrarySettingsSection({
     required this.isReloading,
@@ -1264,7 +1467,7 @@ class _LibrarySettingsSection extends StatelessWidget {
     // תוכן של מסך ההגדרות: הכיווניות לפי שפת ההגדרות.
     textDirection: SettingsTextScope.languageOf(context).textDirection,
     child: SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: AppTokens.spaceMD),
+      padding: const EdgeInsets.symmetric(horizontal: AppTokens.spaceSMD),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1281,9 +1484,244 @@ class _LibrarySettingsSection extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: AppTokens.spaceSM),
+          const SizedBox(height: AppTokens.spaceMD),
         ],
       ),
     ),
   );
+}
+
+/// הגדרות הספרייה כגיליון שעולה מתחתית החלונית מעל תוכן מוחשך.
+/// גובהו לפי התוכן; גרירה למטה או לחיצה על ההחשכה סוגרות אותו.
+class _LibrarySettingsSheet extends StatefulWidget {
+  const _LibrarySettingsSheet({
+    required this.isOpen,
+    required this.focusScopeNode,
+    required this.onClose,
+    required this.isReloading,
+    required this.onReload,
+  });
+
+  final bool isOpen;
+  final FocusScopeNode focusScopeNode;
+  final VoidCallback onClose;
+  final ValueNotifier<int?> isReloading;
+  final VoidCallback onReload;
+
+  @override
+  State<_LibrarySettingsSheet> createState() => _LibrarySettingsSheetState();
+}
+
+class _LibrarySettingsSheetState extends State<_LibrarySettingsSheet>
+    with SingleTickerProviderStateMixin {
+  /// הרצועה המוחשכת שנשארת מעל גיליון מלא; בחלון נמוך היא מצטמצמת.
+  static const double _topGap = AppTokens.spaceXL * 2;
+  static const double _maxTopGapShare = 0.2;
+
+  static const double _closeVelocity = 700;
+
+  final _sheetKey = GlobalKey();
+  late final _controller = AnimationController(
+    vsync: this,
+    value: widget.isOpen ? 1 : 0,
+  );
+  late final _offset = _controller.drive(
+    Tween(begin: const Offset(0, 1), end: Offset.zero),
+  );
+
+  @override
+  void didUpdateWidget(_LibrarySettingsSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isOpen != oldWidget.isOpen) _settle();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _settle() {
+    final duration = AppMotion.duration(context, AppTokens.animPanelSlide);
+    if (widget.isOpen) {
+      _controller.animateTo(
+        1,
+        duration: duration,
+        curve: AppTokens.curveEnter,
+      );
+    } else {
+      _controller.animateBack(
+        0,
+        duration: duration,
+        curve: AppTokens.curveExit,
+      );
+    }
+  }
+
+  // ב-Esc באמצע גרירה הגיליון כבר נסגר, והגרירה הייתה עוצרת את הסגירה.
+  void _onDragUpdate(DragUpdateDetails details) {
+    if (!widget.isOpen) return;
+    final height = _sheetKey.currentContext?.size?.height ?? 0;
+    if (height > 0) _controller.value -= details.delta.dy / height;
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    if (!widget.isOpen) return;
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity > _closeVelocity ||
+        velocity > -_closeVelocity && _controller.value < 0.5) {
+      widget.onClose();
+    } else {
+      _settle();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    builder: (context, sheet) => !widget.isOpen && _controller.isDismissed
+        ? const SizedBox.shrink()
+        : sheet!,
+    child: IgnorePointer(
+      ignoring: !widget.isOpen,
+      child: ClipRect(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: widget.onClose,
+              child: FadeTransition(
+                opacity: _controller,
+                child: ColoredBox(
+                  color: AppSurfaces.scrim(Theme.of(context).colorScheme),
+                ),
+              ),
+            ),
+            LayoutBuilder(
+              builder: (context, constraints) => Padding(
+                padding: EdgeInsets.only(
+                  left: AppTokens.spaceSMD,
+                  right: AppTokens.spaceSMD,
+                  top: math.min(
+                    _topGap,
+                    constraints.maxHeight * _maxTopGapShare,
+                  ),
+                ),
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SlideTransition(
+                    position: _offset,
+                    child: _buildSheet(context),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _buildSheet(BuildContext context) => FocusScope(
+    node: widget.focusScopeNode,
+    canRequestFocus: widget.isOpen,
+    // בלי ערך מפורש הצומת נשאר חסום מאז הסגירה הקודמת.
+    descendantsAreFocusable: true,
+    child: Semantics(
+      container: true,
+      scopesRoute: true,
+      namesRoute: true,
+      explicitChildNodes: true,
+      label: context.settingsText('הגדרות הספרייה'),
+      child: Material(
+        key: _sheetKey,
+        color: AppSurfaces.cardDialogBackground(context),
+        elevation: AppTokens.elevation2,
+        shadowColor: AppShadows.color(Theme.of(context).colorScheme),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppTokens.radius),
+          ),
+          side: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant,
+            width: AppTokens.borderThin,
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildHeader(context),
+            Flexible(
+              // הפס יושב בשוליים שבצד הכרטיסים: רצועה נפרדת הייתה מסיטה אותם מהמרכז.
+              child: ScrollConfiguration(
+                behavior: const EdgeScrollbarBehavior.right(
+                  reserveGutter: false,
+                ),
+                child: ScrollEdgeShadow(
+                  child: _LibrarySettingsSection(
+                    isReloading: widget.isReloading,
+                    onReload: widget.onReload,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  /// הידית ושורת הכותרת; כל האזור נגרר.
+  Widget _buildHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onVerticalDragUpdate: _onDragUpdate,
+      onVerticalDragEnd: _onDragEnd,
+      child: Column(
+        children: [
+          const SizedBox(height: AppTokens.spaceSM),
+          SizedBox(
+            width: AppTokens.spaceXL,
+            height: AppTokens.spaceXS,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.outline,
+                borderRadius: AppTokens.borderRadiusAll,
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: AppTokens.spaceMD,
+              end: AppTokens.spaceXS,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    context.settingsText('הגדרות הספרייה'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                AppIconButton(
+                  size: AppIconButtonSize.small,
+                  icon: const Icon(FluentIcons.dismiss_24_regular),
+                  tooltip: context.settingsText('סגור'),
+                  onPressed: widget.onClose,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

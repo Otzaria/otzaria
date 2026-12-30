@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:characters/characters.dart';
 import 'package:collection/collection.dart';
 import 'package:crypto/crypto.dart';
+import 'package:otzaria/book_common/text_anchor/anchor_matcher.dart';
 import 'package:otzaria/divine_names/models/divine_name_forms.dart';
 import 'package:otzaria/plugins/models/plugin_reader_selection.dart';
 import 'package:otzaria/plugins/models/text_source_map.dart';
@@ -10,9 +11,7 @@ import 'package:otzaria/plugins/services/plugin_divine_names_filter.dart';
 import 'package:otzaria/plugins/services/text_source_map_service.dart';
 import 'package:otzaria/plugins/utils/grapheme_occurrences.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
-import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
-import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
 
 class ReaderSelectionService {
   static const int contextLength = 30;
@@ -75,8 +74,10 @@ class ReaderSelectionService {
       bookDbId: bookDbId,
       bookType: bookType,
       bookSource: bookSource,
+      bookUid: bookUid,
     );
-    return selection == null ? legacy : {...legacy, ...selection.toJson()};
+    if (selection == null) return legacy;
+    return {...legacy, ...selection.toJson()};
   }
 
   /// בונה payload לבחירה חוצת-פסקאות: שדות legacy ברמה העליונה + מערך
@@ -94,6 +95,7 @@ class ReaderSelectionService {
     int? bookDbId,
     String? bookType,
     String? bookSource,
+    String? bookUid,
   }) {
     final sections = <Map<String, dynamic>>[];
     for (final range in lineRanges) {
@@ -110,6 +112,7 @@ class ReaderSelectionService {
         bookDbId: bookDbId,
         bookType: bookType,
         bookSource: bookSource,
+        bookUid: bookUid,
       );
       if (selection != null) {
         sections.add({
@@ -122,6 +125,7 @@ class ReaderSelectionService {
       'id': ?bookDbId,
       'type': ?bookType,
       'source': ?bookSource,
+      'bookUid': ?bookUid,
       'text': selectedText,
       'start': null,
       'end': null,
@@ -273,6 +277,7 @@ class ReaderSelectionService {
     int? bookDbId,
     String? bookType,
     String? bookSource,
+    String? bookUid,
   }) {
     final map = _sourceMapService.build(
       bookId: bookId,
@@ -291,6 +296,7 @@ class ReaderSelectionService {
       bookDbId: bookDbId,
       bookType: bookType,
       bookSource: bookSource,
+      bookUid: bookUid,
       renderedStartUtf16: renderedStartUtf16,
       renderedEndUtf16: renderedEndUtf16,
     );
@@ -363,87 +369,16 @@ class ReaderSelectionService {
     required RenderSettings settings,
     required ({int start, int end}) renderedRange,
   }) {
-    final intermediateSettings = settings.copyWith(replaceHolyNames: false);
-    final intermediateHtml = TextRendererService.processText(
-      rawText,
-      intermediateSettings,
-    );
-    final intermediateMap = _sourceMapService.buildFromProcessedHtml(
+    final mapping = _sourceMapService.holyNameMapping(
       bookId: map.bookId,
       sectionIndex: map.sectionIndex,
       rawText: rawText,
-      processedHtml: intermediateHtml,
+      holyNames: TextSourceMapService.holyNamesFor(rawText, settings)!,
+      renderedText: map.renderedText,
     );
-    final replacements = text_utils.findReplaceableHolyNames(
-      intermediateHtml,
-    );
-    final replacedHtml = text_utils.replaceHolyNames(
-      intermediateHtml,
-      style: settings.holyNameStyle,
-    );
-    if (TextRendererService.stripHtml(replacedHtml) != map.renderedText) {
-      return null;
-    }
-
-    final intermediateText = intermediateMap.renderedText;
-    final sourceBoundaries = _GraphemeBoundaries(intermediateText);
-    final replacementRanges =
-        <
-          ({int sourceStart, int sourceEnd, int renderedStart, int renderedEnd})
-        >[];
-    var htmlOffset = 0;
-    var htmlScanOffset = 0;
-    var insideHtmlTag = false;
-    var visibleOffset = 0;
-    var delta = 0;
-    final projectedText = StringBuffer();
-    for (final match in replacements) {
-      while (htmlScanOffset < match.start) {
-        final code = intermediateHtml.codeUnitAt(htmlScanOffset++);
-        if (code == 0x3C) insideHtmlTag = true;
-        if (code == 0x3E) insideHtmlTag = false;
-      }
-      final isInsideTag = insideHtmlTag;
-      htmlScanOffset = match.end;
-      if (isInsideTag) continue;
-
-      final precedingText = TextRendererService.stripHtml(
-        intermediateHtml.substring(htmlOffset, match.start),
-      );
-      projectedText.write(precedingText);
-      visibleOffset += precedingText.length;
-      final visibleMatch = TextRendererService.stripHtml(match[0]!);
-      projectedText.write(visibleMatch);
-      final sourceStart = sourceBoundaries.graphemeAtUtf16(visibleOffset);
-      final sourceEnd = sourceBoundaries.graphemeAtUtf16(
-        visibleOffset + visibleMatch.length,
-      );
-      if (sourceStart == null || sourceEnd == null) return null;
-      final replacement = text_utils.replaceHolyNames(
-        visibleMatch,
-        style: settings.holyNameStyle,
-      );
-      final replacementLength = replacement.characters.length;
-      final outputStart = sourceStart - delta;
-      replacementRanges.add((
-        sourceStart: sourceStart,
-        sourceEnd: sourceEnd,
-        renderedStart: outputStart,
-        renderedEnd: outputStart + replacementLength,
-      ));
-      delta += (sourceEnd - sourceStart) - replacementLength;
-      visibleOffset += visibleMatch.length;
-      htmlOffset = match.end;
-    }
-    final trailingText = TextRendererService.stripHtml(
-      intermediateHtml.substring(htmlOffset),
-    );
-    projectedText.write(trailingText);
-    visibleOffset += trailingText.length;
-    if (visibleOffset != intermediateText.length ||
-        projectedText.toString() != intermediateText) {
-      return null;
-    }
+    if (mapping == null) return null;
+    final intermediateMap = mapping.intermediate;
+    final replacementRanges = mapping.replacements;
     if (replacementRanges.isEmpty) {
       return (hasVisibleReplacements: false, range: null);
     }
@@ -463,20 +398,22 @@ class ReaderSelectionService {
         }
         if (boundary <= replacement.renderedEnd) {
           if (boundary == replacement.renderedStart) {
-            return replacement.sourceStart;
+            return replacement.intermediateStart;
           }
           if (boundary == replacement.renderedEnd) {
-            return replacement.sourceEnd;
+            return replacement.intermediateEnd;
           }
           if (replacement.renderedEnd - replacement.renderedStart ==
-              replacement.sourceEnd - replacement.sourceStart) {
-            return replacement.sourceStart +
+              replacement.intermediateEnd - replacement.intermediateStart) {
+            return replacement.intermediateStart +
                 (boundary - replacement.renderedStart);
           }
-          return endBoundary ? replacement.sourceEnd : replacement.sourceStart;
+          return endBoundary
+              ? replacement.intermediateEnd
+              : replacement.intermediateStart;
         }
         deltaBefore +=
-            (replacement.sourceEnd - replacement.sourceStart) -
+            (replacement.intermediateEnd - replacement.intermediateStart) -
             (replacement.renderedEnd - replacement.renderedStart);
       }
       return boundary + deltaBefore;
@@ -490,6 +427,7 @@ class ReaderSelectionService {
         start: _sourceMapService.renderedBoundaryToSource(
           intermediateMap,
           intermediateStart,
+          selectionStart: true,
         ),
         end: _sourceMapService.renderedBoundaryToSource(
           intermediateMap,
@@ -512,6 +450,7 @@ class ReaderSelectionService {
     int? bookDbId,
     String? bookType,
     String? bookSource,
+    String? bookUid,
     int? sourceStartGrapheme,
     int? sourceEndGrapheme,
   }) {
@@ -526,7 +465,11 @@ class ReaderSelectionService {
 
     final sourceStart =
         sourceStartGrapheme ??
-        _sourceMapService.renderedBoundaryToSource(map, renderedStart);
+        _sourceMapService.renderedBoundaryToSource(
+          map,
+          renderedStart,
+          selectionStart: true,
+        );
     final sourceEnd =
         sourceEndGrapheme ??
         _sourceMapService.renderedBoundaryToSource(map, renderedEnd);
@@ -564,6 +507,7 @@ class ReaderSelectionService {
         end: sourceEnd,
         layer: 'source',
         sourceTextHash: map.sourceTextHash,
+        bookUid: bookUid,
       ),
       renderedRange: _anchor(
         text: rendered,
@@ -571,6 +515,7 @@ class ReaderSelectionService {
         end: renderedEnd,
         layer: 'rendered',
         renderedTextHash: map.renderedTextHash,
+        bookUid: bookUid,
       ),
       direction: _direction(renderedText),
       createdAt: timestamp,
@@ -616,28 +561,28 @@ class ReaderSelectionService {
     return (start: offsets[start], end: offsets[start + needle.length - 1] + 1);
   }
 
+  /// ביטוי שחוזר בלי [startHint], או במרחק שווה ממנו, אינו מאותר.
   int _nearestMatchStart(
     String text,
     String needle,
     int? startHint, {
     List<int>? sourceOffsets,
   }) {
-    var nearest = text.indexOf(needle);
-    if (nearest < 0 || startHint == null) return nearest;
-    var nearestDistance = ((sourceOffsets?[nearest] ?? nearest) - startHint)
-        .abs();
-    var found = nearest;
-    while (found >= 0) {
-      final sourceStart = sourceOffsets?[found] ?? found;
-      final distance = (sourceStart - startHint).abs();
-      if (distance < nearestDistance) {
-        nearest = found;
-        nearestDistance = distance;
-      }
-      if (sourceStart >= startHint) break;
-      found = text.indexOf(needle, found + 1);
-    }
-    return nearest;
+    final places = <int>[
+      for (
+        var at = text.indexOf(needle);
+        at >= 0;
+        at = text.indexOf(needle, at + 1)
+      )
+        at,
+    ];
+    if (startHint == null) return places.length == 1 ? places.single : -1;
+    return nearestPlace(
+          places,
+          startHint,
+          at: sourceOffsets == null ? null : (place) => sourceOffsets[place],
+        ) ??
+        -1;
   }
 
   PluginTextRangeAnchor? buildRangeAnchor({
@@ -665,6 +610,7 @@ class ReaderSelectionService {
     String? sourceTextHash,
     String? renderedTextHash,
     String? normalizationProfile,
+    String? bookUid,
   }) {
     if (ranges.isEmpty) return const [];
     final boundaries = _GraphemeBoundaries(text);
@@ -696,6 +642,7 @@ class ReaderSelectionService {
             normalizationProfile: normalizationProfile ?? 'strict',
             occurrences: occurrences[exact],
             wordIndices: wordIndices,
+            bookUid: bookUid,
           )
         else
           null,
@@ -712,6 +659,7 @@ class ReaderSelectionService {
     String? normalizationProfile,
     List<int>? occurrences,
     List<int>? wordIndices,
+    String? bookUid,
   }) {
     final exact = text.slice(start, end);
     final exactOccurrences = occurrences ?? text.occurrences(exact);
@@ -737,6 +685,7 @@ class ReaderSelectionService {
       startWordIndex: wordIndices?[start] ?? _wordIndex(text.slice(0, start)),
       endWordIndex: wordIndices?[end] ?? _wordIndex(text.slice(0, end)),
       normalizationProfile: normalizationProfile ?? 'strict',
+      bookUid: bookUid,
     );
   }
 

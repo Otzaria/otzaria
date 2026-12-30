@@ -1,6 +1,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
@@ -32,7 +33,14 @@ LibraryResults displayedLibraryResults(LibraryState state) {
           !_matchesTopics(_categoryTopics(category), state.selectedTopics)) {
         continue;
       }
-      (category.isOfficial ? shelves : folders).add(category);
+      // מדף שהשאילתה רק בתוך מילה בשמו ('הפלאה' ל'פלא') אינו קודם לספרים.
+      final leads =
+          category.isOfficial &&
+          bookSearchTitleStartsQueryWords(
+            category.title,
+            state.searchQuery ?? '',
+          );
+      (leads ? shelves : folders).add(category);
     }
   }
   return (shelves: shelves, books: books, folders: folders);

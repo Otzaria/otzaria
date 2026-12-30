@@ -3817,6 +3817,31 @@ const { data } = await Otzaria.call('navigation.goTo', {
 // true
 ```
 
+**פתיחת כלי מובנה (מ-0.9.99)** — `target: 'tool'` עם `tool`:
+
+```javascript
+await Otzaria.call('navigation.goTo', { target: 'tool', tool: 'calendar' });
+// true
+```
+
+| `tool` | הכלי |
+|--------|------|
+| `calendar` | לוח שנה |
+| `shamor_zachor` | שמור וזכור |
+| `notes` | הערות אישיות |
+| `measurements` | מדות ושיעורים |
+| `tikkun_korim` | תיקון קוראים |
+| `gematria` | גימטריה |
+| `aramaic_dictionary` | מילון ארמי-עברי |
+| `acronyms_dictionary` | ראשי תיבות |
+| `biographies` | ביוגרפיות |
+
+אלה המזהים של `otzaria://open/tool/<id>`, וגם הצורה המלאה (`builtin.calendar`)
+מתקבלת. כלי שכבר פתוח ממוקד. כלי שהמשתמש הסתיר אינו נפתח: אוצריא מציגה לו הודעה,
+והקריאה מחזירה `true`. מזהה לא מוכר, וגם מזהה של תוסף (ראו `plugin.openOther`),
+נדחה ב-`error.invalid_params`. כך גם כל קריאה עם `target: 'tool'` במארח ישן, ואז
+אפשר ליפול ל-`target: 'more'`.
+
 ---
 
 ### `plugin.openSelf`
@@ -4163,6 +4188,19 @@ Otzaria.linkify(document.getElementById('note'));
 `lineNumber` מתחיל מ-1, כלומר `sectionIndex + 1`. בספר PDF `lineNumber` הוא מספר
 עמוד, ואין בו `'words'` ולא `endLineNumber`.
 
+**הספר.** כל המתודות מקבלות `bookId` או `bookUid`. `bookId` הוא כותרת של ספר ספרייה,
+או מפתח שהוחזר מ-`notes.getBookNotesSummary` (כמו `'שם|user'`). כמה ספרים אישיים,
+בתיקיות שונות, יכולים לשאת אותה כותרת ולחלוק מפתח; `bookUid` קובע לאיזה מהם הכוונה.
+מגרסה 0.9.99 `bookUid` שאינו בספרייה, גם כשהגיע ב-`range.bookUid`, מחזיר
+`error.not_found` ואינו מוחלף בכותרת. תוסף שמעדיף ליפול לכותרת קורא שוב בלי המזהה.
+
+**הערה של ספר אחר (מגרסה 0.9.99).** `notes.update`, `notes.setLocation` ו-`notes.delete`
+פועלות רק על הערה של הספר שנמסר, ואחרת מחזירות `error.not_found` בלי לשנות דבר. בין
+ספרים אישיים באותה כותרת הבדיקה היא לפי הספר שההערה נקבעה בו; `notes.list` של אחד מהם
+מחזירה גם את הערות האחר, בלי מיקום ועם `withheldReason`. להערה על ספר שלם, לנקודה
+ב-PDF ולהערה מגרסה קודמת לא נרשם באיזה מהם נכתבו, והן נגישות מכולם. `bookId` לבדו
+מזהה את המפתח ולא את אחד הספרים שלו. אפשר להשתמש בו גם להערות של ספר שהוסר.
+
 ### `notes.list`
 **הרשאה:** `notes.read`
 
@@ -4176,6 +4214,7 @@ const { data } = await Otzaria.call('notes.list', {
 //   id: "pn_...", bookId: "בראשית",
 //   scope: "words", status: "located",
 //   lineNumber: 5, endLineNumber: null, anchorText: "ויאמר אלהים",
+//   isPlaceEstimated: false, originalLineNumber: null, withheldReason: null,
 //   content: "הערה...", contentPlain: "הערה...",
 //   createdAt: "2026-11-11T10:30:00.000", updatedAt: "2026-11-11T10:30:00.000"
 // }, ...]
@@ -4185,6 +4224,16 @@ const { data } = await Otzaria.call('notes.list', {
 `createdAt` ו-`updatedAt`; במארח ישן הם חסרים. `status` הוא `'located'`,
 `'missing'` (ההערה איבדה את מקומה כי הספר השתנה, ו-`lineNumber` הוא `null`) או
 `'book'`. `anchorText` הן המילים בלי ניקוד ופיסוק, ו-`null` כשההערה אינה על מילים.
+
+**ודאות המיקום (מגרסה 0.9.99).** הערה שנשמרה בגרסה קודמת של אוצריא נשמרה בלי די
+מידע לזהות את מקומה בספר שהשתנה, או בספר שהטקסט כתוב בו כמה פעמים. `status` שלה
+נשאר `'located'`, והשדות האלה מבדילים אותה ממיקום ודאי:
+
+| שדה | פירוש |
+|-----|-------|
+| `isPlaceEstimated` | `true` כש-`lineNumber` משוער ואולי אינו המקור. אין להציג אותו כוודאי, ואין לשמור לפיו נתונים. הוא נעשה ודאי כשהמשתמש מאשר אותו או בוחר אחר, או אחרי `notes.setLocation` |
+| `originalLineNumber` | השורה שנשמרה להערה, כשמיקומה משוער או כשאין לה מיקום. `null` במיקום ודאי |
+| `withheldReason` | למה הערה `'missing'` אינה מוצגת במקומה, בלי שהמיקום השמור השתנה: `'sharedBookKey'` (כמה ספרים בשם הזה, ולא ידוע של מי היא), `'otherBook'` (היא של ספר אחר בשם הזה), `'bookUnavailable'`, `'loadFailed'`, או `'undecided'` (הטקסט כתוב בשורה שנשמרה וגם במקום אחר). `null` כשהטקסט לא נמצא בספר, ובהערה עם מיקום. ייתכנו ערכים נוספים |
 
 ### `notes.getBookNotesSummary`
 **הרשאה:** `notes.read`
@@ -4217,9 +4266,9 @@ const { data } = await Otzaria.call('notes.add', {
 |-------|-------|
 | `scope` | `'book'` להערה על הספר כולו, בלי `lineNumber`. `'lines'` / `'words'` אופציונליים: הסוג נקבע לפי שאר הפרמטרים |
 | `endLineNumber` | הערה על השורות `lineNumber`–`endLineNumber` |
-| `range` | הערה על מילים: עוגן בשכבת `source`, כמו ב-`reader.setHighlight` — `sourceRange` של `reader.getSelection`, או `range` של `reader.findTextOccurrences` עם `layer: 'source'` |
+| `range` | הערה על מילים: עוגן בשכבת `source`, כמו ב-`reader.setHighlight` — `sourceRange` של `reader.getSelection`, או `range` של `reader.findTextOccurrences` עם `layer: 'source'`. כש-`bookId` הוא כותרת בלבד, `range.bookUid` קובע לאיזה ספר בכותרת הזו ההערה שייכת |
 | `text` | הערה על מילים: המילים עצמן. ההתאמה מתעלמת מניקוד, מטעמים ומפיסוק |
-| `occurrence` | עם `text` בלבד: איזה מופע בשורה, מ-0. ברירת המחדל: הראשון |
+| `occurrence` | עם `text` בלבד: איזה מופע בשורה, מ-0. ברירת המחדל: הראשון, גם כשיש כמה. כשאסור לטעות במופע יש להעביר `range`, או `occurrence` מפורש אחרי ספירה ב-`reader.findTextOccurrences` |
 | `returnNote` | `true` — מחזיר את ההערה שנוצרה (כמו ב-`notes.list`, כולל `id`) במקום `true` |
 
 ```javascript
@@ -4246,7 +4295,9 @@ await Otzaria.call('notes.add', {
 
 שגיאות: `error.invalid_params` כשהפרמטרים סותרים (`range` וגם `text`, `scope: 'book'`
 עם שורה, `endLineNumber` עם מילים או קטן מ-`lineNumber`), `range` לא תקין או בשכבה
-אחרת, או שורה שאינה בספר. `error.not_found` כשהמילים אינן בשורה; ההערה לא נוצרת.
+אחרת, שורה שאינה בספר, או `bookId` של כמה ספרים אישיים בלי `bookUid`.
+`error.not_found` כשהמילים אינן בשורה, או כש-`bookUid` אינו בספרייה.
+`error.unavailable` כשבאותה תיקייה יש שני ספרי טקסט אישיים באותו שם. בכל אלה ההערה לא נוצרת.
 מארח ישן מתעלם מהפרמטרים ויוצר הערה על השורה כולה (או נכשל בלי `lineNumber`),
 ולכן תוסף שתלוי בהם צריך `minAppVersion` של `0.9.99`.
 
@@ -4271,7 +4322,8 @@ const { data } = await Otzaria.call('notes.setLocation', {
 await Otzaria.call('notes.setLocation', { bookId: 'בראשית', noteId: 'pn_...', scope: 'book' });
 ```
 
-שגיאות: כמו ב-`notes.add`, ובנוסף `error.not_found` כשאין הערה כזו בספר.
+שגיאות: כמו ב-`notes.add`, ובנוסף `error.not_found` כשאין הערה כזו בספר, או כשהיא של
+ספר אחר.
 
 ### `notes.update`
 **הרשאה:** `notes.write`
@@ -4287,6 +4339,8 @@ const { data } = await Otzaria.call('notes.update', {
 // true
 ```
 
+`error.not_found` כשאין הערה כזו בספר, או כשהיא של ספר אחר.
+
 ### `notes.delete`
 **הרשאה:** `notes.write`
 
@@ -4299,6 +4353,8 @@ const { data } = await Otzaria.call('notes.delete', {
 });
 // true
 ```
+
+`error.not_found` כשההערה היא של ספר אחר. הערה שכבר אינה קיימת מחזירה `true`.
 
 ---
 
@@ -5871,6 +5927,7 @@ const { data } = await Otzaria.call('settings.getMany', {
 - `key-shortcut-open-plugin-*` — קיצור פר-תוסף. קריאתו הייתה מונה את התוספים
   האחרים המותקנים; לאוצריא אין API כזה ואין הרשאה כזו.
 - `key-plugin-store-trust` — אמון החנות בתוספים המותקנים, מאותה סיבה.
+- `key-plugin-usage` — ימי השימוש בתוספים המותקנים, מאותה סיבה.
 - תוכן אישי: `key-bookmarks`, `key-tabs`, `key-current-tab`, `key-workspaces`,
   `key-current-workspace-id`, `key-saved-alternative-words`,
   `key-plugin-search-selections`.
@@ -8224,6 +8281,7 @@ Otzaria.on('contextMenu.colorClicked', async (data) => {
     if (!target.sourceRange) continue;
     await Otzaria.call('reader.setHighlight', {
       bookId: target.bookId,
+      bookUid: data.selection.bookUid,
       sectionIndex: target.sectionIndex,
       range: target.sourceRange,
       style: { backgroundColor: '#FFEB3B' }
@@ -8618,6 +8676,13 @@ await Otzaria.call('reader.setHighlight', {
 // HighlightRecord
 ```
 
+`bookUid` מומלץ, ונשמר עם ההדגשה. בלעדיו קובע `range.bookUid`: ה־Host רושם בכל
+טווח שהוא מוסר (`getSelection`, תפריט ההקשר, `findTextOccurrences`,
+`getSectionTextMap`) מאיזה ספר הוא נלקח, ולכן יש לשמור את הטווח ולהחזיר אותו כפי
+שהתקבל. טווח בלי השדה (מגרסה קודמת, או שהתוסף בנה בעצמו) שייך לספר הספרייה שזו
+כותרתו, ולספר אישי או מצורף רק כשהוא ספר הטקסט היחיד בכותרת הזו. ה־Host אינו מנחש
+לפי הבחירה האחרונה, שיכולה לבוא מלשונית או מחלון אחר.
+
 הצבעים חייבים להיות `#RRGGBB` או `#RRGGBBAA`. ההדגשה ממופה מחדש אל הטקסט המוצג לאחר שינויי ניקוד, טעמים והחלפות תצוגה. ההדגשות אינן נשמרות בדיסק: התוסף אחראי להתמדה ולהקמה מחדש לאחר `plugin.boot`.
 
 **צבע האותיות בהדגשה.** כשההדגשה צובעת רקע (`markerMode: "text-background"`, ברירת המחדל) ואין `foregroundColor`, אוצריא בוחרת לאותיות כהה (`#1F1F1F`) או לבן לפי בהירות `backgroundColor`, כך שהן קריאות בכל ערכה, כולל כהה. רקע שקוף מאוד (`opacity` נמוך) נשאר בצבע הערכה, כי הקריאות תלויה ברקע הקריאה. מומלץ בכל זאת לקבוע `foregroundColor` כשהצבע חשוב לכם; הוא תמיד גובר על החישוב. הדגשה במצב `box`, `underline` ו-`line-marker` לא נוגעת בצבע האותיות (חוץ מהדגשה חשופה, שמצוירת ברקע אטום בכל מצב).
@@ -8655,7 +8720,7 @@ const { data: updated } = await Otzaria.call('reader.updateHighlight', {
 העוגנים שבהדגשות הם עוגני מקור, עם הטקסט השמור — שמות הקודש אינם מסוננים בהם
 (ראו [מה נשאר כפי שנשמר](#מה-נשאר-כפי-שנשמר)); הציגו למשתמש טקסט מסונן ממקור אחר.
 
-ברירת המחדל מחזירה רק רשומות `active`. כאשר נוסח המקור משתנה, ה־Host מנסה לעגן מחדש לפי hash ו־offset, הטקסט המדויק, ההקשר לפני ואחרי, טקסט מנורמל ולבסוף occurrence index. התאמה עמומה מסומנת `stale`, והיעדר התאמה מסומן `failed_to_anchor`; שני המצבים אינם מצוירים. השתמשו ב־`includeStale: true` כדי לקבל גם אותם ולשמור או לתקן אותם בצד התוסף.
+ברירת המחדל מחזירה רק רשומות `active`. כאשר נוסח המקור משתנה, ה־Host מעגן מחדש לפי הטקסט וההקשר לפני ואחרי, גם כשהניקוד או הפיסוק השתנו, ותמיד מהעוגן שהתוסף שמר. offset או occurrence index לבדם אינם מספיקים כשהנוסח השתנה. מילה שלמה שהודגשה אינה מעוגנת לאותן אותיות בתוך מילה ארוכה יותר. התאמה עמומה, או הקשר שהשתנה, מסומנים `stale`, והיעדר התאמה מסומן `failed_to_anchor`; שני המצבים אינם מצוירים. השתמשו ב־`includeStale: true` כדי לקבל גם אותם ולשמור או לתקן אותם בצד התוסף.
 
 ```javascript
 const { data } = await Otzaria.call('reader.getHighlights', {

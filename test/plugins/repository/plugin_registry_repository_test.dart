@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
@@ -73,6 +74,12 @@ class _FakeDb implements PluginSystemDatabase {
     plugins
       ..removeWhere((p) => p.pluginId == plugin.pluginId)
       ..add(plugin);
+  }
+
+  @override
+  Future<void> updatePluginEnabled(String pluginId, bool enabled) async {
+    final index = plugins.indexWhere((p) => p.pluginId == pluginId);
+    plugins[index] = plugins[index].copyWith(enabled: enabled);
   }
 
   @override

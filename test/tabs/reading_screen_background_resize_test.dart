@@ -15,7 +15,6 @@ import 'package:otzaria/models/links.dart';
 import 'package:otzaria/personal_notes/personal_notes_system.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
-import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
@@ -62,7 +61,7 @@ void main() {
     final personalNotesBloc = PersonalNotesBloc();
     final tourCubit = TourCubit();
     final historyBloc = _FakeHistoryBloc();
-    final settingsBloc = StubSettingsBloc(SettingsState.initial());
+    final settingsBloc = _ReaderSettingsBloc();
     tabs = [
       for (var i = 0; i < tabCount; i++)
         () {
@@ -138,6 +137,34 @@ void main() {
     }
   }
 
+  testWidgets('טאב נכנס מקבל את הגופן לפני בחירתו בהחלקה', (
+    tester,
+  ) async {
+    await pumpReadingScreen(tester);
+    final settings =
+        tester.element(find.byType(ReadingScreen)).read<SettingsBloc>()
+            as _ReaderSettingsBloc;
+    settings.setFontSize(27);
+    await tester.pump();
+
+    double fontSizeAt(int index) =>
+        (tabs[index].bloc.state as TextBookLoaded).fontSize;
+    expect(fontSizeAt(0), 27);
+    expect(fontSizeAt(1), 18);
+    expect(fontSizeAt(2), 18);
+
+    final controller = tester
+        .widget<PageView>(find.byKey(const ValueKey('normal_tab_view')))
+        .controller!;
+    controller.position.jumpTo(400);
+    await tester.idle();
+
+    expect(controller.page, closeTo(0.25, 0.001));
+    expect(tabsBloc.state.currentTabIndex, 0);
+    expect(fontSizeAt(1), 27);
+    expect(fontSizeAt(2), 18);
+  });
+
   testWidgets('גרירת גודל החלון אינה בונה מחדש את תוכן טאבי הרקע', (
     tester,
   ) async {
@@ -158,8 +185,7 @@ void main() {
     expect(
       backgroundRebuilds,
       0,
-      reason:
-          'טאב רקע אינו מוצג; בנייה ופריסה שלו בכל פריים מכפילות את עלות הגרירה',
+      reason: 'טאב רקע אינו מוצג; בנייה ופריסה שלו בכל פריים מכפילות את עלות הגרירה',
     );
   });
 
@@ -469,6 +495,10 @@ bool _isInsideBackgroundBook(Element element) {
   return insideBook && background;
 }
 
+class _ReaderSettingsBloc extends StubSettingsBloc {
+  void setFontSize(double size) => emit(state.copyWith(fontSize: size));
+}
+
 class _FakeHistoryBloc extends Bloc<HistoryEvent, HistoryState>
     implements HistoryBloc {
   _FakeHistoryBloc() : super(HistoryInitial()) {
@@ -506,7 +536,11 @@ TextBookLoaded _loadedState(TextBook book) {
 class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>
     implements TextBookBloc {
   _TestTextBookBloc(super.initialState) {
-    on<TextBookEvent>((event, emit) {});
+    on<TextBookEvent>((event, emit) {
+      if (event is UpdateFontSize && state is TextBookLoaded) {
+        emit((state as TextBookLoaded).copyWith(fontSize: event.fontSize));
+      }
+    });
   }
 
   @override

@@ -20,6 +20,9 @@ class LibraryPanelMemory {
   int topRow = 0;
   double topRowAlignment = 0;
 
+  /// פיקסלים שנוספים ל-[topRowAlignment], לשורה שעומדת מתחת לכותרות דבוקות.
+  double topRowOffset = 0;
+
   void toggle(Category category) {
     final path = category.path;
     if (!expandedPaths.remove(path)) expandedPaths.add(path);
@@ -35,5 +38,6 @@ class LibraryPanelMemory {
     fullPaths.clear();
     topRow = 0;
     topRowAlignment = 0;
+    topRowOffset = 0;
   }
 }

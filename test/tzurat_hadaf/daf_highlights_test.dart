@@ -5,8 +5,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show StateStreamable;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/personal_notes/bloc/personal_notes_event.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/plugins/models/plugin_highlight.dart';
 import 'package:otzaria/plugins/models/plugin_reader_selection.dart';
@@ -29,6 +31,7 @@ import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../support/search_engine_test_init.dart';
+import '../test_helpers/stub_personal_notes_bloc.dart';
 import 'talmud_daf_test_support.dart';
 
 const _book = 'ברכות';
@@ -1407,6 +1410,25 @@ Future<void> main() async {
       expect(linked(), isFalse);
     });
 
+    test('ההערות נטענות מהתיקייה של הספר האישי הפתוח', () async {
+      final loads = <PersonalNotesEvent>[];
+      final notes = _RecordingNotesBloc(loads);
+      final fake = _FakeTextBook(
+        _state().copyWith(
+          book: TextBook(
+            title: _book,
+            source: BookSource.user,
+            categoryId: 20,
+          ),
+        ),
+      );
+      final binding = DafHighlightBinding(bloc: fake, notes: notes);
+      addTearDown(binding.dispose);
+      addTearDown(fake.close);
+      addTearDown(notes.close);
+      expect(loads, [LoadPersonalNotes('$_book|user', categoryId: 20)]);
+    });
+
     test('תבנית חדשה מהמנוע מרעננת את ההדגשות', () async {
       const options = {
         'שמע_0': {'שגיאות כתיב': true},
@@ -1592,6 +1614,18 @@ List<DafSearchHit> Function(int line) _hits(TextBookLoaded state) {
   addTearDown(bloc.close);
   addTearDown(binding.dispose);
   return (line) => binding.searchHitsAt(state, line);
+}
+
+class _RecordingNotesBloc extends StubPersonalNotesBloc {
+  _RecordingNotesBloc(this.events);
+
+  final List<PersonalNotesEvent> events;
+
+  @override
+  void onEvent(PersonalNotesEvent event) {
+    super.onEvent(event);
+    events.add(event);
+  }
 }
 
 class _FakeTextBook implements StateStreamable<TextBookState> {

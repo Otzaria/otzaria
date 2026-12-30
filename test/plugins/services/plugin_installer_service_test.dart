@@ -19,10 +19,14 @@ import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 
+import '../../tools/calendar/support/calendar_alerts_fakes.dart';
 import 'plugin_trust_token_test_support.dart';
 
 class FakePluginRegistryRepository extends Mock
     implements PluginRegistryRepository {
+  @override
+  Future<List<PluginRemoval>> getPendingRemovals() async => const [];
+
   InstalledPlugin? plugin;
   final List<InstalledPlugin> savedPlugins = [];
   final Map<String, bool?> permissions = {};
@@ -78,9 +82,19 @@ class FakePluginRegistryRepository extends Mock
       nextUserOrderForNewPlugin;
 
   @override
-  Future<void> deletePlugin(String id) async {
-    if (plugin?.pluginId == id) plugin = null;
+  Future<bool> deletePlugin(
+    InstalledPlugin approved, {
+    bool Function()? isStillApproved,
+    bool deleteCorrectionDrafts = false,
+  }) async {
+    if (plugin?.pluginId == approved.pluginId) plugin = null;
+    return true;
   }
+
+  @override
+  Future<void> deleteRemovedPluginData(String pluginId) async {}
+  @override
+  Future<void> finishRemoval(String pluginId) async {}
 }
 
 void main() {
@@ -220,6 +234,7 @@ void main() {
         trustInstaller = PluginInstallerService(
           repository: repository,
           trustStore: store,
+          alertsClient: FakeAlertsClient(),
         );
       });
 

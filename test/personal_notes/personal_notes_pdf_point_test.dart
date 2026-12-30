@@ -169,9 +169,8 @@ void main() {
   test('עריכה ועיגון מחדש שומרים תוכן, מזהה וזמן יצירה', () async {
     final saved = note();
     await database.insertNote(saved);
-    await service.updateNote(
+    await service.persistNote(
       bookId: saved.bookId,
-      bookContent: 'שורה',
       noteId: saved.id,
       content: 'עריכה',
       contentPlain: 'עריכה',

@@ -220,14 +220,22 @@ _Setup _setup(
 );
 
 /// שדה החיפוש, ההגדרות והסגירה נגישים בחלונית בכל רוחב.
-void _libraryBarChecks(WidgetTester tester, ResponsiveRun run) {
-  final field = find.byType(TextField).first;
-  expectVisible(tester, run, field, name: 'שדה החיפוש בספרייה');
-  final fieldWidth = tester.getSize(field).width;
-  if (fieldWidth < 240) {
-    run.add(
-      ResponsiveIssue('tap-target', 'שדה החיפוש צר מדי: ${fieldWidth}px'),
-    );
+///
+/// גיליון ההגדרות מכסה את השדה, ואז [hasField] הוא false.
+void _libraryBarChecks(
+  WidgetTester tester,
+  ResponsiveRun run, {
+  bool hasField = true,
+}) {
+  if (hasField) {
+    final field = find.byType(TextField).first;
+    expectVisible(tester, run, field, name: 'שדה החיפוש בספרייה');
+    final fieldWidth = tester.getSize(field).width;
+    if (fieldWidth < 240) {
+      run.add(
+        ResponsiveIssue('tap-target', 'שדה החיפוש צר מדי: ${fieldWidth}px'),
+      );
+    }
   }
   for (final tooltip in ['הגדרות הספרייה', 'סגור']) {
     expectVisible(
@@ -265,6 +273,7 @@ void main() {
     ResponsiveAct? act,
     ResponsiveAct? verify,
     bool bar = true,
+    bool hasField = true,
     bool animating = false,
   }) {
     Widget wrap(Widget app) {
@@ -273,7 +282,7 @@ void main() {
     }
 
     Future<void> check(WidgetTester tester, ResponsiveRun run) async {
-      if (bar) _libraryBarChecks(tester, run);
+      if (bar) _libraryBarChecks(tester, run, hasField: hasField);
       await verify?.call(tester, run);
     }
 
@@ -384,6 +393,7 @@ void main() {
   libraryScene(
     'חלונית הספרייה: הגדרות פתוחות',
     () => _setup(_smallLibrary(), hebrewBooks: true),
+    hasField: false,
     act: (tester, _) => tapAndSettle(tester, find.byTooltip('הגדרות הספרייה')),
     verify: (tester, run) => expectReachable(
       tester,

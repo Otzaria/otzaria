@@ -1504,6 +1504,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     notesFocusLineNumber: _notesFocusLineNumber,
     notesFooter: CommentaryNotesSection(
       bookIds: _displayedCommentators(state),
+      superCommentatorParents: _superCommentatorParents,
       onOpenNote: (bookId, lineNumber) => _openCommentaryPersonalNote(
         bookId,
         null,

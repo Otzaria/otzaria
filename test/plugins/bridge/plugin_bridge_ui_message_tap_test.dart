@@ -8,6 +8,7 @@ import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart
 import 'package:otzaria/plugins/bridge/plugin_bridge_adapter.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
 import 'package:otzaria/search/search_repository.dart';
@@ -15,6 +16,8 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
+
+import '../../test_helpers/plugin_usage_harness.dart';
 
 class _MockHistoryBloc extends Mock implements HistoryBloc {}
 
@@ -151,6 +154,25 @@ void main() {
     // הלחיצה חוזרת למופע שהציג את ההודעה — לא לבחירת הדיספצ'ר.
     expect(dispatchedInstanceIds, ['tab-7']);
     expect(find.text('הסנכרון הסתיים'), findsNothing);
+  });
+
+  testWidgets('הצגת הודעה אינה שימוש בהרחבה, לחיצה עליה כן', (tester) async {
+    final usage = PluginUsageHarness(plugins: [usagePlugin('test.plugin')])
+      ..sync();
+    final original = PluginUsageTracker.instance;
+    PluginUsageTracker.instance = usage.tracker;
+    addTearDown(() => PluginUsageTracker.instance = original);
+    await pumpSnackHost(tester);
+    await adapter.execute('ui', 'showMessage', {
+      'message': 'הסתיים',
+      'tapEvent': 'done',
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(usage.tracker.lastUsedOf('test.plugin'), isNull);
+    await tester.tap(find.text('הסתיים'));
+    await tester.pumpAndSettle();
+    expect(usage.tracker.lastUsedOf('test.plugin'), isNotNull);
   });
 
   testWidgets('tapEvent מותאם מחליף את שם האירוע (גם ב-showSuccess)', (

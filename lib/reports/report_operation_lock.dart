@@ -1,20 +1,20 @@
 import 'dart:async';
 
-/// מריץ פעולות על אותו דיווח בזו אחר זו, כדי ששליחה ידנית ושליחה מהתור לא
-/// ישלחו אותו פעמיים.
+/// מריץ פעולות על אותו מזהה בזו אחר זו: בדיווחים, כדי ששליחה ידנית ושליחה
+/// מהתור לא ישלחו אותו פעמיים, ובתוספים, כדי שהתקנה והסרה לא ישתלבו.
 class ReportOperationLock {
   final Map<String, Future<void>> _tails = {};
 
-  Future<T> run<T>(String reportId, Future<T> Function() action) async {
-    final previous = _tails[reportId];
+  Future<T> run<T>(String id, Future<T> Function() action) async {
+    final previous = _tails[id];
     final release = Completer<void>();
     final tail = release.future;
-    _tails[reportId] = tail;
+    _tails[id] = tail;
     await previous;
     try {
       return await action();
     } finally {
-      if (identical(_tails[reportId], tail)) _tails.remove(reportId);
+      if (identical(_tails[id], tail)) _tails.remove(id);
       release.complete();
     }
   }

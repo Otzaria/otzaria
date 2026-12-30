@@ -7,6 +7,8 @@ import 'package:otzaria/core/messages/notes_messages.dart';
 import 'package:otzaria/core/messages/text_book_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/models/personal_note_edit.dart'
+    show NoteSaveCancelled;
 import 'package:otzaria/personal_notes/services/personal_note_draft_service.dart';
 import 'package:otzaria/personal_notes/widgets/note_draft_decision_dialog.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
@@ -228,6 +230,8 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
       }
       completed = true;
       if (mounted) Navigator.of(context).pop(result);
+    } on NoteSaveCancelled {
+      // העורך נשאר פתוח עם מה שנכתב.
     } catch (error) {
       if (mounted) {
         UiSnack.showError(TextBookMessages.noteSaveError(error));

@@ -121,7 +121,7 @@ void main() {
     expect(_drawnIds(tester), {'legacy', 'official'});
   });
 
-  testWidgets('בלי uid באתר הציור — כל ההדגשות של הכותרת מצוירות', (
+  testWidgets('בלי uid באתר הציור — רק ההדגשות של ספר הספרייה מצוירות', (
     tester,
   ) async {
     PluginHighlightRegistry.instance.setHighlight(
@@ -136,6 +136,7 @@ void main() {
     await tester.pumpWidget(_wrap(null));
     await tester.pumpAndSettle();
 
-    expect(_drawnIds(tester), {'official', 'personal'});
+    // הכותרת לבדה מזהה ספר של הספרייה: ספר אישי באותה כותרת הוא ספר אחר.
+    expect(_drawnIds(tester), {'official'});
   });
 }

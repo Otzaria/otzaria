@@ -344,7 +344,7 @@ List<AppContextMenuEntry> buildTabContextMenuEntries(
             AppContextMenuEntry(
               label: peer.tabCount > 1
                   ? WindowMessages.peerWithTabs(peer.title, peer.tabCount)
-                  : peer.title,
+                  : context.contentText(peer.title),
               onTap: () => _moveTabsToExistingWindow(
                 context,
                 tab,
@@ -392,7 +392,7 @@ List<AppContextMenuEntry> buildTabContextMenuEntries(
         children: otherTabs
             .map(
               (otherTab) => AppContextMenuEntry(
-                label: otherTab.title,
+                label: context.contentText(otherTab.title),
                 onTap: () => context.read<TabsBloc>().add(
                   CreateCombinedTab(rightTab: tab, leftTab: otherTab),
                 ),
@@ -412,7 +412,7 @@ List<AppContextMenuEntry> buildTabContextMenuEntries(
         children: [
           for (final pane in leafPanes(tab))
             AppContextMenuEntry(
-              label: pane.title,
+              label: context.contentText(pane.title),
               onTap: () => closePaneWithHistory(context, pane),
             ),
         ],
@@ -607,7 +607,7 @@ List<AppContextMenuEntry> _openTabsMenuEntries(
   // ללא מיון — הרשימה משקפת את סדר הכרטיסיות בשורת הכרטיסיות.
   return tabs.map((tab) {
     return AppContextMenuEntry(
-      label: tab.title,
+      label: context.contentText(tab.title),
       onTap: () {
         final index = tabs.indexOf(tab);
         context.read<TabsBloc>().add(SetCurrentTab(index));
@@ -652,7 +652,7 @@ AppContextMenuEntry _buildMoveToWorkspaceMenuEntry(
     label: context.settingsText('העבר לשולחן עבודה'),
     children: otherWorkspaces.map((workspace) {
       return AppContextMenuEntry(
-        label: workspace.name,
+        label: context.contentText(workspace.name),
         onTap: () => _moveTabsToWorkspace(context, tabs, workspace.id),
       );
     }).toList(),

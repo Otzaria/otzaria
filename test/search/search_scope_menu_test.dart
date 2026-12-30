@@ -232,6 +232,87 @@ Future<void> main() async {
       expect(scopeSummary(tester), '3 פריטים, ספרי יסוד');
     });
 
+    // #8451: "תנ"ך" ברשימת ספרי היסוד בחר את התיקייה כולה, עם המפרשים.
+    testWidgets('תיקייה בספרי יסוד בוחרת רק את ספרי היסוד שבה', (tester) async {
+      final rashi = TextBook(
+        title: 'רש"י על התורה',
+        categoryPath: '/תנ״ך/ראשונים',
+      );
+      final page = await ScopeMenuHarness.pump(
+        tester,
+        library: scopeLibrary([
+          scopeCategory(
+            'תנ״ך',
+            children: [
+              scopeCategory('תורה', books: [_bereshit, _shemot]),
+              scopeCategory('ראשונים', books: [rashi]),
+            ],
+          ),
+          scopeCategory('הלכה', books: [_berura]),
+        ]),
+      );
+      await openScope(tester, 'ספרי יסוד');
+      await tapScope(tester, 'תנ״ך');
+
+      expect(page.selection, isNotEmpty);
+      expect(
+        page.selection.every((facet) => facet.startsWith(_torahPath)),
+        isTrue,
+        reason: '${page.selection}',
+      );
+      expect(scopeCheck(tester, 'תנ״ך'), isTrue);
+
+      await tapScope(tester, 'תנ״ך');
+      expect(
+        page.selection.where((facet) => facet.startsWith('/תנ״ך')),
+        isEmpty,
+      );
+    });
+
+    // #8451 QA: מצב חלקי, בחירה ישנה של התיקייה כולה, ו"רק" בשורת תיקייה.
+    testWidgets('תיקייה בספרי יסוד: מצב חלקי, בחירה ישנה ו"רק"', (
+      tester,
+    ) async {
+      final rashi = TextBook(
+        title: 'רש"י על התורה',
+        categoryPath: '/תנ״ך/ראשונים',
+      );
+      final library = scopeLibrary([
+        scopeCategory(
+          'תנ״ך',
+          children: [
+            scopeCategory('תורה', books: [_bereshit, _shemot]),
+            scopeCategory('ראשונים', books: [rashi]),
+          ],
+        ),
+        scopeCategory('הלכה', books: [_berura]),
+      ]);
+      // בחירה שנשמרה לפני התיקון (לשונית או היקף שמור): התיקייה כולה.
+      final page = await ScopeMenuHarness.pump(
+        tester,
+        library: library,
+        selected: {'/תנ״ך'},
+      );
+      await openScope(tester, 'ספרי יסוד');
+      expect(scopeCheck(tester, 'תנ״ך'), isTrue);
+      // הביטול מסיר את ספרי היסוד, והמפרשים שנבחרו במפורש נשארים.
+      await tapScope(tester, 'תנ״ך');
+      expect(page.selection, {'/תנ״ך/ראשונים'});
+      expect(scopeCheck(tester, 'תנ״ך'), isFalse);
+
+      // ספר יסוד אחד מתוך התיקייה: מצב חלקי.
+      page.select({_bereshitFacet, _beruraFacet});
+      await tester.pumpAndSettle();
+      expect(scopeCheck(tester, 'תנ״ך'), isNull);
+
+      // "רק" בוחר את ספרי היסוד שבתיקייה בלבד.
+      await tester.tap(
+        find.descendant(of: scopeRow('תנ״ך'), matching: find.text('רק')),
+      );
+      await tester.pumpAndSettle();
+      expect(page.selection, {_bereshitFacet, _shemotFacet});
+    });
+
     testWidgets('כניסה לספרי יסוד מציגה את ספרי היסוד', (tester) async {
       final page = await ScopeMenuHarness.pump(tester, library: _library());
       await openScope(tester, 'ספרי יסוד');

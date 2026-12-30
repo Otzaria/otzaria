@@ -135,6 +135,39 @@ void main() {
       },
     );
 
+    test('מעבר לצורת הדף ובחזרה מנקה את הבחירה של התצוגה הקודמת', () async {
+      final book = TextBook(title: 'ספר');
+      final bloc = TextBookBloc(
+        repository: _FakeTextBookRepository(),
+        initialState: TextBookInitial.named(book, 10, false, const []),
+      );
+      addTearDown(bloc.close);
+      final loaded = bloc.stream.firstWhere((state) => state is TextBookLoaded);
+      bloc.add(
+        const LoadContent(
+          fontSize: 20,
+          showSplitView: false,
+          removeNikud: false,
+          loadCommentators: false,
+        ),
+      );
+      final selected = (await loaded as TextBookLoaded).copyWith(
+        showPageShapeView: false,
+        selectedTextForNote: 'טקסט מהתצוגה הרגילה',
+        selectedTextSectionIndex: 10,
+      );
+      for (final show in [true, false]) {
+        bloc.emit(selected.copyWith(showPageShapeView: !show));
+        final switched = bloc.stream.firstWhere(
+          (state) => state is TextBookLoaded && state.showPageShapeView == show,
+        );
+        bloc.add(TogglePageShapeView(show, remember: false));
+        final state = await switched as TextBookLoaded;
+        expect(state.selectedTextForNote, isNull);
+        expect(state.selectedTextSectionIndex, isNull);
+      }
+    });
+
     testWidgets(
       'missing page data offers a temporary exit without changing preferences',
       (tester) async {

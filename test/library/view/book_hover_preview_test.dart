@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/view/book_hover_preview.dart';
+import 'package:otzaria/library/view/library_items.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/text_book/utils/book_versions_action.dart';
 import 'package:otzaria/widgets/misc/hover_preview_region.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 
@@ -219,6 +221,32 @@ void main() {
     // לחיצה ארוכה על שורה פותחת את תפריט הספר.
     expect(region.openOnLongPress, isFalse);
     expect(region.hideOnPress, isTrue);
+  });
+
+  testWidgets('הרמז של שלוש הנקודות מוצג מעל התצוגה, ושהייה סוגרת אותה', (
+    tester,
+  ) async {
+    bookVersionsProbeForTesting = (_) async => true;
+    addTearDown(() => bookVersionsProbeForTesting = null);
+    final (_, mouse) = await _hoverBook(tester);
+
+    await mouse.moveTo(tester.getCenter(find.byType(BookActionsMenuButton)));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(_bookPreview, findsOneWidget);
+    expect(find.text('אפשרויות נוספות'), findsOneWidget);
+    // השכבה שמציגה רמז שנפתח אחרי התצוגה מעליה (link_preview_layer_test).
+    expect(
+      find.ancestor(
+        of: find.byType(HoverPreviewRegion),
+        matching: find.byType(LinkPreviewLayer),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.pump(const Duration(milliseconds: 160));
+    await tester.pump();
+    expect(_bookPreview, findsNothing);
+    expect(find.text('אפשרויות נוספות'), findsOneWidget);
   });
 
   testWidgets('לחיצה על כותרת התצוגה פותחת את הספר, והתצוגה נעלמת', (

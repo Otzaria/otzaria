@@ -1988,7 +1988,7 @@ begin
     end;
 
     if BooksBackedUp then
-      CleanupLibraryStaging(BooksBackup);
+      RemoveReplacedLibrary(BooksBackup, BooksPath);
     if IndexBackedUp then
       CleanupLibraryStaging(IndexBackup);
   finally

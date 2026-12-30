@@ -209,6 +209,14 @@ abstract interface class SearchSnapshotEngineOperations {
   Future<String> searchSnapshot();
 }
 
+/// מאתר בתוצאות המוחזקות של בקשה את השורה הראשונה של קטגוריה, כדי להציג
+/// חלון תוצאות ממנה בלי לטעון את כל העמודים שלפניה (#7625).
+abstract interface class SearchRowLocatorOperations {
+  /// השורה (offset) של התוצאה הראשונה תחת [facet] ברשימה של [request] כולה;
+  /// null כשאי אפשר לדעת אותה במדויק (רלוונטיות, איחוד, או סדר שאינו תואם).
+  Future<int?> firstRowOf(SearchEngineRequest request, String facet);
+}
+
 /// ממשק קטן וניתן לבדיקה מעל מנוע החיפוש.
 abstract class SearchEngineOperations {
   Future<List<SearchResult>> searchExact(SearchEngineRequest request);
@@ -480,6 +488,23 @@ class SearchEngineGateway {
     () => includeAdjacentLine
         ? engine.searchExact(request)
         : engine.searchInlineExact(request),
+  );
+
+  /// [SearchRowLocatorOperations.firstRowOf] על אותה בקשה ש-[search] שולח,
+  /// כדי שהמנוע יענה מהחיפוש שהוא מחזיק. רגקס של משתמש עובר מסלול אחר.
+  Future<int?> firstRowOf(
+    SearchEngineOperations engine,
+    SearchEngineRequest request,
+    String facet,
+  ) => _track(
+    () async =>
+        engine is SearchRowLocatorOperations &&
+            !UserRegexQuery.isValid(request.query)
+        ? (engine as SearchRowLocatorOperations).firstRowOf(
+            _withHolyNames(request),
+            facet,
+          )
+        : null,
   );
 
   Future<List<SearchResult>> search(

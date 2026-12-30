@@ -1024,20 +1024,16 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         context.read<PersonalNotesBloc>().state.locatedNotes,
       );
       if (notes.isEmpty) return;
-      LinkPreviewOverlay.showContent(
+      showPersonalNotesPreview(
         context,
+        notes: notes,
         globalPosition: globalPosition,
         hoverMode: hoverMode,
-        contentScrolls: true,
-        contentBuilder: (_) => PersonalNotesListView(
-          notes: notes,
-          maxHeight: 220,
-          onLinkTap: (url) => openNoteLink(
-            context,
-            url,
-            notes.first.bookId,
-            (line, {note}) => _lines?.scrollToLine(line - 1),
-          ),
+        onLinkTap: (url) => openNoteLink(
+          context,
+          url,
+          notes.first.bookId,
+          (line, {note}) => _lines?.scrollToLine(line - 1),
         ),
       );
       return;
@@ -1381,14 +1377,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   }
 
   void _handlePluginHighlightReveal() {
-    final highlight = PluginHighlightRevealService.instance.highlight;
     final tab = widget.tab;
-    if (!mounted ||
-        highlight == null ||
-        tab is! TextBookTab ||
-        highlight.bookId != tab.book.title) {
-      return;
-    }
+    if (!mounted || tab is! TextBookTab) return;
+    final highlight = PluginHighlightRevealService.instance.highlightIn(
+      tab.book,
+    );
+    if (highlight == null) return;
     final lines = _lines;
     if (lines == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2897,6 +2891,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                 endIndex: section?.end,
               ),
             ),
+      onOpenLink: (link) =>
+          openLinkTarget(link, (tab) => widget.openBookCallback(tab)),
       previewNotes: paragraph.notes,
       notesProtection: state.protection,
       displayProfile: state.commentaryDisplayProfile,
@@ -4261,6 +4257,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     return buildAnnotatedLineHtml(
       rawLine: data,
       sourceLine: rawText,
+      sourceLines: [rawText],
       notesForLine: notesForLine,
       lineIndex0: lineIndex,
       underlineColor: Theme.of(context).colorScheme.primary,

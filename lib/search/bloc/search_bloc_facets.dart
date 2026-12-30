@@ -167,7 +167,11 @@ extension _SearchBlocFacets on SearchBloc {
     final newFacets = List<String>.from(state.currentFacets);
     if (!newFacets.contains(event.facet)) {
       debugPrint('➕ AddFacet: ${event.facet} (before=$newFacets)');
-      newFacets.add(event.facet);
+      // קטגוריה שמכילה את החדשה (השורש, או ההורה שלה) תשאיר ב-OR את כולה,
+      // ולכן החדשה מחליפה אותה (#7625).
+      newFacets
+        ..removeWhere((facet) => SearchBloc.facetContains(facet, event.facet))
+        ..add(event.facet);
       final newConfig = state.configuration.copyWith(currentFacets: newFacets);
       final searchEvent = _rerunEvent();
       if (await _applyClientSideFacetNarrow(
@@ -269,6 +273,7 @@ extension _SearchBlocFacets on SearchBloc {
         state.searchStopped ||
         state.errorMessage != null ||
         state.currentFacets.isEmpty ||
+        state.resultsStart > 0 ||
         state.results.length >= state.numResults ||
         state.configuration.resultGrouping != ResultGroupingMode.none) {
       return false;

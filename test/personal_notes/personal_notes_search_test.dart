@@ -514,7 +514,9 @@ void main() {
           await database.updateNote(note.copyWith(tags: ['changed']));
         case 'silent-reanchor':
           final publicRevision = database.revision.value;
-          await database.batchUpdateNotes([note.copyWith(lineNumber: 99)]);
+          await database.updateNoteLocations([
+            (was: note, now: note.copyWith(lineNumber: 99)),
+          ]);
           expect(database.revision.value, publicRevision);
         case 'deferred-notification':
           await database.batchNotifications((batch) async {

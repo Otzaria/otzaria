@@ -1,20 +1,29 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/services/plugin_dev_loader_service.dart';
+import 'package:otzaria/plugins/services/plugin_installation_lock.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
+import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_permission_grant.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
+
 import 'package:path/path.dart' as p;
 import 'package:mockito/mockito.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 class FakePluginRegistryRepository extends Mock
     implements PluginRegistryRepository {
+  @override
+  Future<List<PluginRemoval>> getPendingRemovals() async => const [];
+
   InstalledPlugin? savedPlugin;
 
   InstalledPlugin? mockExistingPlugin;
+  void Function()? onPluginRead;
   List<PluginPermissionGrant> mockExistingGrants = [];
   Map<String, bool> recordedGrants = {};
 
@@ -35,7 +44,11 @@ class FakePluginRegistryRepository extends Mock
   }
 
   @override
-  Future<InstalledPlugin?> getPlugin(String id) async => mockExistingPlugin;
+  Future<InstalledPlugin?> getPlugin(String id) async {
+    final plugin = mockExistingPlugin;
+    onPluginRead?.call();
+    return plugin;
+  }
 
   @override
   Future<bool?> getPermission(String id, String perm) async =>
@@ -123,6 +136,51 @@ void main() {
         );
       },
     );
+
+    test('טעינה חוזרת של תוסף שנותק בינתיים אינה מחזירה אותו', () async {
+      await devLoader.loadDevelopmentPlugin(tempDir.path);
+      fakeRepo
+        ..mockExistingPlugin = fakeRepo.savedPlugin
+        ..savedPlugin = null;
+      // הניתוק הסתיים בזמן שהטעינה מחכה לתור.
+      final detached = PluginInstallationLock.run(
+        'test.dev.repo.plugin',
+        () async {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          fakeRepo.mockExistingPlugin = null;
+        },
+      );
+      await devLoader.loadDevelopmentPlugin(tempDir.path);
+      await detached;
+      expect(fakeRepo.savedPlugin, isNull);
+    });
+
+    test('טעינה חוזרת אינה דורסת התקנה שהחליפה את תוסף הפיתוח', () async {
+      await devLoader.loadDevelopmentPlugin(tempDir.path);
+      final previous = fakeRepo.savedPlugin!;
+      final loaded = Completer<void>();
+      fakeRepo
+        ..mockExistingPlugin = previous
+        ..savedPlugin = null
+        ..onPluginRead = () {
+          if (!loaded.isCompleted) loaded.complete();
+        };
+      final install = PluginInstallationLock.run(previous.pluginId, () async {
+        await loaded.future;
+        fakeRepo.mockExistingPlugin = previous.copyWith(
+          sourceType: 'packaged',
+          clearDevRootPath: true,
+          installPath: 'new-release',
+          updatedAt: DateTime(2027),
+        );
+      });
+      await expectLater(
+        devLoader.loadDevelopmentPlugin(tempDir.path),
+        throwsStateError,
+      );
+      await install;
+      expect(fakeRepo.savedPlugin, isNull);
+    });
 
     test('explicit development grants are saved with the plugin', () async {
       final manifest = await devLoader.fetchDevelopmentManifest(tempDir.path);

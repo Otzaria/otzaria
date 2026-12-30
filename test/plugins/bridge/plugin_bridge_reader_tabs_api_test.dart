@@ -4,6 +4,7 @@ import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
+import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/tools/tools_launcher_controller.dart';
 import 'package:otzaria/plugins/bridge/plugin_bridge_handler.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -281,6 +282,68 @@ void main() {
       expect(opened, ['b']);
     },
   );
+
+  group('navigation.goTo לכלי מובנה', () {
+    late AppWindowKeys keys;
+    late List<String> opened;
+    late PluginBridgeAdapter adapter;
+
+    setUp(() {
+      keys = AppWindowKeys(id: const AppWindowId('tool'));
+      opened = [];
+      final open = opened.add;
+      PluginPageLauncher.instance.register(keys, open);
+      addTearDown(() => PluginPageLauncher.instance.unregister(keys, open));
+      adapter = buildAdapter(
+        permissions: ['navigation.write'],
+        windowDependenciesResolver: () => windowFor(tabsBloc, keys: keys),
+      );
+      addTearDown(adapter.dispose);
+    });
+
+    test('נפתח בחלון הקורא לפי שם קצר או מזהה מלא', () async {
+      for (final tool in ['calendar', 'builtin.gematria']) {
+        expect(
+          await adapter.execute('navigation', 'goTo', {
+            'target': 'tool',
+            'tool': tool,
+          }),
+          isTrue,
+        );
+      }
+      expect(opened, ['builtin.calendar', 'builtin.gematria']);
+    });
+
+    test('כל כלי בקטלוג נפתח לפי שמו הקצר', () async {
+      for (final meta in kBuiltInToolsCatalog) {
+        await adapter.execute('navigation', 'goTo', {
+          'target': 'tool',
+          'tool': meta.toolId.substring('builtin.'.length),
+        });
+      }
+      expect(opened, [for (final meta in kBuiltInToolsCatalog) meta.toolId]);
+    });
+
+    test('מזהה חסר, לא מוכר או של תוסף נדחה', () async {
+      for (final tool in [null, 5, '', 'nope', 'com.example.plugin']) {
+        await expectLater(
+          adapter.execute('navigation', 'goTo', {
+            'target': 'tool',
+            'tool': tool,
+          }),
+          throwsA(
+            isA<Exception>().having(
+              (e) => '$e',
+              'message',
+              contains('error.invalid_params'),
+            ),
+          ),
+          reason: '$tool',
+        );
+      }
+      expect(opened, isEmpty);
+    });
+  });
 
   for (final domain in ['ui', 'notifications']) {
     testWidgets(

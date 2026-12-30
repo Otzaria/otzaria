@@ -55,6 +55,8 @@ import 'package:otzaria/widgets/navigation/reader_nav_center.dart';
 import 'package:otzaria/tabs/models/commentators_tab.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
+import 'package:otzaria/tabs/bloc/tabs_state.dart';
+import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/utils/book_versions_action.dart';
 import 'package:otzaria/text_book/utils/dibburim_structure.dart';
@@ -113,6 +115,7 @@ import 'package:otzaria/plugins/services/context_menu_registry.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/utils/plugin_context_menu_entries.dart';
 import 'package:otzaria/plugins/utils/plugin_filter_book_resolver.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/in_book_search_settings.dart';
 import 'package:otzaria/text_book/view/selection/plugin_selection_payload.dart';
@@ -173,12 +176,14 @@ class TextBookViewerBloc extends StatefulWidget {
   final void Function(OpenedTab) openBookCallback;
   final TextBookTab tab;
   final bool isInCombinedView;
+  final ValueListenable<Set<OpenedTab>>? visiblePanes;
 
   const TextBookViewerBloc({
     super.key,
     required this.openBookCallback,
     required this.tab,
     this.isInCombinedView = false,
+    this.visiblePanes,
   });
 
   @override
@@ -210,10 +215,54 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   final NavPanelSearchHost _searchHost = NavPanelSearchHost();
   late final ValueNotifier<double> _sidebarWidth;
   late final StreamSubscription<SettingsState> _settingsSub;
+  late final StreamSubscription<TabsState> _tabsSub;
+  double? _pendingBodyFontSize;
+  double? _pendingCommentaryFontSize;
+
+  bool get _hasPendingFontDefaults =>
+      _pendingBodyFontSize != null || _pendingCommentaryFontSize != null;
+
+  bool _isShownIn(TabsState tabs) {
+    final current = tabs.currentTab;
+    return current != null &&
+        leafPanes(current).any((pane) => identical(pane, widget.tab));
+  }
+
+  bool get _isInReadingViewport =>
+      widget.visiblePanes?.value.contains(widget.tab) ?? false;
+
+  bool _isHiddenTab() =>
+      _tickerModeNotifier?.value.enabled == false &&
+      !_isInReadingViewport &&
+      !_isShownIn(context.read<TabsBloc>().state);
+
+  void _onVisiblePanesChange() {
+    if (_isInReadingViewport) _applyFontDefaultsFromHidden();
+  }
+
+  void _applyFontDefaultsFromHidden() {
+    if (!_hasPendingFontDefaults || !mounted) return;
+    widget.visiblePanes?.removeListener(_onVisiblePanesChange);
+    final bloc = context.read<TextBookBloc>();
+    final body = _pendingBodyFontSize;
+    final commentary = _pendingCommentaryFontSize;
+    _pendingBodyFontSize = null;
+    _pendingCommentaryFontSize = null;
+    if (body != null) bloc.add(UpdateFontSize(body));
+    if (commentary != null) {
+      bloc.add(UpdateBookReadingMetrics(commentatorsFontSize: commentary));
+    }
+  }
+
   late final StreamSubscription<TextBookState> _textBookSub;
   StreamSubscription<LibraryState>? _libraryReloadSub;
   StreamSubscription<BookmarkState>? _bookmarksSub;
+  StreamSubscription<WorkspaceScope>? _workspacesSub;
   WorkspaceScope _bookmarkScope = WorkspaceScope.all;
+  ValueListenable<TickerModeData>? _tickerModeNotifier;
+
+  /// בקשת הפוקוס לתוכן מהבנייה האחרונה של הספר הטעון.
+  void Function(Duration)? _focusContentAfterFrame;
   bool _pendingTextDisplayPolicyReload = false;
   bool _pendingFontFamilyReload = false;
   bool _pendingNikudSettingsReload = false;
@@ -426,7 +475,22 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       _sidebarWidth.value = state.sidebarWidth;
 
       if (!mounted) return;
-      applyBookFontDefaults(textBookBloc, previousSettingsState, state);
+      if (textBookBloc.state is TextBookLoaded && _isHiddenTab()) {
+        final wasPending = _hasPendingFontDefaults;
+        if (previousSettingsState.fontSize != state.fontSize) {
+          _pendingBodyFontSize = state.fontSize;
+        }
+        if (previousSettingsState.commentatorsFontSize !=
+            state.commentatorsFontSize) {
+          _pendingCommentaryFontSize = state.commentatorsFontSize;
+        }
+        if (!wasPending && _hasPendingFontDefaults) {
+          widget.visiblePanes?.addListener(_onVisiblePanesChange);
+        }
+      } else {
+        _applyFontDefaultsFromHidden();
+        applyBookFontDefaults(textBookBloc, previousSettingsState, state);
+      }
 
       // משפחת הגופן או כל חריץ בתצוגת הטקסט (גם העתקה וייצוא) — טעינה מחדש
       final isNikudSettingsChange = shouldReloadForNikudSettingsChange(
@@ -464,6 +528,13 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         }
       } else {
         previousSettingsState = state;
+      }
+    });
+
+    // נבחר בטאב: מחילים לפני הפריים שמציג אותו, כדי שלא יופיע בגופן הישן.
+    _tabsSub = context.read<TabsBloc>().stream.listen((tabs) {
+      if (_hasPendingFontDefaults && _isShownIn(tabs)) {
+        _applyFontDefaultsFromHidden();
       }
     });
 
@@ -521,10 +592,27 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     );
   }
 
+  /// טאב רקע שנשמר חי לא נבנה מחדש כשהוא מוצג; בלי בקשת הפוקוס כאן הוא
+  /// נשאר חונה בשורש אחרי שהתצוגה איבדה פוקוס (טאב תוסף ב-Windows,
+  /// issue #7323). גם גודל גופן שהשתנה בזמן ההסתרה מוחל כאן.
+  void _onTickerModeChanged() {
+    if (!(_tickerModeNotifier?.value.enabled ?? false)) return;
+    _applyFontDefaultsFromHidden();
+    final focusContent = _focusContentAfterFrame;
+    if (focusContent == null) return;
+    WidgetsBinding.instance.addPostFrameCallback(focusContent);
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _bookmarkScope = WorkspaceScope.of(context, listen: true);
+    final tickerMode = TickerMode.getValuesNotifier(context);
+    if (!identical(tickerMode, _tickerModeNotifier)) {
+      _tickerModeNotifier?.removeListener(_onTickerModeChanged);
+      _tickerModeNotifier = tickerMode..addListener(_onTickerModeChanged);
+    }
+    _bookmarkScope = WorkspaceScope.of(context);
     final bookmarks = context.read<BookmarkBloc?>();
     if (bookmarks != null) _updateBookBookmarks(bookmarks.state);
     _syncSearchHostActiveTab();
@@ -616,6 +704,11 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     _bookmarkScope = WorkspaceScope.of(context);
     _hasBookmarks = _hasVisibleBookmarks(bloc.state);
     _bookmarksSub = bloc.stream.listen(_updateBookBookmarks);
+    // מנוי ולא watch: watch בנה מחדש את הקורא בכל עדכון של השולחנות.
+    _workspacesSub = WorkspaceScope.changes(context)?.listen((scope) {
+      _bookmarkScope = scope;
+      _updateBookBookmarks(bloc.state);
+    });
   }
 
   bool _hasVisibleBookmarks(BookmarkState state) {
@@ -782,6 +875,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
   @override
   void dispose() {
+    _tickerModeNotifier?.removeListener(_onTickerModeChanged);
+    widget.visiblePanes?.removeListener(_onVisiblePanesChange);
     _navPeek.dispose();
     // ביטול רישום ה-FocusNode מ-FocusRepository (שימוש בהפניה שנשמרה)
     _focusRepository?.unregisterBookContentFocusNode(_bookContentFocusNode);
@@ -806,9 +901,11 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     _pageShapeSidebarTabNotifier.dispose();
     _pageShapeOpenSettingsNotifier.dispose();
     _settingsSub.cancel();
+    _tabsSub.cancel();
     _textBookSub.cancel();
     _libraryReloadSub?.cancel();
     _bookmarksSub?.cancel();
+    _workspacesSub?.cancel();
     super.dispose();
   }
 
@@ -980,7 +1077,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
   Widget _buildReader(BuildContext context) {
     return BlocBuilder<SettingsBloc, SettingsState>(
-      builder: (context, settingsState) {
+      // גודל הגופן מגיע לקורא דרך ה-TextBookBloc (applyBookFontDefaults).
+      buildWhen: (previous, current) =>
+          previous.copyWith(fontSize: current.fontSize) != current,
+      builder: (context, _) {
         return BlocConsumer<TextBookBloc, TextBookState>(
           bloc: context.read<TextBookBloc>(),
           // ה-listener ממשיך לרוץ על כל מצב; רק הבנייה מדלגת.
@@ -1042,6 +1142,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                 });
               }
 
+              // נקרא חי: ה-builder נשמר גם כשרק גודל הגופן השתנה.
+              final settingsState = context.read<SettingsBloc>().state;
               context.read<TextBookBloc>().add(
                 LoadContent(
                   startIndex: widget.tab.index,
@@ -1097,8 +1199,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
             }
 
             if (state is TextBookLoaded) {
-              // בקשת focus אוטומטית כשהספר נטען
-              WidgetsBinding.instance.addPostFrameCallback((_) {
+              // בקשת focus אוטומטית כשהספר נטען, וגם כשהטאב מוצג שוב
+              // (_onTickerModeChanged).
+              _focusContentAfterFrame = (_) {
                 if (!mounted) {
                   return;
                 }
@@ -1156,7 +1259,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                     _bookContentFocusNode.requestFocus();
                   }
                 }
-              });
+              };
+              WidgetsBinding.instance.addPostFrameCallback(
+                _focusContentAfterFrame!,
+              );
 
               return Focus(
                 focusNode: _bookContentFocusNode,
@@ -1953,6 +2059,13 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         state.visibleIndices.firstOrNull ??
         state.selectedIndex ??
         widget.tab.index;
+    if (isFixed != state.showFixedPageView ||
+        (!isFixed && isPage != state.showPageShapeView)) {
+      // הבחירה של התצוגה הקודמת כבר אינה על המסך; הקיצורים לא יפעלו עליה.
+      _selectedTextForSearch = null;
+      _selectedLineForNote = null;
+      _selectedColumnForNote = null;
+    }
     widget.tab.switchFixedPageView(
       state,
       fixed: isFixed,
@@ -3556,6 +3669,7 @@ Future<void> _dispatchPluginShortcut({
     return;
   }
   if (target.command == null) return;
+  PluginUsageTracker.instance.recordUse(target.pluginId);
   await PluginRuntimeDispatcher.instance.dispatchEventToPlugin(
     target.pluginId,
     'app.command',

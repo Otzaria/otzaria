@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/plugins/models/plugin_search_field_action.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 
 /// מצב התצוגה של כפתור פעולה בזמן סשן, כפי שהתוסף מדווח.
 enum PluginSearchFieldActionState { idle, active, busy }
@@ -100,16 +101,15 @@ class PluginSearchFieldSession {
   });
 }
 
-typedef PluginSearchFieldEventDispatcher =
-    Future<void> Function(
-      String pluginId,
-      String topic,
-      Map<String, dynamic> payload, {
-      bool preferBackground,
-      String? instanceId,
-      int? viewId,
-      AppWindowKeys? windowKeys,
-    });
+typedef PluginSearchFieldEventDispatcher = Future<void> Function(
+  String pluginId,
+  String topic,
+  Map<String, dynamic> payload, {
+  bool preferBackground,
+  String? instanceId,
+  int? viewId,
+  AppWindowKeys? windowKeys,
+});
 
 class PluginSearchFieldSessionException implements Exception {
   final String code;
@@ -198,6 +198,7 @@ class PluginSearchFieldSessionService extends ChangeNotifier {
     int? viewId,
     AppWindowKeys? windowKeys,
   }) async {
+    PluginUsageTracker.instance.recordUse(pluginId);
     final existing = sessionFor(binding, pluginId, actionId);
     if (existing != null) {
       await _send(existing, stopRequestedTopic, {

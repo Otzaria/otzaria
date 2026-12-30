@@ -32,6 +32,8 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
+import 'package:otzaria/plugins/services/plugin_installation_lock.dart';
+import 'package:otzaria/plugins/services/plugin_installer_service.dart';
 import 'package:otzaria/plugins/services/plugin_manifest_validator.dart';
 import 'package:otzaria/plugins/services/plugin_user_folder_grants.dart';
 import 'package:otzaria/plugins/services/plugin_report_service.dart';
@@ -396,6 +398,8 @@ class BackupService {
     SettingsRepository.keyGoogleCalendarLastSync,
     // מטמון מהחנות; גיבוי אינו רשאי לסמן תוסף כמאומת.
     SettingsRepository.keyPluginStoreTrust,
+    // השימוש בתוספים נמדד במכשיר הזה, ולא במכשיר שממנו נלקח הגיבוי.
+    SettingsRepository.keyPluginUsage,
     // אסימון גישה חי ליומן Google — אין להטמיע אותו בקובץ גיבוי נייד.
     // ההתחברות נדרשת מחדש ביעד, ושאר הגדרות היומן משוחזרות.
     SettingsRepository.keyGoogleCalendarCredentialsJson,
@@ -1544,13 +1548,15 @@ class BackupService {
               var note = PersonalNote.fromJson(json);
               final missingWordAnchor = !json.containsKey(_noteAnchorKey);
               final missingPdfAnchor = !json.containsKey(_notePdfAnchorKey);
-              if (missingWordAnchor || missingPdfAnchor) {
+              final missingEvidence = !json.containsKey('anchorEvidence');
+              if (missingWordAnchor || missingPdfAnchor || missingEvidence) {
                 note = await _restoreNoteAnchoredAsBefore(
                   database,
                   note,
                   pendingNote: toWrite[note.id],
                   preserveWordAnchor: missingWordAnchor,
                   preservePdfAnchor: missingPdfAnchor,
+                  preserveEvidence: missingEvidence,
                 );
               }
               if (!json.containsKey('tags')) {
@@ -1606,6 +1612,7 @@ class BackupService {
     PersonalNote? pendingNote,
     required bool preserveWordAnchor,
     required bool preservePdfAnchor,
+    required bool preserveEvidence,
   }) async {
     try {
       final existing = pendingNote ?? await database.getNote(note.id);
@@ -1631,6 +1638,9 @@ class BackupService {
           (note.hasLocation ||
               note.lastKnownLineNumber == existing.lastKnownLineNumber)) {
         restored = restored.copyWith(pdfAnchor: existing.pdfAnchor);
+      }
+      if (preserveEvidence && restored.hasSameTextAnchor(existing)) {
+        restored = restored.copyWith(evidence: existing.evidence);
       }
       return restored;
     } catch (e) {
@@ -1665,21 +1675,11 @@ class BackupService {
     var restored = 0;
     final restoredIds = <String>{};
 
-    // בייבוא ממזג תוסף שכבר מותקן כאן אינו נדרס: ההתקנה המקומית עשויה להיות
-    // חדשה יותר, והנתונים שלה (kvStore) הם של המשתמש הזה.
-    final installedIds = counts == null
-        ? const <String>{}
-        : (await db.getAllInstalledPlugins()).map((p) => p.pluginId).toSet();
-
     for (final entry in pluginsData) {
       try {
         final installation = (entry['installation'] as Map)
             .cast<String, dynamic>();
         final pluginId = installation['plugin_id'] as String;
-        if (installedIds.contains(pluginId)) {
-          restoredIds.add(pluginId);
-          continue;
-        }
         // המזהה מגיע מקובץ הגיבוי ומרכיב נתיב שנמחק ב-recursive; מזהה כמו `..`
         // היה מוחק תיקייה שרירותית.
         if (!PluginManifestValidator.isValidPluginId(pluginId)) {
@@ -1691,6 +1691,7 @@ class BackupService {
         // packaged install, and runs only once the user enables it.
         installation
           ..['install_path'] = installPath
+          ..['updated_at'] = DateTime.now().toIso8601String()
           ..['enabled'] = 0
           ..['source_type'] = 'packaged'
           ..['dev_root_path'] = null;
@@ -1702,49 +1703,60 @@ class BackupService {
           skipFileValidation: true,
         );
 
-        // קבצים מגיבוי אינם ארכיון שהחנות חתמה עליו: אין סימון אמון.
-        await PluginTrustStore.instance.forget(pluginId);
-        // כתיבת קבצי התוסף (דריסת התקנה קיימת אם יש).
-        await _restoreDirFromBackup(
-          installPath,
-          (entry['files'] as Map?)?.cast<String, dynamic>() ?? const {},
-          stores,
-        );
+        // באותו תור של התקנות והסרות: הסרה שכבר התחילה לא תמחק את המשוחזר,
+        // והסרה שממתינה תזהה לפי זמן העדכון שזו כבר לא ההתקנה שאושרה.
+        final didRestore = await PluginInstallationLock.run(pluginId, () async {
+          // בייבוא ממזג שומרים גם על התקנה שהושלמה בזמן ההמתנה לנעילה.
+          if (counts != null && await db.getInstalledPlugin(pluginId) != null) {
+            return false;
+          }
+          await PluginInstallerService().resumeRemovalOf(pluginId);
+          // קבצים מגיבוי אינם ארכיון שהחנות חתמה עליו: אין סימון אמון.
+          await PluginTrustStore.instance.forget(pluginId);
+          // כתיבת קבצי התוסף (דריסת התקנה קיימת אם יש).
+          await _restoreDirFromBackup(
+            installPath,
+            (entry['files'] as Map?)?.cast<String, dynamic>() ?? const {},
+            stores,
+          );
 
-        // כתיבת נתוני התוסף.
-        final dataPath = await AppPaths.getPluginDataPath(pluginId);
-        await _restoreDirFromBackup(
-          dataPath,
-          (entry['data'] as Map?)?.cast<String, dynamic>() ?? const {},
-          stores,
-        );
+          // כתיבת נתוני התוסף.
+          final dataPath = await AppPaths.getPluginDataPath(pluginId);
+          await _restoreDirFromBackup(
+            dataPath,
+            (entry['data'] as Map?)?.cast<String, dynamic>() ?? const {},
+            stores,
+          );
 
-        // רשומת ההתקנה.
-        await db.insertOrUpdatePlugin(plugin);
+          // רשומת ההתקנה.
+          await db.insertOrUpdatePlugin(plugin);
 
-        // הרשאות רשת והפעלה ברקע דורשות אישור מקומי אחרי שחזור.
-        // הרשאות נתיבים ב-_internal שייכות למכשיר שממנו נוצר הגיבוי.
-        final declared = plugin.manifest.permissions.toSet()
-          ..remove(pluginNetworkAccessPermission)
-          ..remove('network.localhost')
-          ..remove(pluginRunOnStartupPermission);
-        await db.importPluginAuxData(pluginId, {
-          'permissions': [
-            for (final row in entry['permissions'] as List? ?? const [])
-              if (declared.contains((row as Map)['permission'])) row,
-          ],
-          'kvStore': [
-            for (final row in entry['kvStore'] as List? ?? const [])
-              if ((row as Map)['namespace'] !=
-                      PluginUserFolderGrants.namespace &&
-                  _isRestorableKV(row))
-                row,
-          ],
-          'publishedRecords': entry['publishedRecords'],
+          // הרשאות רשת והפעלה ברקע דורשות אישור מקומי אחרי שחזור.
+          // הרשאות נתיבים ב-_internal שייכות למכשיר שממנו נוצר הגיבוי.
+          final declared = plugin.manifest.permissions.toSet()
+            ..remove(pluginNetworkAccessPermission)
+            ..remove('network.localhost')
+            ..remove(pluginRunOnStartupPermission);
+          await db.importPluginAuxData(pluginId, {
+            'permissions': [
+              for (final row in entry['permissions'] as List? ?? const [])
+                if (declared.contains((row as Map)['permission'])) row,
+            ],
+            'kvStore': [
+              for (final row in entry['kvStore'] as List? ?? const [])
+                if ((row as Map)['namespace'] !=
+                        PluginUserFolderGrants.namespace &&
+                    _isRestorableKV(row))
+                  row,
+            ],
+            'publishedRecords': entry['publishedRecords'],
+          });
+          return true;
         });
-
-        restored++;
         restoredIds.add(pluginId);
+        if (!didRestore) continue;
+        PluginRegistryRepository.notifyInventoryChanged();
+        restored++;
         counts?.plugins++;
       } catch (e) {
         _logger.warning('Failed to restore plugin entry: $e');

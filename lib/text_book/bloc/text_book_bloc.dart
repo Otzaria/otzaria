@@ -104,8 +104,6 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   /// ≥ [linkLookAheadLines], כדי שגלילה חזרה לא תרוקן שורות שכבר נטענו.
   @visibleForTesting
   static const int linksRetainMarginLines = 400;
-  static const int _initialContentLookBehindLines = 80;
-  static const int _initialContentLookAheadLines = 180;
   static const int _contentLookBehindLines = 120;
   static const int _contentLookAheadLines = 260;
   static const int _contentWarmChunkLines = 640;
@@ -537,9 +535,15 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       nextFlags[i] = i < flags.length ? flags[i] : content[i].isNotEmpty;
     }
 
-    _loadedContentRanges = const [];
+    _loadedContentRanges = [
+      for (final range in _loadedContentRanges)
+        if (range.startLine <= keepEnd && range.endLine >= keepStart)
+          (
+            startLine: max(range.startLine, keepStart),
+            endLine: min(range.endLine, keepEnd),
+          ),
+    ];
     _setLoadedContentFlags(currentState.book, nextFlags);
-    _markLoadedContentRange(currentState.book, keepStart, keepEnd);
 
     emit(
       currentState.copyWith(
@@ -704,15 +708,15 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       return false;
     }
 
-    final normalizedStart = startLine < 0 ? 0 : startLine;
     for (final range in loadedRanges) {
-      // אין מה לטעון לפני תחילת הספר או אחרי סופו.
+      // חלון שנטען זה עתה מספיק עד שהגלילה מתקרבת לקצהו; אין מה לטעון לפני
+      // תחילת הספר או אחרי סופו.
       final hasStartMargin =
           range.startLine == 0 ||
-          normalizedStart >= range.startLine + reloadThresholdLines;
+          range.startLine <= startLine + reloadThresholdLines;
       final hasEndMargin =
           (totalLines != null && range.endLine >= totalLines - 1) ||
-          endLine <= range.endLine - reloadThresholdLines;
+          range.endLine >= endLine - reloadThresholdLines;
       if (hasStartMargin && hasEndMargin) return true;
     }
 
@@ -1070,10 +1074,10 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       } else {
         final initialRange = await _loadContentWindow(
           book,
-          startLine: visibleIndices.first - _initialContentLookBehindLines,
+          startLine: visibleIndices.first - _contentLookBehindLines,
           firstVisible: visibleIndices.first,
           lastVisible: visibleIndices.first,
-          endLine: visibleIndices.first + _initialContentLookAheadLines,
+          endLine: visibleIndices.first + _contentLookAheadLines,
         );
 
         if (initialRange != null) {
@@ -1613,6 +1617,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         showPageShapeView: event.show,
         selectedIndex: currentState.selectedIndex,
         showLeftPane: event.show ? false : currentState.showLeftPane,
+        // בחירה מהתצוגה הקודמת אינה קיימת בתצוגה החדשה.
+        clearSelectedText: currentState.showPageShapeView != event.show,
       );
       emit(updatedState);
       _loadLinksInBackground(

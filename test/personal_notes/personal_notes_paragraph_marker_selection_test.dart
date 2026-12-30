@@ -16,11 +16,14 @@ class _NotesDb extends Fake implements PersonalNotesDatabase {
   Future<List<PersonalNote>> loadNotes(String bookId) async =>
       notes.where((note) => note.bookId == bookId).toList();
   @override
-  Future<void> batchUpdateNotes(List<PersonalNote> updated) async {
-    for (final note in updated) {
+  Future<Set<String>> updateNoteLocations(
+    List<({PersonalNote was, PersonalNote now})> updated,
+  ) async {
+    for (final note in updated.map((c) => c.now)) {
       final index = notes.indexWhere((existing) => existing.id == note.id);
       notes[index] = note;
     }
+    return const {};
   }
 }
 
@@ -101,7 +104,7 @@ void main() {
             contentFormat: PersonalNoteContentFormat.plain,
           )).single;
           expect(saved.isWordAnchored, isTrue, reason: 'partial=$isPartial');
-          expect(saved.anchorText, normalizeAnchorText(source!.text));
+          expect(saved.anchorText, anchorTextOf(source!.text));
           if (isPartial) {
             expect(saved.anchorStart, greaterThan(0));
             expect(saved.anchorEnd, lessThan(fullNote!.anchorEnd!));

@@ -188,7 +188,10 @@ void main() {
       await delivered();
       changes.clear();
 
-      await db.batchUpdateNotes([_note('1', bookId: 'רש"י', lineNumber: 4)]);
+      final saved = (await db.getNote('1'))!;
+      await db.updateNoteLocations([
+        (was: saved, now: saved.copyWith(lineNumber: 4)),
+      ]);
 
       expect(await delivered(), isEmpty);
       expect((await db.getNote('1'))!.lineNumber, 4);

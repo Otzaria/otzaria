@@ -11,6 +11,7 @@ import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_condition_evaluator.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 
 /// ספרים לרשומות שהשתנו, ולכל רשומה מקומה ברשימה הקודמת (‎-1: ספר חדש
 /// מ-`fresh`, לפי הסדר).
@@ -208,6 +209,7 @@ class PluginLibraryBooksRegistry extends ChangeNotifier {
       if (book.author case final author? when author.isNotEmpty)
         'author': author,
     };
+    PluginUsageTracker.instance.recordUse(owner.pluginId);
     final action = owner.openAction;
     final Future<void> opening = action != null && actionDispatcher != null
         ? actionDispatcher(owner.pluginId, action, payload)

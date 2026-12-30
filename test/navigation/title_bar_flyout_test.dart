@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -20,6 +21,7 @@ import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
 import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_dock.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -117,6 +119,7 @@ void main() {
     List<OpenedTab> closedTabs = const [],
     Size window = const Size(1400, 900),
     bool showButtons = true,
+    SettingsLanguage language = SettingsLanguage.hebrew,
   }) async {
     controller = TitleBarFlyoutController.current;
     history = _HistoryBloc(HistoryLoaded(entries));
@@ -153,45 +156,51 @@ void main() {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          home: Scaffold(
-            body: Column(
-              children: [
-                SizedBox(
-                  height: 40,
-                  child: Row(
-                    children: [
-                      const SizedBox(width: 100),
-                      if (showButtons)
-                        for (final flyout in TitleBarFlyout.values)
-                          TapRegion(
-                            groupId: controller,
-                            child: IconButton(
-                              key: controller.anchorKey(flyout),
-                              tooltip: flyout.name,
-                              onPressed: () => controller.toggle(flyout),
-                              icon: const Icon(Icons.circle),
+          // כמו בחלון הראשי: המארח יושב בתוך כרום שכיוונו לפי שפת הממשק.
+          home: SettingsTextScope(
+            language: language,
+            child: ChromeDirectionality(
+              child: Scaffold(
+                body: Column(
+                  children: [
+                    SizedBox(
+                      height: 40,
+                      child: Row(
+                        children: [
+                          const SizedBox(width: 100),
+                          if (showButtons)
+                            for (final flyout in TitleBarFlyout.values)
+                              TapRegion(
+                                groupId: controller,
+                                child: IconButton(
+                                  key: controller.anchorKey(flyout),
+                                  tooltip: flyout.name,
+                                  onPressed: () => controller.toggle(flyout),
+                                  icon: const Icon(Icons.circle),
+                                ),
+                              ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          const TitleBarFlyoutDock(),
+                          Expanded(
+                            child: Focus(
+                              focusNode: textFocus,
+                              child: const Align(
+                                alignment: Alignment.bottomLeft,
+                                child: Text('הטקסט'),
+                              ),
                             ),
                           ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Row(
-                    children: [
-                      const TitleBarFlyoutDock(),
-                      Expanded(
-                        child: Focus(
-                          focusNode: textFocus,
-                          child: const Align(
-                            alignment: Alignment.bottomLeft,
-                            child: Text('הטקסט'),
-                          ),
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -540,5 +549,32 @@ void main() {
     expect(bookmarks.groups.single.name, 'שיעור');
     expect(bookmarks.groups.single.items.single.book.title, 'מקורות');
     await tester.pump(const Duration(seconds: 5));
+  }, variant: desktop);
+
+  // issue #8372 אחרי #8306: ההיסטוריה, הסימניות ושולחנות העבודה עברו מדיאלוג
+  // (RTL) לחלונית בכרום, שבממשק באנגלית הוא LTR. השורות הן תוכן עברי.
+  testWidgets('ממשק באנגלית: נקודתיים בסוף שם עברי נשארות בסופו', (
+    tester,
+  ) async {
+    const title = 'טורי אבן ראש השנה ה:';
+    await pump(
+      tester,
+      entries: [_entry(title)],
+      language: SettingsLanguage.english,
+    );
+    await openHistory(tester);
+    final paragraph = tester
+        .renderObjectList<RenderParagraph>(find.byType(RichText))
+        .firstWhere((p) => p.text.toPlainText() == title);
+    double leftOf(int index) => paragraph
+        .getBoxesForSelection(
+          TextSelection(baseOffset: index, extentOffset: index + 1),
+        )
+        .single
+        .left;
+    final colon = leftOf(title.length - 1);
+    for (var i = 0; i < title.length - 1; i++) {
+      if (title[i] != ' ') expect(colon, lessThan(leftOf(i)));
+    }
   }, variant: desktop);
 }

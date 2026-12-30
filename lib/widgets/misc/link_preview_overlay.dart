@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/models/links.dart';
@@ -12,6 +13,7 @@ import 'package:otzaria/widgets/feedback/edge_scrollbar_behavior.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria/widgets/misc/overlay_scroll_anchor.dart';
+import 'package:otzaria/widgets/misc/scroll_pixel_snap.dart';
 import 'package:otzaria/widgets/smart_text/smart_text.dart';
 import 'package:otzaria/theme/app_shadows.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
@@ -182,24 +184,29 @@ class LinkPreviewOverlay {
     slot
       ..token = token
       ..onDismissed = onDismissed;
-    final entry = slot.entry = OverlayEntry(
-      builder: (_) => _LinkPreviewPanel(
-        slot: slot,
-        contentBuilder: contentBuilder,
-        deferredSelectionAction: deferredSelectionAction,
-        anchorPosition: anchorPosition,
-        anchorRect: anchorRect,
-        style: style,
-        onDismiss: () => _dismissSlot(slot),
-        onPinned: onPinned,
-        hoverMode: hoverMode,
-        barrierBlocksBelow: barrierBlocksBelow,
-        scrollAnchor: anchor,
-        scrollOnPinOnly: scrollOnPinOnly,
-      ),
+    Widget buildPanel(BuildContext _) => _LinkPreviewPanel(
+      slot: slot,
+      contentBuilder: contentBuilder,
+      deferredSelectionAction: deferredSelectionAction,
+      anchorPosition: anchorPosition,
+      anchorRect: anchorRect,
+      style: style,
+      onDismiss: () => _dismissSlot(slot),
+      onPinned: onPinned,
+      hoverMode: hoverMode,
+      barrierBlocksBelow: barrierBlocksBelow,
+      scrollAnchor: anchor,
+      scrollOnPinOnly: scrollOnPinOnly,
     );
     _liveSlots.add(slot);
-    overlay.insert(entry);
+    final layer = context.findAncestorStateOfType<_LinkPreviewLayerState>();
+    if (layer != null) {
+      slot.remove = layer._show(buildPanel);
+    } else {
+      final entry = OverlayEntry(builder: buildPanel);
+      slot.remove = entry.remove;
+      overlay.insert(entry);
+    }
     return token;
   }
 
@@ -230,8 +237,8 @@ class LinkPreviewOverlay {
   }
 
   static void _dismissSlot(_PreviewSlot slot) {
-    slot.entry?.remove();
-    slot.entry = null;
+    slot.remove?.call();
+    slot.remove = null;
     slot.token = null;
     _liveSlots.remove(slot);
     final onDismissed = slot.onDismissed;
@@ -240,9 +247,75 @@ class LinkPreviewOverlay {
   }
 }
 
+/// חלוניות שנפתחות מתוך [child] מוצגות מתחת ל-tooltips שלו שנפתחו אחריהן,
+/// ולא מעליהם כמו רשומה עצמאית ב-overlay.
+class LinkPreviewLayer extends StatefulWidget {
+  const LinkPreviewLayer({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<LinkPreviewLayer> createState() => _LinkPreviewLayerState();
+}
+
+class _LinkPreviewLayerState extends State<LinkPreviewLayer> {
+  final _portal = OverlayPortalController(debugLabel: 'linkPreviewLayer');
+  WidgetBuilder? _builder;
+
+  /// מחזירה את פעולת ההסרה של החלונית.
+  VoidCallback _show(WidgetBuilder builder) {
+    setState(() => _builder = builder);
+    _portal.show();
+    return () {
+      if (!identical(_builder, builder)) return;
+      _builder = null;
+      // שורה שנגללה החוצה סוגרת את החלונית שלה בזמן בניית הפריים.
+      if (SchedulerBinding.instance.schedulerPhase ==
+          SchedulerPhase.persistentCallbacks) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _hideIfEmpty());
+      } else {
+        _hideIfEmpty();
+      }
+    };
+  }
+
+  void _hideIfEmpty() {
+    if (mounted && _builder == null) _portal.hide();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.passthrough,
+    children: [
+      // צומת סמנטיקה נפרד מהתוכן: עוגן overlay שמתמזג עם עוגן של tooltip
+      // נשמט, והבלון נשלח בלי אב — Windows קורס.
+      Positioned.fill(
+        child: Semantics(
+          container: true,
+          child: OverlayPortal(
+            controller: _portal,
+            overlayChildBuilder: (context) {
+              final builder = _builder;
+              if (builder == null) return const SizedBox.shrink();
+              // גלילה בחלונית אינה גלילה של התוכן שמתחתיה.
+              return NotificationListener<Notification>(
+                key: ObjectKey(builder),
+                onNotification: (_) => true,
+                child: Builder(builder: builder),
+              );
+            },
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+      widget.child,
+    ],
+  );
+}
+
 /// החלונית המוצגת בחלון אחד — חלונית מקובעת בחלון אחד אינה חוסמת ריחוף באחר.
 class _PreviewSlot {
-  OverlayEntry? entry;
+  VoidCallback? remove;
   Object? token;
   VoidCallback? onDismissed;
   _LinkPreviewPanelState? activePanel;
@@ -344,23 +417,25 @@ class InlineBookNotePreviewContent extends StatelessWidget {
         constraints: const BoxConstraints(maxHeight: 220),
         child: SingleChildScrollView(
           padding: LinkPreviewOverlay.scrollPaddingOf(context),
-          child: SmartTextWidget(
-            text: content,
-            settings: RenderSettings.fromProfile(
-              displayProfile ??
-                  commentaryProfileFromLegacyFlags(
-                    settings,
-                    removeNikud: removeNikud,
-                    removePunctuation: removePunctuation,
-                  ),
-              fontSize: previewFontSize(settings, maxFontSize),
-              fontFamily: settings.commentatorsFontFamily,
-              fontWeight: settings.commentatorsFontBold
-                  ? FontWeight.bold
-                  : null,
-              lineHeight: settings.lineHeight,
+          child: ScrollPixelSnap(
+            child: SmartTextWidget(
+              text: content,
+              settings: RenderSettings.fromProfile(
+                displayProfile ??
+                    commentaryProfileFromLegacyFlags(
+                      settings,
+                      removeNikud: removeNikud,
+                      removePunctuation: removePunctuation,
+                    ),
+                fontSize: previewFontSize(settings, maxFontSize),
+                fontFamily: settings.commentatorsFontFamily,
+                fontWeight: settings.commentatorsFontBold
+                    ? FontWeight.bold
+                    : null,
+                lineHeight: settings.lineHeight,
+              ),
+              onAnchorTap: onAnchorTap,
             ),
-            onAnchorTap: onAnchorTap,
           ),
         ),
       ),
@@ -608,9 +683,15 @@ class _LinkPreviewPanelState extends State<_LinkPreviewPanel> {
       // משלו — הריווח הזה הוא המרווח בינו לבין הטקסט.
       child = _ScrollPadding(
         padding: EdgeInsets.zero.copyWith(right: padding.right),
-        child: ScrollConfiguration(
-          behavior: const EdgeScrollbarBehavior.right(reserveGutter: false),
-          child: child,
+        // הפס גלוי גם בלי תנועה, כדי שייראה שיש המשך לתוכן שנחתך.
+        child: ScrollbarTheme(
+          data: ScrollbarTheme.of(context).copyWith(
+            thumbVisibility: const WidgetStatePropertyAll(true),
+          ),
+          child: ScrollConfiguration(
+            behavior: const EdgeScrollbarBehavior.right(reserveGutter: false),
+            child: child,
+          ),
         ),
       );
       padding = padding.copyWith(right: 0);

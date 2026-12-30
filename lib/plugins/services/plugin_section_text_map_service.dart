@@ -25,6 +25,7 @@ class PluginSectionTextMapService {
     String? currentRef,
     int limit = defaultLimit,
     String? cursor,
+    String? bookUid,
   }) {
     if (!{'source', 'rendered', 'both'}.contains(layer)) {
       throw const PluginSectionTextMapException(
@@ -96,12 +97,14 @@ class PluginSectionTextMapService {
       ranges: [for (final ranges in mappedRanges) ranges.source],
       layer: 'source',
       sourceTextHash: map.sourceTextHash,
+      bookUid: bookUid,
     );
     final renderedAnchors = anchorService.buildRangeAnchors(
       text: map.renderedText,
       ranges: [for (final ranges in mappedRanges) ranges.rendered],
       layer: 'rendered',
       renderedTextHash: map.renderedTextHash,
+      bookUid: bookUid,
     );
     var wordOffset = 0;
     for (final descriptor in page) {

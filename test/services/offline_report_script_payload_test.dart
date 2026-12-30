@@ -1,14 +1,18 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/services/offline_report_script_builder.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
+import 'package:otzaria/utils/file/atomic_file_publication.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:path/path.dart' as p;
 
 import '../models/direct_error_report_text_correction_test.dart'
     show buildCorrectionReport;
+import '../test_helpers/offline_report_script_runner.dart';
 
 const _endpoint = 'https://otzaria.org/api/reportingerrors';
 
@@ -50,6 +54,11 @@ Future<(HttpServer, List<String>)> _startCollector() async {
   return (server, bodies);
 }
 
+Future<void> _publish(File target, String content) => publishFileAtomically(
+  target: DesktopSaveTarget(path: target.path, overwriteApproved: true),
+  producer: (staging) => File(staging).writeAsString(content),
+);
+
 void main() {
   final service = DirectErrorReportService();
 
@@ -60,17 +69,12 @@ void main() {
         target: OfflineSendScriptTarget.windows,
         batches: [service.offlineSendBatch(reports)],
       );
-      final lines = script.content.split('\r\n');
-      final start = lines.indexOf(r"$payloadLines = @'") + 1;
-      final end = lines.indexOf("'@", start);
-      final payloadLines = lines.sublist(start, end);
+      final payloadLines = windowsReportPayloads(script.content);
 
       expect(payloadLines, hasLength(reports.length));
       for (var i = 0; i < reports.length; i++) {
         expect(payloadLines[i], jsonEncode(reports[i].toApiPayload()));
       }
-      // שום שורת נתונים לא תסגור את ה-here-string.
-      expect(payloadLines.where((l) => l.startsWith("'@")), isEmpty);
       expect(script.content, isNot(contains('ConvertTo-Json')));
     });
 
@@ -150,17 +154,13 @@ void main() {
           target: OfflineSendScriptTarget.windows,
           batches: [service.offlineSendBatch(reports)],
         ).content;
-        // ה-bat כפי שהוא, בלי חלון הסיכום החוסם.
-        final script = bat
-            .replaceFirst(_endpoint, 'http://127.0.0.1:${server.port}/')
-            .replaceFirst(
-              RegExp(r'\[System\.Windows\.Forms\.MessageBox\]::Show[^\r\n]*'),
-              r'Write-Output $summary',
-            );
         final file = File(p.join(dir.path, 'send.bat'));
-        await file.writeAsString(script);
+        await file.writeAsString(
+          bat.replaceAll(_endpoint, 'http://127.0.0.1:${server.port}/'),
+        );
 
-        final result = await Process.run('cmd', ['/c', file.path]);
+        final result = await runWindowsReportScript(file);
+        if (result == null) return;
         expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
         expect(bodies, hasLength(reports.length));
         for (var i = 0; i < reports.length; i++) {
@@ -169,5 +169,210 @@ void main() {
       },
       timeout: const Timeout(Duration(minutes: 2)),
     );
+  });
+
+  group('שליחה מהקובץ ל-Windows', () {
+    late Directory directory;
+    late File file;
+    late List<String> requests;
+
+    /// כותב את הקובץ מול שרת מקומי שעונה לפי [status] ומספר הניסיון.
+    Future<List<DirectErrorReport>> prepare(
+      FutureOr<int> Function(String id, int attempt) status,
+    ) async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) async {
+        final body = await utf8.decoder.bind(request).join();
+        final id = (jsonDecode(body) as Map)['report_id'] as String;
+        requests.add(id);
+        final code = await status(id, requests.where((r) => r == id).length);
+        request.response
+          ..statusCode = code
+          ..write('{"success":true}');
+        await request.response.close();
+      });
+      final reports = _reports();
+      await file.writeAsString(
+        buildOfflineReportScript(
+              target: OfflineSendScriptTarget.windows,
+              batches: [service.offlineSendBatch(reports)],
+            ).content
+            .replaceAll(_endpoint, 'http://127.0.0.1:${server.port}/')
+            .replaceFirst('PauseSeconds = 65', 'PauseSeconds = 2'),
+      );
+      return reports;
+    }
+
+    Future<void> waitForRequest() async {
+      final deadline = DateTime.now().add(const Duration(seconds: 60));
+      while (requests.isEmpty) {
+        expect(DateTime.now().isBefore(deadline), isTrue);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    }
+
+    /// מבקש מחלון השליחה להיסגר [times] פעמים, וממתין עד [wait] שניות.
+    /// 0: נסגר (או כבר סגור כש-[times] אפס), 2: אין חלון, 3: נשאר פתוח.
+    Future<int> closeWindow({
+      int times = 1,
+      int wait = 20,
+      bool kill = true,
+    }) async {
+      final result = await Process.run('powershell', [
+        '-NoProfile',
+        '-Command',
+        "\$w = @(Get-Process powershell | Where-Object { \$_.MainWindowTitle -eq '${ReportMessages.offlineScriptWindowTitle}' }); "
+            'if (\$w.Count -ne 1) { exit ${times == 0 ? 0 : 2} }; '
+            'for (\$i = 0; \$i -lt $times; \$i++) { [void]\$w[0].CloseMainWindow(); Start-Sleep -Milliseconds 500 }; '
+            'if (\$w[0].WaitForExit(${wait * 1000})) { exit 0 }; '
+            '${kill ? r'$w[0].Kill(); ' : ''}exit 3',
+      ]);
+      return result.exitCode;
+    }
+
+    setUp(() async {
+      requests = [];
+      directory = await Directory.systemTemp.createTemp('otz_drain_');
+      // תווים שמשמעותיים ל-cmd בשם התיקייה.
+      final folder = Directory(p.join(directory.path, 'דיווחים & (1) !דיווח!'));
+      await folder.create();
+      file = File(p.join(folder.path, 'send.bat'));
+    });
+    tearDown(() => directory.delete(recursive: true));
+
+    test(
+      'דיווח שנכשל מדווח בסיכום, והקובץ אינו משתנה',
+      () async {
+        final reports = await prepare(
+          (id, attempt) => id == 'corr-del' && attempt == 1 ? 500 : 200,
+        );
+        final before = await file.readAsString();
+
+        final first = await runWindowsReportScript(file);
+        if (first == null) return;
+        expect(first.exitCode, 1, reason: '${first.stdout}${first.stderr}');
+        expect(first.stdout, contains('נכשל: corr-del (השרת החזיר שגיאה 500)'));
+        expect(first.stdout, contains('נותרו: 1'));
+        expect(await file.readAsString(), before);
+
+        // ההרצה החוזרת שולחת הכול; השרת מסנן דיווח שכבר התקבל.
+        final second = await runWindowsReportScript(file);
+        expect(second!.exitCode, 0, reason: '${second.stdout}');
+        expect(requests.skip(reports.length), [
+          'corr-1',
+          'corr-del',
+          'corr-none',
+          'legacy',
+        ]);
+        expect(await file.readAsString(), before);
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+
+    test(
+      'מכסת השרת שנוצלה (429): ממתינים ושולחים שוב את אותו דיווח',
+      () async {
+        await prepare(
+          (id, attempt) => id == 'corr-1' && attempt == 1 ? 429 : 200,
+        );
+        final result = await runWindowsReportScript(file);
+        if (result == null) return;
+        expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
+        expect(requests, [
+          'corr-1',
+          'corr-1',
+          'corr-del',
+          'corr-none',
+          'legacy',
+        ]);
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+
+    test(
+      'הפעלה רגילה פותחת חלון ושולחת ממנו',
+      () async {
+        await prepare((_, _) => 200);
+        // לא Process.run: החלון יורש את הפלט, והקריאה הייתה ממתינה לסגירתו.
+        final launcher = await Process.start(file.path, const []);
+        expect(await launcher.exitCode, 0);
+        final deadline = DateTime.now().add(const Duration(seconds: 90));
+        while (requests.length < 4 && DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        }
+        expect(requests, ['corr-1', 'corr-del', 'corr-none', 'legacy']);
+
+        // מסוף חלופי היה שולח גם הוא; החלון מזוהה לפי הכותרת שלו.
+        expect(await closeWindow(), 0);
+      },
+      timeout: const Timeout(Duration(minutes: 3)),
+      skip: Platform.isWindows ? false : 'WPF — Windows בלבד',
+    );
+
+    test(
+      'סגירה חוזרת באמצע שליחה ממתינה לתשובה על הדיווח הנוכחי',
+      () async {
+        final answer = Completer<int>();
+        await prepare((_, _) => answer.future);
+        final launcher = await Process.start(file.path, const []);
+        expect(await launcher.exitCode, 0);
+        await waitForRequest();
+
+        // 3: החלון עוד פתוח אחרי שלוש בקשות סגירה.
+        expect(await closeWindow(times: 3, wait: 1, kill: false), 3);
+        answer.complete(200);
+        expect(await closeWindow(times: 0), 0);
+
+        expect(requests, ['corr-1']);
+      },
+      timeout: const Timeout(Duration(minutes: 3)),
+      skip: Platform.isWindows ? false : 'WPF — Windows בלבד',
+    );
+
+    for (final (name, save) in <(String, Future<void> Function(File, String))>[
+      ('בהחלפה אטומית', _publish),
+      ('בכתיבה ישירה', (target, content) => target.writeAsString(content)),
+    ]) {
+      test(
+        'ייצוא חדש לאותו קובץ $name נחסם בזמן השליחה, ואחריה אינו נדרס',
+        () async {
+          final answer = Completer<int>();
+          await prepare(
+            (id, _) => switch (id) {
+              'corr-1' => answer.future,
+              'corr-del' => 500,
+              _ => 200,
+            },
+          );
+          final running = runWindowsReportScript(file);
+          await waitForRequest();
+          final sending = await file.readAsString();
+          await expectLater(
+            save(file, 'ייצוא חדש'),
+            throwsA(isA<PathAccessException>()),
+          );
+          expect(await file.readAsString(), sending);
+          answer.complete(200);
+
+          // ניסיונות רצופים, כדי לתפוס כל רגע שבו הסקריפט משחרר את הקובץ.
+          final deadline = DateTime.now().add(const Duration(seconds: 60));
+          for (var saved = false; !saved;) {
+            try {
+              await save(file, 'ייצוא חדש');
+              saved = true;
+            } on PathAccessException {
+              if (DateTime.now().isAfter(deadline)) rethrow;
+            }
+          }
+          final result = await running;
+          expect(result!.stdout, contains('נותרו: 1'));
+          expect(await file.readAsString(), 'ייצוא חדש');
+          expect(file.parent.listSync(), hasLength(1));
+        },
+        timeout: const Timeout(Duration(minutes: 2)),
+        skip: Platform.isWindows ? false : 'נעילת קבצים — Windows בלבד',
+      );
+    }
   });
 }

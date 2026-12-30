@@ -996,6 +996,8 @@ void main() {
 
 class _WarnerProvider implements TantivyDataProvider {
   @override
+  final indexedBooksAvailabilityChanges = ValueNotifier<int>(0);
+  @override
   int indexedFilePathsGeneration = 0;
 
   @override

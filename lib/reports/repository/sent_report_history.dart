@@ -80,6 +80,18 @@ class SentReportHistory<T> {
     }
   }
 
+  /// מעדכן רשומה קיימת בלי לשנות את מקומה ברשימה. false אם היא כבר נמחקה.
+  Future<bool> update(String reportId, Map<String, dynamic> payload) async {
+    final ids = await _idsOf(reportId);
+    if (ids.isEmpty) return false;
+    return _store.updatePayload(
+      ids.last,
+      payload,
+      expectedPayloadId: reportId,
+      idField: _idField,
+    );
+  }
+
   Future<List<int>> _idsOf(String reportId) =>
       _store.idsWhere(_kind, _idField, reportId);
 }

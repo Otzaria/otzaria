@@ -1247,7 +1247,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
           // אין כאן כותרת כלל, ולכן ה-tooltip הוא הדרך היחידה לזהות את
           // הכרטיסיה — ומוצג בכל שטחה.
           child: Tooltip(
-            message: tabTooltipOf(tab),
+            message: context.contentText(tabTooltipOf(tab)),
             child: Stack(
               children: [
                 Row(
@@ -2155,9 +2155,12 @@ class _WorkspaceSwitchButton extends StatelessWidget {
               ),
               child: BarButton.text(
                 key: const ValueKey('title-bar-workspace-name'),
-                text: name,
+                // שם עברי בכרום LTR: הפיסוק בסופו בצד שלו (issue #8372).
+                text: context.contentText(name),
                 icon: OtzariaIcons.window_overlap_24_regular,
-                tooltip: truncated ? '$name\n$plainTooltip' : plainTooltip,
+                tooltip: truncated
+                    ? '${context.contentText(name)}\n$plainTooltip'
+                    : plainTooltip,
                 maxLines: 1,
                 onPressed: onPressed,
               ),
