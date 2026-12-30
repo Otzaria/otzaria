@@ -10,11 +10,15 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
+import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
+import 'package:otzaria/plugins/repository/plugin_correction_draft_repository.dart';
+import 'package:otzaria/plugins/services/plugin_correction_session_service.dart';
+import 'package:otzaria/plugins/view/plugin_correction_paragraph.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
@@ -25,6 +29,7 @@ import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/user_content_import/repository/user_content_repository.dart';
 import 'package:otzaria/user_content_import/services/user_headings_builder.dart';
 
+import '../../../test_helpers/activate_correction_paragraph.dart';
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_personal_notes_bloc.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
@@ -106,7 +111,7 @@ void main() {
     await tempDir.delete(recursive: true);
   });
 
-  Future<void> pumpBook(WidgetTester tester) async {
+  Future<TextBookTab> pumpBook(WidgetTester tester) async {
     final book = TextBook(
       title: 'ספר',
       categoryId: 7,
@@ -176,6 +181,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 50));
     }
+    return tab;
   }
 
   Rect rectOf(WidgetTester tester, String text) {
@@ -207,5 +213,43 @@ void main() {
     final chapter = rectOf(tester, 'פרק ב');
     // ריפוד שתי השורות (2 + 2) ועוד הרווח שלפני h2 (18).
     expect(chapter.top - verse.bottom, closeTo(22, 0.5));
+  });
+
+  testWidgets('editing the chapter heading keeps the first verse in place', (
+    tester,
+  ) async {
+    final tab = await pumpBook(tester);
+    final db = sqlite3.openInMemory();
+    final service = PluginCorrectionSessionService.instance
+      ..draftRepository = PluginCorrectionDraftRepository.direct(db);
+    addTearDown(db.close);
+    const owner = 'heading-gap';
+    final session = (await tester.runAsync(
+      () => service.begin(
+        owner: owner,
+        tabId: PluginCorrectionSessionService.tabIdFor(tab),
+        bookId: tab.book.title,
+        bookUid: 'id:1',
+        libraryVersion: '1',
+        loadSource: (index) async => _content[index],
+      ),
+    ))!;
+    try {
+      await tester.pumpAndSettle();
+      const verse = '(א) ואלה שמות בני ישראל';
+      final before = rectOf(tester, verse);
+      await activateCorrectionParagraph(
+        tester,
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is PluginCorrectionParagraph && widget.sectionIndex == 1,
+        ),
+      );
+      expect(find.byType(EditableText), findsOneWidget);
+      expect(rectOf(tester, verse).top, closeTo(before.top, 0.5));
+      await tester.pumpWidget(const SizedBox.shrink());
+    } finally {
+      await tester.runAsync(() => service.end(owner, session['sessionId'], 0));
+    }
   });
 }

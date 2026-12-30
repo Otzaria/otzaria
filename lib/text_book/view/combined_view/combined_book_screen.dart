@@ -4222,6 +4222,7 @@ class _CombinedViewState extends State<CombinedView> {
       sourceText: spec.sourceText,
       settings: spec.settings,
       original: text,
+      belowSectionHeadings: belowSectionHeadings,
       sessionActive: _hasLocalCorrections,
     );
   }
