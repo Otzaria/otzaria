@@ -2,7 +2,8 @@ name: Automerge
 
 # ממזג בשם Otzaria Bot, בקומיט מיזוג, PR עם תווית automerge כשכל הבדיקות עברו על ה-head שלו.
 # כולל הסטטוס CI required (ci_required.yml), שגם GitHub דורש למיזוג ל-dev.
-# ענף שמאחורי הבסיס עובר ריבייס ודחיפה בכוח; המיזוג מתבצע בריצה הבאה, אחרי שה-CI עבר על הקומיט המורבס.
+# ענף שמאחורי dev ממוזג כמו שהוא אם הקבצים שלו לא השתנו ב-dev מאז שהתפצל (merges_without_rebase).
+# אחרת הוא עובר ריבייס ודחיפה בכוח; המיזוג מתבצע בריצה הבאה, אחרי שה-CI עבר על הקומיט המורבס.
 # כל ריצה עוברת על כל ה-PRs עם התווית, ולכן די בריצה אחת שממתינה: חדשה מחליפה אותה בלי לאבד PR.
 # אין כאן הרצה של קוד מה-PR: רק git rebase ו-push.
 on:
@@ -87,7 +88,23 @@ jobs:
               | jq -s 'group_by([.workflow_id, .event]) | map(max_by(.run_number))'
           }
 
-          # אחרי מיזוג כל השאר שוב מאחור. לכן בכל רגע רק PR אחד לכל בסיס עובר ריבייס ו-CI, והבא בתור אחריו.
+          # רשימה ריקה או חלקית (GitHub מחזיר עד 300 קבצים) היא שגיאה, ואז נדרש ריבייס.
+          changed_files() {
+            gh api "repos/$R/compare/$1...$2" --jq '(.files // []) | if length == 0 or length >= 300
+              then error("incomplete file list") else .[] | .filename, (.previous_filename // empty) end'
+          }
+          # שינוי בתלויות, ב-CI או בכללי ה-lint משפיע על כל הקוד, ולכן הוא מחייב ריבייס גם בלי קובץ משותף.
+          merges_without_rebase() {
+            local base_files pr_files shared
+            base_files=$(changed_files "$head" "$base_head") || return 1
+            pr_files=$(changed_files "$base_head" "$head") || return 1
+            shared=$(grep -E '^(\.github/|tool/ui_lint/|analysis_options\.yaml$|(.*/)?pubspec\.(yaml|lock)$)' <<< "$base_files"$'\n'"$pr_files" \
+              || grep -Fx -f <(printf '%s\n' "$base_files") <<< "$pr_files") || return 0
+            echo "Needs a rebase because of: ${shared%%$'\n'*}"
+            return 1
+          }
+
+          # אחרי מיזוג, מי שחופף לו צריך ריבייס. לכן בכל רגע רק PR אחד לכל בסיס עובר ריבייס ו-CI, והבא בתור אחריו.
           # PR שנכשל, או שהריצות שלו התחילו לפני יותר מ-6 שעות, לא מעכב את האחרים.
           wait_for_tested_pr() {
             local line other other_head other_base
@@ -207,7 +224,12 @@ jobs:
               comment_once recovery-behind "⏳ המיזוג האוטומטי ממתין לעדכון הענף" "ה-CI של \`dev\` נכשל, ולכן ממוזג כעת רק ענף שמכיל את \`dev\` העדכני ועבר עליו CI מלא. עדכנו את הענף מול \`dev\` והוסיפו שוב את התווית \`automerge\`, או המתינו ש-\`dev\` יחזור לירוק, ואז הריבייס יתבצע אוטומטית."
               exit 0
             fi
-            if [ "$behind" -gt 0 ]; then
+            as_is=false
+            if [ "$behind" -gt 0 ] && [ "$rebase" = false ] && [ "$base" = dev ] && merges_without_rebase; then
+              echo "$behind commits behind dev, with no changed file in common; merging without a rebase"
+              as_is=true
+            fi
+            if [ "$behind" -gt 0 ] && [ "$as_is" = false ]; then
               if [ "$rebase" = false ]; then
                 echo "$behind commits behind $base; rebased when its turn comes"
                 echo "$PR $base" >> "$RUNNER_TEMP/behind"
@@ -292,6 +314,11 @@ jobs:
               [ "$(gh api "repos/$R/pulls/$PR" --jq .merged)" = true ] && { echo "Already merged"; exit 0; }
               [ "$attempt" = 3 ] || sleep 5
             done
+            if [ "$as_is" = true ]; then
+              echo "GitHub rejected the merge without a rebase; rebased when its turn comes"
+              echo "$PR $base" >> "$RUNNER_TEMP/behind"
+              exit 0
+            fi
             give_up "המיזוג של הקומיט \`${head:0:7}\` נדחה ב-GitHub."
           }
 

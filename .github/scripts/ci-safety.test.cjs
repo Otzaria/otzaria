@@ -91,10 +91,17 @@ if (args[0] === 'api') {
   }
   else if (route.endsWith('/status')) value = data.statusByHead?.[route.split('/').at(-2)] ?? data.status;
   else if (route.endsWith('/comments')) value = data.comments ?? [];
-  else if (route.includes('/compare/')) value = route.endsWith('...' + data.devHead)
-    ? { status: data.devAncestry } : { behind_by: data.behindByHead?.[route.split('...')[1]] ?? data.behind };
+  else if (route.includes('/compare/')) {
+    const [from, to] = route.split('/compare/')[1].split('...');
+    const files = names => names?.map(name => typeof name === 'string' ? { filename: name } : name);
+    value = to === data.devHead ? { status: data.devAncestry, files: files(data.devFiles) }
+      : { behind_by: data.behindByHead?.[to] ?? data.behind, files: files(data.filesByHead?.[to]) };
+  }
   else throw new Error('Unexpected API route: ' + route);
-} else if (args[0] === 'pr' && args[1] === 'merge') value = 'merged';
+} else if (args[0] === 'pr' && args[1] === 'merge') {
+  if (data.rejectMerge) process.exit(1);
+  value = 'merged';
+}
 else if (args[0] === 'pr' && args[1] === 'comment') value = 'commented';
 else if (args[0] === 'pr' && args[1] === 'list') value = data.queue ?? [{ number: 17, isDraft: false }];
 else throw new Error('Unexpected gh command: ' + args.join(' '));
@@ -328,6 +335,54 @@ test('after a merge the next PR is rebased in the same run', t => {
   const s = rebaseQueue(t, { 17: {}, 18: { behind: 0 }, 19: {} });
   assert.deepEqual(s.rebased(), [17]);
   assert.deepEqual(s.mergedPrs(), ['18']);
+});
+
+// dev moves on with every merge, so a PR that shares nothing with it does not wait for a rebase and another CI run.
+test('PRs behind dev that share no changed file with it merge as they are; only the others are rebased', t => {
+  const s = rebaseQueue(t, { 17: {}, 18: {}, 19: {} }, { devFiles: ['lib/a.dart', 'lib/shared.dart'],
+    filesByHead: { 'head-17': ['lib/b.dart'], 'head-18': ['lib/c.dart', 'lib/shared.dart'], 'head-19': ['lib/d.dart'] } });
+  assert.deepEqual(s.rebased(), [18]);
+  assert.deepEqual(s.mergedPrs(), ['17', '19']);
+  assert.match(s.output, /Needs a rebase because of: lib\/shared\.dart/);
+});
+
+const many = Array.from({ length: 300 }, (_, i) => `lib/file_${i}.dart`);
+for (const [name, devFiles, prFiles, base] of [
+  ['dev renamed a file the PR changes', [{ filename: 'lib/new.dart', previous_filename: 'lib/old.dart' }], ['lib/old.dart']],
+  ['the PR renamed a file dev changed', ['lib/old.dart'], [{ filename: 'lib/new.dart', previous_filename: 'lib/old.dart' }]],
+  ['dev changed the dependencies', ['pubspec.lock'], ['lib/b.dart']],
+  ['the PR changes a package manifest', ['lib/a.dart'], ['packages/x/pubspec.yaml']],
+  ['dev changed the CI', ['.github/workflows/flutter_tests.yml'], ['lib/b.dart']],
+  ['dev changed the lint rules', ['tool/ui_lint/config.yaml'], ['lib/b.dart']],
+  ['the list of dev files may be cut', many, ['lib/b.dart']],
+  ['the list of PR files may be cut', ['lib/a.dart'], many],
+  ['the list of files is missing', undefined, ['lib/b.dart']],
+  ['the base is not dev', ['lib/a.dart'], ['lib/b.dart'], 'main'],
+]) {
+  test(`a PR that is behind is rebased, not merged, when ${name}`, t => {
+    const s = rebaseQueue(t, { 17: { base } }, { devFiles, filesByHead: { 'head-17': prFiles } });
+    assert.deepEqual(s.rebased(), [17]);
+    assert.deepEqual(s.mergedPrs(), []);
+  });
+}
+
+test('a file whose name only contains the name of a changed file is not shared', t => {
+  const s = rebaseQueue(t, { 17: {} }, { devFiles: ['lib/a.dart'], filesByHead: { 'head-17': ['lib/a.dart.md', 'lib/aXdart'] } });
+  assert.deepEqual(s.rebased(), []);
+  assert.deepEqual(s.mergedPrs(), ['17']);
+});
+
+test('when GitHub rejects a merge without a rebase, the PR keeps its label and is rebased', t => {
+  const s = rebaseQueue(t, { 17: {} }, { devFiles: ['lib/a.dart'], filesByHead: { 'head-17': ['lib/b.dart'] }, rejectMerge: true });
+  assert.deepEqual(s.rebased(), [17]);
+  assert.equal(s.calls().some(args => args[0] === 'pr' && args[1] === 'comment'), false);
+});
+
+test('a broken dev still takes only a PR that contains it, even with no changed file in common', t => {
+  const s = rebaseQueue(t, { 17: {} }, { devFiles: ['lib/a.dart'], filesByHead: { 'head-17': ['lib/b.dart'] },
+    devRuns: [{ head_sha: 'dev-head', status: 'completed', conclusion: 'failure' }] });
+  assert.deepEqual(s.rebased(), []);
+  assert.deepEqual(s.mergedPrs(), []);
 });
 
 test('a rejected rebase push logs scoped diagnostics and never merges', t => {
