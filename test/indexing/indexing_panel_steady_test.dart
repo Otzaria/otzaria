@@ -1,0 +1,115 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/indexing/bloc/indexing_state.dart';
+import 'package:otzaria/indexing/indexing_work_status.dart';
+import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
+import 'package:otzaria/work_status/work_status_cubit.dart';
+import 'package:otzaria/work_status/work_status_overlay.dart';
+
+/// #8546: חלונית האינדוקס "רועדת" בזמן חילוץ PDF. בין שני קבצי PDF
+/// pdfTotalPages הוא null, ושורת הפירוט מתקצרת ומתארכת בכל קובץ; גם המספרים
+/// משנים רוחב בכל עדכון. החלונית והלחצנים שלה צריכים לעמוד במקום לאורך כל
+/// הריצה.
+void main() {
+  /// ריצה על כמה קבצים: PDF של עמוד אחד, PDF של 1,200 עמודים, סרוק (בלי
+  /// עמודים), ניסיון חוזר, ושוב ספר רגיל.
+  final run = <IndexingInProgress>[
+    for (final (books, pages, total, phase) in [
+      (9, null, null, PdfIndexingPhase.extraction),
+      (10, 0, 1, PdfIndexingPhase.extraction),
+      (10, 1, 1, PdfIndexingPhase.extraction),
+      (11, null, null, PdfIndexingPhase.extraction),
+      (11, 7, 1200, PdfIndexingPhase.extraction),
+      (11, 1188, 1200, PdfIndexingPhase.extraction),
+      (12, null, null, PdfIndexingPhase.extraction),
+      (12, 3, 40, PdfIndexingPhase.retry),
+      (13, null, null, PdfIndexingPhase.extraction),
+      (1987, null, null, PdfIndexingPhase.extraction),
+    ])
+      IndexingInProgress(
+        booksProcessed: books,
+        totalBooks: 4512,
+        isCreatingIndex: true,
+        pdfPagesProcessed: pages,
+        pdfTotalPages: total,
+        pdfPhase: phase,
+      ),
+  ];
+
+  for (final scale in [1.0, 1.3]) {
+    testWidgets('החלונית והלחצנים לא זזים לאורך ריצת PDF (טקסט ×$scale)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final cubit = WorkStatusCubit();
+      addTearDown(cubit.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.windows),
+          builder: (context, child) => Directionality(
+            textDirection: TextDirection.rtl,
+            child: MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+          ),
+          home: BlocProvider.value(
+            value: cubit,
+            child: const Scaffold(body: WorkStatusOverlay()),
+          ),
+        ),
+      );
+
+      final cards = <Rect>[];
+      final buttons = <String>[];
+      for (final state in run) {
+        cubit.upsert(
+          indexingWorkStatusItem(
+            state,
+            onTogglePause: () {},
+            onToggleEconomy: () {},
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        cards.add(
+          tester.getRect(
+            find
+                .ancestor(
+                  of: find.text('אינדוקס ספרים'),
+                  matching: find.byType(DecoratedBox),
+                )
+                .first,
+          ),
+        );
+        buttons.add(
+          '${tester.getRect(find.text('השהה'))} '
+          '${tester.getRect(find.text('מצב חסכוני'))}',
+        );
+      }
+      // הכרטיס רק גדל (כשקובץ PDF ארוך יותר מופיע) ולא חוזר וקטן בין קובץ
+      // לקובץ; כל עוד הוא לא גדל, הלחצנים לא זזים.
+      for (var i = 1; i < cards.length; i++) {
+        if (cards[i] == cards[i - 1]) {
+          expect(buttons[i], buttons[i - 1], reason: buttons.join('\n'));
+        }
+        expect(
+          cards[i].height,
+          greaterThanOrEqualTo(cards[i - 1].height),
+          reason: cards.join('\n'),
+        );
+        expect(
+          cards[i].width,
+          greaterThanOrEqualTo(cards[i - 1].width),
+          reason: cards.join('\n'),
+        );
+      }
+    });
+  }
+}
