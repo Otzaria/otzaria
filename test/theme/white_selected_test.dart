@@ -214,8 +214,10 @@ void main() {
         await _pump(
           tester,
           _white,
+          // 260: מקטע 130 בשתי שורות, ו"קטגוריה" (98 ועוד 24) נכנסת שלמה. ב-200
+          // היא נשברה באמצע (#8493), ועכשיו שם אפשרות בכל שורה.
           SizedBox(
-            width: 200,
+            width: 260,
             child: AppSegmentedControl<int>(
               options: const [
                 SegmentOption(value: 1, label: 'ספר זה'),

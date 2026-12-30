@@ -364,10 +364,13 @@ class AppSegmentedControl<T> extends StatelessWidget {
     ColorScheme cs,
     double width,
   ) {
-    var perRow = (options.length + 1) ~/ 2;
+    // הכי הרבה אפשרויות בשורה שבו התוויות נכנסות; אם אין כזה, שתי שורות.
+    final twoRows = math.max((options.length + 1) ~/ 2, 1);
+    var perRow = twoRows;
     while (perRow > 1 && _fitOf(context, width / perRow) == _Fit.clipped) {
       perRow = (perRow + 1) ~/ 2;
     }
+    if (_fitOf(context, width / perRow) == _Fit.clipped) perRow = twoRows;
     if (perRow >= options.length) perRow = 1;
     final rows = [
       for (var i = 0; i < options.length; i += perRow)
