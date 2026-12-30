@@ -1,39 +1,48 @@
 #!/bin/sh
-# Download a GitHub release asset: sh download_release_asset.sh <url> <output>
+# Download a GitHub release asset:
+#   sh download_release_asset.sh <url> <output> [extra curl options]
 set -eu
 
-# Curl retries transient HTTP failures with exponential backoff. Schannel's
-# offline revocation check is also transient, but curl does not retry exit 35.
-# Retry that specific error with the same TLS verification on every attempt.
+url=$1
+output=$2
+shift 2
+
+# What curl's --retry calls transient, and Schannel's offline revocation check.
+transient() {
+  case "$result:$status" in
+    5:* | 6:* | 28:*) return 0 ;; # DNS (proxy, host), timeout
+    22:408 | 22:429 | 22:500 | 22:502 | 22:503 | 22:504 | 22:522 | 22:524) return 0 ;;
+    35:*) grep -q 'CRYPT_E_REVOCATION_OFFLINE' "$curl_errors" ;;
+    *) return 1 ;;
+  esac
+}
+
+# Never curl's own --retry: curl 8.14.1 (macOS 27) then exits 0 on every failure
+# it does not retry, such as a 404, a 618 or a truncated body.
 download() {
-  attempt=1
+  started=$(date +%s)
+  delay=1
   while :; do
-    if output=$(curl -fsSL --retry 6 --retry-max-time 180 \
-        --connect-timeout 30 --max-time 300 "$@" 2>"$curl_errors"); then
-      printf '%s' "$output"
-      return 0
-    else
-      code=$?
-    fi
+    result=0
+    status=$(curl -fsSL --connect-timeout 30 --max-time 300 \
+      --write-out '%{http_code}' "$@" 2>"$curl_errors") || result=$?
+    [ "$result" != 0 ] || return 0
     cat "$curl_errors" >&2
-    if [ "$code" != 35 ] || [ "$attempt" = 3 ] \
-        || ! grep -q 'CRYPT_E_REVOCATION_OFFLINE' "$curl_errors"; then
-      printf '%s' "$output"
-      return "$code"
+    # Six retries over about a minute, none of them later than 180 seconds in.
+    if [ "$delay" -gt 32 ] || [ "$(($(date +%s) - started))" -ge 180 ] || ! transient; then
+      return "$result"
     fi
-    sleep "$((5 * attempt))"
-    attempt=$((attempt + 1))
+    sleep "$delay"
+    delay=$((delay * 2))
   done
 }
 
 curl_errors=$(mktemp)
 trap 'rm -f "$curl_errors"' EXIT
-if status=$(download -o "$2" --write-out '%{http_code}' "$1"); then
+if download "$@" -o "$output" "$url"; then
   exit 0
-else
-  result=$?
 fi
 [ "$status" = 618 ] || exit "$result"
 
 # A cached GitHub redirect can outlive its signed URL (HTTP 618).
-download -o "$2" --get --data-urlencode "otzaria_retry=$(date +%s)-$$" "$1"
+download "$@" -o "$output" --get --data-urlencode "otzaria_retry=$(date +%s)-$$" "$url"

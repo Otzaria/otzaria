@@ -55,11 +55,19 @@ mkdir -p "$(dirname "$index_dir")"
 work=$(mktemp -d "$(dirname "$index_dir")/.prebuilt-index.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
+# --retry-all-errors: without it curl 8.14.1 (macOS 27) exits 0 on a dropped
+# connection. A file:// base (the packaging test) has nothing to retry.
+curl_options=(-sL)
+case "$base_url" in
+  file://*) ;;
+  *) curl_options+=(--retry 3 --retry-delay "${PREBUILT_INDEX_RETRY_DELAY:-5}" --retry-all-errors) ;;
+esac
+
 # probe <name>: 0 = downloaded, 1 = the release has no such asset. Any other
 # failure stops here: a network error must not silently pick the other slot.
 probe() {
   local code status=0
-  code=$(curl -sL --retry 3 --retry-delay 5 -o "$work/$1" -w '%{http_code}' "$base_url/$1") || status=$?
+  code=$(curl "${curl_options[@]}" -o "$work/$1" -w '%{http_code}' "$base_url/$1") || status=$?
   case "$status:$code" in
     0:200 | 0:000) return 0 ;; # 000: file:// (the packaging test) has no HTTP status
     0:404 | 37:000) rm -f "$work/$1"; return 1 ;; # 37: file:// with no such file

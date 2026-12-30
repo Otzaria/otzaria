@@ -13,7 +13,8 @@ runs:
       shell: bash
       run: |
         mkdir -p assets/bio
-        if curl -fsSL --retry 3 \
+        # --retry-all-errors: without it curl 8.14.1 (macOS 27) exits 0 on e.g. a 404.
+        if curl -fsSL --retry 3 --retry-all-errors \
             -o assets/bio/biographies-app.json.gz.part \
             "https://github.com/Otzaria/toldot-gedolei-yisrael/releases/latest/download/biographies-app.json.gz"; then
           mv -f assets/bio/biographies-app.json.gz.part assets/bio/biographies-app.json.gz
@@ -26,7 +27,7 @@ runs:
     - name: Download author biography links
       shell: bash
       run: |
-        if curl -fsSL --retry 3 --max-time 30 \
+        if curl -fsSL --retry 3 --retry-all-errors --max-time 30 \
             -o assets/bio/author_biographies.json.part \
             "https://raw.githubusercontent.com/Otzaria/otzaria-library/main/author_biographies.json"; then
           mv -f assets/bio/author_biographies.json.part assets/bio/author_biographies.json

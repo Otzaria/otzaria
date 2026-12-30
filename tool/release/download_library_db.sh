@@ -9,7 +9,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 # Schema 6+ ships under its own name, newest first; seforim.db.zst is reserved for schema 5 and older.
 names=(seforim-schema8.db.zst seforim-schema7.db.zst seforim-schema6.db.zst seforim.db.zst)
 
-fetch() { curl -L --fail --retry 3 --silent --show-error -o "$2" "$1"; }
+# No time limit: a whole DB can take longer than the downloader's default.
+fetch() { sh "$here/download_release_asset.sh" "$1" "$2" --max-time 0; }
 
 # One tag for every file, so "latest" cannot move between the manifest and its parts.
 tag=${SEFORIM_LIBRARY_TAG:-}

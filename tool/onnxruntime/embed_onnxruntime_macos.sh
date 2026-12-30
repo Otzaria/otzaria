@@ -19,7 +19,8 @@ if [ ! -f "$archive" ] || [ "$(shasum -a 256 "$archive" | cut -d ' ' -f 1)" != "
   mkdir -p "$cache_dir"
   url="https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/$version/$asset"
   echo "Downloading ONNX Runtime $version: $url"
-  if ! curl -fsSL --retry 3 --connect-timeout 30 --max-time 300 \
+  # --retry-all-errors: without it curl 8.14.1 (macOS 27) exits 0 on e.g. a 404.
+  if ! curl -fsSL --retry 3 --retry-all-errors --connect-timeout 30 --max-time 300 \
       --retry-max-time 600 -o "$archive.part" "$url"; then
     rm -f "$archive.part"
     echo "error: failed to download $url; to build offline, place $asset (SHA-256 $sha256) in $cache_dir" >&2

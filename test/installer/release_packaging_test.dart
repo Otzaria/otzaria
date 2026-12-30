@@ -245,7 +245,7 @@ packages:
     // השמות כבתים גולמיים, כמו שהצד הבונה מאמת מול הדיסק — לא דרך tar, שבלי
     // locale של UTF-8 מחזיר שמות עבריים כ-escapes אוקטליים.
     final volumesDigest = await sh(
-      'find "${talmudSource.path}" -maxdepth 1 -name "*.pdf" -printf "%f\\n" '
+      'cd "${talmudSource.path}" && printf "%s\\n" *.pdf '
       r"| LC_ALL=C sort -u | sha256sum | awk '{print $1}'",
     );
     expect(volumesDigest.exitCode, 0, reason: '${volumesDigest.stderr}');
@@ -521,6 +521,7 @@ packages:
         environment: {
           'PREBUILT_LIBRARY_INDEX_BASE_URL': baseUrl ?? 'file://${dist.path}',
           'PREBUILT_INDEX_REBUILD_TAG_FILE': rebuildTagFile.path,
+          'PREBUILT_INDEX_RETRY_DELAY': '1',
           'SEFORIM_LIBRARY_TAG': libraryTag,
           'LC_ALL': 'C',
         },
