@@ -83,6 +83,10 @@ class FlutterWindow : public Win32Window {
   // ערוץ כפתור ההגדלה ו-Snap Layouts (otzaria/snap_layouts).
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       snap_layouts_channel_;
+  // ערוץ צבעי המערכת (otzaria/system_colors): "changed" בכל WM_SYSCOLORCHANGE,
+  // כי מעבר בין שתי ערכות ניגודיות לא משנה את דגל ה-highContrast של המנוע.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      system_colors_channel_;
   // ערוץ לסגירת חלון ה-splash הנייטיב (otzaria/splash) — Dart קורא "close"
   // בעת חשיפת החלון הראשי.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>

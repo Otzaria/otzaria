@@ -1031,6 +1031,12 @@ bool FlutterWindow::OnCreate() {
         }
       });
 
+  // הצבעים עצמם נקראים ב-Dart (GetSysColor); מכאן רק ההודעה על שינוי.
+  system_colors_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "otzaria/system_colors",
+          &flutter::StandardMethodCodec::GetInstance());
+
   // Channel for closing the native floating-icon splash window (created in
   // main.cpp before the engine started). Dart invokes "close" when it reveals
   // the main window, so the splash icon disappears exactly as the main window
@@ -1208,6 +1214,7 @@ void FlutterWindow::OnDestroy() {
 
   taskbar_concealer::Stop();
   snap_layouts_channel_.reset();
+  system_colors_channel_.reset();
   splash_channel_.reset();
   multiwindow_channel_.reset();
   jumplist_channel_.reset();
@@ -1277,6 +1284,11 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
           std::make_unique<flutter::EncodableValue>(arguments));
     }
     return 0;
+  }
+
+  // משודרת לכל החלונות העליונים, ולכן מגיעה לחלון הראשי גם כשהוא מוסתר.
+  if (message == WM_SYSCOLORCHANGE && system_colors_channel_) {
+    system_colors_channel_->InvokeMethod("changed", nullptr);
   }
 
   // מסירת הגרירה למערכת — ראו `drag_preview::DragWithSystem`. נפתח כאן,

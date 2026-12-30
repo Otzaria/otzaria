@@ -3,6 +3,7 @@ import 'package:otzaria/theme/app_input_tokens.dart';
 import 'package:otzaria/theme/app_surface_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/theme/windows_contrast_theme.dart';
 
 AppSurfaceColors _s(BuildContext context) => AppSurfaceColors.of(context);
 
@@ -23,7 +24,8 @@ class AppSurfaces {
 
   /// צבע קישורי ספר; בסכמה נייטרלית מובחן מהטקסט בלי לשנות את צבעי הממשק.
   static Color readerLink(ColorScheme cs) =>
-      HSLColor.fromColor(cs.primary).saturation < 0.1
+      HSLColor.fromColor(cs.primary).saturation < 0.1 &&
+          !WindowsContrastTheme.isContrastScheme(cs)
       ? (cs.isDark ? const Color(0xFFA0A0A0) : const Color(0xFF5E5E5E))
       : cs.primary;
 
@@ -182,6 +184,7 @@ class AppSurfaces {
   /// `null`: צבע הטקסט. המדרגות קטנות, כדי שכותרת לא תיראה כמו קישור
   /// ([readerLink]): בערכות "לבן" ו"אפור" גם הוא אפור, ועמום מ-h6.
   static Color? headingTone(ColorScheme cs, String? tag) {
+    if (WindowsContrastTheme.isContrastScheme(cs)) return null;
     final fade = switch (tag) {
       'h3' => 0.12,
       'h4' => 0.16,
@@ -239,11 +242,19 @@ class AppSurfaces {
 
   /// טקסט התוצאה הנוכחית, על [searchHitCurrentBackground].
   static Color searchHitCurrent(ColorScheme cs) =>
-      cs.isDark ? const Color(0xFFFFEEDA) : const Color(0xFF281900);
+      WindowsContrastTheme.isContrastScheme(cs)
+      ? cs.onSecondaryContainer
+      : cs.isDark
+      ? const Color(0xFFFFEEDA)
+      : const Color(0xFF281900);
 
   /// רקע התוצאה הנוכחית.
   static Color searchHitCurrentBackground(ColorScheme cs) =>
-      cs.isDark ? const Color(0xCC8E6200) : const Color(0xCCFFC157);
+      WindowsContrastTheme.isContrastScheme(cs)
+      ? cs.secondaryContainer
+      : cs.isDark
+      ? const Color(0xCC8E6200)
+      : const Color(0xCCFFC157);
 
   /// מילת חיפוש בעמוד PDF. נצבעת מעל הטקסט, ולכן שקופה יותר מ-[searchHit].
   static Color pdfSearchHit(ColorScheme cs) =>
@@ -255,7 +266,11 @@ class AppSurfaces {
 
   /// רקע הסימון (?mark): השורה המסומנת, או הקטע המסומן בתוכה.
   static Color permanentMark(ColorScheme cs) =>
-      cs.isDark ? const Color(0xCC4A4300) : const Color(0xCCFBED87);
+      WindowsContrastTheme.isContrastScheme(cs)
+      ? cs.primary.withValues(alpha: 0.3)
+      : cs.isDark
+      ? const Color(0xCC4A4300)
+      : const Color(0xCCFBED87);
 
   /// טקסט הקטע המסומן, על [permanentMark].
   static Color onPermanentMark(ColorScheme cs) => cs.onSurface;
