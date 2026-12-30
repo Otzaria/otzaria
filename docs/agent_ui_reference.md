@@ -362,6 +362,7 @@ context.settingsText('ספריה', context: 'titleBar')
 Outside `lib/settings/`, `SettingsTextScope` in `lib/app.dart` makes `context.settingsText` available everywhere. Translate the interface labels (not book, category or plugin names) in:
 - `lib/navigation/`: the navigation rail and the title-bar screen names.
 - Main-screen chrome: the library browser, Find Sources dialog, library search dialog and tools launcher. Direction is covered by `test/navigation/chrome_direction_test.dart`.
+- `lib/tools/measurement_converter/`: labels, category names, group headers and fixed (modern/American/British) units. Shita names and Chazal units stay Hebrew, and the direction stays RTL.
 - `lib/tour/`: every tour step title/body and live-tip title/description needs an ARB entry. A step's `body` stays a plain string literal, with variable values as placeholders. See `docs/guided_tour_developer_guide.md`.
 
 ## 12. Navigation side panel: `NavSidePanel`

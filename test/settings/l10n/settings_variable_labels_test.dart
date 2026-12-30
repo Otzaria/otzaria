@@ -20,6 +20,7 @@ import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/tabs/about_settings_data.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
+import 'package:otzaria/tools/measurement_converter/measurement_converter_screen.dart';
 import 'package:otzaria/tools/view/tools_launcher_panel.dart';
 import 'package:otzaria/tour/models/live_tip.dart';
 import 'package:otzaria/tour/models/tour_step.dart';
@@ -45,6 +46,36 @@ void main() {
       }
     },
   );
+
+  group('מדות ושיעורים: קטגוריות ויחידות קבועות', () {
+    const fixedUnits = <String, List<String>>{
+      'אורך': modernLengthUnits,
+      'שטח': modernAreaUnits,
+      'נפח': modernVolumeUnits,
+      'משקל': modernWeightUnits,
+      'זמן': modernTimeUnits,
+    };
+
+    for (final entry in fixedUnits.entries) {
+      test('[${entry.key}]', () {
+        final units = [
+          ...entry.value,
+          ...?americanUnitFactors[entry.key]?.keys,
+          ...?britishUnitFactors[entry.key]?.keys,
+        ];
+        for (final label in [entry.key, ...units]) {
+          expect(catalog, contains(label), reason: label);
+          expect(
+            catalog[label],
+            isNot(matches(RegExp(r'[א-ת]'))),
+            reason: label,
+          );
+        }
+        final labels = [for (final unit in units) catalog[unit]];
+        expect(labels.toSet(), hasLength(labels.length), reason: '$labels');
+      });
+    }
+  });
 
   group('תוויות מטבלאות נתונים', () {
     test('תוויות סדר הספרים והמפרשים מתורגמות', () {

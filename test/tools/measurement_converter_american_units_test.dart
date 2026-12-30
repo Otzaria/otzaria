@@ -37,6 +37,32 @@ void main() {
     });
   });
 
+  group('יחסי המידות הבריטיות', () {
+    double ratio(String category, String a, String b) =>
+        britishUnitFactors[category]![a]! / britishUnitFactors[category]![b]!;
+
+    test('נפח', () {
+      expect(ratio('נפח', 'גלון בריטי', 'קווארט בריטי'), closeTo(4, 1e-9));
+      expect(ratio('נפח', 'גלון בריטי', 'פיינט בריטי'), closeTo(8, 1e-9));
+      expect(
+        ratio('נפח', 'גלון בריטי', 'אונקיית נוזל בריטית'),
+        closeTo(160, 1e-9),
+      );
+    });
+
+    test('משקל', () {
+      final pound = americanUnitFactors['משקל']!['פאונד']!;
+      expect(
+        britishUnitFactors['משקל']!['סטון']! / pound,
+        closeTo(14, 1e-9),
+      );
+      expect(
+        britishUnitFactors['משקל']!['טון בריטי']! / pound,
+        closeTo(2240, 1e-9),
+      );
+    });
+  });
+
   group('מסך מדות ושיעורים', () {
     setUpAll(() async {
       await Settings.init(cacheProvider: MemoryCacheProvider());

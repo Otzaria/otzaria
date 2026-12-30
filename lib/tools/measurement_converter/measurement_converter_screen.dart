@@ -1,5 +1,6 @@
 // lib/tools/measurement_converter/measurement_converter_screen.dart
 
+import 'package:flutter/foundation.dart' show Unicode;
 import 'package:flutter/material.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -9,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'measurement_data.dart';
 import 'measurement_link.dart';
 
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
@@ -54,6 +56,17 @@ const Map<String, Map<String, double>> americanUnitFactors = {
     'גלון': 3785.411784,
   },
   'משקל': {'אונקיה': 28.349523125, 'פאונד': 453.59237},
+};
+
+/// מידות בריטיות (Weights and Measures Act 1985, Schedule 1), באותן יחידות בסיס.
+const Map<String, Map<String, double>> britishUnitFactors = {
+  'נפח': {
+    'אונקיית נוזל בריטית': 28.4130625,
+    'פיינט בריטי': 568.26125,
+    'קווארט בריטי': 1136.5225,
+    'גלון בריטי': 4546.09,
+  },
+  'משקל': {'סטון': 6350.29318, 'טון בריטי': 1016046.9088},
 };
 
 // Basic ancient time units (first row)
@@ -122,11 +135,13 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
       ...volumeConversionFactors.keys,
       ...modernVolumeUnits,
       ...americanUnitFactors['נפח']!.keys,
+      ...britishUnitFactors['נפח']!.keys,
     ],
     'משקל': [
       ...weightConversionFactors.keys,
       ...modernWeightUnits,
       ...americanUnitFactors['משקל']!.keys,
+      ...britishUnitFactors['משקל']!.keys,
     ],
     'זמן': [
       ...basicAncientTimeUnits,
@@ -324,8 +339,10 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
 
   // Core logic to get the conversion factor from any unit to a base modern unit
   double? _getFactorToBaseUnit(String category, String unit, String opinion) {
-    final american = americanUnitFactors[category]?[unit];
-    if (american != null) return american;
+    final fixed =
+        americanUnitFactors[category]?[unit] ??
+        britishUnitFactors[category]?[unit];
+    if (fixed != null) return fixed;
     final normalizedUnit = _normalizeUnitName(unit);
 
     switch (category) {
@@ -563,7 +580,9 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
                             size: AppTokens.iconLG,
                           ),
                         ),
-                        tooltip: sidebarOpen ? 'הסתר קטגוריות' : 'הצג קטגוריות',
+                        tooltip: sidebarOpen
+                            ? context.settingsText('הסתר קטגוריות')
+                            : context.settingsText('הצג קטגוריות'),
                         onPressed: () => setState(() {
                           if (isWideBar) {
                             _sidebarVisible = !_sidebarVisible;
@@ -584,12 +603,22 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
                         color: cs.primary,
                       ),
                       const SizedBox(width: AppTokens.spaceSM),
-                      Text(
-                        'המרת $_selectedCategory',
-                        style: TextStyle(
-                          fontSize: AppTokens.fontLG,
-                          fontWeight: FontWeight.w600,
-                          color: cs.onSurface,
+                      Flexible(
+                        child: Text(
+                          context.settingsText(
+                            'המרת {category}',
+                            args: {
+                              'category': context.settingsText(
+                                _selectedCategory,
+                              ),
+                            },
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: AppTokens.fontLG,
+                            fontWeight: FontWeight.w600,
+                            color: cs.onSurface,
+                          ),
                         ),
                       ),
                     ],
@@ -708,7 +737,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
             child: SidebarNavItem(
               icon: _getCategoryIcon(cat),
               iconFilled: _getCategoryIconFilled(cat),
-              label: cat,
+              label: context.settingsText(cat),
               isSelected: isSelected,
               onTap: () {
                 _selectCategory(cat, closeOnSelect: closeOnSelect);
@@ -738,7 +767,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
         (_) => _screenFocusNode.requestFocus(),
       );
     },
-    tooltip: 'החלף יחידות',
+    tooltip: context.settingsText('החלף יחידות'),
   );
 
   // ── קלט ──────────────────────────────────────────────────────────────────────
@@ -753,7 +782,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
         final fieldFontSize = AppInputTokens.fontSize(isCompact);
 
         final valueField = _labeled(
-          'ערך להמרה',
+          context.settingsText('ערך להמרה'),
           SizedBox(
             height: fieldHeight,
             child: RtlTextField(
@@ -808,7 +837,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
                           FluentIcons.dismiss_24_regular,
                           size: AppTokens.iconSM,
                         ),
-                        tooltip: 'נקה',
+                        tooltip: context.settingsText('נקה'),
                         padding: EdgeInsets.zero,
                         onPressed: () {
                           setState(() {
@@ -831,7 +860,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
           opacity: showOpinion ? 1.0 : 0.4,
           duration: AppMotion.duration(context, AppTokens.animFast),
           child: _labeled(
-            'שיטה',
+            context.settingsText('שיטה'),
             AppDropdownField<String>(
               enabled: showOpinion,
               value: _selectedOpinion,
@@ -913,8 +942,8 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
     // ההודעה "נא לבחור שיטה" נכתבת לאותו שדה כמו התוצאה.
     final isNumber = double.tryParse(text) != null;
     final copyText =
-        '${_inputController.text} $_selectedFromUnit = '
-        '$text $_selectedToUnit';
+        '${_inputController.text} ${_unitLabel(_selectedFromUnit!)} = '
+        '$text ${_unitLabel(_selectedToUnit!)}';
     final onColor = cs.onPrimaryContainer;
 
     return DecoratedBox(
@@ -932,8 +961,8 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
                 children: [
                   Text(
                     hasResult && isNumber
-                        ? '${_inputController.text} $_selectedFromUnit ='
-                        : 'תוצאה',
+                        ? '${_quantity(_inputController.text, _selectedFromUnit!)} ='
+                        : context.settingsText('תוצאה'),
                     style: TextStyle(
                       fontSize: AppTokens.fontMD,
                       color: onColor.withValues(alpha: 0.75),
@@ -944,8 +973,8 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
                     !hasResult
                         ? '—'
                         : isNumber
-                        ? '$text $_selectedToUnit'
-                        : text,
+                        ? _quantity(text, _selectedToUnit!)
+                        : context.settingsText('נא לבחור שיטה'),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -970,7 +999,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
                   onCopy: () => CopyUtils.copyPlainTextToClipboard(copyText),
                   builder: (context, icon, onPressed) => SecondaryIconButton(
                     icon: icon,
-                    tooltip: 'העתק',
+                    tooltip: context.settingsText('העתק'),
                     onPressed: onPressed!,
                   ),
                 ),
@@ -984,7 +1013,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
                 ignoring: !(hasResult && isNumber),
                 child: SecondaryIconButton(
                   icon: OtzariaIcons.link_24_regular,
-                  tooltip: 'העתק קישור לחישוב',
+                  tooltip: context.settingsText('העתק קישור לחישוב'),
                   onPressed: () {
                     if (hasResult && isNumber) {
                       copyLinkToClipboard(_currentLink().toUri());
@@ -1019,7 +1048,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
     final swapButton = _swapUnitsButton();
 
     final fromCard = _buildUnitCard(
-      title: 'המר מ:',
+      title: context.settingsText('המר מ:'),
       icon: FluentIcons.arrow_up_24_regular,
       selectedValue: _selectedFromUnit,
       onChanged: (val) {
@@ -1033,7 +1062,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
     );
 
     final toCard = _buildUnitCard(
-      title: 'המר ל:',
+      title: context.settingsText('המר ל:'),
       icon: FluentIcons.arrow_down_24_regular,
       selectedValue: _selectedToUnit,
       onChanged: (val) {
@@ -1091,6 +1120,8 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
     final modernUnits = _getModernUnitsForCategory(_selectedCategory);
     final americanUnits =
         americanUnitFactors[_selectedCategory]?.keys.toList() ?? const [];
+    final britishUnits =
+        britishUnitFactors[_selectedCategory]?.keys.toList() ?? const [];
     final fixedUnits = _fixedUnitsForCategory(_selectedCategory);
     final ancientUnits = units.where((u) => !fixedUnits.contains(u)).toList();
 
@@ -1145,7 +1176,11 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
                   const SizedBox(height: AppTokens.spaceMD),
                 ],
                 if (modernUnits.isNotEmpty) ...[
-                  _sectionLabel('מודרני'),
+                  _sectionLabel(
+                    _selectedCategory == 'זמן'
+                        ? context.settingsText('מודרני', context: 'time')
+                        : context.settingsText('מודרני'),
+                  ),
                   const SizedBox(height: AppTokens.spaceSM),
                   Wrap(
                     spacing: AppTokens.spaceSM,
@@ -1159,12 +1194,30 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
                 ],
                 if (americanUnits.isNotEmpty) ...[
                   const SizedBox(height: AppTokens.spaceMD),
-                  _sectionLabel('אמריקאי'),
+                  _sectionLabel(
+                    _selectedCategory == 'נפח'
+                        ? context.settingsText('אמריקאי')
+                        : context.settingsText('אמריקאי', context: 'shared'),
+                  ),
                   const SizedBox(height: AppTokens.spaceSM),
                   Wrap(
                     spacing: AppTokens.spaceSM,
                     runSpacing: AppTokens.spaceSM,
                     children: americanUnits
+                        .map(
+                          (u) => _buildChip(u, selectedValue == u, onChanged),
+                        )
+                        .toList(),
+                  ),
+                ],
+                if (britishUnits.isNotEmpty) ...[
+                  const SizedBox(height: AppTokens.spaceMD),
+                  _sectionLabel(context.settingsText('בריטי')),
+                  const SizedBox(height: AppTokens.spaceSM),
+                  Wrap(
+                    spacing: AppTokens.spaceSM,
+                    runSpacing: AppTokens.spaceSM,
+                    children: britishUnits
                         .map(
                           (u) => _buildChip(u, selectedValue == u, onChanged),
                         )
@@ -1186,7 +1239,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
     ValueChanged<String?> onChanged,
   ) {
     return ChoiceChip(
-      label: Text(unit),
+      label: Text(_unitLabel(unit)),
       selected: isSelected,
       showCheckmark: false,
       visualDensity: VisualDensity.compact,
@@ -1244,11 +1297,25 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
     }
   }
 
-  /// יחידות שערכן קבוע ואינו תלוי בשיטה: מודרניות ואמריקאיות.
+  /// יחידות שערכן קבוע ואינו תלוי בשיטה: מודרניות, אמריקאיות ובריטיות.
   List<String> _fixedUnitsForCategory(String category) => [
     ..._getModernUnitsForCategory(category),
     ...?americanUnitFactors[category]?.keys,
+    ...?britishUnitFactors[category]?.keys,
   ];
+
+  /// שם היחידה לתצוגה; יחידות חז"ל נשארות בעברית בכל שפה.
+  String _unitLabel(String unit) =>
+      _fixedUnitsForCategory(_selectedCategory).contains(unit)
+      ? context.settingsText(unit)
+      : unit;
+
+  String _quantity(String value, String unit) {
+    final quantity = '$value ${_unitLabel(unit)}';
+    return SettingsTextScope.languageOf(context) == SettingsLanguage.source
+        ? quantity
+        : '${Unicode.FSI}$quantity${Unicode.PDI}';
+  }
 
   // ── טיפול במקלדת ────────────────────────────────────────────────────────────
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
