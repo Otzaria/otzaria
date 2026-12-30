@@ -37,6 +37,17 @@ void main() {
       expect(_families(spans), {fallback});
     });
 
+    test('טעם מקודד כישות HTML מזוהה בתוצאה המוצגת', () {
+      final spans = SnippetBuilder.fromHighlightedHtml(
+        html: 'ב<mark>ר&#x0596;א</mark>',
+        defaultStyle: _defaultStyle,
+        highlightStyle: _highlightStyle,
+        markStyle: const TextStyle(backgroundColor: Colors.yellow),
+      );
+      expect(_families(spans), {fallback});
+      expect((spans.last as TextSpan).style?.backgroundColor, Colors.yellow);
+    });
+
     test('highlightLiteral (חיפוש חיצוני, חיפוש במפרשים, חיפוש בספר)', () {
       final spans = SnippetBuilder.highlightLiteral(
         plainText: _withTaamim,
@@ -74,6 +85,15 @@ void main() {
   });
 
   group('בלי צורך בנפילה הגופן שנבחר נשמר', () {
+    test('טעם בתכונה או בהערת HTML אינו משנה את הגופן', () {
+      final spans = SnippetBuilder.fromHighlightedHtml(
+        html: '<mark title="ב֖">ברא</mark><!-- א֣ -->',
+        defaultStyle: _defaultStyle,
+        highlightStyle: _highlightStyle,
+      );
+      expect(_families(spans), {_noTaamimFont});
+    });
+
     test('ניקוד בלבד בגופן שאין בו טעמים', () {
       final spans = SnippetBuilder.highlightLiteral(
         plainText: _nikudOnly,

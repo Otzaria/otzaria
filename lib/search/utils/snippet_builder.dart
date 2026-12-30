@@ -84,15 +84,17 @@ class SnippetBuilder {
     required TextStyle highlightStyle,
     TextStyle? markStyle,
   }) {
-    final fallback = _taamimFallbackFamily(defaultStyle, html);
-    if (fallback != null) {
-      defaultStyle = defaultStyle.copyWith(fontFamily: fallback);
-      highlightStyle = highlightStyle.copyWith(fontFamily: fallback);
-      markStyle = markStyle?.copyWith(fontFamily: fallback);
-    }
     final body = html_parser.parse(_withLineBreakMarks(html)).body;
     if (body == null) {
       return [TextSpan(text: '', style: defaultStyle)];
+    }
+    if (!AppFonts.familySupportsTaamim(defaultStyle.fontFamily)) {
+      final fallback = _taamimFallbackFamily(defaultStyle, body.text);
+      if (fallback != null) {
+        defaultStyle = defaultStyle.copyWith(fontFamily: fallback);
+        highlightStyle = highlightStyle.copyWith(fontFamily: fallback);
+        markStyle = markStyle?.copyWith(fontFamily: fallback);
+      }
     }
 
     final spans = <InlineSpan>[];

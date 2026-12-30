@@ -574,23 +574,22 @@ class _TextCorrectionEditorState extends State<TextCorrectionEditor> {
     _notify();
   }
 
-  TextStyle _textStyle(BuildContext context) => AppFonts.taamimSafeStyle(
-    (Theme.of(context).textTheme.bodyLarge ?? const TextStyle()).copyWith(
-      fontSize: widget.fontSize,
-      fontFamily: AppFonts.renderFontFamily(
-        Settings.getValue<String>(SettingsRepository.keyFontFamily) ??
-            AppFonts.defaultFont,
-      ),
-    ),
-    widget.original.originalLine,
-  );
+  TextStyle _textStyle(BuildContext context) =>
+      (Theme.of(context).textTheme.bodyLarge ?? const TextStyle()).copyWith(
+        fontSize: widget.fontSize,
+        fontFamily: AppFonts.renderFontFamily(
+          Settings.getValue<String>(SettingsRepository.keyFontFamily) ??
+              AppFonts.defaultFont,
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     final draft = _draft;
     final colorScheme = Theme.of(context).colorScheme;
-    final textStyle = _textStyle(context);
     final original = widget.original;
+    final baseStyle = _textStyle(context);
+    final textStyle = AppFonts.taamimSafeStyle(baseStyle, original.originalLine);
     final sourceDirection = reportContentDirection(
       original.originalLine,
       isHtml: true,
@@ -727,7 +726,7 @@ class _TextCorrectionEditorState extends State<TextCorrectionEditor> {
               autofocus: true,
               minLines: 2,
               maxLines: null,
-              style: textStyle,
+              style: AppFonts.taamimSafeStyle(baseStyle, _controller.text),
               decoration: InputDecoration(
                 isDense: true,
                 filled: true,
@@ -762,7 +761,10 @@ class _TextCorrectionEditorState extends State<TextCorrectionEditor> {
             key: const ValueKey('correction-diff'),
             before: original.target,
             after: draft.correction.proposedText!,
-            style: textStyle,
+            style: AppFonts.taamimSafeStyle(
+              textStyle,
+              draft.correction.proposedText!,
+            ),
             renderHtml: rendered,
             contextBefore: original.contextBefore,
             contextAfter: original.contextAfter,
