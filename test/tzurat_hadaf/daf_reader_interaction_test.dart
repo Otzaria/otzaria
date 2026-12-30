@@ -126,6 +126,27 @@ void main() {
     },
   );
 
+  testWidgets('מעבר לתצוגת ספר ובחזרה מהתפריט, בלי לשבור את עץ הנגישות', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(800, 500);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(app());
+    await settle(t);
+    for (final (choice, pages) in [('תצוגת ספר', 2), ('תצוגה רגילה', 1)]) {
+      await t.tap(find.byTooltip('בחר מצב תצוגה').first);
+      await t.pumpAndSettle();
+      await t.tap(find.text(choice).last);
+      await settle(t);
+      expect(t.takeException(), isNull, reason: choice);
+      expect(find.byType(DafPageView), findsNWidgets(pages), reason: choice);
+      expect(stem(t), 'ב-ב', reason: choice);
+    }
+    await t.pumpWidget(const SizedBox());
+    await settle(t);
+  });
+
   testWidgets(
     'registered tab focus reaches pager; editable fields keep arrows',
     (t) async {

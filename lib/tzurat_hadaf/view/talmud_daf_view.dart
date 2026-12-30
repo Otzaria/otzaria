@@ -1077,6 +1077,13 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     );
   }
 
+  void _changeMode(DafBookLayout mode) {
+    if (mode == _mode) return;
+    _mode = mode;
+    // העברת עמוד קיים בין התצוגות בזמן שתפריט פתוח מעליו שוברת את עץ הנגישות.
+    _pageKeys.clear();
+  }
+
   Future<void> _setMode(DafBookLayout mode) async {
     final latest = context.read<TalmudDafBloc>().state;
     final moved = latest is TalmudDafReady && latest.index != _ready.index;
@@ -1085,7 +1092,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     _preferredMode = mode;
     setState(() {
       if (latest is TalmudDafReady) _ready = latest;
-      _mode = _spreadsAllowed ? mode : DafBookLayout.single;
+      _changeMode(_spreadsAllowed ? mode : DafBookLayout.single);
       _continuousVisible = [_ready.index];
       _reportedPages = null;
       _manualZoom = false;
@@ -1863,7 +1870,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     if (mode == _mode) return;
     _navigationRevision++;
     _scrollTarget = null;
-    _mode = mode;
+    _changeMode(mode);
     _continuousVisible = [_ready.index];
     _reportedPages = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
