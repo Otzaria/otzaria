@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/semantic_search/models/semantic_paths.dart';
 import 'package:path/path.dart' as p;
 
@@ -61,6 +62,16 @@ void main() {
             lessThan(swap.indexOf('RenameFile(${variant.oldBooks}')),
           ),
         );
+      });
+
+      test('רשימת הקבצים של התוכנה זהה לרשימה שבאפליקציה', () {
+        final managed = _routine(
+          cleanupHelper,
+          'function IsManagedLibraryEntry(',
+        ).replaceAll(RegExp(r"'\s*\+\s*'"), '');
+        for (final name in DatabaseConstants.libraryManagedEntryNames()) {
+          expect(managed, contains('|${name.toLowerCase()}|'));
+        }
       });
 
       test('מנקה את תיקיות החילוץ ב־finally גם ביציאה בגלל חריגה', () {
@@ -128,10 +139,19 @@ void main() {
       for (final scenario in {
         'unrelated-tree-unreadable':
             'upgrade does not enumerate unrelated linked or unreadable trees',
+        'user-entry-locked':
+            'תיקיית משתמש שלא ניתן להעביר נשארת בגיבוי ואינה נמחקת',
+        'user-entry-collision': 'קובץ משתמש בשם שכבר קיים ביעד נשאר בגיבוי',
+        'backup-unreadable': 'כשל בסריקת הגיבוי משאיר את קובצי המשתמש במקומם',
+        'linked-library-root':
+            'גיבוי שהוא קישור נשמר בלי להעביר קבצים מהיעד שלו',
+        'late-user-entry': 'קובץ משתמש שנוצר לאחר סריקת הגיבוי נשמר',
         'success': 'החלפת הספרייה משמרת את כל קבצי המודל ונתוני ההדגשה',
         'no-model': 'התקנה בלי מודל קודם אינה יוצרת מודל ריק',
         'empty-model': 'תיקיית מודל ריקה אינה מכשילה את העדכון',
         'copy-fails': 'כשל העתקת מודל משאיר את הספרייה והמודל המקוריים',
+        'root-pdf-collision-fails':
+            'התנגשות PDF עם החבילה עוצרת לפני החלפת הספרייה',
         'pdf-copy-fails': 'כשל בשימור PDF קיים עוצר לפני החלפת הספרייה',
         'orphaned-bavli': 'גיבוי PDF מהחלפה שנקטעה משוחזר בהתקנה',
         'mkdir-fails': 'כשל יצירת תיקיית המודל עוצר לפני החלפת הספרייה',
