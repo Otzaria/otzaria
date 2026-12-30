@@ -29,8 +29,6 @@ class TextSourceMapService {
   static const int _resyncWindow = 64;
   static const int _maxResyncRunProbe = 8;
 
-  /// כמה אותיות צריכות להימשך אחרי תוספת או השמטה ארוכות מ-[_resyncWindow].
-  static const int _longChangeProbe = 12;
   static const int _mapCacheMaxChars = 2 * 1024 * 1024;
 
   static final LinkedHashMap<_MapCacheKey, PluginTextSourceMap> _mapCache =
@@ -829,26 +827,9 @@ class TextSourceMapService {
     int sourceStart,
     int renderedStart,
   ) {
-    int? find(List<String> probe, int at, List<String> text, int from) {
-      if (at + _longChangeProbe > probe.length) return null;
-      for (var i = from; i + _longChangeProbe <= text.length; i++) {
-        var run = 0;
-        while (run < _longChangeProbe && text[i + run] == probe[at + run]) {
-          run++;
-        }
-        if (run == _longChangeProbe) return i;
-      }
-      return null;
-    }
-
-    final added = find(source.keys, sourceStart, rendered.keys, renderedStart);
+    final added = rendered.firstLongRun(source, sourceStart, renderedStart);
     if (added != null) return (sourceStart, added);
-    final removed = find(
-      rendered.keys,
-      renderedStart,
-      source.keys,
-      sourceStart,
-    );
+    final removed = source.firstLongRun(rendered, renderedStart, sourceStart);
     return removed == null ? null : (removed, renderedStart);
   }
 
@@ -958,6 +939,64 @@ class _GraphemeText {
       boundaries = _buildBoundaries(text);
 
   int get length => values.length;
+
+  /// מספר הגרפמות הרצופות הנדרשות כדי לזהות שינוי ארוך.
+  static const int _longChangeProbe = 12;
+
+  // נבנה רק בחיפוש אחר שינוי ארוך. חיפושים נוספים באותה שורה אינם סורקים
+  // שוב את כל הטקסט שאחרי ההבדל.
+  late final Map<String, List<int>> _longRuns = () {
+    final runs = <String, List<int>>{};
+    for (var i = 0; i + _longChangeProbe <= length; i++) {
+      (runs[_longRunKey(i)] ??= []).add(i);
+    }
+    return runs;
+  }();
+
+  String _longRunKey(int start) {
+    final key = StringBuffer();
+    for (var i = start; i < start + _longChangeProbe; i++) {
+      final grapheme = keys[i];
+      key.write(grapheme.length);
+      key.write(':');
+      key.write(grapheme);
+    }
+    return key.toString();
+  }
+
+  int _longRunSearches = 0;
+
+  int? firstLongRun(_GraphemeText probe, int at, int from) {
+    if (at + _longChangeProbe > probe.length ||
+        from + _longChangeProbe > length) {
+      return null;
+    }
+    // שינוי בודד לא מצדיק בניית אינדקס. רק החיפוש הראשון בכל טקסט סורק.
+    if (_longRunSearches++ == 0) {
+      for (var start = from; start + _longChangeProbe <= length; start++) {
+        var run = 0;
+        while (run < _longChangeProbe &&
+            keys[start + run] == probe.keys[at + run]) {
+          run++;
+        }
+        if (run == _longChangeProbe) return start;
+      }
+      return null;
+    }
+    final positions = _longRuns[probe._longRunKey(at)];
+    if (positions == null) return null;
+    var low = 0;
+    var high = positions.length;
+    while (low < high) {
+      final mid = (low + high) >> 1;
+      if (positions[mid] < from) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    return low < positions.length ? positions[low] : null;
+  }
 
   /// בלי הסימנים שנצמדים לאות (כמו `removeAttachedMarks`); מקף, פסק וסוף
   /// פסוק הם תווים בפני עצמם, ונשארים במפתח. נקרא לכל grapheme בכל בניית

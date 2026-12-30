@@ -284,4 +284,29 @@ void main() {
       }
     }
   });
+
+  test('היישור חוזר לטקסט אחרי הבדלים קצרים ותוספת ארוכה', () {
+    final prefixSource = 'אב' * 300;
+    final prefixDisplay = 'אג' * 300;
+    const separator = ' ואז מופיע המשפט הבא: ';
+    const suffix = 'הלכה כבית הלל בכל מקום ובכל זמן';
+    final insertion = 'תוספת ' * 400;
+    final source = '$prefixSource$separator$suffix';
+    final display = '$prefixDisplay$separator$insertion$suffix';
+    final map = service.buildFromProcessedHtml(
+      bookId: 'book',
+      sectionIndex: 0,
+      rawText: source,
+      processedHtml: display,
+    );
+    final start = source.indexOf(suffix);
+    expect(
+      service.sourceBoundaryToRendered(map, start, rangeStart: true),
+      display.indexOf(suffix),
+    );
+    expect(
+      service.sourceBoundaryToRendered(map, start + suffix.length),
+      display.length,
+    );
+  });
 }
