@@ -331,8 +331,16 @@ class ReadingScreenState extends State<ReadingScreen>
 
       final manager = FocusManager.instance;
       manager.applyFocusChangesIfNeeded();
+      final primary = manager.primaryFocus;
       final pane = identical(state.activePane, request.pane)
           ? request.pane
+          // ספר שנטען מתחת לדיאלוג לא מוקד, ואחרי הסגירה הפוקוס אינו בשום
+          // מקום: ממקדים אותו כמו בסוף טעינה (#8418).
+          : request.pane == null &&
+                state.activePane is TextBookTab &&
+                (primary == null ||
+                    primary is FocusScopeNode && _paneForFocus(primary) == null)
+          ? state.activePane
           : null;
       if (pane != null) {
         final screen = context.read<NavigationBloc?>()?.state.currentScreen;
@@ -437,7 +445,8 @@ class ReadingScreenState extends State<ReadingScreen>
       leafPanes(tab).map((pane) => pane.title).join('\n');
 
   Widget _cachedTabView(OpenedTab tab) => (_tabViewCache[tab] ??= (
-    view: _buildTabView(tab),
+    // ה-context של המסך תלוי במצב ה-Route בכל מקרה (didChangeDependencies).
+    view: RouteStatusAnchor(routeContext: context, child: _buildTabView(tab)),
     titles: _paneTitles(tab),
   )).view;
 
