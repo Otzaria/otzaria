@@ -1544,13 +1544,15 @@ class BackupService {
               var note = PersonalNote.fromJson(json);
               final missingWordAnchor = !json.containsKey(_noteAnchorKey);
               final missingPdfAnchor = !json.containsKey(_notePdfAnchorKey);
-              if (missingWordAnchor || missingPdfAnchor) {
+              final missingEvidence = !json.containsKey('anchorEvidence');
+              if (missingWordAnchor || missingPdfAnchor || missingEvidence) {
                 note = await _restoreNoteAnchoredAsBefore(
                   database,
                   note,
                   pendingNote: toWrite[note.id],
                   preserveWordAnchor: missingWordAnchor,
                   preservePdfAnchor: missingPdfAnchor,
+                  preserveEvidence: missingEvidence,
                 );
               }
               if (!json.containsKey('tags')) {
@@ -1606,6 +1608,7 @@ class BackupService {
     PersonalNote? pendingNote,
     required bool preserveWordAnchor,
     required bool preservePdfAnchor,
+    required bool preserveEvidence,
   }) async {
     try {
       final existing = pendingNote ?? await database.getNote(note.id);
@@ -1618,7 +1621,6 @@ class BackupService {
           anchorSuffix: existing.anchorSuffix,
           anchorStart: existing.anchorStart,
           anchorEnd: existing.anchorEnd,
-          evidence: existing.evidence,
         );
       }
       // אותו כלל כמו בייבוא ממנהל ההערות: שדה חסר אינו מבטל נקודה מקומית,
@@ -1632,6 +1634,9 @@ class BackupService {
           (note.hasLocation ||
               note.lastKnownLineNumber == existing.lastKnownLineNumber)) {
         restored = restored.copyWith(pdfAnchor: existing.pdfAnchor);
+      }
+      if (preserveEvidence && restored.hasSameTextAnchor(existing)) {
+        restored = restored.copyWith(evidence: existing.evidence);
       }
       return restored;
     } catch (e) {

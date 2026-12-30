@@ -352,6 +352,22 @@ class PersonalNote extends Equatable {
     withheld: reason,
   );
 
+  /// אותה בחירת טקסט, לצורך שימור ראיות ממסד חדש בשחזור מגיבוי ישן.
+  bool hasSameTextAnchor(PersonalNote other) =>
+      isInText &&
+      other.isInText &&
+      bookId == other.bookId &&
+      lineNumber == other.lineNumber &&
+      endLineNumber == other.endLineNumber &&
+      status == other.status &&
+      displayTitle == other.displayTitle &&
+      (hasLocation || lastKnownLineNumber == other.lastKnownLineNumber) &&
+      anchorText == other.anchorText &&
+      anchorPrefix == other.anchorPrefix &&
+      anchorSuffix == other.anchorSuffix &&
+      anchorStart == other.anchorStart &&
+      anchorEnd == other.anchorEnd;
+
   /// ההערה עם העוגן שלה, בלי [evidence].
   PersonalNote withoutEvidence() => copyWith(clearAnchor: true).copyWith(
     anchorText: anchorText,

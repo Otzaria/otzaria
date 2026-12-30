@@ -277,17 +277,19 @@ class PersonalNotesImportExportService {
               json.containsKey('anchorText'),
               json.containsKey('pdfAnchor'),
               json.containsKey('tags'),
+              json.containsKey('anchorEvidence'),
             ),
     ];
     if (strategy == NotesImportConflictStrategy.keepBoth) {
-      return _importKeepingBoth([for (final (note, _, _, _) in notes) note]);
+      return _importKeepingBoth([for (final (note, _, _, _, _) in notes) note]);
     }
     return _database.batchNotifications((batch) async {
       int inserted = 0;
       int updated = 0;
       int skipped = 0;
 
-      for (final (note, hasAnchorText, hasPdfAnchor, hasTags) in notes) {
+      for (final (note, hasAnchorText, hasPdfAnchor, hasTags, hasEvidence)
+          in notes) {
         final existing = await _database.getNote(note.id);
 
         if (existing == null) {
@@ -330,14 +332,13 @@ class PersonalNotesImportExportService {
                         anchorSuffix: existing.anchorSuffix,
                         anchorStart: existing.anchorStart,
                         anchorEnd: existing.anchorEnd,
-                        evidence: existing.evidence,
                       )
                 : note;
             if (!hasPdfAnchor && existing.pdfAnchor != null && samePlace) {
               updatedNote = updatedNote.copyWith(pdfAnchor: existing.pdfAnchor);
             }
             // גרסה קודמת שערכה את התוכן אינה מכירה את הראיות של אותו מיקום.
-            if (updatedNote.evidence == null && samePlace) {
+            if (!hasEvidence && updatedNote.hasSameTextAnchor(existing)) {
               updatedNote = updatedNote.copyWith(evidence: existing.evidence);
             }
             // גיבוי שנוצר לפני תמיכת תגיות אינו מבקש להסיר תגיות מקומיות.
