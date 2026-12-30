@@ -64,6 +64,18 @@ void main() {
     expect(find.textContaining(_pendingNote), findsNothing);
   });
 
+  testWidgets('פתיחת הפאנל ללא רשת מציגה תוצאת בדיקה שנשמרה', (tester) async {
+    final service = _RefreshingReportService();
+    await service.refreshSentReportIssues();
+
+    await _openSentReports(tester, service, isOfflineMode: true);
+
+    expect(
+      find.textContaining('הבדיקה הסתיימה בלי לפתוח issue.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('דיווח שה-issue שלו ממתין לבדיקה מסביר זאת במקום כפתור GitHub, '
       'ודיווח עם issue שומר על הכפתור (issue #7334)', (tester) async {
     await _openSentReports(tester, _ReportService(), isOfflineMode: true);
@@ -90,6 +102,7 @@ AppReport _report(
   String? issueUrl,
   int? issueNumber,
   bool issuePending = false,
+  bool reviewedWithoutIssue = false,
 }) => AppReport(
   reportId: id,
   type: AppReportType.bug,
@@ -101,15 +114,15 @@ AppReport _report(
   issueUrl: issueUrl,
   issueNumber: issueNumber,
   issuePending: issuePending,
+  reviewedWithoutIssue: reviewedWithoutIssue,
 );
 
 class _RefreshingReportService extends _ReportService {
   bool _refreshed = false;
 
   @override
-  Future<Set<String>> refreshSentReportIssues() async {
+  Future<void> refreshSentReportIssues() async {
     _refreshed = true;
-    return {'closed'};
   }
 
   @override
@@ -123,7 +136,12 @@ class _RefreshingReportService extends _ReportService {
           : null,
       issueNumber: _refreshed ? 2 : null,
     ),
-    _report('closed', 'דיווח שנסגר בבדיקה', issuePending: !_refreshed),
+    _report(
+      'closed',
+      'דיווח שנסגר בבדיקה',
+      issuePending: !_refreshed,
+      reviewedWithoutIssue: _refreshed,
+    ),
   ];
 }
 

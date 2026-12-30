@@ -58,7 +58,6 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
   bool _isPendingExpanded = false;
   bool _isSentExpanded = false;
   bool _isRefreshingIssues = false;
-  Set<String> _reviewedWithoutIssue = const {};
   String? _sendingReportId;
 
   @override
@@ -218,8 +217,8 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
     if (widget.isOfflineMode || _isRefreshingIssues) return;
     _isRefreshingIssues = true;
     try {
-      final reviewed = await _service.refreshSentReportIssues();
-      if (mounted) setState(() => _reviewedWithoutIssue = reviewed);
+      await _service.refreshSentReportIssues();
+      _refresh(null);
     } catch (e) {
       debugPrint('App report history refresh failed: $e');
     } finally {
@@ -269,7 +268,7 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
           context.settingsText(
             'הדיווח בבדיקה. אם ייפתח issue, הקישור יופיע כאן.',
           )
-        else if (noIssue && _reviewedWithoutIssue.contains(report.reportId))
+        else if (noIssue && report.reviewedWithoutIssue)
           context.settingsText('הבדיקה הסתיימה בלי לפתוח issue.'),
       ].join('\n'),
       onView: () => _showDetails(report, sent: true),

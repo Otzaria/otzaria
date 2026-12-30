@@ -261,17 +261,16 @@ class AppReportService {
   /// היסטוריית הנשלחים, מהחדש לישן.
   Future<List<AppReport>> getSentReports() => _sentHistory.list();
 
-  /// משלים מהשרת קישורים ל-issues שנפתחו אחרי השליחה, ומחזיר את מזהי הדיווחים
-  /// שבדיקתם הסתיימה בלי issue. כשל רשת משאיר את ההיסטוריה כמו שהיא.
-  Future<Set<String>> refreshSentReportIssues() async {
-    if (_isOfflineMode) return const {};
+  /// משלים מהשרת קישורים ל-issues ותוצאות בדיקה בהיסטוריית הנשלחים.
+  /// כשל רשת משאיר את ההיסטוריה כמו שהיא.
+  Future<void> refreshSentReportIssues() async {
+    if (_isOfflineMode) return;
     // גם מי שאינו ממתין: בדיקה שהסתיימה בלי issue יכולה להיפתח מחדש בשרת.
     final ids = [
       for (final report in await _sentHistory.list())
         if (report.issueUrl?.isEmpty ?? true) report.reportId,
     ];
-    if (ids.isEmpty) return const {};
-    final reviewedWithoutIssue = <String>{};
+    if (ids.isEmpty) return;
     for (final status in await _fetchIssueStatuses(ids)) {
       if (status
           case {
@@ -282,15 +281,15 @@ class AppReportService {
         final url = status['issueUrl'];
         final number = status['issueNumber'];
         final issueUrl = url is String && url.isNotEmpty ? url : null;
-        if (issueUrl == null && !issuePending) {
-          reviewedWithoutIssue.add(reportId);
-        }
+        final reviewed = issueUrl == null && !issuePending;
         await _withReportLock(reportId, () async {
           final current = await _sentHistory.find(reportId);
           // רענון מקביל כבר שמר קישור: התשובה הזו עלולה להיות ישנה ממנו.
           if (current == null ||
               (current.issueUrl?.isNotEmpty ?? false) ||
-              (issueUrl == null && current.issuePending == issuePending)) {
+              (issueUrl == null &&
+                  current.issuePending == issuePending &&
+                  current.reviewedWithoutIssue == reviewed)) {
             return;
           }
           await _sentHistory.update(
@@ -301,13 +300,13 @@ class AppReportService {
                   issueNumber: number is int ? number : null,
                   merged: status['merged'] == true,
                   issuePending: issuePending,
+                  reviewedWithoutIssue: reviewed,
                 )
                 .toJson(),
           );
         });
       }
     }
-    return reviewedWithoutIssue;
   }
 
   Future<List<Object?>> _fetchIssueStatuses(List<String> reportIds) async {

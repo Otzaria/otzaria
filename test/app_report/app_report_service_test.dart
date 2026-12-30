@@ -306,7 +306,7 @@ void main() {
     test('מוסיף קישור במקום, ולא שואל שוב על מי שכבר קיבל', () async {
       final s = await withSent();
 
-      expect(await s.refreshSentReportIssues(), {'b'});
+      await s.refreshSentReportIssues();
 
       final sent = await s.getSentReports();
       expect(sent.map((r) => r.reportId), ['c', 'b', 'a']);
@@ -314,10 +314,27 @@ void main() {
       expect(sent[2].issueUrl, endsWith('/8132'));
       expect(sent[2].title, 'a');
       expect(sent.map((r) => r.issuePending), [true, false, false]);
+      expect(sent.map((r) => r.reviewedWithoutIssue), [false, true, false]);
       expect(await s.getSentReportsTotal(), 3);
 
       await s.refreshSentReportIssues();
       expect(asked.last, unorderedEquals(['b', 'c']));
+    });
+
+    test('תוצאת בדיקה נשמרת לקריאה לא מקוונת אחרי כשל ותשובה חלקית', () async {
+      final s = await withSent();
+      await s.refreshSentReportIssues();
+
+      statusCode = 404;
+      await s.refreshSentReportIssues();
+      statusCode = 200;
+      status = {'reports': []};
+      await s.refreshSentReportIssues();
+
+      await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
+      final sentByAnotherService = await service().getSentReports();
+      expect(sentByAnotherService[1].toJson()['reviewedWithoutIssue'], isTrue);
+      expect(sentByAnotherService[0].toJson()['reviewedWithoutIssue'], isNull);
     });
 
     test('תשובה ישנה לא מוחקת קישור שרענון מקביל שמר', () async {
@@ -356,24 +373,26 @@ void main() {
         ],
       };
 
-      expect(await s.refreshSentReportIssues(), isEmpty);
-      expect((await s.getSentReports())[1].issuePending, isTrue);
+      await s.refreshSentReportIssues();
+      final reopened = (await s.getSentReports())[1];
+      expect(reopened.issuePending, isTrue);
+      expect(reopened.reviewedWithoutIssue, isFalse);
     });
 
     test('שרת בלי הנתיב או תשובה פגומה לא משנים את ההיסטוריה', () async {
       final s = await withSent();
       statusCode = 404;
-      expect(await s.refreshSentReportIssues(), isEmpty);
+      await s.refreshSentReportIssues();
       statusCode = 200;
       status = {'reports': 'x'};
-      expect(await s.refreshSentReportIssues(), isEmpty);
+      await s.refreshSentReportIssues();
       expect((await s.getSentReports()).every((r) => r.issuePending), isTrue);
     });
 
     test('מצב לא מקוון לא פונה לשרת', () async {
       final s = await withSent();
       await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
-      expect(await s.refreshSentReportIssues(), isEmpty);
+      await s.refreshSentReportIssues();
       expect(asked, isEmpty);
     });
   });
