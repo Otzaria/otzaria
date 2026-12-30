@@ -248,7 +248,7 @@ void main() {
     expect(results, contains('2|ספר שני תשובה יב|7|2|false'));
   });
 
-  // #8486: גם תקרת 100 השורות אינה סופרת את שורות "סימן" שנוספו.
+  // #8486: שורת "סימן" שנוספה אינה דוחקת שורה מתוך 100 השורות של התקרה.
   test('שורת "סימן" אינה דוחקת שורה מעבר לתקרה העליונה', () async {
     seedLibrary(const [(id: 1, title: 'ספר ראשון', acronyms: [])]);
     final repo = repoWith(
@@ -278,7 +278,7 @@ void main() {
 
     final results = describe(await repo.findRefs('ספר תשובה יב'));
 
-    expect(results, hasLength(101));
+    expect(results, hasLength(findRefMaxResultCap));
     expect(results, contains('1|ספר ראשון כרך 100 תשובה יב|100|2|false'));
   });
 

@@ -4832,11 +4832,13 @@ class FindRefRepository {
           (r.bookId, r.source, r.title, r.isPdf, r.reference),
         ],
     };
+    // שורת [DbReferenceResult.isUnitAlias] אינה משנה את דירוג השאר (#8486).
     final hasExactAlias = results.any(
       (r) =>
-          bookMatchRanks[_bookKey(r.source, r.bookId, r.filePath)]
-              ?.exactAlias ??
-          false,
+          !r.isUnitAlias &&
+          (bookMatchRanks[_bookKey(r.source, r.bookId, r.filePath)]
+                  ?.exactAlias ??
+              false),
     );
 
     // מפתחות הכותרת פעם אחת לכל כותרת; השאילתה מנורמלת במלואה, וכותרת בנרמול
@@ -5014,32 +5016,30 @@ class FindRefRepository {
       return decorated.length;
     }
 
-    final baseEnd = capEnd(_baseResultCap);
-    if (baseEnd == decorated.length) {
-      if (personal == null) return decorated.map((d) => d.item).toList();
-      return _rankedItems(
-        decorated,
-        [for (var i = 0; i < decorated.length; i++) i],
-        decorated.length,
-        rankQuery,
-        personal,
-      );
-    }
-    final boundary = decorated[baseEnd - 1];
-    var end = baseEnd;
-    while (end < decorated.length &&
-        compareFindRefRelevance(decorated[end], boundary, rankQuery) == 0) {
-      end++;
-    }
-    final maxEnd = capEnd(_maxResultCap);
-    if (end > maxEnd) {
-      debugPrint(
-        '[FindRef] relevance-tie cap truncated ${decorated.length} → $_maxResultCap',
-      );
-      end = maxEnd;
+    var end = capEnd(_baseResultCap);
+    if (end < decorated.length) {
+      final boundary = decorated[end - 1];
+      while (end < decorated.length &&
+          compareFindRefRelevance(decorated[end], boundary, rankQuery) == 0) {
+        end++;
+      }
+      final maxEnd = capEnd(_maxResultCap);
+      if (end > maxEnd) {
+        debugPrint(
+          '[FindRef] relevance-tie cap truncated ${decorated.length} → $_maxResultCap',
+        );
+        end = maxEnd;
+      }
     }
 
-    final kept = [for (var i = 0; i < end; i++) i];
+    // שורות החלופה ממלאות רק את המקום שנשאר מתחת לתקרה העליונה.
+    var aliasRoom =
+        _maxResultCap -
+        decorated.take(end).where((d) => !d.item.isUnitAlias).length;
+    final kept = [
+      for (var i = 0; i < end; i++)
+        if (!decorated[i].item.isUnitAlias || aliasRoom-- > 0) i,
+    ];
 
     // issue #839: התאמות תת-מחרוזת מדורגות אחרי כל התאמות-התחילית, וחיתוך
     // שגבולו בתוכן מחק אותן כליל — מובטחת להן מכסה בזנב, בלי לשנות דירוג.
