@@ -29,6 +29,8 @@ import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/models/plugin_store_trust.dart';
+import 'package:otzaria/plugins/services/plugin_installation_lock.dart';
+import 'package:otzaria/plugins/services/plugin_installer_service.dart';
 import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
@@ -435,6 +437,7 @@ void main() {
               },
             },
           }),
+          SettingsRepository.keyPluginUsage: '{"v":1,"days":99}',
           SettingsRepository.keySearchFeedbackConsent: true,
           SettingsRepository.keyFontSize: 31.0,
         },
@@ -445,6 +448,7 @@ void main() {
 
     expect(Settings.getValue<double>(SettingsRepository.keyFontSize), 31.0);
     expect(box.get(SettingsRepository.keyPluginStoreTrust), isNull);
+    expect(box.get(SettingsRepository.keyPluginUsage), isNull);
     expect(box.get(SettingsRepository.keySearchFeedbackConsent), isNull);
     final store = PluginTrustStore(publicKey: testTrustPublicKey);
     expect(await store.load(), isTrue);
@@ -994,6 +998,44 @@ void main() {
       expect(await db.getPluginGroups(), before);
     });
 
+    test('ייבוא ממזג שומר התקנה שהושלמה בזמן השחזור', () async {
+      const firstId = 'first.plugin';
+      const secondId = 'second.plugin';
+      final db = PluginSystemDatabase.instance;
+      await installTestPlugin(firstId);
+      await installTestPlugin(secondId);
+      final backup = await createPluginsBackup();
+      final backupFile = File(backup.path);
+      final json = jsonDecode(await backupFile.readAsString()) as Map;
+      (json['plugins'] as List).sort(
+        (left, right) =>
+            (left['installation']['plugin_id'] as String).compareTo(
+              right['installation']['plugin_id'] as String,
+            ),
+      );
+      await backupFile.writeAsString(jsonEncode(json));
+      await db.deletePlugin(firstId);
+      await db.deletePlugin(secondId);
+
+      final firstRestored = PluginRegistryRepository.inventoryChanges.first;
+      final newPath = p.join(tempDir.path, 'new-release');
+      final installed = PluginInstallationLock.run(secondId, () async {
+        await firstRestored.timeout(const Duration(seconds: 5));
+        await db.insertOrUpdatePlugin(
+          buildPlugin(id: secondId, installPath: newPath),
+        );
+        await db.setPluginKV(secondId, 'settings', 'local', 'true');
+      });
+      final result = await BackupService.restoreFromBackup(
+        backup.path,
+        mode: BackupImportMode.merge,
+      );
+      await installed;
+      expect(result.added?.plugins, 1);
+      expect((await db.getInstalledPlugin(secondId))?.installPath, newPath);
+      expect(await db.getPluginKV(secondId, 'settings', 'local'), 'true');
+    });
+
     test('תוסף ששחזורו נכשל שומר את שיוכו המקומי', () async {
       final db = PluginSystemDatabase.instance;
       await installTestPlugin('failed.plugin');
@@ -1082,6 +1124,39 @@ void main() {
       // הרשאות ו-KV שוחזרו.
       expect(await db.getPermission(pluginId, 'clipboard.read'), isTrue);
       expect(await db.getPluginKV(pluginId, 'settings', 'theme'), '"dark"');
+    });
+
+    test('שחזור ממתין להסרה שכבר התחילה, והתוסף המשוחזר נשאר', () async {
+      const pluginId = 'restore.during.uninstall';
+      final db = PluginSystemDatabase.instance;
+      await installTestPlugin(pluginId);
+      final approved = (await db.getInstalledPlugin(pluginId))!;
+      final backup = await createPluginsBackup();
+      final proceed = Completer<void>();
+      final uninstalling = PluginInstallationLock.run(pluginId, () async {
+        await proceed.future;
+        return PluginInstallerService().uninstallPlugin(
+          pluginId,
+          approved: approved,
+        );
+      });
+      final restoring = BackupService.restoreFromBackup(backup.path);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      proceed.complete();
+      expect(await uninstalling, isTrue);
+      await restoring;
+
+      final restored = (await db.getInstalledPlugin(pluginId))!;
+      expect(await Directory(restored.installPath).exists(), isTrue);
+      expect(
+        await PluginInstallerService().uninstallPlugin(
+          pluginId,
+          approved: approved,
+        ),
+        isFalse,
+        reason: 'האישור התייחס להתקנה שלפני השחזור',
+      );
+      expect(await db.getInstalledPlugin(pluginId), isNotNull);
     });
 
     test(

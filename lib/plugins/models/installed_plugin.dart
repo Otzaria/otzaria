@@ -82,6 +82,14 @@ class InstalledPlugin {
     return a.pluginId.compareTo(b.pluginId);
   }
 
+  /// האם זו אותה התקנה בדיוק: עדכון והתקנה מחדש כותבים תיקייה חדשה, ושחזור
+  /// מגיבוי זמן עדכון חדש.
+  bool isSameInstallation(InstalledPlugin other) =>
+      pluginId == other.pluginId &&
+      installPath == other.installPath &&
+      installedAt.isAtSameMomentAs(other.installedAt) &&
+      updatedAt.isAtSameMomentAs(other.updatedAt);
+
   /// האם לתוסף יש דף — כרטיסייה, כניסה בפאנל הכלים והצמדה לסרגל הניווט.
   bool get hasToolPage => !manifest.headless;
 

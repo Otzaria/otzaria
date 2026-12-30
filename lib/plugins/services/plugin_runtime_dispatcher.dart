@@ -29,6 +29,7 @@ import 'package:otzaria/plugins/services/plugin_startup_contributions_service.da
 import 'package:otzaria/plugins/services/plugin_unsaved_changes_registry.dart';
 import 'package:otzaria/plugins/services/plugin_webview_focus.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_state.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 
 export 'plugin_runtime_state.dart' show PluginInstanceHost;
 
@@ -763,6 +764,9 @@ class PluginRuntimeDispatcher {
   }
 
   void _scheduleForegroundReconciliation() {
+    PluginUsageTracker.instance.updateShownPages({
+      for (final key in _desiredForegroundKeys) key.pluginId,
+    });
     for (final key in _desiredForegroundKeys) {
       final instance = _instances[key];
       final runtime = instance?.runtime;
@@ -1484,6 +1488,7 @@ class PluginRuntimeDispatcher {
       if (runtime != null) allRuntimes.add(runtime);
     }
 
+    PluginUsageTracker.instance.updateShownPages(const {});
     _instances.clear();
     _instancesByPlugin.clear();
     _enabledCache.clear();

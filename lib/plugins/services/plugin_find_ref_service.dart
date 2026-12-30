@@ -4,13 +4,13 @@ import 'package:flutter/foundation.dart';
 import 'package:otzaria/plugins/models/plugin_library_book_provider.dart';
 import 'package:otzaria/plugins/services/plugin_library_books_registry.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 
-typedef FindRefDispatch =
-    Future<void> Function(
-      String pluginId,
-      String topic,
-      Map<String, dynamic> payload,
-    );
+typedef FindRefDispatch = Future<void> Function(
+  String pluginId,
+  String topic,
+  Map<String, dynamic> payload,
+);
 
 @immutable
 class PluginFindRefHit {
@@ -209,6 +209,7 @@ class PluginFindRefService {
     )) {
       throw StateError('Reference provider unavailable');
     }
+    PluginUsageTracker.instance.recordUse(hit.pluginId);
     await _dispatch(hit.pluginId, openTopic, {
       'provider': hit.provider,
       'query': hit.query,

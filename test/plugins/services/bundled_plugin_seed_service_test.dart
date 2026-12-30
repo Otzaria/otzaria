@@ -19,6 +19,7 @@ import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/bundled_plugin_seed_service.dart';
 import 'package:otzaria/plugins/services/plugin_installer_service.dart';
 import 'package:otzaria/plugins/services/plugin_trust_store.dart';
+import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
@@ -72,6 +73,9 @@ class FakeRepository extends Mock implements PluginRegistryRepository {
     }
     await savePluginWithPermissions(plugin, permissions);
   }
+
+  @override
+  Future<List<PluginRemoval>> getPendingRemovals() async => [];
 
   @override
   Future<int?> getNextUserOrderForNewPlugin() async => null;
