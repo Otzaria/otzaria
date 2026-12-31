@@ -199,6 +199,43 @@ void main() {
     expect(sets().last.arguments, last);
   });
 
+  testWidgets('the place is sent after the composing rect of the same frame', (
+    tester,
+  ) async {
+    // המנוע מזיז את סמן המערכת לפי TextInput.setMarkedTextRect כשה-IME context
+    // פעיל. אם ההודעה שלנו נשלחת לפניה באותו פריים, המנוע דורס אותה.
+    final order = <String>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      order.add(call.method);
+      return true;
+    });
+    messenger.setMockMethodCallHandler(SystemChannels.textInput, (call) async {
+      if (call.method == 'TextInput.setMarkedTextRect') order.add('marked');
+      return null;
+    });
+    addTearDown(() => tester.testTextInput.register());
+
+    await pumpFields(tester);
+    await tester.tap(find.byKey(const Key('field')));
+    await tester.pump();
+    order.clear();
+    // עברית בשדה LTR: המלבן של היסט 0 זז, ולכן setMarkedTextRect נשלח שוב.
+    final state = tester.state<EditableTextState>(find.byType(EditableText));
+    state.updateEditingValue(
+      const TextEditingValue(
+        text: 'שלום',
+        selection: TextSelection.collapsed(offset: 4),
+      ),
+    );
+    await tester.pump();
+    expect(order, contains('marked'));
+    expect(order, contains('set'));
+    expect(order.lastIndexOf('set'), greaterThan(order.lastIndexOf('marked')));
+  });
+
   testWidgets('a read-only field sends nothing', (tester) async {
     await pumpFields(tester, readOnly: true);
     await tester.tap(find.byKey(const Key('field')));

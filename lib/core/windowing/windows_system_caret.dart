@@ -72,8 +72,14 @@ class WindowsSystemCaret with WidgetsBindingObserver {
     _installed = true;
     if (!_callbackRegistered) {
       _callbackRegistered = true;
-      // אחרי ה-callback של הרינדור: הפריסה של הפריים הזה כבר גמורה.
-      SchedulerBinding.instance.addPersistentFrameCallback((_) => _sync());
+      // ⚠️ post-frame שנרשם בשלב ה-persistent, ולא _sync ישירות: כך הוא רץ
+      // אחרי ה-post-frame של EditableText באותו פריים (שנרשם בפריים הקודם).
+      // EditableText שולח שם TextInput.setMarkedTextRect, והמנוע מזיז לפיו
+      // את הסמן לתחילת השדה כשה-IME context פעיל (כלומר כמעט תמיד, מ-
+      // WM_IME_SETCONTEXT). ההודעה שלנו צריכה להגיע אחריה, אחרת המנוע דורס.
+      SchedulerBinding.instance.addPersistentFrameCallback(
+        (_) => SchedulerBinding.instance.addPostFrameCallback((_) => _sync()),
+      );
     }
     WidgetsBinding.instance.addObserver(this);
   }
