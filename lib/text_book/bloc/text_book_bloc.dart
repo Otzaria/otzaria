@@ -2087,6 +2087,32 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     );
   }
 
+  /// [window] עם הטווח שכבר נטען לאותם מפרשים, עד שולי השמירה של [window]:
+  /// ההחלה משאירה שם את הקישורים, ולכן גלילה חזרה אליהם לא קוראת אותם שוב.
+  ({int start, int end}) _withRetainedLinks(
+    String bookTitle,
+    ({int start, int end}) window,
+    String signature,
+  ) {
+    final start = _loadedLinksStart;
+    final end = _loadedLinksEnd;
+    if (_loadedLinksBookTitle != bookTitle ||
+        _loadedLinksTargetBookTitlesSignature != signature ||
+        start == null ||
+        end == null ||
+        start > window.end + 1 ||
+        end < window.start - 1) {
+      return window;
+    }
+    return (
+      start: max(
+        min(start, window.start),
+        window.start - linksRetainMarginLines,
+      ),
+      end: min(max(end, window.end), window.end + linksRetainMarginLines),
+    );
+  }
+
   bool _isLinksWindowSufficient(
     String bookTitle,
     int start,
@@ -3693,18 +3719,21 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       final currentState = state as TextBookLoaded;
       if (currentState.book.title != book.title) return;
 
-      _loadedLinksBookTitle = book.title;
-      _loadedLinksStart = window.start;
-      _loadedLinksEnd = window.end;
-      _loadedLinksTargetBookTitlesSignature = targetBookTitlesSignature;
-      loadedLinks = true;
       final replaceExistingLinks =
           currentState.links.isNotEmpty &&
           _appliedLinks?.signature != targetBookTitlesSignature;
+      final loaded = force || forceLoadAll || replaceExistingLinks
+          ? window
+          : _withRetainedLinks(book.title, window, targetBookTitlesSignature);
+      _loadedLinksBookTitle = book.title;
+      _loadedLinksStart = loaded.start;
+      _loadedLinksEnd = loaded.end;
+      _loadedLinksTargetBookTitlesSignature = targetBookTitlesSignature;
+      loadedLinks = true;
       add(
         _ApplyLinksWindow(
           links,
-          window: window,
+          window: loaded,
           targetBookTitles: targetBookTitles,
           generation: loadGeneration,
           replaceExisting: replaceExistingLinks,

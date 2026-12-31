@@ -406,7 +406,7 @@ void main() {
         reason: 'הקישורים של השורות האלה כבר בזיכרון: ${repository.windows}',
       );
       final state = bloc.state as TextBookLoaded;
-      for (final line in [851, 1001, 1231, 1401]) {
+      for (final line in [851, 1001, 1231, 1360]) {
         expect(state.linksByLine[line]?.length, _linksPerLine, reason: '$line');
       }
     },
