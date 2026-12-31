@@ -247,4 +247,37 @@ void main() {
     await tester.pump();
     expect(card(tester).size, wide.size);
   });
+  testWidgets(
+    'עבודה שהסתיימה בזמן שהאינדוקס ממשיך: הכרטיס כמו של האינדוקס לבד',
+    (
+      tester,
+    ) async {
+      final alone = await pumpPanel(tester, const Size(1280, 800));
+      alone.upsert(indexing(run[5]));
+      await tester.pump();
+      await tester.pump();
+      final expected = card(tester).size;
+
+      final cubit = await pumpPanel(tester, const Size(1280, 800));
+      cubit.upsert(
+        const WorkStatusItem(
+          id: 'download',
+          title: 'הורדת ספרים',
+          message: 'מוריד 3 ספרים',
+          progress: 0.4,
+        ),
+      );
+      for (final state in run.take(6)) {
+        cubit.upsert(indexing(state));
+        await tester.pump();
+      }
+      cubit.remove('download');
+      await tester.pump();
+      await tester.pump();
+      cubit.upsert(indexing(run[5]));
+      await tester.pump();
+      await tester.pump();
+      expect(card(tester).size, expected);
+    },
+  );
 }
