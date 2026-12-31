@@ -699,5 +699,29 @@ void main() {
       await tester.pumpWidget(at(300, const ['מילים', 'שורות', 'הכל']));
       expect(AppSegmentedControl.debugMeasureCount, greaterThan(measured));
     });
+
+    // הגדרות הנגישות של הטקסט משנות את רוחב התווית: תוצאה שנמדדה בלעדיהן
+    // לא נלקחת מהמטמון כשהן משתנות.
+    testWidgets('שינוי הגדרת נגישות של טקסט מודד שוב', (tester) async {
+      Widget withMedia(MediaQueryData data) => MediaQuery(
+        data: data,
+        child: at(400, const ['מילים', 'שורות', 'הכל']),
+      );
+      await tester.pumpWidget(withMedia(const MediaQueryData()));
+      for (final data in const [
+        MediaQueryData(letterSpacingOverride: 5),
+        MediaQueryData(wordSpacingOverride: 5),
+        MediaQueryData(lineHeightScaleFactorOverride: 2),
+        MediaQueryData(boldText: true),
+      ]) {
+        final measured = AppSegmentedControl.debugMeasureCount;
+        await tester.pumpWidget(withMedia(data));
+        expect(
+          AppSegmentedControl.debugMeasureCount,
+          greaterThan(measured),
+          reason: '$data',
+        );
+      }
+    });
   });
 }
