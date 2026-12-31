@@ -5,6 +5,7 @@ import 'dart:ui' show ViewFocusDirection, ViewFocusEvent, ViewFocusState;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
+import 'package:otzaria/plugins/services/plugin_tab_closures.dart';
 import 'package:otzaria/plugins/services/plugin_webview_runtime.dart';
 import 'package:otzaria/plugins/services/context_menu_registry.dart';
 import 'package:otzaria/plugins/models/plugin_context_menu_item.dart';
@@ -104,9 +105,12 @@ void main() {
     UserStateDatabase.instance.overridePath('${tmp.path}/user_state.db');
     UserStateDatabase.debugWriteInline = true;
     MultiViewMode.debugOverride = true;
+    // יומן סגירות התוספים (#7883) נמצא במסד התוספים, שאינו נפתח כאן.
+    PluginTabClosures.instanceForTesting = PluginTabClosures.memory();
   });
 
   tearDown(() {
+    PluginTabClosures.instanceForTesting = null;
     MultiViewMode.debugOverride = false;
     AppWindowKeys.resetForTest();
     LastActiveWindow.resetForTest();
