@@ -446,13 +446,15 @@ class OnSelectedRow extends StatelessWidget {
     if (identical(on, theme)) return child;
     // אותו עץ בשורה נבחרת ובשורה שאינה נבחרת, כדי שהפוקוס, ה-State וצומת
     // הנגישות של מה שבתוכה יישארו כשהבחירה עוברת.
+    // Theme מאפס את IconTheme ל-iconTheme של הערכה, ולכן בשורה שאינה נבחרת
+    // מחזירים את זה שמעליה (צבע וגודל שקבע ההורה, למשל AppCard בגוון).
     final fg = selected ? on.colorScheme.onSurface : null;
     return Theme(
       data: selected ? on : theme,
       child: DefaultTextStyle.merge(
         style: TextStyle(color: fg),
         child: IconTheme.merge(
-          data: IconThemeData(color: fg),
+          data: selected ? IconThemeData(color: fg) : IconTheme.of(context),
           child: child,
         ),
       ),
