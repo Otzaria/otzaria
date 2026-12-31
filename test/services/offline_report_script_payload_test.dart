@@ -177,7 +177,7 @@ void main() {
     late List<String> requests;
 
     /// כותב את הקובץ מול שרת מקומי שעונה לפי [status] ומספר הניסיון.
-    Future<List<DirectErrorReport>> prepare(
+    Future<void> prepare(
       FutureOr<int> Function(String id, int attempt) status,
     ) async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -192,16 +192,14 @@ void main() {
           ..write('{"success":true}');
         await request.response.close();
       });
-      final reports = _reports();
       await file.writeAsString(
         buildOfflineReportScript(
               target: OfflineSendScriptTarget.windows,
-              batches: [service.offlineSendBatch(reports)],
+              batches: [service.offlineSendBatch(_reports())],
             ).content
             .replaceAll(_endpoint, 'http://127.0.0.1:${server.port}/')
             .replaceFirst('PauseSeconds = 65', 'PauseSeconds = 2'),
       );
-      return reports;
     }
 
     Future<void> waitForRequest() async {
@@ -231,6 +229,12 @@ void main() {
       return result.exitCode;
     }
 
+    /// [content] כשהדיווחים [ids] מסומנים בו כנשלחו.
+    String marked(String content, List<String> ids) => ids.fold(
+      content,
+      (text, id) => text.replaceFirst('#{"id":"$id"', '+{"id":"$id"'),
+    );
+
     setUp(() async {
       requests = [];
       directory = await Directory.systemTemp.createTemp('otz_drain_');
@@ -242,9 +246,9 @@ void main() {
     tearDown(() => directory.delete(recursive: true));
 
     test(
-      'דיווח שנכשל מדווח בסיכום, והקובץ אינו משתנה',
+      'הפעלה חוזרת שולחת רק את מה שלא נשלח',
       () async {
-        final reports = await prepare(
+        await prepare(
           (id, attempt) => id == 'corr-del' && attempt == 1 ? 500 : 200,
         );
         final before = await file.readAsString();
@@ -254,20 +258,44 @@ void main() {
         expect(first.exitCode, 1, reason: '${first.stdout}${first.stderr}');
         expect(first.stdout, contains('נכשל: corr-del (השרת החזיר שגיאה 500)'));
         expect(first.stdout, contains('נותרו: 1'));
-        expect(await file.readAsString(), before);
+        const sent = ['corr-1', 'corr-none', 'legacy'];
+        expect(await file.readAsString(), marked(before, sent));
 
-        // ההרצה החוזרת שולחת הכול; השרת מסנן דיווח שכבר התקבל.
         final second = await runWindowsReportScript(file);
         expect(second!.exitCode, 0, reason: '${second.stdout}');
-        expect(requests.skip(reports.length), [
-          'corr-1',
-          'corr-del',
-          'corr-none',
-          'legacy',
-        ]);
+        expect(second.stdout, contains('נשלחו בהפעלה קודמת: 3'));
+        expect(second.stdout, contains('נשלחו בהצלחה: 1'));
+        expect(requests.skip(4), ['corr-del']);
+        expect(
+          await file.readAsString(),
+          marked(before, [...sent, 'corr-del']),
+        );
+
+        final third = await runWindowsReportScript(file);
+        expect(third!.exitCode, 0, reason: '${third.stdout}');
+        expect(requests, hasLength(5));
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+
+    test(
+      'קובץ מוגן מפני כתיבה: הכול נשלח, בלי סימון',
+      () async {
+        await prepare((_, _) => 200);
+        final before = await file.readAsString();
+        await Process.run('attrib', ['+R', file.path]);
+        final ProcessResult? result;
+        try {
+          result = await runWindowsReportScript(file);
+        } finally {
+          await Process.run('attrib', ['-R', file.path]);
+        }
+        expect(result!.exitCode, 0, reason: '${result.stdout}');
+        expect(requests, ['corr-1', 'corr-del', 'corr-none', 'legacy']);
         expect(await file.readAsString(), before);
       },
       timeout: const Timeout(Duration(minutes: 2)),
+      skip: Platform.isWindows ? false : 'attrib — Windows בלבד',
     );
 
     test(
@@ -291,9 +319,11 @@ void main() {
     );
 
     test(
-      'הפעלה רגילה פותחת חלון ושולחת ממנו',
+      'הפעלה רגילה פותחת חלון ושולחת ממנו, והפעלה נוספת אינה שולחת שוב',
       () async {
         await prepare((_, _) => 200);
+        final before = await file.readAsString();
+        const all = ['corr-1', 'corr-del', 'corr-none', 'legacy'];
         // לא Process.run: החלון יורש את הפלט, והקריאה הייתה ממתינה לסגירתו.
         final launcher = await Process.start(file.path, const []);
         expect(await launcher.exitCode, 0);
@@ -301,20 +331,32 @@ void main() {
         while (requests.length < 4 && DateTime.now().isBefore(deadline)) {
           await Future<void>.delayed(const Duration(milliseconds: 500));
         }
-        expect(requests, ['corr-1', 'corr-del', 'corr-none', 'legacy']);
+        expect(requests, all);
 
         // מסוף חלופי היה שולח גם הוא; החלון מזוהה לפי הכותרת שלו.
         expect(await closeWindow(), 0);
+        expect(await file.readAsString(), marked(before, all));
+
+        final again = await Process.start(file.path, const []);
+        expect(await again.exitCode, 0);
+        final reopened = DateTime.now().add(const Duration(seconds: 60));
+        var closed = 2;
+        while (closed == 2 && DateTime.now().isBefore(reopened)) {
+          closed = await closeWindow();
+        }
+        expect(closed, 0);
+        expect(requests, all);
       },
       timeout: const Timeout(Duration(minutes: 3)),
       skip: Platform.isWindows ? false : 'WPF — Windows בלבד',
     );
 
     test(
-      'סגירה חוזרת באמצע שליחה ממתינה לתשובה על הדיווח הנוכחי',
+      'סגירה באמצע שליחה ממתינה לתשובה, וההפעלה הבאה ממשיכה מהדיווח הבא',
       () async {
         final answer = Completer<int>();
         await prepare((_, _) => answer.future);
+        final before = await file.readAsString();
         final launcher = await Process.start(file.path, const []);
         expect(await launcher.exitCode, 0);
         await waitForRequest();
@@ -325,6 +367,11 @@ void main() {
         expect(await closeWindow(times: 0), 0);
 
         expect(requests, ['corr-1']);
+        expect(await file.readAsString(), marked(before, ['corr-1']));
+
+        final next = await runWindowsReportScript(file);
+        expect(next!.exitCode, 0, reason: '${next.stdout}');
+        expect(requests, ['corr-1', 'corr-del', 'corr-none', 'legacy']);
       },
       timeout: const Timeout(Duration(minutes: 3)),
       skip: Platform.isWindows ? false : 'WPF — Windows בלבד',
