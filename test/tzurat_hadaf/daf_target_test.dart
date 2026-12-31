@@ -231,6 +231,99 @@ void main() {
       });
     }
 
+    testWidgets('ריחוף עכבר על הערה מדווח עליה, ויציאה ממנה מדווחת ריק '
+        '(#8605)', (t) async {
+      final hovers = <List<String>>[];
+      DafHighlightSpec spec(List<DafSourceMark> overlays) => DafHighlightSpec(
+        bookTitle: 'ברכות',
+        palette: DafHighlightPalette.of(const ColorScheme.light()),
+        overlays: overlays,
+      );
+      const note = DafSourceMark(
+        line: 1,
+        color: Colors.red,
+        isNote: true,
+        noteId: 'n1',
+      );
+      final highlights = DafHighlightController()
+        ..onNoteHover = (ids, _) {
+          hovers.add(ids);
+        }
+        ..spec = spec(const [note]);
+      addTearDown(highlights.dispose);
+      final point = await open(t, highlights: highlights);
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      Future<void> move(Offset to) async {
+        await mouse.moveTo(to);
+        await t.pump();
+      }
+
+      await move(point(0, 2));
+      expect(hovers, [
+        ['n1'],
+      ]);
+      // תנועה בתוך אותה הערה אינה מדווחת שוב.
+      await move(point(0, 3));
+      expect(hovers, hasLength(1));
+      // יעד קודם להערה, כמו בלחיצה.
+      await move(point(0, 8));
+      expect(hovers.last, isEmpty);
+      await move(point(0, 2));
+      expect(hovers.last, ['n1']);
+      // החלפת עמוד או מחיקת ההערה בזמן הריחוף סוגרות את החלונית.
+      highlights.spec = spec(const []);
+      await t.pump();
+      expect(hovers.last, isEmpty);
+      final count = hovers.length;
+      // בלי הערות בעמוד: אין דיווח.
+      await move(point(0, 3));
+      await move(point(0, 14));
+      expect(hovers, hasLength(count));
+      highlights.spec = spec(const [note]);
+      await move(point(0, 2));
+      expect(hovers.last, ['n1']);
+      await move(const Offset(1, 1));
+      expect(hovers.last, isEmpty);
+    });
+
+    testWidgets('לחיצה וגרירה מתוך הערה אינן משאירות ריחוף (#8605)', (t) async {
+      final hovers = <List<String>>[];
+      final highlights = DafHighlightController()
+        ..onNoteHover = (ids, _) {
+          hovers.add(ids);
+        }
+        ..spec = DafHighlightSpec(
+          bookTitle: 'ברכות',
+          palette: DafHighlightPalette.of(const ColorScheme.light()),
+          overlays: const [
+            DafSourceMark(
+              line: 1,
+              color: Colors.red,
+              isNote: true,
+              noteId: 'n1',
+            ),
+          ],
+        );
+      addTearDown(highlights.dispose);
+      final point = await open(t, highlights: highlights);
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(point(0, 2));
+      await t.pump();
+      expect(hovers.last, ['n1']);
+      await mouse.down(point(0, 2));
+      await t.pump();
+      expect(hovers.last, isEmpty);
+      await mouse.moveTo(point(0, 4));
+      await t.pump();
+      await mouse.up();
+      await settle(t);
+      expect(hovers.last, isEmpty);
+    });
+
     testWidgets('גרירה, לחיצה כפולה ולחיצה ליד הטקסט אינן פותחות', (t) async {
       final point = await open(t);
       await t.dragFrom(
