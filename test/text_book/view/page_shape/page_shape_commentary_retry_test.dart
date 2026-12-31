@@ -32,7 +32,6 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
-import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/page_shape/page_shape_screen.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
@@ -43,6 +42,7 @@ import '../../../test_helpers/stub_navigation_bloc.dart';
 import '../../../test_helpers/stub_personal_notes_bloc.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
 import '../../../test_helpers/stub_tabs_bloc.dart';
+import '../../../test_helpers/stub_text_book_bloc.dart';
 
 const _content = ['שורה א', 'שורה ב'];
 const _columns = ['left', 'right', 'bottom', 'bottomRight'];
@@ -242,7 +242,7 @@ Future<void> _pumpPageShape(
     columnVisibility: {for (final c in _columns) c: columns.contains(c)},
   );
   final book = TextBook(title: bookTitle);
-  final bloc = _TestTextBookBloc(_state(book, commentator));
+  final bloc = StubTextBookBloc(_state(book, commentator));
   final settings = StubSettingsBloc(SettingsState.initial());
   final notes = StubPersonalNotesBloc(const PersonalNotesState.initial());
   final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
@@ -344,16 +344,6 @@ TextBookLoaded _state(TextBook book, String commentator) => TextBookLoaded(
   selectedIndex: 0,
   searchText: '',
 );
-
-class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>
-    implements TextBookBloc {
-  _TestTextBookBloc(super.initialState) {
-    on<TextBookEvent>((event, emit) {});
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
 
 class _FakeCommentaryProvider extends Fake implements LibraryProvider {
   _FakeCommentaryProvider(this.title);

@@ -27,7 +27,6 @@ import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/tab_page_shape_layout.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
-import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/commentary_list_base.dart';
 import 'package:otzaria/text_book/view/page_shape/page_shape_screen.dart';
@@ -38,6 +37,7 @@ import '../../../test_helpers/fake_titles_library_provider.dart';
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_personal_notes_bloc.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
+import '../../../test_helpers/stub_text_book_bloc.dart';
 
 const _content = ['שורה א', 'שורה ב'];
 
@@ -94,7 +94,7 @@ void main() {
     }, columnVisibility: sharedColumns);
 
     final book = TextBook(title: bookTitle);
-    final bloc = _TestTextBookBloc(_state(book, names));
+    final bloc = StubTextBookBloc(_state(book, names));
     final settings = StubSettingsBloc(SettingsState.initial());
     final notes = StubPersonalNotesBloc(const PersonalNotesState.initial());
     final ownTab = TextBookTab(book: book, index: 0, blocOverride: bloc)
@@ -257,16 +257,6 @@ TextBookLoaded _state(TextBook book, List<String> names) => TextBookLoaded(
   selectedIndex: 0,
   searchText: '',
 );
-
-class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>
-    implements TextBookBloc {
-  _TestTextBookBloc(super.initialState) {
-    on<TextBookEvent>((event, emit) {});
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
 
 class _NotifyingCache extends MemoryCacheProvider {
   final _changes = StreamController<String>.broadcast();

@@ -39,7 +39,6 @@ import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
-import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/text_book_screen.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart';
@@ -50,6 +49,7 @@ import 'package:provider/provider.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
+import '../../test_helpers/stub_text_book_bloc.dart';
 
 /// issue #4609 — רענון הספרים האישיים או ייבוא כותרות חייבים להגיע לספר
 /// אישי שכבר פתוח, ולא לספר שלא השתנה.
@@ -92,7 +92,7 @@ void main() {
     required _TestLibraryBloc libraryBloc,
     CustomFoldersBloc? customFoldersBloc,
   }) async {
-    final bloc = _TestTextBookBloc(_loadedState(openBook));
+    final bloc = StubTextBookBloc(_loadedState(openBook));
     final tab = TextBookTab(book: openBook, index: 0, blocOverride: bloc);
     final tabsBloc = _TestTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
     final settingsBloc = StubSettingsBloc(SettingsState.initial());
@@ -397,16 +397,6 @@ TextBookLoaded _loadedState(TextBook book) {
     currentTitle: 'פרק',
     searchMode: SearchMode.exact,
   );
-}
-
-class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>
-    implements TextBookBloc {
-  _TestTextBookBloc(super.initialState) {
-    on<TextBookEvent>((event, emit) {});
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _TestTabsBloc extends Cubit<TabsState> implements TabsBloc {

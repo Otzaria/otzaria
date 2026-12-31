@@ -25,12 +25,12 @@ import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
-import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/page_shape/page_shape_commentary_font_slider.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
+import '../test_helpers/stub_text_book_bloc.dart';
 
 enum _Kind { text, textCommentators, pdf, pdfCommentators }
 
@@ -56,16 +56,6 @@ TextBookLoaded _loaded(
   visibleIndices: const [0],
   searchText: '',
 );
-
-class _BookBloc extends Bloc<TextBookEvent, TextBookState>
-    implements TextBookBloc {
-  _BookBloc(super.initialState) {
-    on<TextBookEvent>((event, emit) {});
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
 
 class _SettingsBloc extends Bloc<SettingsEvent, SettingsState>
     implements SettingsBloc {
@@ -172,7 +162,7 @@ class _Harness {
             repository: _Repository(),
             initialState: TextBookInitial.named(book, 0, false, const []),
           )..emit(state))
-        : _BookBloc(state);
+        : StubTextBookBloc(state);
     _books.add(bloc);
     final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
     _ownedTabs.add(tab);
@@ -196,7 +186,7 @@ class _Harness {
         return pdf();
       case _Kind.textCommentators:
         final source = text();
-        final bloc = _BookBloc(_loaded(source.book));
+        final bloc = StubTextBookBloc(_loaded(source.book));
         _books.add(bloc);
         final tab = CommentatorsTab(sourceTab: source, blocOverride: bloc);
         _ownedTabs.add(tab);
