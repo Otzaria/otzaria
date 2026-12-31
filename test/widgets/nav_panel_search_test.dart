@@ -3,10 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
+import 'package:otzaria/navigation/view/main_window_screen.dart'
+    show KeepAlivePage;
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/view/split_pane_view.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
+import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 
 /// לשונית מדומה עם חיפוש משני: כותרת עם אייקון החיפוש ושלוש שורות.
@@ -568,6 +571,112 @@ void main() {
       );
 
       expect(paneWidth, 320);
+    });
+  });
+
+  group('לשונית חיה שאינה מוצגת', () {
+    late TabController tabs;
+    final host = NavPanelSearchHost();
+    final fields = [FocusNode(), FocusNode()];
+    final controllers = [TextEditingController(), TextEditingController()];
+
+    tearDownAll(() {
+      host.dispose();
+      for (var i = 0; i < 2; i++) {
+        fields[i].dispose();
+        controllers[i].dispose();
+      }
+    });
+
+    /// שתי לשוניות עם שדה ושורות, אחרי ביקור בשתיהן; מוצגת השנייה.
+    Future<void> pumpTabs(WidgetTester tester) async {
+      tabs = TabController(length: 2, vsync: tester);
+      addTearDown(tabs.dispose);
+      await tester.pumpWidget(
+        wrap(
+          NavPanelSearchScope(
+            host: host,
+            child: PanelTabView(
+              controller: tabs,
+              children: [
+                for (var i = 0; i < 2; i++)
+                  NavPanelSearchSlot(
+                    index: i,
+                    child: KeepAlivePage(
+                      child: NavPanelCollapsibleSearch(
+                        presentation: NavPanelSearchPresentation.persistent,
+                        delegate: NavPanelSearchDelegate(
+                          controller: controllers[i],
+                          focusNode: fields[i],
+                          hintText: 'שדה $i',
+                        ),
+                        child: ListView(
+                          children: [
+                            for (var row = 0; row < 2; row++)
+                              NavTreeTile.category(
+                                title: 'לשונית $i שורה $row',
+                                level: 0,
+                                onTap: () {},
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+      tabs.index = 1;
+      await tester.pumpAndSettle();
+    }
+
+    bool focusInTab(int tab) {
+      final context = FocusManager.instance.primaryFocus!.context!;
+      return NavPanelSearchSlot.indexOf(context) == tab;
+    }
+
+    testWidgets('סבב Tab ו-Shift+Tab נשאר בלשונית המוצגת', (tester) async {
+      await pumpTabs(tester);
+      fields[1].requestFocus();
+      await tester.pump();
+      for (final backwards in [false, true]) {
+        for (var i = 0; i < 8; i++) {
+          if (backwards) {
+            await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+          }
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          if (backwards) {
+            await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+          }
+          await tester.pumpAndSettle();
+          expect(focusInTab(1), isTrue, reason: 'Tab מספר $i');
+        }
+      }
+    });
+
+    testWidgets('חץ למטה מהשדה מגיע לשורה של הלשונית המוצגת', (tester) async {
+      await pumpTabs(tester);
+      fields[1].requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(fields[1].hasPrimaryFocus, isFalse);
+      expect(focusInTab(1), isTrue);
+    });
+
+    testWidgets('שדה בלשונית שנבחרה באותו אירוע מקבל פוקוס', (tester) async {
+      await pumpTabs(tester);
+      tabs.index = 0;
+      host.openCollapsibleSearch(0);
+      await tester.pumpAndSettle();
+      expect(fields[0].hasPrimaryFocus, isTrue);
+
+      // הפוקוס אינו נשאר בשדה של לשונית שעזבו.
+      tabs.index = 1;
+      await tester.pumpAndSettle();
+      expect(fields[0].hasFocus, isFalse);
     });
   });
 }

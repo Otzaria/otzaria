@@ -142,6 +142,7 @@ import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
 import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
+import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
 
 /// המקום המינימלי לתוכן הספר כדי שחלונית הניווט תידחק ליד התוכן. מתחת לזה
 /// היא נפתחת כ-overlay.
@@ -751,7 +752,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     if (state is! TextBookLoaded || !state.showLeftPane) return;
     final index = tabController.index;
     if (index == _searchTabIndex) {
-      textSearchFocusNode.requestFocus();
+      NavPanelSearch.focusField(textSearchFocusNode);
     } else {
       _searchHost.openCollapsibleSearch(index);
     }
@@ -2960,7 +2961,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
               : null,
         ),
         Expanded(
-          child: TabBarView(
+          child: PanelTabView(
             controller: tabController,
             children: [
               if (_hasBookmarks)
@@ -3000,7 +3001,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                       const ToggleLeftPane(true),
                     );
                     tabController.index = _searchTabIndex;
-                    textSearchFocusNode.requestFocus();
+                    NavPanelSearch.focusField(textSearchFocusNode);
                   }
 
                   return NavPanelSearchSlot(

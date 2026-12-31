@@ -1,4 +1,6 @@
 import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
+import 'package:otzaria/navigation/side_panels/content_covered.dart';
+import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 
 import 'dart:async';
@@ -21,6 +23,7 @@ import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/view/book_preview_panel.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
+import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/models/search_preview_target.dart';
 import 'package:otzaria/search/search_paint_trace.dart';
@@ -101,7 +104,13 @@ class _SemanticSearchResultsScreenState
 
   final ScrollController _scrollController = ScrollController();
   final ListController _listController = ListController();
-  final FocusNode _resultsFocusNode = FocusNode(skipTraversal: true);
+  final FocusNode _resultsFocusNode = FocusNode(
+    skipTraversal: true,
+    debugLabel: 'semanticResults',
+  );
+
+  /// מאגר הפוקוס של החלון; נשמר כאן כי ב-dispose אסור לחפש ב-context.
+  late final FocusRepository _focus;
   final Map<String, List<InlineSpan>> _snippetCache = {};
   double? _previewPaneWidthOverride;
 
@@ -133,6 +142,9 @@ class _SemanticSearchResultsScreenState
   @override
   void initState() {
     super.initState();
+    _focus = FocusRepository.of(context);
+    _focus.registerTabContentFocusRequester(widget.tab, _focusResults);
+    _requestContentFocus();
     final options = widget.tab.options;
     _scrollController.addListener(_handleScroll);
     _anchor = SelectedResultAnchor(_scrollController);
@@ -158,11 +170,43 @@ class _SemanticSearchResultsScreenState
 
   @override
   void dispose() {
+    _focus.unregisterTabContentFocusRequester(widget.tab);
     _anchor.dispose();
     _listController.dispose();
     _scrollController.dispose();
     _resultsFocusNode.dispose();
     super.dispose();
+  }
+
+  /// האם המשתמש עובד בכרטיסייה זו: היא החלונית הפעילה, ומסך הקריאה מוצג.
+  bool get _isTabDisplayed {
+    final tabs = context.read<TabsBloc>().state;
+    final screen = context.read<NavigationBloc>().state.currentScreen;
+    return identical(tabs.activePane, widget.tab) &&
+        (screen == Screen.reading || screen == Screen.search);
+  }
+
+  void _focusResults() {
+    if (!mounted || isContentCovered(context)) return;
+    // פוקוס שכבר במסך (עץ הסינון, התצוגה המקדימה) נשאר במקומו.
+    final focused = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorStateOfType<_SemanticSearchResultsScreenState>();
+    if (!identical(focused, this)) _resultsFocusNode.requestFocus();
+  }
+
+  /// בכל מצב של המסך יש יעד למקלדת, גם בלי לחיצה: אחרת היא נשארת אצל תוסף
+  /// שעזבו, וקיצורי הכרטיסיות מתים (issue #8257).
+  void _requestContentFocus() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_isTabDisplayed) return;
+      if (AppWindowKeys.isActiveWindow(context)) {
+        _focus.requestTabContentFocus(widget.tab);
+      }
+      _focus.setScreenRestorer(
+        restore: _focusResults,
+        canRestore: () => mounted && _isTabDisplayed,
+      );
+    });
   }
 
   void _handleScroll() {
@@ -185,6 +229,8 @@ class _SemanticSearchResultsScreenState
     }
     _narrowRequestId++;
     _clearPreview();
+    // הלחצן שהפעיל נעלם עם הטעינה, והפוקוס היה הולך לאיבוד.
+    _resultsFocusNode.requestFocus();
     _bloc.add(SemanticSearchSubmitted(options));
   }
 
@@ -602,14 +648,25 @@ class _SemanticSearchResultsScreenState
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    if (!_platformSupported) {
-      return Scaffold(
-        body: _emptyState(
-          icon: FluentIcons.info_24_regular,
-          title: context.settingsText('החיפוש אינו זמין כרגע'),
-        ),
-      );
-    }
+    return BlocListener<NavigationBloc, NavigationState>(
+      listenWhen: (previous, current) =>
+          previous.currentScreen != current.currentScreen,
+      listener: (_, _) => _requestContentFocus(),
+      child: _platformSupported
+          ? _buildScreen(context)
+          : Scaffold(
+              body: Focus(
+                focusNode: _resultsFocusNode,
+                child: _emptyState(
+                  icon: FluentIcons.info_24_regular,
+                  title: context.settingsText('החיפוש אינו זמין כרגע'),
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _buildScreen(BuildContext context) {
     return Scaffold(
       body: MultiBlocProvider(
         providers: [
@@ -782,8 +839,10 @@ class _SemanticSearchResultsScreenState
                     key: const ValueKey('semantic-results-cancel'),
                     text: context.settingsText('עצור'),
                     icon: FluentIcons.dismiss_24_regular,
-                    onPressed: () =>
-                        _bloc.add(const SemanticSearchCancelRequested()),
+                    onPressed: () {
+                      _resultsFocusNode.requestFocus();
+                      _bloc.add(const SemanticSearchCancelRequested());
+                    },
                   ),
                 ],
               ),

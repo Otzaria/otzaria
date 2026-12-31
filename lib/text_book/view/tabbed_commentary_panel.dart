@@ -224,7 +224,7 @@ class _TabbedCommentaryPanelState extends State<TabbedCommentaryPanel>
             ),
             // תוכן הכרטיסיות
             Expanded(
-              child: TabBarView(
+              child: PanelTabView(
                 controller: _tabController,
                 children: [
                   // כרטיסייה ראשונה: מפרשים (מצב מפוצל) או הגדרות מפרשים (מצב למטה)

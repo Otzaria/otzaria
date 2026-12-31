@@ -136,6 +136,9 @@ class _ContextOverlayPanelState extends State<ContextOverlayPanel> {
     skipTraversal: true,
   );
   final GlobalKey _panelKey = GlobalKey();
+
+  /// הרכיב שהיה ממוקד כשהפאנל נפתח; אליו חוזרים כשהוא נסגר.
+  FocusNode? _focusBeforeOpen;
   Timer? _disposeChildTimer;
   bool _isDeferredBuildScheduled = false;
   late bool _shouldBuildChild;
@@ -165,11 +168,14 @@ class _ContextOverlayPanelState extends State<ContextOverlayPanel> {
     if (widget.fitContentHeight != oldWidget.fitContentHeight) {
       _heightModeChanging = true;
     }
-    if (widget.isOpen && !oldWidget.isOpen) _registerOpen();
+    if (widget.isOpen && !oldWidget.isOpen) {
+      _focusBeforeOpen = FocusManager.instance.primaryFocus;
+      _registerOpen();
+    }
     if (!widget.isOpen && oldWidget.isOpen) {
       _unregisterOpen();
       // שדה בפאנל שנשאר ממוקד היה ממשיך לקלוט הקלדות כשהפאנל מוסתר.
-      if (_focusNode.hasFocus) FocusManager.instance.primaryFocus?.unfocus();
+      if (_focusNode.hasFocus) _releaseFocus();
     }
 
     if (widget.isOpen) {
@@ -213,6 +219,22 @@ class _ContextOverlayPanelState extends State<ContextOverlayPanel> {
     _disposeChildTimer?.cancel();
     _focusNode.dispose();
     super.dispose();
+  }
+
+  void _releaseFocus() {
+    // הצומת העוטף ולא הממוקד: אחרת scope שבתוך הפאנל נשאר בהיסטוריה, והפוקוס
+    // קופץ לשדה הקודם ופותח מקלדת וירטואלית.
+    _focusNode.unfocus();
+    // אחרי הפריים, ורק כשאיש לא ביקש פוקוס: בחירת ספר בפאנל מחליפה כרטיסייה.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => scheduleMicrotask(() {
+        if (mounted &&
+            !widget.isOpen &&
+            FocusManager.instance.primaryFocus is FocusScopeNode) {
+          restoreFocusTo(_focusBeforeOpen);
+        }
+      }),
+    );
   }
 
   void _registerOpen() {
@@ -409,6 +431,8 @@ class _ContextOverlayPanelState extends State<ContextOverlayPanel> {
   Widget build(BuildContext context) {
     return Focus(
       focusNode: _focusNode,
+      // תוכן שנשמר חי, או נמצא באנימציית סגירה, אינו תחנת Tab.
+      descendantsAreFocusable: widget.isOpen,
       onKeyEvent: _onKeyEvent,
       child: LayoutBuilder(
         builder: (context, constraints) => _buildPanel(context, constraints),

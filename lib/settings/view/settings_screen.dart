@@ -548,6 +548,7 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
     final isSearching = _searchQuery.trim().isNotEmpty;
 
     return SaferModeGuard(
+      onUnlocked: _requestSettingsFocus,
       child: ShortcutUndoKeys(
         isEnabled: () =>
             _isShortcutsTab &&

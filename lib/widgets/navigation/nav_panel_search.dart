@@ -170,6 +170,20 @@ abstract final class NavPanelSearch {
     required bool autoSelected,
   }) => !autoSelected || isWide(context);
 
+  /// ממקד שדה בחלונית. בלשונית שנבחרה או בחלונית שנפתחה באותו אירוע הפוקוס
+  /// חסום עד הבנייה, ולכן הבקשה חוזרת אחרי הפריים.
+  static void focusField(FocusNode node) {
+    if (node.canRequestFocus) {
+      node.requestFocus();
+      return;
+    }
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (node.context != null) node.requestFocus();
+      })
+      ..ensureVisualUpdate();
+  }
+
   /// מקשי שדה חיפוש בחלונית: דפדוף של הלשונית אם יש, ואחרת חץ למטה/למעלה
   /// מעביר את הפוקוס אל שורות החלונית. ימין ושמאל נשארים לעריכת הטקסט.
   static KeyEventResult handleFieldKey(
@@ -390,7 +404,7 @@ class _NavPanelCollapsibleSearchState extends State<NavPanelCollapsibleSearch> {
   // autofocus מוותר כשיש פוקוס אחר (טקסט הספר) — לכן מבקשים במפורש.
   void _open() {
     if (!_isOpen) setState(() => _expanded = true);
-    _focusNode.requestFocus();
+    NavPanelSearch.focusField(_focusNode);
   }
 
   void _close() {

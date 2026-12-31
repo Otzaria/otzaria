@@ -435,6 +435,7 @@ void main() {
     // ה-Focus החיצוני מדמה את מטפלי ה-ESC של המסך (ניקוי הדגשה, מסך מלא).
     Widget buildHarness({
       bool panelVisible = true,
+      bool isOpen = true,
       Widget panelChild = const TextField(),
     }) {
       return MaterialApp(
@@ -457,7 +458,7 @@ void main() {
                 Offstage(
                   offstage: !panelVisible,
                   child: ContextOverlayPanel(
-                    isOpen: true,
+                    isOpen: isOpen,
                     onClose: () => closeCount++,
                     child: panelChild,
                   ),
@@ -489,6 +490,98 @@ void main() {
 
       expect(closeCount, 1);
       expect(outerEscapeCount, 0);
+    });
+
+    testWidgets('סגירה מחזירה את הפוקוס לתוכן שממנו הפאנל נפתח', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildHarness(isOpen: false));
+      contentFocusNode.requestFocus();
+      await tester.pump();
+      await tester.pumpWidget(buildHarness());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      expect(contentFocusNode.hasFocus, isFalse);
+
+      await tester.pumpWidget(buildHarness(isOpen: false));
+      await tester.pump();
+      expect(contentFocusNode.hasPrimaryFocus, isTrue);
+    });
+
+    // פאנל החיפוש מחזיק FocusScope משלו.
+    testWidgets('סגירה לא מחזירה פוקוס לשדה שמחוץ לפאנל', (tester) async {
+      final outer = FocusNode();
+      addTearDown(outer.dispose);
+      Widget host(bool isOpen) => MaterialApp(
+        home: Scaffold(
+          body: Stack(
+            children: [
+              TextField(focusNode: outer),
+              ContextOverlayPanel(
+                isOpen: isOpen,
+                onClose: () {},
+                child: const FocusScope(
+                  child: TextField(key: ValueKey('panel'), autofocus: true),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpWidget(host(false));
+      outer.requestFocus();
+      await tester.pump();
+      await tester.pumpWidget(host(true));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('panel')));
+      await tester.pumpAndSettle();
+      expect(outer.hasFocus, isFalse);
+      expect(tester.testTextInput.isVisible, isTrue);
+
+      await tester.pumpWidget(host(false));
+      await tester.pumpAndSettle();
+      expect(outer.hasFocus, isFalse);
+      expect(tester.testTextInput.isVisible, isFalse);
+    });
+
+    testWidgets('בחירה בפאנל שמחליפה את התוכן לא ממקדת את התוכן שהוסתר', (
+      tester,
+    ) async {
+      Widget host({required bool isOpen, required bool hidden}) => MaterialApp(
+        home: Scaffold(
+          body: Stack(
+            children: [
+              ExcludeFocus(
+                excluding: hidden,
+                child: Focus(
+                  focusNode: contentFocusNode,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+              ContextOverlayPanel(
+                isOpen: isOpen,
+                onClose: () {},
+                child: const TextField(),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpWidget(host(isOpen: false, hidden: false));
+      contentFocusNode.requestFocus();
+      await tester.pump();
+      await tester.pumpWidget(host(isOpen: true, hidden: false));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      var focused = false;
+      contentFocusNode.addListener(
+        () => focused = focused || contentFocusNode.hasFocus,
+      );
+      await tester.pumpWidget(host(isOpen: false, hidden: true));
+      await tester.pumpAndSettle();
+      expect(focused, isFalse);
     });
 
     testWidgets('תוכן שמטפל ב-ESC בעצמו — אין סגירה כפולה', (tester) async {
@@ -543,6 +636,121 @@ void main() {
 
       expect(closeCount, 0);
       expect(outerEscapeCount, 1);
+    });
+  });
+
+  group('ContextOverlayPanel — מעבר Tab כשהפאנל סגור', () {
+    late FocusNode before;
+    late FocusNode after;
+    late FocusNode field;
+
+    setUp(() {
+      before = FocusNode(debugLabel: 'before');
+      after = FocusNode(debugLabel: 'after');
+      field = FocusNode(debugLabel: 'panel-field');
+    });
+    tearDown(() {
+      before.dispose();
+      after.dispose();
+      field.dispose();
+    });
+
+    Widget host({required bool isOpen, bool preserve = true}) => MaterialApp(
+      home: Scaffold(
+        body: Stack(
+          children: [
+            Column(
+              children: [
+                TextButton(
+                  focusNode: before,
+                  onPressed: () {},
+                  child: const Text('לפני'),
+                ),
+                TextButton(
+                  focusNode: after,
+                  onPressed: () {},
+                  child: const Text('אחרי'),
+                ),
+              ],
+            ),
+            ContextOverlayPanel(
+              isOpen: isOpen,
+              onClose: () {},
+              preserveChildStateOnClose: preserve,
+              child: Column(
+                children: [
+                  TextField(focusNode: field),
+                  TextButton(onPressed: () {}, child: const Text('פעולה')),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    /// סבב שלם של Tab או Shift+Tab; מחזיר את הצמתים שקיבלו פוקוס.
+    Future<Set<FocusNode>> loop(
+      WidgetTester tester, {
+      bool backwards = false,
+    }) async {
+      final visited = <FocusNode>{};
+      for (var i = 0; i < 8; i++) {
+        if (backwards) {
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        }
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        if (backwards) {
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        }
+        await tester.pump();
+        visited.add(FocusManager.instance.primaryFocus!);
+      }
+      return visited;
+    }
+
+    for (final settled in [true, false]) {
+      testWidgets(
+        settled
+            ? 'סבב Tab ו-Shift+Tab אחרי הסגירה מדלג על התוכן השמור'
+            : 'Tab בזמן אנימציית הסגירה מדלג על התוכן',
+        (tester) async {
+          await tester.pumpWidget(host(isOpen: true, preserve: settled));
+          await tester.pumpAndSettle();
+          field.requestFocus();
+          await tester.pump();
+          await tester.enterText(find.byType(TextField), 'נשמר');
+
+          await tester.pumpWidget(host(isOpen: false, preserve: settled));
+          if (settled) {
+            await tester.pumpAndSettle();
+          } else {
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+          expect(find.text('נשמר'), findsOneWidget);
+          expect(field.hasFocus, isFalse);
+
+          expect(await loop(tester), {before, after});
+          expect(await loop(tester, backwards: true), {before, after});
+          await tester.pumpAndSettle();
+        },
+      );
+    }
+
+    testWidgets('פתיחה חוזרת מחזירה את התוכן השמור למעבר Tab', (tester) async {
+      await tester.pumpWidget(host(isOpen: true));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'נשמר');
+      await tester.pumpWidget(host(isOpen: false));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(host(isOpen: true));
+      await tester.pumpAndSettle();
+
+      expect(find.text('נשמר'), findsOneWidget);
+      expect(await loop(tester), containsAll([before, after, field]));
+      field.requestFocus();
+      await tester.pump();
+      expect(field.hasPrimaryFocus, isTrue);
     });
   });
 }

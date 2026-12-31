@@ -1065,4 +1065,178 @@ void main() {
       }
     });
   });
+
+  for (final (layout, width, floating) in [
+    ('דוחקת', 1200.0, false),
+    ('מרחפת', 1200.0, true),
+    ('מכסה', 400.0, false),
+  ]) {
+    for (final nested in [false, true]) {
+      testWidgets(
+        'סגירת חלונית $layout מחזירה את הפוקוס לתוכן'
+        '${nested ? ' שבתוכו חלונית נוספת' : ''}',
+        (tester) async {
+          final content = FocusNode();
+          final field = FocusNode();
+          final paneField = FocusNode();
+          addTearDown(content.dispose);
+          addTearDown(field.dispose);
+          addTearDown(paneField.dispose);
+          Widget sidePane({
+            required bool isOpen,
+            required Widget main,
+            required Widget pane,
+          }) => AdaptiveSidePane(
+            isOpen: isOpen,
+            alignment: AlignmentDirectional.centerEnd,
+            paneWidth: 300,
+            minMainContentWidth: 420,
+            onClose: () {},
+            floatOverContent: floating,
+            mainContent: main,
+            paneContent: pane,
+          );
+          Future<void> show(bool isOpen) async {
+            final main = Column(
+              children: [
+                Focus(focusNode: content, child: const Text('ספר')),
+                TextField(focusNode: field),
+              ],
+            );
+            await tester.pumpWidget(
+              MaterialApp(
+                home: Scaffold(
+                  body: Align(
+                    child: SizedBox(
+                      width: width,
+                      child: sidePane(
+                        isOpen: isOpen,
+                        main: nested
+                            ? sidePane(
+                                isOpen: false,
+                                main: main,
+                                pane: const Text('פנימית'),
+                              )
+                            : main,
+                        pane: TextField(focusNode: paneField),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+          }
+
+          await show(true);
+          content.requestFocus();
+          await tester.pump();
+          paneField.requestFocus();
+          await tester.pump();
+          await show(false);
+          expect(content.hasPrimaryFocus, isTrue);
+
+          // שדה טקסט בתוכן אינו ממוקד: במגע זה היה פותח מקלדת.
+          await show(true);
+          field.requestFocus();
+          await tester.pump();
+          paneField.requestFocus();
+          await tester.pump();
+          await show(false);
+          expect(paneField.hasFocus, isFalse);
+          expect(field.hasFocus, isFalse);
+
+          // סגירה כשהפוקוס בתוכן לא מזיזה אותו.
+          await show(true);
+          field.requestFocus();
+          await tester.pump();
+          await show(false);
+          expect(field.hasPrimaryFocus, isTrue);
+        },
+      );
+    }
+    for (final settled in [true, false]) {
+      testWidgets(
+        'סבב Tab אחרי סגירה מדלג על תוכן החלונית '
+        '($layout, ${settled ? 'סגורה' : 'באנימציה'})',
+        (tester) async {
+          tester.view.physicalSize = Size(width, 800);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          final main = [FocusNode(), FocusNode()];
+          final field = FocusNode();
+          addTearDown(field.dispose);
+          for (final node in main) {
+            addTearDown(node.dispose);
+          }
+          Widget host(bool isOpen) => MaterialApp(
+            home: Scaffold(
+              body: AdaptiveSidePane(
+                isOpen: isOpen,
+                floatOverContent: floating,
+                paneWidth: 300,
+                onClose: () {},
+                autoHandleResponsiveVisibility: false,
+                mainContent: Column(
+                  children: [
+                    for (final node in main)
+                      TextButton(
+                        focusNode: node,
+                        onPressed: () {},
+                        child: const Text('ספר'),
+                      ),
+                  ],
+                ),
+                paneContent: Column(
+                  children: [
+                    TextField(focusNode: field),
+                    TextButton(onPressed: () {}, child: const Text('שורה')),
+                  ],
+                ),
+              ),
+            ),
+          );
+          Future<Set<FocusNode>> loop({bool backwards = false}) async {
+            final visited = <FocusNode>{};
+            for (var i = 0; i < 8; i++) {
+              if (backwards) {
+                await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+              }
+              await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+              if (backwards) {
+                await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+              }
+              await tester.pump();
+              visited.add(FocusManager.instance.primaryFocus!);
+            }
+            return visited;
+          }
+
+          await tester.pumpWidget(host(true));
+          await tester.pumpAndSettle();
+          field.requestFocus();
+          await tester.pump();
+          await tester.enterText(find.byType(TextField), 'נשמר');
+
+          await tester.pumpWidget(host(false));
+          if (settled) {
+            await tester.pumpAndSettle();
+          } else {
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+          expect(field.hasFocus, isFalse);
+          expect(await loop(), main.toSet());
+          expect(await loop(backwards: true), main.toSet());
+
+          await tester.pumpAndSettle();
+          await tester.pumpWidget(host(true));
+          field.requestFocus();
+          await tester.pumpAndSettle();
+          expect(field.hasPrimaryFocus, isTrue);
+          expect(find.text('נשמר'), findsOneWidget);
+          expect(await loop(), containsAll([...main, field]));
+        },
+      );
+    }
+  }
 }

@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
 import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
+import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 
 /// The side pane of a commentators tab, for text and PDF books: navigation,
@@ -45,7 +46,7 @@ class CommentatorsSidePane extends StatelessWidget {
           ],
         ),
         Expanded(
-          child: TabBarView(
+          child: PanelTabView(
             controller: controller,
             children: [
               NavPanelSearchSlot(index: 0, child: navigation),

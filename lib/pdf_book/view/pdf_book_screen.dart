@@ -493,7 +493,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         _leftPaneTabController!.index != _searchTabIndex) {
       _leftPaneTabController!.animateTo(_searchTabIndex);
     }
-    _searchFieldFocusNode.requestFocus();
+    NavPanelSearch.focusField(_searchFieldFocusNode);
   }
 
   void _setLeftPaneVisibility(bool show) {
@@ -903,11 +903,11 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     }
     final index = _leftPaneTabController!.index;
     if (index == _searchTabIndex) {
-      _searchFieldFocusNode.requestFocus();
+      NavPanelSearch.focusField(_searchFieldFocusNode);
     } else if (!NavPanelSearch.isWide(context)) {
       return;
     } else if (index == _navTabIndex) {
-      _navigationFieldFocusNode.requestFocus();
+      NavPanelSearch.focusField(_navigationFieldFocusNode);
     } else if (_hasBookmarks && index == 0) {
       _searchHost.openCollapsibleSearch(index);
     }
@@ -2536,11 +2536,15 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         duration: AppMotion.duration(context, AppTokens.animFast),
         // דהייה אל 0 מנתקת את הסמנטיקה באמצע אנימציה ושוברת את עץ הנגישות.
         alwaysIncludeSemantics: true,
-        child: BookViewTurnButton(
-          icon: icon,
-          tooltip: tooltip,
-          size: buttonSize,
-          onPressed: onPressed,
+        // לחצן שקוף אינו תחנת Tab; הדפדוף במקלדת זמין בחצים וב-PageUp/PageDown.
+        child: ExcludeFocus(
+          excluding: !isVisible,
+          child: BookViewTurnButton(
+            icon: icon,
+            tooltip: tooltip,
+            size: buttonSize,
+            onPressed: onPressed,
+          ),
         ),
       ),
     );
@@ -5281,8 +5285,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
             ],
           ),
           Expanded(
-            child: TabBarView(
-              controller: _leftPaneTabController,
+            child: PanelTabView(
+              controller: _leftPaneTabController!,
               children: [
                 if (_hasBookmarks)
                   NavPanelSearchSlot(

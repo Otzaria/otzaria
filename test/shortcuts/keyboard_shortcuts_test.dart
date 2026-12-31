@@ -53,10 +53,13 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
+import 'package:otzaria/tabs/models/commentators_tab.dart';
+import 'package:otzaria/tabs/models/pdf_commentators_tab.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
@@ -131,8 +134,10 @@ class _StubTextBookBloc extends Bloc<TextBookEvent, TextBookState>
               const [],
             ),
       ) {
-    on<TextBookEvent>((_, _) {});
+    on<TextBookEvent>((event, _) => events.add(event));
   }
+
+  final List<TextBookEvent> events = [];
 
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
@@ -3398,6 +3403,368 @@ void main() {
 
       expect(find.byType(TabSearchPanel), findsNothing);
       expect(find.byType(AlertDialog), findsOneWidget);
+    });
+  });
+
+  group('KeyboardShortcuts - תצוגה מפוצלת פועלת על החלונית הפעילה', () {
+    late _StubTabsBloc tabsBloc;
+
+    setUpAll(() async {
+      await Settings.init(cacheProvider: MemorySettingsCache());
+    });
+
+    TextBookTab textTab(String title, {bool loading = false}) {
+      final book = TextBook(title: title);
+      final tab = TextBookTab(
+        book: book,
+        index: 0,
+        blocOverride: _StubTextBookBloc(
+          loading
+              ? null
+              : TextBookLoaded.initial(
+                  book: book,
+                  index: 0,
+                  showLeftPane: false,
+                  splitView: false,
+                ),
+        ),
+      );
+      addTearDown(tab.dispose);
+      return tab;
+    }
+
+    PdfBookTab pdfTab([PdfBook? book]) {
+      final tab = PdfBookTab(
+        book: book ?? PdfBook(title: 'ספר PDF', path: '/x.pdf'),
+        pageNumber: 1,
+      );
+      addTearDown(tab.dispose);
+      return tab;
+    }
+
+    /// מציג [right] ו-[left] זה לצד זה, כש-[active] היא החלונית הפעילה.
+    Future<void> pumpSplit(
+      WidgetTester tester,
+      OpenedTab right,
+      OpenedTab left, {
+      required OpenedTab active,
+    }) async {
+      FocusRepository().resetForTesting();
+      final settings = MockSettingsBloc();
+      whenListen(
+        settings,
+        const Stream<SettingsState>.empty(),
+        initialState: SettingsState.initial().copyWith(
+          shortcuts: const {
+            'key-shortcut-toggle-nav-pane': 'ctrl+shift+l',
+            'key-shortcut-toggle-commentators-pane': 'ctrl+shift+c',
+            'key-shortcut-open-commentators-tab': 'ctrl+shift+o',
+            'key-shortcut-toggle-pdf-view': 'ctrl+shift+p',
+          },
+        ),
+      );
+      tabsBloc = _StubTabsBloc(
+        TabsState(
+          tabs: [CombinedTab(rightTab: right, leftTab: left)],
+          currentTabIndex: 0,
+          rawActivePane: active,
+        ),
+      );
+      final navigation = _StubNavigationBloc();
+      addTearDown(settings.close);
+      addTearDown(tabsBloc.close);
+      addTearDown(navigation.close);
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<SettingsBloc>.value(value: settings),
+            BlocProvider<TabsBloc>.value(value: tabsBloc),
+            BlocProvider<NavigationBloc>.value(value: navigation),
+            Provider<FocusRepository>.value(value: FocusRepository()),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: KeyboardShortcuts(
+                onFindRefRequested: () {},
+                child: const SizedBox(width: 100, height: 100),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    Future<bool> press(
+      WidgetTester tester,
+      List<LogicalKeyboardKey> modifiers,
+      LogicalKeyboardKey key,
+    ) async {
+      for (final modifier in modifiers) {
+        await tester.sendKeyDownEvent(modifier);
+      }
+      final handled = await tester.sendKeyDownEvent(key);
+      await tester.sendKeyUpEvent(key);
+      for (final modifier in modifiers.reversed) {
+        await tester.sendKeyUpEvent(modifier);
+      }
+      await tester.pump();
+      return handled;
+    }
+
+    const ctrlShift = [
+      LogicalKeyboardKey.controlLeft,
+      LogicalKeyboardKey.shiftLeft,
+    ];
+    const alt = [LogicalKeyboardKey.altLeft];
+    const altShift = [
+      LogicalKeyboardKey.altLeft,
+      LogicalKeyboardKey.shiftLeft,
+    ];
+
+    List<int> textCounters(TextBookTab tab) => [
+      tab.toggleCommentatorsPaneNotifier.value,
+      tab.navPreviousSegmentNotifier.value,
+      tab.navNextSegmentNotifier.value,
+      tab.navPreviousTocNotifier.value,
+      tab.navNextTocNotifier.value,
+      tab.navNextTopTocNotifier.value,
+      tab.navPreviousTopTocNotifier.value,
+    ];
+
+    List<int> pdfCounters(PdfBookTab tab) => [
+      tab.toggleNavPaneNotifier.value,
+      tab.toggleCommentatorsPaneNotifier.value,
+      tab.toggleTextViewNotifier.value,
+    ];
+
+    Future<void> pressAllTextShortcuts(WidgetTester tester) async {
+      await press(tester, ctrlShift, LogicalKeyboardKey.keyC);
+      await press(tester, alt, LogicalKeyboardKey.arrowUp);
+      await press(tester, alt, LogicalKeyboardKey.arrowDown);
+      await press(tester, alt, LogicalKeyboardKey.pageUp);
+      await press(tester, alt, LogicalKeyboardKey.pageDown);
+      await press(tester, alt, LogicalKeyboardKey.digit1);
+      await press(tester, altShift, LogicalKeyboardKey.digit1);
+    }
+
+    Future<void> pressAllPdfShortcuts(WidgetTester tester) async {
+      await press(tester, ctrlShift, LogicalKeyboardKey.keyL);
+      await press(tester, ctrlShift, LogicalKeyboardKey.keyC);
+      await press(tester, ctrlShift, LogicalKeyboardKey.keyP);
+    }
+
+    for (final activeIsRight in [true, false]) {
+      final side = activeIsRight ? 'ימין' : 'שמאל';
+
+      testWidgets('שני ספרי טקסט, $side פעיל', (tester) async {
+        final right = textTab('ימין');
+        final left = textTab('שמאל');
+        final active = activeIsRight ? right : left;
+        final other = activeIsRight ? left : right;
+        await pumpSplit(tester, right, left, active: active);
+
+        await pressAllTextShortcuts(tester);
+        expect(textCounters(active), everyElement(1));
+        expect(textCounters(other), everyElement(0));
+
+        await press(tester, ctrlShift, LogicalKeyboardKey.keyL);
+        expect(
+          (active.bloc as _StubTextBookBloc).events,
+          [isA<ToggleLeftPane>()],
+        );
+        expect((other.bloc as _StubTextBookBloc).events, isEmpty);
+
+        await press(tester, ctrlShift, LogicalKeyboardKey.keyO);
+        final event = tabsBloc.events.single as AddTab;
+        expect((event.tab as CommentatorsTab).sourceTab, same(active));
+        expect(event.insertAdjacent, isTrue);
+        event.tab.dispose();
+      });
+
+      testWidgets('PDF וספר טקסט, ה-PDF ב$side פעיל', (tester) async {
+        final pdf = pdfTab();
+        final text = textTab('טקסט');
+        await pumpSplit(
+          tester,
+          activeIsRight ? pdf : text,
+          activeIsRight ? text : pdf,
+          active: pdf,
+        );
+
+        await pressAllPdfShortcuts(tester);
+        await press(tester, alt, LogicalKeyboardKey.arrowDown);
+        expect(pdfCounters(pdf), everyElement(1));
+        expect(textCounters(text), everyElement(0));
+        expect((text.bloc as _StubTextBookBloc).events, isEmpty);
+      });
+
+      testWidgets('PDF וספר טקסט, הטקסט ב$side פעיל', (tester) async {
+        final pdf = pdfTab();
+        final text = textTab('טקסט');
+        await pumpSplit(
+          tester,
+          activeIsRight ? text : pdf,
+          activeIsRight ? pdf : text,
+          active: text,
+        );
+
+        await pressAllTextShortcuts(tester);
+        await press(tester, ctrlShift, LogicalKeyboardKey.keyL);
+        expect(textCounters(text), everyElement(1));
+        expect((text.bloc as _StubTextBookBloc).events, hasLength(1));
+        expect(pdfCounters(pdf), everyElement(0));
+      });
+    }
+
+    testWidgets('כלי וספר: הספר מגיב רק כשהוא החלונית הפעילה', (tester) async {
+      final tool = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
+      addTearDown(tool.dispose);
+      final text = textTab('טקסט');
+
+      await pumpSplit(tester, tool, text, active: tool);
+      await pressAllTextShortcuts(tester);
+      expect(textCounters(text), everyElement(0));
+
+      await pumpSplit(tester, tool, text, active: text);
+      await pressAllTextShortcuts(tester);
+      expect(textCounters(text), everyElement(1));
+    });
+
+    testWidgets('חלונית פעילה שעדיין נטענת אינה מעבירה את הקיצור לשכנה', (
+      tester,
+    ) async {
+      final loading = textTab('נטען', loading: true);
+      final ready = textTab('מוכן');
+      await pumpSplit(tester, loading, ready, active: loading);
+
+      await press(tester, ctrlShift, LogicalKeyboardKey.keyL);
+      await pressAllTextShortcuts(tester);
+
+      expect((loading.bloc as _StubTextBookBloc).events, isEmpty);
+      expect((ready.bloc as _StubTextBookBloc).events, isEmpty);
+      expect(textCounters(ready), everyElement(0));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('קיצור דינמי פועל על החלונית הפעילה', (tester) async {
+      const shortcut = DynamicShortcut(
+        id: 'split-copy',
+        key: 'ctrl+shift+j',
+        kind: DynamicShortcutKind.copySelectionWith,
+        change: DynamicDisplayChange(nikud: DynamicMarkChange.hide),
+      );
+      DynamicShortcutRegistry.instance.loadFromJson(
+        jsonEncode([shortcut.toJson()]),
+      );
+      addTearDown(DynamicShortcutRegistry.instance.clear);
+      final right = textTab('ימין');
+      final left = textTab('שמאל');
+      await pumpSplit(tester, right, left, active: left);
+
+      await press(tester, ctrlShift, LogicalKeyboardKey.keyJ);
+
+      expect(left.dynamicCopyRequestNotifier.value, isNotNull);
+      expect(right.dynamicCopyRequestNotifier.value, isNull);
+    });
+
+    testWidgets('פקודת תוסף מופעלת רק כשחלונית ה-PDF פעילה', (tester) async {
+      final key = ShortcutValidator.pluginShortcutKey('com.test.split', 'run');
+      ShortcutValidator.registerPluginShortcuts({
+        key: (
+          pluginId: 'com.test.split',
+          shortcutId: 'run',
+          label: 'פקודה',
+          defaultKey: 'ctrl+shift+j',
+          command: 'run',
+          contextMenuItemId: null,
+        ),
+      });
+      addTearDown(() => ShortcutValidator.registerPluginShortcuts(const {}));
+      final pdf = pdfTab();
+      final text = textTab('טקסט');
+
+      await pumpSplit(tester, text, pdf, active: pdf);
+      expect(await press(tester, ctrlShift, LogicalKeyboardKey.keyJ), isTrue);
+
+      await pumpSplit(tester, text, pdf, active: text);
+      expect(await press(tester, ctrlShift, LogicalKeyboardKey.keyJ), isFalse);
+    });
+
+    for (final switchPane in [false, true]) {
+      testWidgets(
+        switchPane
+            ? 'מפרשי PDF אינם נפתחים כשהחלונית הפעילה הוחלפה בזמן הטעינה'
+            : 'מפרשי PDF נפתחים מהחלונית הפעילה',
+        (tester) async {
+          final category = library_models.Category(
+            title: 'קטגוריה',
+            description: '',
+            shortDescription: '',
+            order: 0,
+            subCategories: [],
+            books: [],
+            parent: null,
+          );
+          final pdfBook = PdfBook(
+            title: 'ספר PDF',
+            path: '/x.pdf',
+            category: category,
+          );
+          category.books.addAll([
+            pdfBook,
+            TextBook(title: 'ספר PDF', category: category),
+          ]);
+          final library = Completer<library_models.Library>();
+          DataRepository.instance.library = library.future;
+          final pdf = pdfTab(pdfBook);
+          final text = textTab('טקסט');
+          await pumpSplit(tester, text, pdf, active: pdf);
+
+          await press(tester, ctrlShift, LogicalKeyboardKey.keyO);
+          if (switchPane) {
+            tabsBloc.emit(
+              tabsBloc.state.copyWith(activePane: ActivePaneUpdate.set(text)),
+            );
+          }
+          library.complete(library_models.Library(categories: [category]));
+          await tester.pump();
+          await tester.pump();
+
+          if (switchPane) {
+            expect(tabsBloc.events, isEmpty);
+          } else {
+            final event = tabsBloc.events.single as AddTab;
+            expect(
+              (event.tab as PdfCommentatorsTab).sourceTab.book,
+              same(pdfBook),
+            );
+            event.tab.dispose();
+          }
+        },
+      );
+    }
+
+    testWidgets('קיצורי כרטיסיות ממשיכים לפעול על הכרטיסייה כולה', (
+      tester,
+    ) async {
+      final right = textTab('ימין');
+      final left = textTab('שמאל');
+      await pumpSplit(tester, right, left, active: left);
+
+      await press(tester, const [
+        LogicalKeyboardKey.controlLeft,
+      ], LogicalKeyboardKey.tab);
+      await press(tester, ctrlShift, LogicalKeyboardKey.tab);
+      await press(tester, const [
+        LogicalKeyboardKey.controlLeft,
+      ], LogicalKeyboardKey.digit1);
+
+      expect(tabsBloc.events, [
+        isA<NavigateToNextTab>(),
+        isA<NavigateToPreviousTab>(),
+        isA<SetCurrentTab>(),
+      ]);
     });
   });
 }

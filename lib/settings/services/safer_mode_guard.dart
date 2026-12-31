@@ -19,9 +19,13 @@ import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 class SaferModeGuard extends StatefulWidget {
   final Widget child;
 
+  /// נקרא כשהמסך נפתח לשימוש: עד אז הוא חסום, ובקשת פוקוס בתוכו נדחית.
+  final VoidCallback? onUnlocked;
+
   const SaferModeGuard({
     super.key,
     required this.child,
+    this.onUnlocked,
   });
 
   @override
@@ -51,12 +55,7 @@ class _SaferModeGuardState extends State<SaferModeGuard> {
 
     if (!state.protectedModeEnabled || !repository.hasProtectedModePassword()) {
       // אין הגנה - נאפשר גישה ישירה
-      if (mounted) {
-        setState(() {
-          _isVerified = true;
-          _isChecking = false;
-        });
-      }
+      if (mounted) _unlock();
     } else {
       // יש הגנה - נדרוש אימות
       if (mounted) {
@@ -71,6 +70,16 @@ class _SaferModeGuardState extends State<SaferModeGuard> {
     }
   }
 
+  void _unlock() {
+    setState(() {
+      _isVerified = true;
+      _isChecking = false;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _isVerified) widget.onUnlocked?.call();
+    });
+  }
+
   Future<void> _showPasswordDialog() async {
     if (!mounted) return;
 
@@ -83,9 +92,7 @@ class _SaferModeGuardState extends State<SaferModeGuard> {
     if (!mounted) return;
 
     if (verified) {
-      setState(() {
-        _isVerified = true;
-      });
+      _unlock();
     } else {
       // המשתמש ביטל - נחזור למסך הקודם בצורה בטוחה
       // נבדוק אם ה-Navigator יכול לעשות pop
