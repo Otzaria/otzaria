@@ -26,4 +26,34 @@ void main() {
       );
     },
   );
+
+  test('חיפוש ליטרלי בספר אינו יורש תבנית מחיפוש גלובלי', () async {
+    const query = 'יין';
+    await primeHighlightPattern(
+      searchQuery: query,
+      searchOptions: const {},
+      alternativeWords: const {},
+      spacingValues: const {},
+      searchDistance: 0,
+      isFuzzy: false,
+      fetch: () async => const HighlightPattern(
+        combinedPattern: query,
+        wordPatterns: [query],
+        wordBoundaryEligible: [true],
+      ),
+    );
+    expect(
+      highLight('דהיינו', query, partialWordMatch: true),
+      'דהיינו',
+    );
+    expect(
+      highLight(
+        'דהיינו',
+        query,
+        partialWordMatch: true,
+        localLiteralSearch: true,
+      ),
+      contains('<span style="color: otzaria-search-hit">יינ</span>'),
+    );
+  });
 }

@@ -1258,6 +1258,7 @@ _CompiledHighlightPattern? _resolveHighlightPattern(
   bool anyOrder = false,
   SearchQuerySemantics querySemantics = SearchQuerySemantics.regular,
   bool partialWordMatch = false,
+  bool localLiteralSearch = false,
 }) {
   if (!isFuzzy) querySemantics = SearchQuerySemantics.regular;
   final userRegex = UserRegexQuery.matcher(searchQuery);
@@ -1289,7 +1290,9 @@ _CompiledHighlightPattern? _resolveHighlightPattern(
   // הווריאנטים שהחיפוש באמת התאים, לא רק את צורת השאילתה. היא הוכנה בלי
   // החלופה של ההתאמה החלקית, ולכן נמצאת לפי המפתח שבלעדיה.
   var key = keyOf(alternativeWords);
-  final primed = _primedHighlightCache[key];
+  final primed = localLiteralSearch && partialWordMatch
+      ? null
+      : _primedHighlightCache[key];
   if (primed != null) {
     return primed;
   }
@@ -1768,6 +1771,7 @@ String highLight(
   bool isSearchResultLine = false,
   bool yellowBackground = false,
   bool partialWordMatch = false,
+  bool localLiteralSearch = false,
   bool punctuationHidden = false,
   String? previousLine,
   String? nextLine,
@@ -1803,6 +1807,7 @@ String highLight(
     isSearchResultLine: isSearchResultLine,
     yellowBackground: yellowBackground,
     partialWordMatch: partialWordMatch,
+    localLiteralSearch: localLiteralSearch,
     punctuationHidden: punctuationHidden,
     previousLine: previousLine,
     nextLine: nextLine,
@@ -1827,6 +1832,7 @@ void _visitSearchHighlights(
   bool isSearchResultLine = false,
   bool yellowBackground = false,
   bool partialWordMatch = false,
+  bool localLiteralSearch = false,
   bool punctuationHidden = false,
   String? previousLine,
   String? nextLine,
@@ -1848,6 +1854,7 @@ void _visitSearchHighlights(
     anyOrder: matchPolicy.anyOrder && !isFuzzy,
     querySemantics: matchPolicy.querySemantics,
     partialWordMatch: partialWordMatch && !yellowBackground,
+    localLiteralSearch: localLiteralSearch && !yellowBackground,
   );
   if (compiled == null) return;
 
