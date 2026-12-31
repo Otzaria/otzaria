@@ -731,5 +731,17 @@ void main() {
         );
       }
     });
+
+    // גופן מערכת נטען אחרי הבנייה הראשונה (FontLoader באותו שם משפחה): מדידה
+    // שנעשתה בגופן החלופי אינה נשארת במטמון, כמו ב-newTextOverflowCache.
+    testWidgets('גופן שנטען מרוקן את המטמון של המדידה', (tester) async {
+      await tester.pumpWidget(at(400, const ['מילים', 'שורות', 'הכל']));
+      final measured = AppSegmentedControl.debugMeasureCount;
+      await PaintingBinding.instance.handleSystemMessage(const {
+        'type': 'fontsChange',
+      });
+      await tester.pumpWidget(at(400, const ['מילים', 'שורות', 'הכל']));
+      expect(AppSegmentedControl.debugMeasureCount, greaterThan(measured));
+    });
   });
 }
