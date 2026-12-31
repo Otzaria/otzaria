@@ -62,8 +62,6 @@ class DafReaderCommands extends ChangeNotifier {
   VoidCallback? _first, _previous, _next, _last;
   ValueChanged<int>? _step;
   bool Function(TalmudDafRef)? _reportCurrentPage;
-  int? _sidebarTab;
-  int? get sidebarTab => _sidebarTab;
 
   /// שורות הספר של העמוד הנוכחי, ממוינות.
   List<int> pageLines = const [];
@@ -103,11 +101,6 @@ class DafReaderCommands extends ChangeNotifier {
   /// דף שלם: שני עמודים.
   void previousDaf() => _step?.call(-2);
   void nextDaf() => _step?.call(2);
-  void reportSidebar(int? tab) {
-    if (_sidebarTab == tab) return;
-    _sidebarTab = tab;
-    _scheduleReport();
-  }
 
   bool _visibleNikud = false;
 

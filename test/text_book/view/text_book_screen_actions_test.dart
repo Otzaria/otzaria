@@ -79,8 +79,8 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/view/toc_navigator_screen.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/utils/book_versions_action.dart';
-import 'package:otzaria/text_book/view/page_shape/page_shape_screen.dart';
 import 'package:otzaria/text_book/view/splited_view/splited_view_screen.dart';
+import 'package:otzaria/text_book/view/commentary_pane/reader_commentary_pane.dart';
 import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
 import 'package:otzaria/text_book/view/text_book_screen.dart';
 import 'package:otzaria/widgets/misc/progressive_scrolling.dart';
@@ -196,7 +196,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(reader, findsNothing);
     final pageShape = tester.state(
-      find.byType(PageShapeScreen),
+      find.byType(ReaderCommentaryPane),
     ) as PersonalNotesPanelVisibility;
     expect(pageShape.isPersonalNotesPanelOpen, isFalse);
     tab.requestPersonalNotesPane();

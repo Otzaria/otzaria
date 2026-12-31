@@ -98,7 +98,6 @@ void main() {
     final navigation = _TestNavigationBloc(
       const NavigationState(currentScreen: Screen.reading),
     );
-    final sidebarTab = ValueNotifier<int?>(null);
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
@@ -108,7 +107,6 @@ void main() {
       await tabs.close();
       await navigation.close();
       tab.dispose();
-      sidebarTab.dispose();
     });
 
     await tester.pumpWidget(
@@ -125,7 +123,6 @@ void main() {
             body: PageShapeScreen(
               openBookCallback: (_) {},
               tab: tab,
-              sidebarTabNotifier: sidebarTab,
             ),
           ),
         ),
@@ -145,7 +142,7 @@ void main() {
     // תווית אנכית לכל טור צד.
     expect(find.text(shared), findsNWidgets(2));
     // ההערות על המפרשים המוצגים: המפרש המשותף פעם אחת.
-    sidebarTab.value = kNotesTabIndex;
+    tab.openNotesTabNotifier.value++;
     await tester.pump();
     final panel = find.byType(TabbedCommentaryPanel);
     expect(panel, findsOneWidget);

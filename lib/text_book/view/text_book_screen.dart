@@ -332,11 +332,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   // RepaintBoundary key עבור הדפסה של "צורת הדף" כפי שמוצג
   final GlobalKey _pageShapePrintBoundaryKey = GlobalKey();
 
-  // בקשות לפתיחת חלונית פנימית ב"צורת הדף": 0=קישורים, 1=הערות
-  final ValueNotifier<int?> _pageShapeSidebarTabNotifier = ValueNotifier<int?>(
-    null,
-  );
-
   // Cache לרשימת אינדקסי TOC ממוינת - למניעת חישוב מחדש בכל לחיצה
   List<int>? _cachedTocIndices;
   String? _cachedTocBookTitle;
@@ -899,7 +894,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     altTitlesSearchFocusNode.dispose();
     _bookContentFocusNode.dispose();
     _sidebarWidth.dispose();
-    _pageShapeSidebarTabNotifier.dispose();
     _pageShapeOpenSettingsNotifier.dispose();
     _settingsSub.cancel();
     _tabsSub.cancel();
@@ -926,13 +920,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   }
 
   void _openPersonalNotesForCurrentView(TextBookLoaded state) {
-    if (state.showFixedPageView) {
-      _pageShapeSidebarTabNotifier.value = null;
-      _pageShapeSidebarTabNotifier.value = kNotesTabIndex;
-      return;
-    }
-    if (state.showPageShapeView) {
-      _pageShapeSidebarTabNotifier.value = kNotesTabIndex;
+    if (state.isPagedView) {
+      widget.tab.openNotesTabNotifier.value++;
       return;
     }
 
@@ -947,16 +936,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     context.read<TextBookBloc>().add(
       const ToggleSplitView(true, remember: false),
     );
-  }
-
-  bool _isPersonalNotesPanelOpen(TextBookLoaded state) {
-    if (state.showFixedPageView) {
-      return DafReaderCommands.forTab(widget.tab)?.sidebarTab == kNotesTabIndex;
-    }
-    final Object? paneState =
-        (state.showPageShapeView ? _pageShapeKey : _splitViewKey).currentState;
-    return paneState is PersonalNotesPanelVisibility &&
-        paneState.isPersonalNotesPanelOpen;
   }
 
   void _openLeftPaneTab(int index, {String? searchText}) {
@@ -1279,7 +1258,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                     onPrint: () => _printForView(state),
                     openNotesForCurrentView: () =>
                         _openPersonalNotesForCurrentView(state),
-                    isNotesPanelOpen: _isPersonalNotesPanelOpen(state),
+                    isNotesPanelOpen:
+                        widget.tab.commentaryPane?.isShowing(kNotesTabIndex) ??
+                        false,
                     selectedText: () => (
                       _selectedTextForSearch,
                       _selectedLineForNote,
@@ -2908,7 +2889,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
               pageShapeKey: _pageShapeKey,
               splitViewKey: _splitViewKey,
               pageShapePrintBoundaryKey: _pageShapePrintBoundaryKey,
-              pageShapeSidebarTabNotifier: _pageShapeSidebarTabNotifier,
               pageShapeOpenSettingsNotifier: _pageShapeOpenSettingsNotifier,
               openSearch: _openSearchWithText,
             ),
