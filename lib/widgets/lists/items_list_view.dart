@@ -357,7 +357,8 @@ class _ItemsListViewState extends State<ItemsListView> {
     // הנקודות בתחילת הרווח שלפני השורה, והלחיצה עליהן נכנסת לשורה עד האייקון.
     return ReorderHandleRow(
       gutter: _reorderGutter,
-      handleWidth: _reorderGutter + AppTokens.spaceSMD,
+      handleWidth:
+          _reorderGutter + AppDensity.of(context).spacing(AppTokens.spaceSMD),
       row: target,
       handle: ReorderHandle<_ReorderDrag>(
         data: _ReorderDrag(this, item),
@@ -433,6 +434,7 @@ class _ItemsListViewState extends State<ItemsListView> {
   }
 
   Widget _buildRowsList(BuildContext context, List<_ListRow> rows) {
+    final verticalGap = AppDensity.of(context).spacing(AppTokens.spaceSM);
     return ScrollablePositionedListScrollbar(
       scrollController: _itemScrollController,
       itemCount: rows.length,
@@ -440,14 +442,13 @@ class _ItemsListViewState extends State<ItemsListView> {
         itemScrollController: _itemScrollController,
         itemPositionsListener: _itemPositionsListener,
         shrinkWrap: widget.shrinkWrap,
-        padding: widget.onReorder == null
-            ? const EdgeInsets.all(AppTokens.spaceSM)
-            : const EdgeInsetsDirectional.fromSTEB(
-                0,
-                AppTokens.spaceSM,
-                AppTokens.spaceSM,
-                AppTokens.spaceSM,
-              ).resolve(Directionality.of(context)),
+        padding: EdgeInsetsDirectional.fromSTEB(
+          // בסידור בגרירה הידית תופסת את הרווח שבתחילת השורה.
+          widget.onReorder == null ? AppTokens.spaceSM : 0,
+          verticalGap,
+          AppTokens.spaceSM,
+          verticalGap,
+        ).resolve(Directionality.of(context)),
         itemCount: rows.length,
         itemBuilder: (context, index) {
           final row = rows[index];

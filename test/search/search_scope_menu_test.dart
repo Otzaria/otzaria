@@ -13,6 +13,7 @@ import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/utils/scope_tree.dart';
 import 'package:otzaria/search/view/search_scope_menu.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/dialogs/input_dialog.dart';
 import 'package:positioned_sliver_list/positioned_sliver_list.dart'
@@ -816,6 +817,40 @@ Future<void> main() async {
         }
         if (change == 'add') expect(scopes.last.facets, {'/ג'});
       });
+    }
+  });
+
+  testWidgets('החלפת צפיפות משאירה את השורה המסומנת בתצוגה', (tester) async {
+    final density = ValueNotifier(false);
+    addTearDown(density.dispose);
+    await ScopeMenuHarness.pump(
+      tester,
+      density: density,
+      library: scopeLibrary([
+        for (var i = 0; i < 80; i++) scopeCategory('הלכה $i'),
+      ]),
+    );
+    await filterScope(tester, 'הלכה');
+    for (var i = 0; i < 60; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+    }
+    final marked = find.byWidgetPredicate(
+      (widget) =>
+          widget is Material &&
+          widget.color ==
+              AppSurfaces.focusedRow(
+                Theme.of(tester.element(find.byType(SearchScopeMenu)))
+                    .colorScheme,
+              ),
+    );
+    for (final compact in [true, false]) {
+      density.value = compact;
+      await tester.pumpAndSettle();
+      final list = tester.getRect(find.byType(SuperListView));
+      final row = tester.getRect(marked);
+      expect(row.top, greaterThanOrEqualTo(list.top));
+      expect(row.bottom, lessThanOrEqualTo(list.bottom));
     }
   });
 

@@ -44,6 +44,7 @@ import 'package:otzaria/plugins/models/plugin_library_book_provider.dart';
 import 'package:otzaria/plugins/services/plugin_search_field_session_service.dart';
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_header.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
@@ -254,6 +255,9 @@ Future<void> _pumpPanel(
   String query = '',
   PluginFindRefService? externalService,
   bool queryFromLink = false,
+  bool compact = false,
+  ValueNotifier<bool>? density,
+  TargetPlatform platform = TargetPlatform.windows,
 }) async {
   if (screenSize != null) {
     tester.view.physicalSize = screenSize;
@@ -287,13 +291,25 @@ Future<void> _pumpPanel(
   addTearDown(resetTestSidePanels);
   testSidePanels.open(SidePanel.findRef);
   await tester.pumpWidget(
-    MaterialApp(
-      locale: const Locale('he', 'IL'),
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFB85C38)),
+    ValueListenableBuilder(
+      valueListenable: density ?? ValueNotifier(compact),
+      builder: (context, compact, home) => MaterialApp(
+        locale: const Locale('he', 'IL'),
+        theme:
+            ThemeData(
+              useMaterial3: true,
+              colorScheme: ColorScheme.fromSeed(
+                seedColor: const Color(0xFFB85C38),
+              ),
+            ).copyWith(
+              extensions: [compact ? AppDensity.compact : AppDensity.regular],
+              materialTapTargetSize: platform == TargetPlatform.android
+                  ? MaterialTapTargetSize.padded
+                  : MaterialTapTargetSize.shrinkWrap,
+            ),
+        home: home,
       ),
-      home: Builder(
+      child: Builder(
         builder: (context) => MediaQuery(
           data: MediaQuery.of(
             context,
@@ -2228,6 +2244,74 @@ void main() {
       expect(panel.height, lessThanOrEqualTo(360 - 220));
       expect(find.byType(TextField), findsOneWidget);
     });
+  });
+
+  testWidgets('החלפת צפיפות משאירה את התוצאה המסומנת בתצוגה', (tester) async {
+    final density = ValueNotifier(false);
+    addTearDown(density.dispose);
+    await _pumpPanel(
+      tester,
+      screenSize: const Size(1200, 700),
+      density: density,
+      results: [for (var i = 0; i < 60; i++) _ref('בראשית פרק $i', path: '')],
+    );
+    await tester.enterText(find.byType(TextField), 'בראשית');
+    await tester.pump(_pastDebounce);
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 45; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    }
+    await tester.pumpAndSettle();
+    expect(_selectedTiles(tester), ['בראשית פרק 45']);
+
+    for (final compact in [true, false]) {
+      density.value = compact;
+      await tester.pumpAndSettle();
+      final list = tester.getRect(find.byType(ListView));
+      final tile = tester.getRect(
+        find.widgetWithText(ListTile, 'בראשית פרק 45'),
+      );
+      expect(tile.top, greaterThanOrEqualTo(list.top));
+      expect(tile.bottom, lessThanOrEqualTo(list.bottom));
+    }
+  });
+
+  testWidgets('במצומצם שורות התוצאה והשוליים קטנים, וברגיל כמו קודם', (
+    tester,
+  ) async {
+    Future<({double row, double gap, double inset})> measure({
+      required bool compact,
+      TargetPlatform platform = TargetPlatform.windows,
+    }) async {
+      await _pumpPanel(
+        tester,
+        screenSize: const Size(1200, 900),
+        compact: compact,
+        platform: platform,
+        results: [
+          for (var i = 0; i < 4; i++) _ref('בראשית פרק $i', path: ''),
+        ],
+      );
+      await tester.enterText(find.byType(TextField), 'בראשית');
+      await tester.pump(_pastDebounce);
+      await tester.pumpAndSettle();
+      final tiles = find.byType(ListTile);
+      final first = tester.getRect(tiles.at(0));
+      return (
+        row: first.height,
+        gap: tester.getRect(tiles.at(1)).top - first.bottom,
+        inset: tester.getRect(find.byType(FindRefPanel)).right - first.right,
+      );
+    }
+
+    expect(await measure(compact: false), (row: 56.0, gap: 4.0, inset: 16.0));
+    expect(await measure(compact: true), (row: 44.0, gap: 2.0, inset: 8.0));
+    // במגע שורה לא יורדת מתחת ל-48.
+    final touch = await measure(
+      compact: true,
+      platform: TargetPlatform.android,
+    );
+    expect(touch.row, greaterThanOrEqualTo(48));
   });
 }
 

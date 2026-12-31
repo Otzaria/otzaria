@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_header.dart';
 
@@ -34,6 +35,7 @@ class SidePanelFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final footer = this.footer;
+    final density = AppDensity.of(context);
     return Semantics(
       key: surfaceKey,
       container: true,
@@ -65,9 +67,9 @@ class SidePanelFrame extends StatelessWidget {
                 ),
               ),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppTokens.spaceMD,
-                  vertical: AppTokens.spaceSM,
+                padding: EdgeInsets.symmetric(
+                  horizontal: density.panelPadding,
+                  vertical: density.spacing(AppTokens.spaceSM),
                 ),
                 child: footer,
               ),

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/theme_exports.dart';
@@ -67,6 +69,12 @@ class CompactListRow extends StatefulWidget {
 
   static const double minHeight = 44;
 
+  /// [minHeight], ובצפיפות מצומצמת במחשב 40. במגע השורה לא נמוכה יותר (§2.5.6).
+  static double minHeightOf(BuildContext context) =>
+      AppDensity.of(context).isCompact
+      ? math.min(minHeight, AppDensity.minTapTarget(context))
+      : minHeight;
+
   @override
   State<CompactListRow> createState() => _CompactListRowState();
 }
@@ -79,6 +87,7 @@ class _CompactListRowState extends State<CompactListRow> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final density = AppDensity.of(context);
     final selected = widget.isSelected;
     final foreground = selected ? AppSurfaces.onSelectedRow(cs) : cs.onSurface;
     final secondaryStyle = textTheme.bodySmall?.copyWith(
@@ -107,15 +116,15 @@ class _CompactListRowState extends State<CompactListRow> {
           hoverColor: AppSurfaces.hoverRow(cs),
           onTap: widget.onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: CompactListRow.minHeight,
+            constraints: BoxConstraints(
+              minHeight: CompactListRow.minHeightOf(context),
             ),
             child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                AppTokens.spaceSMD,
+              padding: EdgeInsetsDirectional.fromSTEB(
+                density.spacing(AppTokens.spaceSMD),
+                density.spacing(AppTokens.spaceXS),
                 AppTokens.spaceXS,
-                AppTokens.spaceXS,
-                AppTokens.spaceXS,
+                density.spacing(AppTokens.spaceXS),
               ),
               child: Row(
                 children: [
@@ -127,7 +136,7 @@ class _CompactListRowState extends State<CompactListRow> {
                       ),
                       child: icon,
                     ),
-                    const SizedBox(width: AppTokens.spaceSMD),
+                    SizedBox(width: density.spacing(AppTokens.spaceSMD)),
                   ],
                   Expanded(
                     child: Column(
@@ -217,12 +226,14 @@ class CompactListHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final density = AppDensity.of(context);
+    final horizontal = density.spacing(AppTokens.spaceSMD);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppTokens.spaceSMD,
-        AppTokens.spaceSMD,
-        AppTokens.spaceSMD,
-        AppTokens.spaceXS,
+      padding: EdgeInsets.fromLTRB(
+        horizontal,
+        density.spacing(AppTokens.spaceSMD),
+        horizontal,
+        density.spacing(AppTokens.spaceXS),
       ),
       child: Semantics(
         header: true,
@@ -260,16 +271,18 @@ class CompactListFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final density = AppDensity.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: cs.outlineVariant)),
       ),
       child: Padding(
+        // הרוחב כמו ריפוד הרשימה שמעל, כדי שהאייקונים יהיו בקו אחד.
         padding: EdgeInsetsDirectional.fromSTEB(
           AppTokens.spaceSM + startInset,
+          density.spacing(AppTokens.spaceSM),
           AppTokens.spaceSM,
-          AppTokens.spaceSM,
-          AppTokens.spaceSM,
+          density.spacing(AppTokens.spaceSM),
         ),
         child: Semantics(
           button: true,
@@ -280,13 +293,13 @@ class CompactListFooter extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 40),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppTokens.spaceSMD,
+                padding: EdgeInsets.symmetric(
+                  horizontal: density.spacing(AppTokens.spaceSMD),
                 ),
                 child: Row(
                   children: [
                     Icon(icon, size: AppTokens.iconMD, color: cs.primary),
-                    const SizedBox(width: AppTokens.spaceSMD),
+                    SizedBox(width: density.spacing(AppTokens.spaceSMD)),
                     Expanded(
                       child: Text(
                         text,

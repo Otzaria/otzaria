@@ -322,9 +322,9 @@ class _HistoryViewState extends State<HistoryView> {
   Widget _buildTabs(BuildContext context) => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
     primary: false,
-    padding: const EdgeInsets.fromLTRB(
+    padding: EdgeInsets.fromLTRB(
       AppTokens.spaceSM,
-      AppTokens.spaceSM,
+      AppDensity.of(context).spacing(AppTokens.spaceSM),
       AppTokens.spaceSM,
       0,
     ),
