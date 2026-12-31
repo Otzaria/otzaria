@@ -606,51 +606,6 @@ void main() {
       },
     );
 
-    test(
-      'updateShortcut removes legacy search key when saving canonical key',
-      () async {
-        when(
-          mockSettingsWrapper.getValue('shortcuts', defaultValue: {}),
-        ).thenReturn({
-          ShortcutValidator.legacySearchInBookKey: 'ctrl+alt+f',
-        });
-
-        await repository.updateShortcut(
-          ShortcutValidator.currentWindowSearchKey,
-          'ctrl+shift+f',
-        );
-
-        verify(
-          mockSettingsWrapper.setValue(
-            ShortcutValidator.currentWindowSearchKey,
-            'ctrl+shift+f',
-          ),
-        ).called(1);
-        verify(
-          mockSettingsWrapper.remove(
-            ShortcutValidator.legacySearchInBookKey,
-          ),
-        ).called(1);
-
-        final captured =
-            verify(
-                  mockSettingsWrapper.setValue(
-                    'shortcuts',
-                    captureAny,
-                  ),
-                ).captured.single
-                as Map<String, String>;
-        expect(
-          captured[ShortcutValidator.currentWindowSearchKey],
-          'ctrl+shift+f',
-        );
-        expect(
-          captured.containsKey(ShortcutValidator.legacySearchInBookKey),
-          isFalse,
-        );
-      },
-    );
-
     // ─── Tools-management keys (built-in tools hidden / pinned-to-nav-rail) ──
     //
     // הערכים נשמרים כ-CSV ממוין. בדיקות אלה מבטיחות:

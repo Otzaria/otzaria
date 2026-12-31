@@ -123,6 +123,20 @@ final List<_Pair> _pairs = [
 
   // onX מול X.
   _Pair(
+    'quietText/card',
+    'תיאור רקע על כרטיס',
+    (p) => AppSurfaces.quietText(p.cs),
+    _card,
+    _text,
+  ),
+  _Pair(
+    'quietTextOnSection/panelSection',
+    'תיאור רקע על מקטע בחלונית',
+    (p) => AppSurfaces.quietTextOnSection(p.cs),
+    (p) => p.over(p.s.panelSection, p.s.card),
+    _text,
+  ),
+  _Pair(
     'onPrimary/primary',
     'כפתור מלא',
     (p) => p.cs.onPrimary,

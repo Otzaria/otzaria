@@ -78,10 +78,4 @@ abstract class CommonMessages {
   static const String noLibraryData = 'אין נתוני ספרייה להצגה';
   static const String unexpectedState = 'התרחש מצב לא צפוי';
   static const String pdfLoadFailed = 'טעינת קובץ ה-PDF נכשלה';
-
-  // ── קיצורי מקשים ────────────────────────────────────────────────────────
-  static const String shortcutRequired = 'יש לבחור קיצור';
-
-  static String shortcutAlreadyInUse(String actionName) =>
-      'קיצור זה כבר בשימוש עבור: $actionName';
 }

@@ -295,6 +295,8 @@
 | Hebrew text utils (migration) | `test/migration/hebrew_text_utils_test.dart` |
 | Note text utils | `test/personal_notes/note_text_utils_test.dart` |
 | Shortcut validator | `test/shortcuts/shortcut_validator_test.dart` |
+| מסך קיצורי המקשים: קטלוג הנושאים, בדיקת צירוף והצעות, שינוי וביטול, הקלטה בתוך השורה | `test/shortcuts/shortcut_catalog_test.dart`, `…shortcut_keystrokes_test.dart`, `…shortcut_assessment_test.dart`, `…shortcut_change_test.dart`, `…shortcut_recorder_test.dart` |
+| מסך קיצורי המקשים: התנהגות הלשונית, חיפוש וניווט אל שורה, פריסה | `test/settings/tabs/shortcuts_settings_tab_test.dart`, `test/settings/shortcut_query_test.dart`, `test/settings/settings_search_hidden_shortcuts_test.dart`, `test/design_system/responsive/shortcuts_responsive_test.dart` |
 | Core (activation queue/channel, error log) | `test/core/` |
 | כל הודעה ל-`UiSnack` מגיעה מקטלוג `lib/core/messages/` (issue #1473, UIL-009) | `test/design_system/ui_lint_test.dart` |
 | תעודות ה-CA של נטפרי שנטענות בהפעלה (שלושת הבאנדלים ב-`assets/ca/`) | `test/core/netfree_ca_assets_test.dart` |

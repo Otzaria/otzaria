@@ -22,6 +22,7 @@ class ExpandableSettingsTile extends StatelessWidget {
   final IconData? icon;
   final String title;
   final String? subtitle;
+  final Color? subtitleColor;
 
   /// ווידג'ט אופציונלי לפני החץ (לדוגמה: [AppSegmentedControl]).
   final Widget? trailing;
@@ -29,6 +30,7 @@ class ExpandableSettingsTile extends StatelessWidget {
 
   /// null — אין תוכן להצגה: בלי חץ ובלי לחיצה.
   final VoidCallback? onTap;
+  final FocusNode? focusNode;
 
   const ExpandableSettingsTile({
     super.key,
@@ -36,9 +38,11 @@ class ExpandableSettingsTile extends StatelessWidget {
     this.icon,
     required this.title,
     this.subtitle,
+    this.subtitleColor,
     this.trailing,
     required this.isExpanded,
     required this.onTap,
+    this.focusNode,
   });
 
   // החץ ב-pinnedTrailing כדי שיישאר צמוד לטקסט ולא יגלוש מתחתיו יחד עם
@@ -49,10 +53,14 @@ class ExpandableSettingsTile extends StatelessWidget {
     icon: icon,
     title: title,
     subtitle: subtitle,
+    subtitleColor: subtitleColor,
     actions: trailing != null ? [trailing!] : const [],
+    // בלי trailing אין מה להוריד שורה, והחץ נשאר באותו מקום בכל השורות.
+    responsiveActions: trailing != null,
     pinnedTrailing: onTap != null
         ? ExpandingChevron(isExpanded: isExpanded)
         : null,
     onTap: onTap,
+    focusNode: focusNode,
   );
 }

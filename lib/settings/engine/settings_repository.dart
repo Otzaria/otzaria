@@ -1350,45 +1350,6 @@ class SettingsRepository {
     return !ShortcutValidator.macReservedShortcuts.contains(normalized);
   }
 
-  Future<void> resetShortcuts() async {
-    // Remove all individual shortcut settings
-    for (final key in ShortcutValidator.shortcutKeys) {
-      await _settings.remove(key);
-    }
-    for (final legacyKeys in ShortcutValidator.legacyShortcutAliases.values) {
-      for (final legacyKey in legacyKeys) {
-        await _settings.remove(legacyKey);
-      }
-    }
-    // Set the main shortcuts map back to the default values
-    await _settings.setValue('shortcuts', ShortcutValidator.defaultShortcuts);
-  }
-
-  Future<void> updateShortcut(String key, String value) async {
-    final canonicalKey = ShortcutValidator.canonicalSettingKey(key);
-
-    // Update the individual setting key for the UI
-    await _settings.setValue(canonicalKey, value);
-    for (final legacyKey in ShortcutValidator.legacyKeysFor(canonicalKey)) {
-      await _settings.remove(legacyKey);
-    }
-
-    // Update the central shortcuts map for the application logic
-    final storedShortcutsRaw = _settings.getValue<Map<dynamic, dynamic>>(
-      'shortcuts',
-      defaultValue: <dynamic, dynamic>{},
-    );
-    final storedShortcuts = Map<String, dynamic>.from(storedShortcutsRaw);
-    final updatedShortcuts = Map<String, String>.from(
-      storedShortcuts.cast<String, String>(),
-    );
-    updatedShortcuts[canonicalKey] = value;
-    for (final legacyKey in ShortcutValidator.legacyKeysFor(canonicalKey)) {
-      updatedShortcuts.remove(legacyKey);
-    }
-    await _settings.setValue('shortcuts', updatedShortcuts);
-  }
-
   /// שומר את [change] כולו. כשהכתיבה נכשלת המצב הקודם חוזר והשגיאה נזרקת.
   Future<void> saveShortcutChange(ShortcutChange change) async {
     try {

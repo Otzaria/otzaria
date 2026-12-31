@@ -7,6 +7,8 @@ import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/shortcuts/keyboard_shortcuts.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
+import 'package:otzaria/shortcuts/shortcut_validator.dart';
+import 'package:otzaria/shortcuts/view/shortcut_recorder.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
@@ -114,7 +116,7 @@ void main() {
         );
         final registry = DynamicShortcutRegistry.instance;
         if (target != null) {
-          registry.put(
+          registry.replaceAll([
             DynamicShortcut(
               target: target,
               id: 'audit',
@@ -123,9 +125,9 @@ void main() {
               change: DynamicDisplayChange(nikud: DynamicMarkChange.hide),
               plainTextOnly: true,
             ),
-          );
+          ]);
         }
-        addTearDown(() => registry.remove('audit'));
+        addTearDown(() => registry.replaceAll(const []));
         addTearDown(() async {
           await tabs.close();
           await navigation.close();
@@ -287,6 +289,32 @@ void main() {
           reason: 'העתקה ראשונה אחרי בחירה אמורה לעבוד',
         );
 
+        // מאזין המפרש גלובלי, ובהקלטת קיצור המקש שייך להקלטה.
+        if (target == null) {
+          final before = copied.length;
+          showDialog<void>(
+            context: tester.element(find.byType(KeyboardShortcuts)),
+            builder: (context) => Dialog(
+              child: ShortcutRecorder(
+                settingKey: ShortcutValidator.openAppReportKey,
+                actionName: 'דיווח',
+                onDone: (_) => Navigator.of(context).pop(),
+                onLeave: () {},
+                builder: (_, keyBox, details) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [keyBox, details],
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await pressCtrlC();
+          expect(copied, hasLength(before));
+          expect(find.byType(ShortcutRecorder), findsOneWidget);
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+        }
+
         // לחיצה ימנית על אמצע הבחירה — פותחת תפריט הקשר ומשמרת את הבחירה.
         final rect = glyphRect('פֵּירוּשׁ');
         final rightClick = await tester.startGesture(
@@ -318,7 +346,7 @@ void main() {
           TextTarget target, [
           DynamicShortcutKind kind = DynamicShortcutKind.copySelectionWith,
         ]) {
-          registry.put(
+          registry.replaceAll([
             DynamicShortcut(
               target: target,
               id: 'audit',
@@ -327,7 +355,7 @@ void main() {
               change: const DynamicDisplayChange(nikud: DynamicMarkChange.hide),
               plainTextOnly: true,
             ),
-          );
+          ]);
         }
 
         var before = copied.length;

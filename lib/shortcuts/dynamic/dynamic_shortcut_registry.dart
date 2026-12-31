@@ -43,27 +43,6 @@ class DynamicShortcutRegistry extends ChangeNotifier {
     return null;
   }
 
-  /// מוסיף או מחליף (לפי id).
-  void put(DynamicShortcut shortcut) {
-    _ensureLoaded();
-    final index = _shortcuts.indexWhere((s) => s.id == shortcut.id);
-    if (index >= 0) {
-      _shortcuts[index] = shortcut;
-    } else {
-      if (_shortcuts.length >= maxShortcuts) {
-        throw StateError('too many dynamic shortcuts');
-      }
-      _shortcuts.add(shortcut);
-    }
-    _commit();
-  }
-
-  void remove(String id) {
-    _ensureLoaded();
-    _shortcuts.removeWhere((s) => s.id == id);
-    _commit();
-  }
-
   /// מחליף את הרשימה כולה, כולל הסדר (שינוי של כמה קיצורים יחד, וביטול).
   /// הרשימה מתעדכנת מיד, וההמתנה היא לשמירה.
   Future<void> replaceAll(List<DynamicShortcut> shortcuts) {

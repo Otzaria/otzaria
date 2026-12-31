@@ -1,131 +1,103 @@
-import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/core/ui_snack.dart';
-import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
-import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
-import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
-import 'package:otzaria/settings/engine/settings_event.dart';
-import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/search/settings_search_index.dart';
-import 'package:otzaria/settings/tabs/shortcuts_settings_tab.dart';
 import 'package:otzaria/settings/widgets/settings_widgets_exports.dart';
-import 'package:otzaria/widgets/misc/app_dropdown_field.dart';
+import 'package:otzaria/shortcuts/catalog/shortcut_catalog.dart';
+import 'package:otzaria/widgets/layout/meta_chip.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 
 import '../../helpers/memory_settings_cache.dart';
-
-class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
-    implements SettingsBloc {}
-
-class _MockPluginSystemBloc
-    extends MockBloc<PluginSystemEvent, PluginSystemState>
-    implements PluginSystemBloc {}
-
-Widget _buildTab() {
-  final settingsBloc = _MockSettingsBloc();
-  whenListen(
-    settingsBloc,
-    const Stream<SettingsState>.empty(),
-    initialState: SettingsState.initial(),
-  );
-  final pluginBloc = _MockPluginSystemBloc();
-  whenListen(
-    pluginBloc,
-    const Stream<PluginSystemState>.empty(),
-    initialState: PluginSystemInitial(),
-  );
-  return MaterialApp(
-    navigatorKey: navigatorKey,
-    home: Scaffold(
-      body: MultiBlocProvider(
-        providers: [
-          BlocProvider<SettingsBloc>.value(value: settingsBloc),
-          BlocProvider<PluginSystemBloc>.value(value: pluginBloc),
-        ],
-        child: const ShortcutsSettingsTab(),
-      ),
-    ),
-  );
-}
+import '../../helpers/shortcuts_tab_harness.dart';
 
 void main() {
+  late SettingsBloc settings;
+
   setUp(() async {
     await Settings.init(cacheProvider: MemorySettingsCache());
+    settings = SettingsBloc(repository: SettingsRepository());
   });
+  tearDown(() => settings.close());
 
-  testWidgets('קיצורים קבועים (issue #5819): כרטיס לקריאה בלבד עם '
-      'מעבר בין כרטיסיות ומסך מלא', (tester) async {
-    await tester.pumpWidget(_buildTab());
-
-    final card = find.byWidgetPredicate(
-      (w) => w is SettingsCard && w.cardId == 'shortcuts.fixed',
-    );
-    expect(card, findsOneWidget);
-    expect(
-      find.descendant(
-        of: card,
-        matching: find.text(
-          'תלוי במסך, במיקוד ובהגדרות',
-        ),
-      ),
-      findsOneWidget,
-    );
+  testWidgets('קיצורים קבועים (issue #5819): שורות לקריאה בלבד, בנושא של '
+      'כל קיצור ותחת הכותרת שלהם', (tester) async {
+    await tester.pumpWidget(buildShortcutsTab(settings));
 
     const rows = {
-      'הכרטיסייה הבאה': 'CTRL + TAB',
-      'הכרטיסייה הקודמת': 'CTRL + SHIFT + TAB',
-      'מעבר לכרטיסייה לפי מיקומה': 'CTRL + 1–8',
-      'הכרטיסייה האחרונה': 'CTRL + 9',
-      'הכותרת העליונה הבאה': 'ALT + 1',
-      'הכותרת העליונה הקודמת': 'ALT + SHIFT + 1',
-      'מסך מלא': 'F11',
-      'יציאה ממסך מלא': 'ESC',
+      'fixed:next-tab': ('הכרטיסייה הבאה', 'CTRL + TAB'),
+      'fixed:prev-tab': ('הכרטיסייה הקודמת', 'CTRL + SHIFT + TAB'),
+      'fixed:tab-by-position': ('מעבר לכרטיסייה לפי מיקומה', 'CTRL + 1–8'),
+      'fixed:last-tab': ('הכרטיסייה האחרונה', 'CTRL + 9'),
+      'fixed:next-heading': ('הכותרת העליונה הבאה', 'ALT + 1'),
+      'fixed:prev-heading': ('הכותרת העליונה הקודמת', 'ALT + SHIFT + 1'),
+      'fixed:fullscreen': ('מסך מלא', 'F11'),
+      'fixed:exit-fullscreen': ('יציאה ממסך מלא', 'ESC'),
+      'fixed:fullscreen-toolbar': ('הסתרת סרגל הכלים במסך מלא', 'F9'),
+      'fixed:developer-tools': ('כלי בדיקה למפתחים', 'CTRL + SHIFT + I'),
+      'fixed:calendar-settings': ('הגדרות לוח השנה', 'CTRL + SHIFT + ,'),
     };
-    for (final MapEntry(key: title, value: keys) in rows.entries) {
-      final row = find.descendant(
-        of: card,
-        matching: find.ancestor(
-          of: find.text(title),
-          matching: find.byType(SettingsActionTile),
-        ),
-      );
-      expect(row, findsOneWidget, reason: title);
+    expect(
+      ShortcutCatalog.fixed.map((shortcut) => shortcut.id).toSet(),
+      rows.keys.toSet(),
+    );
+    for (final MapEntry(key: id, value: (title, keys)) in rows.entries) {
+      await showShortcutRow(tester, id);
+      final row = shortcutRow(id);
+      expect(find.text('קיצורים קבועים, אי אפשר לשנות'), findsOneWidget);
       expect(
-        find.descendant(of: row, matching: find.text(keys)),
+        find.descendant(of: row, matching: find.text(title)),
         findsOneWidget,
-        reason: title,
+        reason: id,
       );
-    }
+      expect(
+        find.descendant(of: row, matching: find.widgetWithText(MetaChip, keys)),
+        findsOneWidget,
+        reason: id,
+      );
 
-    // לקריאה בלבד: אין שדה בחירה, כפתור או פעולת הקשה בכרטיס.
-    expect(
-      find.descendant(
-        of: card,
-        matching: find.byType(AppDropdownField<String>),
-      ),
-      findsNothing,
-    );
-    expect(
-      find.descendant(of: card, matching: find.byType(ActionButton)),
-      findsNothing,
-    );
-    for (final tile in tester.widgetList<SettingsActionTile>(
-      find.descendant(of: card, matching: find.byType(SettingsActionTile)),
-    )) {
-      expect(tile.onTap, isNull);
+      // לקריאה בלבד: אין כפתור או פעולת הקשה בשורה.
+      expect(
+        find.descendant(of: row, matching: find.byType(ActionButton)),
+        findsNothing,
+      );
+      expect(
+        tester
+            .widget<SettingsActionTile>(
+              find.descendant(
+                of: row,
+                matching: find.byType(SettingsActionTile),
+              ),
+            )
+            .onTap,
+        isNull,
+      );
+      if (ShortcutCatalog.fixedFor(
+            ShortcutCatalog.fixed
+                .firstWhere((shortcut) => shortcut.id == id)
+                .combos
+                .first,
+          )!.note
+          case final note?) {
+        expect(
+          find.descendant(of: row, matching: find.byTooltip(note)),
+          findsOneWidget,
+        );
+      }
     }
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  test('קיצורים קבועים (issue #5819): חיפוש בהגדרות מוצא את הכרטיס', () {
-    for (final query in ['ctrl+tab', 'מעבר בין כרטיסיות', 'alt+1']) {
-      final results = SettingsSearchIndex.search(query);
+  test('קיצורים קבועים (issue #5819): חיפוש בהגדרות מוצא את השורה', () {
+    for (final (query, id) in [
+      ('ctrl+tab', 'fixed:next-tab'),
+      ('מעבר בין כרטיסיות', 'fixed:tab-by-position'),
+      ('alt+1', 'fixed:next-heading'),
+    ]) {
       expect(
-        results.map((entry) => entry.cardId),
-        contains('shortcuts.fixed'),
+        SettingsSearchIndex.search(query).map((entry) => entry.expandSection),
+        contains(id),
         reason: query,
       );
     }

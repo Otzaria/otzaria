@@ -1,6 +1,5 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/messages/settings_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
@@ -8,8 +7,8 @@ import 'package:otzaria/settings/widgets/settings_widgets_exports.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
-import 'package:otzaria/shortcuts/shortcut_validator.dart';
-import 'package:otzaria/shortcuts/view/custom_shortcut_dialog.dart';
+import 'package:otzaria/shortcuts/shortcut_table.dart';
+import 'package:otzaria/shortcuts/view/shortcut_recorder.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
@@ -17,21 +16,29 @@ import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 
+/// הקיצור שנשמר בדיאלוג, והפעולות שהמשתמש אישר לקחת מהן את הצירוף.
+typedef DynamicShortcutDraft = ({
+  DynamicShortcut shortcut,
+  List<String> takenFrom,
+});
+
 /// פותח את דיאלוג הקיצור הדינמי לעריכת [initial] (או ליצירה כשהוא null).
-/// מחזיר את הקיצור שנשמר, או null בביטול.
-Future<DynamicShortcut?> showDynamicShortcutDialog(
+/// מחזיר את מה שיש לשמור, או null בביטול.
+Future<DynamicShortcutDraft?> showDynamicShortcutDialog(
   BuildContext context, {
   DynamicShortcut? initial,
 }) async {
-  final draft = ValueNotifier<DynamicShortcut>(
-    initial ??
+  final draft = ValueNotifier<DynamicShortcutDraft>((
+    shortcut:
+        initial ??
         DynamicShortcut(
           id: DynamicShortcutRegistry.instance.newId(),
           key: '',
           kind: DynamicShortcutKind.setTextDisplay,
           change: const DynamicDisplayChange(nikud: DynamicMarkChange.toggle),
         ),
-  );
+    takenFrom: const [],
+  ));
   final confirmed = await showDialogUntilTornDown<bool>(
     context: context,
     builder: settingsDialogBuilder(
@@ -39,13 +46,13 @@ Future<DynamicShortcut?> showDynamicShortcutDialog(
       (_) => _DynamicShortcutDialog(draft: draft, isNew: initial == null),
     ),
   );
-  final result = confirmed == true ? draft.value : null;
+  final (:shortcut, :takenFrom) = draft.value;
   draft.dispose();
-  return result;
+  return confirmed == true ? (shortcut: shortcut, takenFrom: takenFrom) : null;
 }
 
 class _DynamicShortcutDialog extends StatelessWidget {
-  final ValueNotifier<DynamicShortcut> draft;
+  final ValueNotifier<DynamicShortcutDraft> draft;
   final bool isNew;
 
   const _DynamicShortcutDialog({required this.draft, required this.isNew});
@@ -71,36 +78,49 @@ class _DynamicShortcutDialog extends StatelessWidget {
           },
         ),
       ],
-      child: ValueListenableBuilder<DynamicShortcut>(
+      child: ValueListenableBuilder<DynamicShortcutDraft>(
         valueListenable: draft,
         builder: (context, value, _) => _DynamicShortcutForm(
-          value: value,
-          onChanged: (next) => draft.value = next,
+          value: value.shortcut,
+          onChanged: (next) =>
+              draft.value = (shortcut: next, takenFrom: value.takenFrom),
+          onRecorded: (choice) => draft.value = (
+            shortcut: value.shortcut.copyWith(key: choice.combo),
+            takenFrom: choice.takenFrom,
+          ),
         ),
       ),
     );
   }
 
   bool _validate(BuildContext context) {
-    final value = draft.value;
+    final (shortcut: value, :takenFrom) = draft.value;
     if (value.key.isEmpty) {
-      UiSnack.showError(SettingsMessages.dynamicShortcutMissingKey);
+      UiSnack.showError(
+        context.settingsText(SettingsMessages.dynamicShortcutMissingKey),
+      );
       return false;
     }
     if (!value.hasEffect) {
-      UiSnack.showError(SettingsMessages.dynamicShortcutMissingChange);
+      UiSnack.showError(
+        context.settingsText(SettingsMessages.dynamicShortcutMissingChange),
+      );
       return false;
     }
-    for (final key in ShortcutValidator.shortcutKeys) {
-      if (key == value.settingKey) continue;
-      if (ShortcutValidator.getShortcutValue(key) == value.key) {
-        UiSnack.showError(
-          CommonMessages.shortcutAlreadyInUse(
-            ShortcutValidator.shortcutNames[key] ?? key,
-          ),
-        );
-        return false;
-      }
+    final table = ShortcutTable.read();
+    final unapproved = [
+      for (final holder in table.holdersOf(value.key, forKey: value.settingKey))
+        if (!takenFrom.contains(holder))
+          context.settingsText(table.nameOf(holder)),
+    ];
+    if (unapproved.isNotEmpty) {
+      UiSnack.showError(
+        context.settingsText(
+          SettingsMessages.dynamicShortcutKeysTaken,
+          args: {'actions': unapproved.join(', ')},
+        ),
+      );
+      return false;
     }
     return true;
   }
@@ -109,8 +129,13 @@ class _DynamicShortcutDialog extends StatelessWidget {
 class _DynamicShortcutForm extends StatelessWidget {
   final DynamicShortcut value;
   final ValueChanged<DynamicShortcut> onChanged;
+  final ValueChanged<ShortcutChosen> onRecorded;
 
-  const _DynamicShortcutForm({required this.value, required this.onChanged});
+  const _DynamicShortcutForm({
+    required this.value,
+    required this.onChanged,
+    required this.onRecorded,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -288,33 +313,7 @@ class _DynamicShortcutForm extends StatelessWidget {
                 onChanged: (v) => onChanged(value.copyWith(persistToBook: v)),
               ),
             const Divider(),
-            SettingsActionTile.text(
-              icon: FluentIcons.keyboard_24_regular,
-              title: t('צירוף המקשים'),
-              subtitle: value.key.isEmpty
-                  ? t('לא הוגדר')
-                  : ShortcutHelper.formatShortcutForDisplay(value.key),
-              actions: [
-                ActionButton.neutral(
-                  text: t('הקלט מקשים'),
-                  onPressed: () async {
-                    final captured = await showDialogUntilTornDown<String>(
-                      context: context,
-                      builder: settingsDialogBuilder(
-                        context,
-                        (_) => CustomShortcutDialog(
-                          initialShortcut: value.key,
-                          actionName: value.describe(),
-                        ),
-                      ),
-                    );
-                    if (captured != null && captured.isNotEmpty) {
-                      onChanged(value.copyWith(key: captured));
-                    }
-                  },
-                ),
-              ],
-            ),
+            _KeysTile(shortcut: value, onRecorded: onRecorded),
             Padding(
               padding: const EdgeInsets.all(AppTokens.spaceSM),
               child: Text(
@@ -327,4 +326,86 @@ class _DynamicShortcutForm extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "צירוף המקשים": מציג את הצירוף, ו"הקלט מקשים" מקליט חדש בתוך השורה.
+class _KeysTile extends StatefulWidget {
+  const _KeysTile({required this.shortcut, required this.onRecorded});
+
+  final DynamicShortcut shortcut;
+  final ValueChanged<ShortcutChosen> onRecorded;
+
+  @override
+  State<_KeysTile> createState() => _KeysTileState();
+}
+
+class _KeysTileState extends State<_KeysTile> {
+  static const double _boxWidth = 176;
+
+  final _recordNode = FocusNode(debugLabel: 'dynamic_shortcut_record');
+  bool _isRecording = false;
+
+  @override
+  void dispose() {
+    _recordNode.dispose();
+    super.dispose();
+  }
+
+  void _onRecorded(ShortcutChoice? choice) {
+    setState(() => _isRecording = false);
+    if (choice is ShortcutChosen) widget.onRecorded(choice);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_isRecording) _recordNode.requestFocus();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shortcut = widget.shortcut;
+    if (!_isRecording) {
+      return _tile(
+        context,
+        ActionButton.neutral(
+          text: context.settingsText('הקלט מקשים'),
+          focusNode: _recordNode,
+          onPressed: () => setState(() => _isRecording = true),
+        ),
+      );
+    }
+    return ShortcutRecorder(
+      settingKey: shortcut.settingKey,
+      actionName: shortcut.describe(),
+      currentShortcut: shortcut.key,
+      onDone: _onRecorded,
+      onLeave: () => setState(() => _isRecording = false),
+      builder: (context, keyBox, details) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _tile(context, SizedBox(width: _boxWidth, child: keyBox)),
+          Padding(
+            // מתחת לכותרת; ListTile מצמצם לפי הצפיפות את הרווח מהאייקון.
+            padding: EdgeInsetsDirectional.only(
+              start:
+                  2 * AppTokens.spaceMD +
+                  AppTokens.iconLG +
+                  2 * Theme.of(context).visualDensity.horizontal,
+              end: AppTokens.spaceMD,
+              bottom: AppTokens.spaceSM,
+            ),
+            child: details,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tile(BuildContext context, Widget action) => SettingsActionTile.text(
+    icon: FluentIcons.keyboard_24_regular,
+    title: context.settingsText('צירוף המקשים'),
+    subtitle: widget.shortcut.key.isEmpty
+        ? context.settingsText('לא הוגדר')
+        : ShortcutHelper.formatShortcutForDisplay(widget.shortcut.key),
+    actions: [action],
+  );
 }
