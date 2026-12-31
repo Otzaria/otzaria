@@ -441,13 +441,14 @@ class OnSelectedRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!selected) return child;
     final theme = Theme.of(context);
     final on = AppSurfaces.onSelectedTheme(theme);
     if (identical(on, theme)) return child;
-    final fg = on.colorScheme.onSurface;
+    // אותו עץ בשורה נבחרת ובשורה שאינה נבחרת, כדי שהפוקוס, ה-State וצומת
+    // הנגישות של מה שבתוכה יישארו כשהבחירה עוברת.
+    final fg = selected ? on.colorScheme.onSurface : null;
     return Theme(
-      data: on,
+      data: selected ? on : theme,
       child: DefaultTextStyle.merge(
         style: TextStyle(color: fg),
         child: IconTheme.merge(
