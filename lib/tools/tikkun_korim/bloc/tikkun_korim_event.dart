@@ -102,6 +102,11 @@ class TikkunSettingsUpdated extends TikkunKorimEvent {
   List<Object?> get props => [settings];
 }
 
+/// ההגדרות השמורות השתנו מחוץ לכלי, למשל במסך ההגדרות או בחלון אחר.
+class TikkunStoredSettingsChanged extends TikkunKorimEvent {
+  const TikkunStoredSettingsChanged();
+}
+
 /// החלפה זמנית בין הטור הגלוי למוסתר — אינה נשמרת.
 class TikkunPeekToggled extends TikkunKorimEvent {
   const TikkunPeekToggled();
