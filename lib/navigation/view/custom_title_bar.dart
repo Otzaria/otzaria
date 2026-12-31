@@ -2052,7 +2052,7 @@ class _FlyoutAnchor extends StatelessWidget {
   }
 }
 
-/// כפתור החלפת שולחן העבודה. בחלון רחב הוא גלולה אחת עם
+/// כפתור החלפת שולחן העבודה. כשיש כמה שולחנות ובחלון רחב הוא גלולה אחת עם
 /// האייקון ושם השולחן הפעיל — משטח קבוע אחד לריחוף וללחיצה, שהוא גם ההפרדה
 /// מהכרטיסיות. בחלון בינוני הכרטיסיות והגלולות שבשורה צריכות את המקום,
 /// ולכן נשאר כפתור האייקון לבדו, והשם מופיע ב-tooltip שלו.
@@ -2070,8 +2070,11 @@ class _WorkspaceSwitchButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // בלי WorkspaceBloc (בדיקות) ה-tooltip נשאר כמקודם.
-    final name = context.select<WorkspaceBloc?, String?>(
-      (bloc) => bloc?.state.activeWorkspace?.name,
+    final (name, several) = context.select<WorkspaceBloc?, (String?, bool)>(
+      (bloc) => (
+        bloc?.state.activeWorkspace?.name,
+        (bloc?.state.workspaces.length ?? 0) > 1,
+      ),
     );
     final plainTooltip = context.settingsText(
       'החלף שולחן עבודה ({shortcut})',
@@ -2079,6 +2082,7 @@ class _WorkspaceSwitchButton extends StatelessWidget {
     );
     final windowClass = WindowClass.of(context);
     if (name == null ||
+        !several ||
         windowClass == WindowClass.compact ||
         windowClass == WindowClass.medium) {
       return AppIconButton(

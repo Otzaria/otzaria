@@ -358,7 +358,7 @@ void main() {
       variant: TargetPlatformVariant.only(TargetPlatform.windows),
     );
 
-    testWidgets('the active name is shown and follows '
+    testWidgets('with several workspaces the active name is shown and follows '
         'a switch, a rename and a delete', (tester) async {
       final workspaceBloc = blocOf([study, lesson]);
       await pump(tester, workspaceBloc: workspaceBloc);
@@ -381,8 +381,7 @@ void main() {
         WorkspaceState(workspaces: [renamed], activeWorkspaceId: 'b'),
       );
       await tester.pumpAndSettle();
-      // גם כשנשאר שולחן אחד השם מוצג: הגלולה היא הכניסה לחלונית השולחנות.
-      expect(shownName(tester), 'שיעור ערב');
+      expect(find.byKey(nameKey), findsNothing);
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
     testWidgets('English UI: the final geresh of a Hebrew name stays after '
@@ -625,10 +624,17 @@ void main() {
       expect(shownName(tester), 'עיון');
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-    testWidgets('a single workspace shows its name; no WorkspaceBloc or a '
-        'narrow window show none', (tester) async {
+    testWidgets('a single workspace, no WorkspaceBloc or a narrow window '
+        'show no name (issue #8526)', (tester) async {
+      final flyouts = TitleBarFlyoutController.current;
+      addTearDown(flyouts.close);
       await pump(tester, workspaceBloc: blocOf([study]));
-      expect(shownName(tester), 'עיון');
+      expect(find.byKey(nameKey), findsNothing);
+      await tester.tap(find.byIcon(OtzariaIcons.window_overlap_24_regular));
+      await tester.pump();
+      expect(flyouts.flyout, TitleBarFlyout.workspaces);
+      flyouts.close();
+      await tester.pump();
 
       await pump(tester);
       expect(tester.takeException(), isNull);
