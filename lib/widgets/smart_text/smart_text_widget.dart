@@ -52,6 +52,11 @@ class SmartTextWidget extends StatelessWidget {
   /// הגדרות הרינדור
   final RenderSettings settings;
 
+  /// השורה מוצגת מיד מתחת לכותרות מוזרקות ([sectionHeadingsHtml]). שורה שכולה
+  /// כותרת מתרחקת אז מהן רק כמו מהשורה שמתחתיה: הרווח העליון של כותרת מפריד
+  /// אותה מטקסט, לא מכותרת אחרת (issue #8496).
+  final bool belowSectionHeadings;
+
   /// callback לפתיחת ספר/טאב
   final Function(OpenedTab)? onOpenBook;
 
@@ -104,6 +109,7 @@ class SmartTextWidget extends StatelessWidget {
     super.key,
     required this.text,
     required this.settings,
+    this.belowSectionHeadings = false,
     this.onOpenBook,
     this.onNoteTap,
     this.onAnchorTap,
@@ -161,6 +167,7 @@ class SmartTextWidget extends StatelessWidget {
               : const [],
           shownHtml,
         ),
+        belowSectionHeadings: belowSectionHeadings,
       );
       if (hadran == null) return content;
       return Padding(
@@ -183,11 +190,18 @@ class SmartTextWidget extends StatelessWidget {
   }
 
   /// רווח לפני הכותרת ואחריה, לפי רמתה (ראו [AppFonts.headingSpacing]).
-  static Widget _withHeadingSpacing(String? headingTag, Widget child) {
+  static Widget _withHeadingSpacing(
+    String? headingTag,
+    Widget child, {
+    required bool belowSectionHeadings,
+  }) {
     if (headingTag == null) return child;
     final (top, bottom) = AppFonts.headingSpacing(headingTag);
     return Padding(
-      padding: EdgeInsets.only(top: top, bottom: bottom),
+      padding: EdgeInsets.only(
+        top: belowSectionHeadings ? bottom : top,
+        bottom: bottom,
+      ),
       child: child,
     );
   }
