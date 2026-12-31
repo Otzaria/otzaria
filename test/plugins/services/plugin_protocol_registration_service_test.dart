@@ -280,6 +280,44 @@ void main() {
       });
     });
 
+    test(
+      'רישום חוזר בלינוקס כשדבר לא השתנה אינו מפעיל אף תהליך',
+      () async {
+        final home = Directory.systemTemp.createTempSync('otz_home_');
+        addTearDown(() => home.deleteSync(recursive: true));
+        final runs = <String>[];
+        Future<ProcessResult> fakeRun(
+          String executable,
+          List<String> arguments, {
+          bool runInShell = false,
+        }) async {
+          runs.add([executable, ...arguments].join(' '));
+          // update-mime-database האמיתי מייצר את הקובץ המהודר.
+          if (executable == 'update-mime-database') {
+            File(
+              '${arguments.single}/application/x-otzaria-plugin.xml',
+            ).createSync(recursive: true);
+          }
+          return ProcessResult(0, 0, '', '');
+        }
+
+        final service = PluginProtocolRegistrationService(
+          home: home.path,
+          runProcess: fakeRun,
+        );
+        await service.ensureRegistered();
+        expect(
+          runs,
+          contains('xdg-mime default otzaria.desktop x-scheme-handler/otzaria'),
+        );
+
+        runs.clear();
+        await service.ensureRegistered();
+        expect(runs, isEmpty);
+      },
+      skip: !Platform.isLinux,
+    );
+
     test('writeIfChanged כותב רק כשהתוכן שונה', () async {
       final dir = Directory.systemTemp.createTempSync('otz_write_');
       addTearDown(() => dir.deleteSync(recursive: true));

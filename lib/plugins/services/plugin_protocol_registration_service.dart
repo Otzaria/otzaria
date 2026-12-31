@@ -16,6 +16,20 @@ typedef WindowsRegistrationEntry = ({
 });
 
 class PluginProtocolRegistrationService {
+  PluginProtocolRegistrationService({this.home, this.runProcess = Process.run});
+
+  /// תיקיית הבית; null = `$HOME`.
+  @visibleForTesting
+  final String? home;
+
+  @visibleForTesting
+  final Future<ProcessResult> Function(
+    String executable,
+    List<String> arguments, {
+    bool runInShell,
+  })
+  runProcess;
+
   static const String scheme = 'otzaria';
   static const String pluginFileExtension = '.otzplugin';
   static const String pluginFileProgId = 'OtzariaPluginFile';
@@ -103,7 +117,7 @@ class PluginProtocolRegistrationService {
   ];
 
   Future<void> _ensureLinuxRegistration() async {
-    final home = Platform.environment['HOME'] ?? '';
+    final home = this.home ?? Platform.environment['HOME'] ?? '';
     if (home.isEmpty) {
       throw Exception('לא ניתן לאתר את תיקיית הבית לרישום פרוטוקול בלינוקס');
     }
@@ -281,12 +295,12 @@ class PluginProtocolRegistrationService {
     String executable,
     List<String> arguments,
   ) async {
-    final lookup = await Process.run('which', [executable], runInShell: true);
+    final lookup = await runProcess('which', [executable], runInShell: true);
     if (lookup.exitCode != 0) {
       return;
     }
 
-    final result = await Process.run(executable, arguments, runInShell: true);
+    final result = await runProcess(executable, arguments, runInShell: true);
     if (result.exitCode != 0) {
       throw Exception(
         'רישום פרוטוקול בלינוקס נכשל עבור $executable: ${result.stderr}'.trim(),
