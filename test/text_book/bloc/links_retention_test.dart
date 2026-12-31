@@ -1,5 +1,6 @@
 // ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
@@ -407,6 +408,39 @@ void main() {
       );
       final state = bloc.state as TextBookLoaded;
       for (final line in [851, 1001, 1231, 1360]) {
+        expect(state.linksByLine[line]?.length, _linksPerLine, reason: '$line');
+      }
+    },
+  );
+
+  test(
+    'חזרה לתחילת הספר אחרי קפיצה: השורות הראשונות מקבלות את הקישורים שלהן',
+    () async {
+      final bloc = await _loadedBloc();
+      Future<void> showAt(int line) async {
+        final visible = [line, line + 1, line + 2];
+        bloc.add(UpdateVisibleIndecies(visible));
+        for (var tries = 0; tries < 200; tries++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          final s = bloc.state;
+          if (s is TextBookLoaded &&
+              !s.linksLoading &&
+              listEquals(s.visibleIndices, visible) &&
+              visible.every(
+                (i) => s.linksByLine[i + 1]?.length == _linksPerLine,
+              )) {
+            return;
+          }
+        }
+      }
+
+      // הקפיצה ל-600 מפנה את קישורי השורות הראשונות; החזרה ל-200 טוענת
+      // מ-50, וחלון השורה 0 מתחיל ב-0 בגלל החיתוך בתחילת הספר.
+      await showAt(600);
+      await showAt(200);
+      await showAt(0);
+      final state = bloc.state as TextBookLoaded;
+      for (final line in [1, 2, 3]) {
         expect(state.linksByLine[line]?.length, _linksPerLine, reason: '$line');
       }
     },
