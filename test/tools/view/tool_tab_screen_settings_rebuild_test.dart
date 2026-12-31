@@ -80,6 +80,13 @@ void main() {
 
     expect(identical(page(), before), isTrue);
 
+    // מצב לא מקוון כן נקרא (תוספים שחסומים בו): הטאב נבנה מחדש.
+    settingsStates.add(widths.copyWith(isOfflineMode: !widths.isOfflineMode));
+    await tester.pump();
+    await tester.pump();
+
+    expect(identical(page(), before), isFalse);
+
     // מה שהכלי כן קורא: הסתרתו מציגה את ההודעה.
     final hidden = widths.copyWith(
       hiddenBuiltInToolIds: {'builtin.measurements'},
