@@ -11,16 +11,19 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/companion/companion_book_sync.dart';
+import 'package:otzaria/text_book/utils/link_processing.dart';
 
 import '../../helpers/memory_settings_cache.dart';
 
 const _mishbetzot = 'פרי מגדים משבצות זהב על אורח חיים';
 const _eshel = 'פרי מגדים אשל אברהם על אורח חיים';
 const _sa = 'שולחן ערוך, אורח חיים';
+const _magenAvraham = 'מגן אברהם';
 
-Link _base(int line, String title, int baseLine) => Link(
+Link _base(int line, String title, int baseLine, {int? endLine}) => Link(
   heRef: title,
   index1: line + 1,
+  index1End: endLine == null ? null : endLine + 1,
   path2: title,
   index2: baseLine + 1,
   connectionType: LinkTypes.source,
@@ -69,10 +72,11 @@ TextBookLoaded _loaded(
 
 /// דיבורים על שורות השולחן ערוך: שורת השו"ע ← השורה בספר [target].
 class _Repository extends TextBookRepository {
-  _Repository(this.onSa, {this.target = _eshel})
+  _Repository(this.onSa, {this.target = _eshel, this.onMagenAvraham = const {}})
     : super(fileSystem: FileSystemData.instance);
 
   final Map<int, int> onSa;
+  final Map<int, int> onMagenAvraham;
   final String target;
 
   @override
@@ -86,7 +90,11 @@ class _Repository extends TextBookRepository {
     BookSource currentBookSource = BookSource.official,
     bool requireExactLine = false,
   }) async {
-    final line = sourceBookTitle == _sa ? onSa[sourceLineIndex] : null;
+    final line = switch (sourceBookTitle) {
+      _sa => onSa[sourceLineIndex],
+      _magenAvraham => onMagenAvraham[sourceLineIndex],
+      _ => null,
+    };
     if (line == null) return [];
     return [
       Link(
@@ -163,6 +171,38 @@ void main() {
       expect(p.companion.index, 6);
     });
   });
+
+  // בסימן תמח המג"א ס"ק ד מקשר לשני קטעים על סעיפי שו"ע שונים.
+  for (final mishbetzotLeads in [true, false]) {
+    final lead = mishbetzotLeads ? _mishbetzot : _eshel;
+    final other = mishbetzotLeads ? _eshel : _mishbetzot;
+    test('$lead מסונכרן לפי השו"ע גם כשהמג"א מקשר לקטע אחר', () {
+      fakeAsync((async) {
+        final p = _pair(
+          _Repository(
+            mishbetzotLeads ? {50: 22} : {30: 11},
+            target: other,
+            onMagenAvraham: {40: mishbetzotLeads ? 18 : 17},
+          ),
+          lead: TextBook(title: lead),
+          leadLinks: buildLinksByLineMap([
+            _base(17, _magenAvraham, 40),
+            _base(15, _sa, mishbetzotLeads ? 50 : 30, endLine: 17),
+          ]),
+          leadToc: _toc(lead, {
+            'סימן תמח': {'סעיף ד': 14, 'סעיף ז': 19},
+          }),
+          other: TextBook(title: other),
+          otherToc: _toc(other, {
+            'סימן תמח': {'סעיף ד': 10, 'סעיף ח': 21},
+          }),
+        );
+        p.primary.lines.jumpToLine(17);
+        async.elapse(const Duration(milliseconds: 400));
+        expect(p.companion.index, mishbetzotLeads ? 22 : 11);
+      });
+    });
+  }
 
   // QA #8643: הקורא גלל את הספר השני לסעיף מאוחר באותו סימן; שורה בלי דיבור
   // על אותו סעיף לא מחזירה אותו לכותרת הסימן.

@@ -113,6 +113,7 @@ class CompanionBookSync {
 
   /// How far back to look for a line with a base link, past headings.
   static const int _maxLookBack = 8;
+  static const _periMegadimBaseTitle = 'שולחן ערוך, אורח חיים';
 
   Future<int?> _resolveCompanionLine(int primaryLine) async {
     final state = primary.blocState;
@@ -131,10 +132,12 @@ class CompanionBookSync {
       );
     }
 
+    final fallsBack = fallsBackToSiman(state.book);
     final baseLinks = baseLinksNear(
       state.linksByLine,
       primaryLine,
       includeAlternates: triesAlternateBaseLinks(state.book),
+      officialBaseTitle: fallsBack ? _periMegadimBaseTitle : null,
       headingLines: _headingsOf(state.tableOfContents).lines,
       subHeadingParents: _headingsOf(state.tableOfContents).parents,
     );
@@ -146,7 +149,7 @@ class CompanionBookSync {
       );
       if (line != null) return line;
     }
-    return fallsBackToSiman(state.book) ? _sameSiman(state, primaryLine) : null;
+    return fallsBack ? _sameSiman(state, primaryLine) : null;
   }
 
   /// כותרת הסימן בספר הנלווה, או `null` כשהוא כבר בתוך אותו סימן.
@@ -224,13 +227,19 @@ class CompanionBookSync {
     Map<int, List<Link>> linksByLine,
     int line, {
     required bool includeAlternates,
+    String? officialBaseTitle,
     Set<int> headingLines = const {},
     Map<int, int> subHeadingParents = const {},
   }) sync* {
+    List<Link> linksAt(int index) => _bestBaseLinks(
+      linksByLine[index + 1],
+      includeAlternates,
+      officialBaseTitle,
+    );
     var floor = line - _maxLookBack;
     var forwardDone = false;
     for (var i = line; i >= 0 && i >= floor; i--) {
-      final links = _bestBaseLinks(linksByLine[i + 1], includeAlternates);
+      final links = linksAt(i);
       if (links.isNotEmpty) {
         yield* links;
         return;
@@ -240,7 +249,7 @@ class CompanionBookSync {
         forwardDone = true;
         final last = linksByLine.keys.fold(0, max);
         for (var j = line + 1; j < last && !headingLines.contains(j); j++) {
-          yield* _bestBaseLinks(linksByLine[j + 1], includeAlternates);
+          yield* linksAt(j);
         }
       }
       final parent = subHeadingParents[i];
@@ -249,11 +258,20 @@ class CompanionBookSync {
     }
   }
 
-  static List<Link> _bestBaseLinks(List<Link>? links, bool includeAlternates) {
+  static List<Link> _bestBaseLinks(
+    List<Link>? links,
+    bool includeAlternates,
+    String? officialBaseTitle,
+  ) {
     if (links == null) return const [];
+    bool isBase(Link link) =>
+        LinkTypes.isVirtualSource(link.connectionType) &&
+        (officialBaseTitle == null ||
+            (link.targetSource.isOfficial &&
+                utils.getTitleFromPath(link.path2) == officialBaseTitle));
     Link? best;
     for (final link in links) {
-      if (!LinkTypes.isVirtualSource(link.connectionType)) continue;
+      if (!isBase(link)) continue;
       // The declared base relation wins over a citation stored in reverse.
       if (best == null || link.baseProvenance > best.baseProvenance) {
         best = link;
@@ -266,7 +284,7 @@ class CompanionBookSync {
         for (final link in links)
           if (!identical(link, best) &&
               link.baseProvenance == best.baseProvenance &&
-              LinkTypes.isVirtualSource(link.connectionType))
+              isBase(link))
             link,
     ];
   }
