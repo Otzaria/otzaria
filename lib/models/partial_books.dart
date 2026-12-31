@@ -4,32 +4,57 @@ import 'package:flutter/foundation.dart';
 /// מהסימנים שבמקור.
 @immutable
 class PartialBooks {
-  const PartialBooks._(this._ids, this._titles);
+  const PartialBooks._(this._titlesById, this._titles, this._uniqueTitles);
 
-  factory PartialBooks(Iterable<({int id, String title})> books) {
-    final ids = {for (final book in books) book.id};
-    if (ids.isEmpty) return none;
-    return PartialBooks._(ids, {for (final book in books) book.title});
+  factory PartialBooks(
+    Iterable<({int id, String title})> books, {
+    required Iterable<String> catalogTitles,
+  }) {
+    final titlesById = {for (final book in books) book.id: book.title};
+    if (titlesById.isEmpty) return none;
+    final titles = titlesById.values.toSet();
+    final uniqueTitles = <String>{};
+    final duplicateTitles = <String>{};
+    for (final title in catalogTitles) {
+      if (titles.contains(title) && !uniqueTitles.add(title)) {
+        duplicateTitles.add(title);
+      }
+    }
+    return PartialBooks._(
+      titlesById,
+      titles,
+      uniqueTitles..removeAll(duplicateTitles),
+    );
   }
 
-  static const none = PartialBooks._({}, {});
+  static const none = PartialBooks._({}, {}, {});
 
-  final Set<int> _ids;
+  final Map<int, String> _titlesById;
   final Set<String> _titles;
+  final Set<String> _uniqueTitles;
 
   /// לספר שנשמר או נפתח בלי מזהה מחליטה הכותרת; במסד הרשמי היא ייחודית.
   bool contains({required int? id, required String title}) =>
-      id != null && id > 0 ? _ids.contains(id) : _titles.contains(title);
+      id != null && id > 0
+      ? _titlesById.containsKey(id)
+      : _titles.contains(title);
+
+  /// כרטיסייה שנפתחה לפני החלפת המסד יכולה להחזיק מזהה של ספר אחר.
+  /// בכותרת כפולה דרושה התאמה גם למזהה הנוכחי.
+  bool containsReaderBook({required int? id, required String title}) =>
+      _titlesById[id] == title || _uniqueTitles.contains(title);
 
   @override
   bool operator ==(Object other) =>
       other is PartialBooks &&
-      setEquals(other._ids, _ids) &&
-      setEquals(other._titles, _titles);
+      mapEquals(other._titlesById, _titlesById) &&
+      setEquals(other._uniqueTitles, _uniqueTitles);
 
   @override
   int get hashCode => Object.hash(
-    Object.hashAllUnordered(_ids),
-    Object.hashAllUnordered(_titles),
+    Object.hashAllUnordered(
+      _titlesById.entries.map((entry) => Object.hash(entry.key, entry.value)),
+    ),
+    Object.hashAllUnordered(_uniqueTitles),
   );
 }

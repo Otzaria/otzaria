@@ -5,10 +5,13 @@ import 'package:otzaria/book_common/view/reader_book_title.dart';
 import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/library/view/library_rows.dart';
+import 'package:otzaria/migration/database/daos/book_dao.dart';
+import 'package:otzaria/migration/database/db_capabilities.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/widgets/text/partial_book_mark.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
 import '../support/partial_books_harness.dart';
 import '../test_helpers/memory_cache_provider.dart';
@@ -53,6 +56,73 @@ void main() {
       );
 
   group('PartialBookBuilder', () {
+    testWidgets('הקורא שומר את הסימון אחרי החלפת מזהים בקטלוג', (tester) async {
+      void seedCatalog(
+        int partialId,
+        int completeId, {
+        bool duplicate = false,
+      }) {
+        final db = sqlite3.sqlite3.openInMemory();
+        addTearDown(db.close);
+        db.execute(
+          'CREATE TABLE book (id INTEGER PRIMARY KEY, categoryId INTEGER, title TEXT)',
+        );
+        db.execute('CREATE TABLE book_partial (bookId INTEGER PRIMARY KEY)');
+        db.execute('INSERT INTO book VALUES (?, 1, ?), (?, 1, ?)', [
+          partialId,
+          'גיטין',
+          completeId,
+          'קידושין',
+        ]);
+        if (duplicate) {
+          db.execute('INSERT INTO book VALUES (3, 2, ?)', ['גיטין']);
+        }
+        db.execute('INSERT INTO book_partial VALUES (?)', [partialId]);
+        final cache = BooksCache.instance;
+        cache.clear();
+        cache.seedFromRows(
+          BookDao.selectBooksMinimal(db, DbCapabilities.probe(db)),
+          generation: cache.generation,
+        );
+      }
+
+      seedCatalog(1, 2);
+      await pump(
+        tester,
+        Column(
+          children: [
+            for (final book in [
+              TextBook(id: 1, title: 'גיטין'),
+              TextBook(id: 2, title: 'קידושין'),
+              TextBook(id: 2, title: 'גיטין', source: BookSource.user),
+              TextBook(
+                id: 2,
+                title: 'גיטין',
+                source: BookSource.attached('other'),
+              ),
+              TextBook(id: 2, title: 'גיטין', externalLibraryId: 'example'),
+            ])
+              PartialBookBuilder.reader(
+                book,
+                builder: (_, isPartial) => Text('${book.title}: $isPartial'),
+              ),
+          ],
+        ),
+      );
+      expect(find.text('גיטין: true'), findsOneWidget);
+      expect(find.text('קידושין: false'), findsOneWidget);
+
+      seedCatalog(2, 1);
+      await tester.pump();
+      expect(find.text('גיטין: true'), findsOneWidget);
+      expect(find.text('קידושין: false'), findsOneWidget);
+
+      seedCatalog(2, 1, duplicate: true);
+      await tester.pump();
+      expect(find.text('גיטין: true'), findsNothing);
+      expect(find.text('קידושין: false'), findsOneWidget);
+    });
+
     Future<bool> isPartial(WidgetTester tester, Book book) async {
       late bool result;
       await pump(

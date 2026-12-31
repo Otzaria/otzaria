@@ -1464,7 +1464,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     // בכרטיסייה של נוסח חלופי הכותרת זהה לזו של הנוסח הראשי; שם המהדורה הוא מה
     // שמבחין ביניהן, ולכן הוא מוצג במקום שם המחבר.
     final versionTitle = state.book.versionDisplayTitle;
-    return PartialBookBuilder.book(
+    return PartialBookBuilder.reader(
       state.book,
       builder: (context, isPartial) => ReaderBookTitle(
         isPartial: isPartial,

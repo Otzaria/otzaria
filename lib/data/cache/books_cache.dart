@@ -57,10 +57,13 @@ class BooksCache {
   /// חובה אחרי כל שינוי של [_books].
   void _onBooksChanged() {
     _unlistedIds = null;
-    _partialBooks.value = PartialBooks([
-      for (final book in _books)
-        if (book.isPartial) (id: book.id, title: book.title),
-    ]);
+    _partialBooks.value = PartialBooks(
+      [
+        for (final book in _books)
+          if (book.isPartial) (id: book.id, title: book.title),
+      ],
+      catalogTitles: _books.map((book) => book.title),
+    );
   }
 
   /// Returns a book by its ID, or null if not found
