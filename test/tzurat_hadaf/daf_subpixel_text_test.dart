@@ -457,9 +457,7 @@ void main() {
         view.page,
     ];
 
-    testWidgets('a spread is in subpixels, but not while turning', (
-      tester,
-    ) async {
+    testWidgets('a spread is in subpixels, also while turning', (tester) async {
       await open(tester, [
         'ב-א', 'ב-ב', 'ג-א', 'ג-ב', 'ד-א', 'ד-ב', //
       ], 'ב-ב');
@@ -472,7 +470,10 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pump();
       expect(turn.controller.isTurning, isTrue);
-      expect(pages(tester), everyElement(isNot(isA<DafSubpixelPage>())));
+      for (var frame = 0; turn.controller.isTurning && frame < 100; frame++) {
+        expect(pages(tester), everyElement(isA<DafSubpixelPage>()));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
       await settle(tester);
       expect(turn.controller.isTurning, isFalse);
       expect(pages(tester).first.page.page, 'ג-ב');
@@ -480,6 +481,33 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await settle(tester);
     });
+
+    testWidgets('one zoom step keeps the second ink, a pinch does not', (
+      tester,
+    ) async {
+      await open(tester, ['ב-א', 'ב-ב', 'ג-א', 'ג-ב'], 'ב-א');
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.byTooltip('הקטנה').first);
+        await settle(tester);
+      }
+      expect(pages(tester), everyElement(isA<DafSubpixelPage>()));
+      Future<void> step(int milliseconds) async {
+        await tester.tap(find.byTooltip('הקטנה').first);
+        await tester.pump(Duration(milliseconds: milliseconds));
+        expect(pages(tester), isNotEmpty);
+      }
+
+      await step(16);
+      expect(pages(tester), everyElement(isA<DafInkedPage>()));
+      await step(120);
+      expect(pages(tester), everyElement(isA<DafInkedPage>()));
+      await step(16);
+      expect(pages(tester), everyElement(isNot(isA<DafPageWrapper>())));
+      await settle(tester);
+      expect(pages(tester), everyElement(isA<DafSubpixelPage>()));
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
     testWidgets('zooming far into the book stays gray until it settles', (
       tester,

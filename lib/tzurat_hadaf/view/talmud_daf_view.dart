@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/pdf_book/view/book_view_turn_button.dart';
@@ -381,7 +382,9 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   final _continuous = DafContinuousController();
   final _bookTurn = DafBookTurnController();
   DafSubpixels? _subpixels;
-  double? _subpixelWidth;
+  double? _pageWidth;
+  Duration? _resizedAt;
+  bool _zooming = false;
   final _scrollRequests = <int>{};
   int _navigationRevision = 0;
   int? _scrollTarget;
@@ -558,21 +561,24 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     if (subpixels != null && mounted) setState(() => _subpixels = subpixels);
   }
 
-  /// null (אפור) גם בדפדוף, שמעוות את העמוד, ועד שגודל העמוד מתייצב:
-  /// ציור מחדש בכל צעד זום מכביד.
-  DafSubpixels? _subpixelsAt(double pageWidth) {
-    if (_subpixels == null) return null;
-    final before = _subpixelWidth;
-    if (before == null || (pageWidth - before).abs() > 1e-6 * before) {
-      _subpixelWidth = pageWidth;
-      if (before != null) {
-        _resizeTimer?.cancel();
-        _resizeTimer = Timer(const Duration(milliseconds: 200), () {
-          setState(() => _resizeTimer = null);
-        });
-      }
-    }
-    return _bookTurn.isTurning || _resizeTimer != null ? null : _subpixels;
+  /// גודל העמוד משתנה עד 200ms אחרי השינוי האחרון. שני שינויים בפריימים סמוכים
+  /// הם תנועה רצופה, כמו צביטה.
+  void _trackPageWidth(double width) {
+    final before = _pageWidth;
+    if (before != null && (width - before).abs() <= 1e-6 * before) return;
+    _pageWidth = width;
+    if (before == null) return;
+    final now = SchedulerBinding.instance.currentFrameTimeStamp;
+    final last = _resizeTimer == null ? null : _resizedAt;
+    _zooming = last != null && now - last < const Duration(milliseconds: 50);
+    _resizedAt = now;
+    _resizeTimer?.cancel();
+    _resizeTimer = Timer(const Duration(milliseconds: 200), () {
+      setState(() {
+        _resizeTimer = null;
+        _zooming = false;
+      });
+    });
   }
 
   final _loadTokens = Map<Object, DafLoadToken>.identity();
@@ -1047,9 +1053,6 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       unawaited(
         _bookTurn
             .turn(forward: state.index > previous, update: update)
-            .whenComplete(() {
-              if (mounted) setState(() {});
-            })
             .then((_) {
               if (mounted && revision == _navigationRevision) _applyFit();
             })
@@ -1057,8 +1060,6 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
               if (mounted) UiSnack.showError(CommonMessages.loadFailed);
             }),
       );
-      // הדפדוף מצלם את העמוד בפריים הבא, ומעוות אותו: עד סופו הטקסט אפור.
-      setState(() {});
     } else {
       unawaited(update());
     }
@@ -2344,6 +2345,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       );
     }
     selection.register(i, page.page);
+    _trackPageWidth(g.pageWidth * _scale);
     final key = _pageKeys.putIfAbsent(i, GlobalKey.new);
     return SizedBox(
       key: key,
@@ -2351,7 +2353,9 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       child: DafSmallPageInk(
         page: page,
         screenWidth: g.pageWidth * _scale,
-        subpixels: _subpixelsAt(g.pageWidth * _scale),
+        // ציור חדש של התמונה בכל צעד זום מכביד.
+        subpixels: _resizeTimer == null ? _subpixels : null,
+        zooming: _zooming,
         builder: (page) => DafSelectablePage(
           page: page,
           index: i,

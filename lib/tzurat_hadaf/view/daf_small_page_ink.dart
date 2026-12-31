@@ -7,7 +7,7 @@ import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 /// מתחת לרוחב הזה (בפיקסלים פיזיים) הקווים הדקים של הדף יוצאים אפורים.
 const _smallPageWidth = 1000.0;
 
-/// מעל יחס זה הטקסט חד גם בגווני אפור, וצילום הדפדוף אינו 1:1 עם המסך.
+/// מעל יחס זה הטקסט חד גם בגווני אפור, וצילום הדפדוף מוקטן ומעוות את הצבעים.
 const _maxSubpixelRatio = 1.5;
 
 /// מחזק ב-Windows את הדיו של עמוד שמוצג קטן: מצייר את הטקסט שוב בדיוק באותו מקום.
@@ -19,6 +19,7 @@ class DafSmallPageInk extends StatefulWidget {
     required this.screenWidth,
     required this.builder,
     this.subpixels,
+    this.zooming = false,
   });
 
   final DafPreparedPage page;
@@ -28,6 +29,9 @@ class DafSmallPageInk extends StatefulWidget {
 
   /// null: החלקה בגווני אפור.
   final DafSubpixels? subpixels;
+
+  /// הגודל משתנה ברצף: הדיו לא מחוזק, כי הטקסט מצויר מחדש בכל פריים.
+  final bool zooming;
 
   /// בונה את תצוגת העמוד שהתקבל, שהוא [page] או עטיפה שלו שמצוירת אחרת.
   final Widget Function(DafPreparedPage page) builder;
@@ -87,6 +91,7 @@ class _DafSmallPageInkState extends State<DafSmallPageInk> {
       _release();
       _page = DafSubpixelPage(page, pixelWidth, subpixels);
     } else if (small &&
+        !widget.zooming &&
         defaultTargetPlatform == TargetPlatform.windows &&
         dafNeedsSecondInk(page.style)) {
       if (current is DafInkedPage && identical(current.source, page)) return;
