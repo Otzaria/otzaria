@@ -273,4 +273,82 @@ void main() {
     }
     expect(narrowCases, greaterThan(0));
   });
+
+  testWidgets(
+    'כרטיסיה תאומה צרה: שם הספר לוקח עד חצי, וסוף המיקום גלוי (issue #8554)',
+    (tester) async {
+      // שם הספר קיבל תמיד 24px, ולכן בכרטיסיה הפעילה (כפתור הסגירה מצר
+      // אותה) המיקום נעלם, והיא נראתה כמו התאומה שלה.
+      const bookTitle = 'שולחן ערוך';
+      Future<(Rect, Rect, Rect)> pumpTwin(
+        double width,
+        String location,
+        double fontSize,
+      ) async {
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: DefaultTextStyle(
+              style: TextStyle(fontSize: fontSize),
+              child: Center(
+                child: SizedBox(
+                  width: width,
+                  height: 30,
+                  child: Builder(
+                    builder: (context) => buildFadedTabTitle(
+                      context,
+                      '$bookTitle, $location',
+                      location: location,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        Rect clipOf(Finder text) => tester.getRect(
+          find.ancestor(of: text, matching: find.byType(ClipRect)).first,
+        );
+        final suffix = find.textContaining(location);
+        return (
+          clipOf(find.text(bookTitle)),
+          clipOf(suffix),
+          tester.getRect(suffix),
+        );
+      }
+
+      for (final width in [20.0, 26.0, 49.0, 102.0]) {
+        const location = 'אורח חיים, סימן שמא';
+        final (book, suffixClip, suffixText) = await pumpTwin(
+          width,
+          location,
+          10,
+        );
+        expect(
+          book.width,
+          lessThanOrEqualTo(width / 2 + 0.01),
+          reason: '$width',
+        );
+        expect(book.width, greaterThan(0), reason: '$width');
+        expect(
+          suffixClip.width,
+          greaterThanOrEqualTo(width - book.width - 0.01),
+          reason: '$width',
+        );
+        // הסוף ("שמא") הוא שנראה: ב-RTL הוא בצד שמאל.
+        expect(
+          suffixText.left,
+          closeTo(suffixClip.left, 0.5),
+          reason: '$width',
+        );
+      }
+
+      // מיקום קצר מחצי הרוחב: נראה כולו, והשאר הולך לשם הספר.
+      final (book, suffixClip, suffixText) = await pumpTwin(38, 'א', 5);
+      expect(suffixText.width, closeTo(15, 0.01));
+      expect(suffixClip.width, greaterThanOrEqualTo(suffixText.width - 0.01));
+      expect(book.width, closeTo(38 - 15, 0.01));
+    },
+  );
 }
