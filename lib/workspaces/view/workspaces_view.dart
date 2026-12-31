@@ -334,6 +334,7 @@ class _WorkspacesViewState extends State<WorkspacesView> {
       isSelectedBuilder: (item) =>
           (item as Workspace).id == state.activeWorkspaceId,
       reorderEdgeLine: edgeLine,
+      itemKeyBuilder: (item) => (item as Workspace).id,
       onReorder: (item, newIndex) => context.read<WorkspaceBloc>().add(
         ReorderWorkspaces(
           workspaceId: (item as Workspace).id,

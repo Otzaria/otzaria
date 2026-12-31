@@ -123,6 +123,10 @@ class ItemsListView extends StatefulWidget {
   /// כמו שהיא: בלי חיפוש, מיון, קיבוץ או סינון.
   final void Function(dynamic item, int newIndex)? onReorder;
 
+  /// זהות הפריט, כשהוא יכול להתחלף במופע חדש באמצע גרירה (שולחן עבודה
+  /// שהכרטיסיות שלו נשמרו). בלי — הפריט עצמו.
+  final Object? Function(dynamic item)? itemKeyBuilder;
+
   /// החלונית מציירת קו של 1 מעל הפיקסל החיצוני של הרשימה בצד ההתחלה, שם
   /// עומדות הנקודות של רשימה שאפשר לסדר. הריווח שלהן מתחיל אחרי הקו.
   final bool reorderEdgeLine;
@@ -174,6 +178,7 @@ class ItemsListView extends StatefulWidget {
     this.groupTitleBuilder,
     this.itemSortComparator,
     this.onReorder,
+    this.itemKeyBuilder,
     this.reorderEdgeLine = false,
     this.titleBuilder,
     this.titleSpanBuilder,
@@ -323,12 +328,15 @@ class _ItemsListViewState extends State<ItemsListView> {
       // רק שורה מהרשימה הזו; כרטיסייה או ספר שנגררים מעל השורה אינם שלנו.
       onWillAcceptWithDetails: (details) =>
           identical(details.data.list, this) &&
-          !identical(details.data.item, item),
+          _keyOf(details.data.item) != _keyOf(item),
       onAcceptWithDetails: (details) => onReorder(details.data.item, index),
       builder: (context, candidates, _) {
-        final from = candidates.isEmpty
+        final dragged = candidates.isEmpty
+            ? null
+            : _keyOf(candidates.first!.item);
+        final from = dragged == null
             ? -1
-            : widget.items.indexOf(candidates.first!.item);
+            : widget.items.indexWhere((i) => _keyOf(i) == dragged);
         final cs = Theme.of(context).colorScheme;
         final edge = BorderSide(color: cs.primary, width: 2);
         return DecoratedBox(
@@ -363,6 +371,8 @@ class _ItemsListViewState extends State<ItemsListView> {
   }
 
   final _autoScroll = ReorderAutoScroll();
+
+  Object? _keyOf(dynamic item) => widget.itemKeyBuilder?.call(item) ?? item;
 
   /// ברשימה שאפשר לסדר, הריווח שבצד ההתחלה של הרשימה עובר לתוך השורות.
   /// משתי שורות ומעלה הוא 18 (19 מתחת לקו), והידית עומדת בו כולה, מחוץ לרקע
