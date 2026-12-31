@@ -51,6 +51,41 @@ class PluginPackagerException implements Exception {
 ///   2. ארגומנטים ל-`otzaria.exe pack-plugin <path>`.
 ///   3. קוד פנימי בתוכנה (UI עתידי לאריזת תוסף).
 class PluginPackager {
+  /// תיקיות פיתוח שאין צורך לארוז — שומרות על חבילה רזה ומונעות הדלפת
+  /// היסטוריית git/הגדרות IDE לתוך ה-.otzplugin שמופץ.
+  static const _skipDirs = <String>{
+    '.git',
+    '.svn',
+    '.hg',
+    '.idea',
+    '.vscode',
+    'node_modules',
+    '__pycache__',
+    '.claude',
+  };
+
+  /// תיקיות מטא-דאטה של המאגר שאינן חלק מהתוסף (הגדרות CI, צילומי מסך לחנות)
+  /// וכל תיקייה נסתרת. מוחרגות מעבר ל-[_skipDirs]. חייב להישאר זהה ל-knownApi.js
+  /// (isMetadataDir) בוולידטור כדי ששתי הסביבות יפיקו אותו ארכיון בדיוק.
+  static bool _isMetadataDir(String base) {
+    if (base == '.' || base == '..') return false;
+    return base == '.github' || base == 'screenshots' || base.startsWith('.');
+  }
+
+  /// קבצי מטא-דאטה שאינם נכס של התוסף (תיעוד, רישיונות, dotfiles, lockfiles).
+  /// זהה ל-knownApi.js (isMetadataFile) בוולידטור.
+  static bool _isMetadataFile(String base) {
+    if (base.startsWith('.')) return true;
+    final lower = base.toLowerCase();
+    if (lower.endsWith('.md')) return true;
+    if (lower.startsWith('license') || lower.startsWith('licence')) {
+      return true;
+    }
+    return lower == 'package-lock.json' ||
+        lower == 'yarn.lock' ||
+        lower == 'pnpm-lock.yaml';
+  }
+
   /// אורז תיקייה לקובץ `.otzplugin`.
   ///
   /// [directoryPath] — תיקיית התוסף (חייבת להכיל `manifest.json`).
@@ -71,89 +106,9 @@ class PluginPackager {
       );
     }
 
-    final manifestFile = File(p.join(dir.path, 'manifest.json'));
-    if (!manifestFile.existsSync()) {
-      throw PluginPackagerException(
-        'הקובץ manifest.json לא נמצא בתיקייה ${p.absolute(directoryPath)}. '
-        'תוסף תקין חייב לכלול manifest.json בשורש.',
-      );
-    }
+    final (manifestJson, manifest) = _readManifest(dir, directoryPath);
 
-    final manifestStr = manifestFile.readAsStringSync();
-    Map<String, dynamic> manifestJson;
-    try {
-      manifestJson = jsonDecode(manifestStr) as Map<String, dynamic>;
-    } catch (e) {
-      throw PluginPackagerException('הקובץ manifest.json אינו JSON תקין: $e');
-    }
-
-    PluginManifest manifest;
-    try {
-      manifest = PluginManifest.fromJson(manifestJson);
-    } catch (e) {
-      throw PluginPackagerException(
-        'נכשלה קריאת manifest.json לתוך מבנה PluginManifest: $e',
-      );
-    }
-
-    try {
-      await PluginManifestValidator.validateManifest(
-        manifest: manifest,
-        directoryPath: dir.path,
-        skipAppVersionValidation: true,
-      );
-    } catch (e) {
-      throw PluginPackagerException('שגיאת ולידציה: $e');
-    }
-
-    final report = PluginExtendedValidator.validate(
-      manifest: manifest,
-      manifestJson: manifestJson,
-      directoryPath: dir.path,
-    );
-
-    if (report.hasErrors) {
-      final lines = <String>[
-        'נמצאו שגיאות ולידציה (חוסמות):',
-        ...report.errors.map((e) => '  • $e'),
-      ];
-      throw PluginPackagerException(lines.join('\n'));
-    }
-
-    // תיקיות פיתוח שאין צורך לארוז — שומרות על חבילה רזה ומונעות הדלפת
-    // היסטוריית git/הגדרות IDE לתוך ה-.otzplugin שמופץ.
-    const skipDirs = <String>{
-      '.git',
-      '.svn',
-      '.hg',
-      '.idea',
-      '.vscode',
-      'node_modules',
-      '__pycache__',
-      '.claude',
-    };
-
-    // תיקיות מטא-דאטה של המאגר שאינן חלק מהתוסף (הגדרות CI, צילומי מסך לחנות)
-    // וכל תיקייה נסתרת. מוחרגות מעבר ל-skipDirs. חייב להישאר זהה ל-knownApi.js
-    // (isMetadataDir) בוולידטור כדי ששתי הסביבות יפיקו אותו ארכיון בדיוק.
-    bool isMetadataDir(String base) {
-      if (base == '.' || base == '..') return false;
-      return base == '.github' || base == 'screenshots' || base.startsWith('.');
-    }
-
-    // קבצי מטא-דאטה שאינם נכס של התוסף (תיעוד, רישיונות, dotfiles, lockfiles).
-    // זהה ל-knownApi.js (isMetadataFile) בוולידטור.
-    bool isMetadataFile(String base) {
-      if (base.startsWith('.')) return true;
-      final lower = base.toLowerCase();
-      if (lower.endsWith('.md')) return true;
-      if (lower.startsWith('license') || lower.startsWith('licence')) {
-        return true;
-      }
-      return lower == 'package-lock.json' ||
-          lower == 'yarn.lock' ||
-          lower == 'pnpm-lock.yaml';
-    }
+    final report = await _validate(manifest, manifestJson, dir);
 
     // קובץ החרגה אופציונלי (`.otzignore`) בשורש התוסף — מחריג קבצים נוספים
     // מהארכיון, ושורת `!` מחזירה קובץ שהוחרג (כולל קובץ מטא-דאטה).
@@ -165,17 +120,17 @@ class PluginPackager {
     String? packBlockReason(String rel) {
       final segments = p.split(rel);
       for (var i = 0; i < segments.length - 1; i++) {
-        if (skipDirs.contains(segments[i])) {
+        if (_skipDirs.contains(segments[i])) {
           return 'נמצא בתוך תיקייה מוחרגת מאריזה ("${segments[i]}")';
         }
       }
       if (ignore.reIncludes(rel)) return null;
       for (var i = 0; i < segments.length - 1; i++) {
-        if (isMetadataDir(segments[i])) {
+        if (_isMetadataDir(segments[i])) {
           return 'נמצא בתוך תיקייה מוחרגת מאריזה ("${segments[i]}")';
         }
       }
-      if (isMetadataFile(segments.last)) {
+      if (_isMetadataFile(segments.last)) {
         return 'מסווג כקובץ מטא-דאטה ולכן מוחרג מהאריזה';
       }
       if (ignore.ignores(rel)) return 'מוחרג ע"י $kOtzignoreFilename';
@@ -243,8 +198,8 @@ class PluginPackager {
             .replaceAll('\\', '/');
         if (entity is Directory) {
           // תיקיות פיתוח לעולם אינן נארזות — זהה לכללי הוולידטור.
-          if (skipDirs.contains(base)) continue;
-          final meta = inMetadata || isMetadataDir(base);
+          if (_skipDirs.contains(base)) continue;
+          final meta = inMetadata || _isMetadataDir(base);
           // בלי כללי `!` שום דבר בתוך תיקיית מטא-דאטה לא יכול לחזור, אז גוזמים
           // אותה — וכך גם תיקייה שהוחרגה במפורש.
           if (meta && !ignore.hasNegation) continue;
@@ -257,7 +212,7 @@ class PluginPackager {
           if (entityAbs == normalizedOutPath) continue;
           // קובץ מטא-דאטה (dotfiles, *.md, LICENSE, lockfiles, screenshots/…)
           // נארז רק אם שורת `!` ב-.otzignore מחזירה אותו במפורש.
-          if (inMetadata || isMetadataFile(base)) {
+          if (inMetadata || _isMetadataFile(base)) {
             if (!ignore.reIncludes(rel)) {
               excludedMetadata.add(rel);
               continue;
@@ -306,5 +261,69 @@ class PluginPackager {
       manifest: manifest,
       validation: report,
     );
+  }
+
+  /// קורא ומפענח את manifest.json שבשורש [dir].
+  static (Map<String, dynamic>, PluginManifest) _readManifest(
+    Directory dir,
+    String directoryPath,
+  ) {
+    final manifestFile = File(p.join(dir.path, 'manifest.json'));
+    if (!manifestFile.existsSync()) {
+      throw PluginPackagerException(
+        'הקובץ manifest.json לא נמצא בתיקייה ${p.absolute(directoryPath)}. '
+        'תוסף תקין חייב לכלול manifest.json בשורש.',
+      );
+    }
+
+    final manifestStr = manifestFile.readAsStringSync();
+    Map<String, dynamic> manifestJson;
+    try {
+      manifestJson = jsonDecode(manifestStr) as Map<String, dynamic>;
+    } catch (e) {
+      throw PluginPackagerException('הקובץ manifest.json אינו JSON תקין: $e');
+    }
+
+    PluginManifest manifest;
+    try {
+      manifest = PluginManifest.fromJson(manifestJson);
+    } catch (e) {
+      throw PluginPackagerException(
+        'נכשלה קריאת manifest.json לתוך מבנה PluginManifest: $e',
+      );
+    }
+    return (manifestJson, manifest);
+  }
+
+  /// ולידציה בסיסית ומורחבת; שגיאה חוסמת זורקת [PluginPackagerException].
+  static Future<PluginValidationReport> _validate(
+    PluginManifest manifest,
+    Map<String, dynamic> manifestJson,
+    Directory dir,
+  ) async {
+    try {
+      await PluginManifestValidator.validateManifest(
+        manifest: manifest,
+        directoryPath: dir.path,
+        skipAppVersionValidation: true,
+      );
+    } catch (e) {
+      throw PluginPackagerException('שגיאת ולידציה: $e');
+    }
+
+    final report = PluginExtendedValidator.validate(
+      manifest: manifest,
+      manifestJson: manifestJson,
+      directoryPath: dir.path,
+    );
+
+    if (report.hasErrors) {
+      final lines = <String>[
+        'נמצאו שגיאות ולידציה (חוסמות):',
+        ...report.errors.map((e) => '  • $e'),
+      ];
+      throw PluginPackagerException(lines.join('\n'));
+    }
+    return report;
   }
 }
