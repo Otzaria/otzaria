@@ -1938,10 +1938,10 @@ packages:
     dependency: "direct main"
     description:
       name: tzurat_hadaf
-      sha256: "8cd723f33abecc2dfcf15cece2dc6c9ada1c46e3b048ef436a0d6e95f743db1b"
+      sha256: "61f93f95bc69823e7833a1e7a5960bc4da01b9559d74ee357ab8ac7ca077f75f"
       url: "https://pub.dev"
     source: hosted
-    version: "0.13.0"
+    version: "0.13.1"
   url_launcher:
     dependency: "direct main"
     description:
