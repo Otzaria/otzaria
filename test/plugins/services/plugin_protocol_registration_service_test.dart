@@ -283,37 +283,59 @@ void main() {
     test(
       'רישום חוזר בלינוקס כשדבר לא השתנה אינו מפעיל אף תהליך',
       () async {
-        final home = Directory.systemTemp.createTempSync('otz_home_');
-        addTearDown(() => home.deleteSync(recursive: true));
-        final runs = <String>[];
-        Future<ProcessResult> fakeRun(
-          String executable,
-          List<String> arguments, {
-          bool runInShell = false,
-        }) async {
-          runs.add([executable, ...arguments].join(' '));
-          // update-mime-database האמיתי מייצר את הקובץ המהודר.
-          if (executable == 'update-mime-database') {
-            File(
-              '${arguments.single}/application/x-otzaria-plugin.xml',
-            ).createSync(recursive: true);
-          }
-          return ProcessResult(0, 0, '', '');
-        }
-
-        final service = PluginProtocolRegistrationService(
-          home: home.path,
-          runProcess: fakeRun,
-        );
+        final tools = _FakeLinuxTools();
+        addTearDown(tools.dispose);
+        final service = tools.service();
         await service.ensureRegistered();
         expect(
-          runs,
+          tools.runs,
           contains('xdg-mime default otzaria.desktop x-scheme-handler/otzaria'),
         );
 
-        runs.clear();
+        tools.runs.clear();
         await service.ensureRegistered();
-        expect(runs, isEmpty);
+        expect(tools.runs, isEmpty);
+      },
+      skip: !Platform.isLinux,
+    );
+
+    test(
+      'שיוך שנכשל בהפעלה אחת נרשם בהפעלה הבאה',
+      () async {
+        final tools = _FakeLinuxTools()..failing.add('xdg-mime');
+        addTearDown(tools.dispose);
+        await expectLater(tools.service().ensureRegistered(), throwsException);
+
+        tools
+          ..failing.clear()
+          ..runs.clear();
+        await tools.service().ensureRegistered();
+        expect(
+          tools.runs,
+          containsAll([
+            'xdg-mime default otzaria.desktop x-scheme-handler/otzaria',
+            'xdg-mime default otzaria.desktop application/x-otzaria-plugin',
+          ]),
+        );
+      },
+      skip: !Platform.isLinux,
+    );
+
+    test(
+      'שיוך ברירת המחדל שנמחק בזמן שהאפליקציה סגורה נרשם שוב',
+      () async {
+        final tools = _FakeLinuxTools();
+        addTearDown(tools.dispose);
+        await tools.service().ensureRegistered();
+        File('${tools.home.path}/.config/mimeapps.list').deleteSync();
+
+        tools.runs.clear();
+        await tools.service().ensureRegistered();
+        expect(
+          tools.runs,
+          contains('xdg-mime default otzaria.desktop x-scheme-handler/otzaria'),
+        );
+        expect(tools.runs, isNot(contains(startsWith('update-mime'))));
       },
       skip: !Platform.isLinux,
     );
@@ -444,4 +466,44 @@ void main() {
       expect(created.every((key) => !key.contains('12.0')), isTrue);
     });
   });
+}
+
+/// כלי הרישום של לינוקס כפי שהם באמת: כל אחד כותב את הקובץ שלו.
+class _FakeLinuxTools {
+  final Directory home = Directory.systemTemp.createTempSync('otz_home_');
+  final List<String> runs = [];
+  final Set<String> failing = {};
+
+  void dispose() => home.deleteSync(recursive: true);
+
+  PluginProtocolRegistrationService service() =>
+      PluginProtocolRegistrationService(home: home.path, runProcess: _run);
+
+  Future<ProcessResult> _run(
+    String executable,
+    List<String> arguments, {
+    bool runInShell = false,
+  }) async {
+    runs.add([executable, ...arguments].join(' '));
+    if (executable == 'which') return ProcessResult(0, 0, '', '');
+    if (failing.contains(executable)) return ProcessResult(0, 1, '', 'failed');
+    switch (executable) {
+      case 'update-mime-database':
+        File(
+          '${arguments.single}/application/x-otzaria-plugin.xml',
+        ).createSync(recursive: true);
+      case 'update-desktop-database':
+        File('${arguments.single}/mimeinfo.cache').writeAsStringSync(
+          '[MIME Cache]\nx-scheme-handler/otzaria=otzaria.desktop;\n',
+        );
+      case 'xdg-mime':
+        final list = File('${home.path}/.config/mimeapps.list');
+        list.createSync(recursive: true);
+        final lines = list.readAsLinesSync();
+        if (lines.isEmpty) lines.add('[Default Applications]');
+        lines.add('${arguments[2]}=${arguments[1]}');
+        list.writeAsStringSync('${lines.join('\n')}\n');
+    }
+    return ProcessResult(0, 0, '', '');
+  }
 }
