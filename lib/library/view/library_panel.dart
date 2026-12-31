@@ -143,9 +143,8 @@ class _LibraryPanelState extends State<LibraryPanel>
   /// השורות שברשימת העץ; בזמן תנועה של מגירה הן שונות מ-[_treeRows].
   List<LibraryTreeEntry> _treeEntries = const [];
 
-  /// שורת עץ שנבנתה, לפי המפתח שלה, עם כל מה שנבנתה ממנו. שורה שלא השתנתה
-  /// חוזרת כאותו ווידג'ט, ולכן פתיחת תיקייה, סוף תנועת מגירה וחץ במקלדת
-  /// בונים מחדש רק את השורות שהשתנו.
+  /// שורות העץ שנבנו, עם מה שנבנו ממנו: שורה שלא השתנתה חוזרת כאותו ווידג'ט
+  /// ואינה נבנית מחדש.
   final _treeRowCache = <(Key, bool), (Object, Widget)>{};
 
   TextEditingController get _query => _focus.librarySearchController;
