@@ -223,14 +223,19 @@ Widget buildFadedTabTitle(
       if (constraints.maxWidth - suffixWidth < _kMinBookTitleBesideLocation) {
         // מיקום לבדו ("סימן יג") לא אומר של איזה ספר הכרטיסיה: תחילת שם
         // הספר נשארת. מהמיקום נשאר הסוף, שבו התאומות נבדלות (issue #8554).
+        // שם הספר לוקח עד חצי הרוחב, כדי שהמיקום ייראה גם בכרטיסיה צרה מאוד
+        // (הפעילה, שכפתור הסגירה מצר); מיקום קצר מהחצי נותן את השאר לשם הספר.
         return Row(
           children: [
             SizedBox(
               width: math.min(
-                constraints.maxWidth,
-                math.min(
-                  _kMinBookTitleBesideLocation,
-                  _measuredTitleWidth(bookPart, style, scaler, direction),
+                _measuredTitleWidth(bookPart, style, scaler, direction),
+                math.max(
+                  math.min(
+                    _kMinBookTitleBesideLocation,
+                    constraints.maxWidth / 2,
+                  ),
+                  constraints.maxWidth - suffixWidth,
                 ),
               ),
               child: _buildFadedText(bookPart),
