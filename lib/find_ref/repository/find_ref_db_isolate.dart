@@ -15,6 +15,7 @@ import 'package:otzaria/migration/database/query_loader.dart';
 import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
     show
+        altTocParashaQueryTokens,
         hebrewTokenAlternatives,
         normalizeForFindRefMatch,
         parseDafCitationFromDafToken,
@@ -781,9 +782,10 @@ const String _backgroundLane = 'background';
 /// הם תנאים הכרחיים שלו, כך שהטוקנים נבנים רק לערכים שעשויים להתאים.
 List<int> matchAltTocFlatIndex(
   AltTocFlatIndex index,
-  List<String> queryTokens, {
+  List<String> query, {
   int? maxRefTokens,
 }) {
+  final queryTokens = altTocParashaQueryTokens(query);
   List<int> match(List<String> tokens) {
     // הסינון המוקדם משותף לשני הכתיבים.
     List<int>? candidates;

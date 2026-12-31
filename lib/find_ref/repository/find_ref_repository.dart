@@ -993,7 +993,10 @@ class FindRefRepository {
       final list = <AltTocFlatEntry>[];
       for (final r in rows) {
         final reference = r['reference'] as String;
-        final refTokens = findRefHeadingTokens(reference, wholePath: true);
+        final refTokens = withParashaKeysOf(
+          r,
+          findRefHeadingTokens(reference, wholePath: true),
+        );
         list.add(
           AltTocFlatEntry(
             bookId: r['bookId'] as int,
@@ -1089,10 +1092,11 @@ class FindRefRepository {
       }
 
       final flat = await _getAltTocFlatCache();
-      final matches = altTocFlatMatchChapter(queryTokens, (tokens) {
+      final altTocQuery = altTocParashaQueryTokens(queryTokens);
+      final matches = altTocFlatMatchChapter(altTocQuery, (tokens) {
         final dafCitation = parseDafCitationFromDafToken(tokens);
         final volumeDaf = parseVolumeDafCitation(tokens, dafCitation);
-        final citesChapter = !identical(tokens, queryTokens);
+        final citesChapter = !identical(tokens, altTocQuery);
         return altTocFlatMatchesAll((variants) {
           final hostTitleWords = <String, Set<String>>{};
           final hostTitleTokens = <String, List<String>>{};
@@ -1105,7 +1109,7 @@ class FindRefRepository {
             for (final entry in flat)
               if ((!citesChapter || entry.chapter != null) &&
                   (maxRefTokens == null ||
-                      entry.refTokens.length <= maxRefTokens) &&
+                      literalTokenCount(entry.refTokens) <= maxRefTokens) &&
                   altTocFlatMatches(
                     citesChapter
                         ? withChapterNumber(entry.refTokens, entry.chapter)
@@ -2447,7 +2451,12 @@ class FindRefRepository {
           remainingByHit[hit]!.isEmpty &&
           queryTokens.any((t) => _isTractateInitials(t, hit.titleTokens)),
     );
-    if (!perBookHasSpecificMatch && !namedWithTractateInitials) {
+    // "פרשת" לבדה מזהה רק ספרים שהמילה בכינוי שלהם ("העמק דבר פרשת שמות"),
+    // והפרשה המבוקשת נמצאת גם בשאר הספרים (#8617).
+    final parashaWordOnly =
+        detection.phraseTokenCount == 1 && queryTokens.first == 'פרשת';
+    if ((!perBookHasSpecificMatch || parashaWordOnly) &&
+        !namedWithTractateInitials) {
       final start = results.length;
       await _awaitCurrent(
         _addGlobalAltTocMatches(
@@ -3086,9 +3095,10 @@ class FindRefRepository {
           );
         });
 
+    final altTocTokens = altTocParashaQueryTokens(remainingTokens);
     final altTocNumeralTokens = toc.altToc.isEmpty
-        ? remainingTokens
-        : findRefOrdinalsAsNumerals(remainingTokens);
+        ? altTocTokens
+        : findRefOrdinalsAsNumerals(altTocTokens);
 
     // ה-reference של AltToc יחסי לספר ("פרשת לך לך עליה ו" בתוך "בראשית"),
     // ולכן שם הספר מצורף כדי שהתצוגה תזהה לאיזה ספר התוצאה שייכת.
@@ -3103,11 +3113,12 @@ class FindRefRepository {
       final ref = entry['reference'] as String;
       // כל טוקני הזנב בערך — אחרת ספר שהותאם ברפיון ("נחל שורק" מול "נח")
       // מחזיר את "הפטרת נח" עבור "נח עליה ב".
-      final refTokens = _collapseSmallSeif(
-        findRefHeadingTokens(ref, wholePath: true),
+      final refTokens = withParashaKeysOf(
+        entry,
+        _collapseSmallSeif(findRefHeadingTokens(ref, wholePath: true)),
       );
-      if (!matchesAll(remainingTokens, refTokens) &&
-          (identical(altTocNumeralTokens, remainingTokens) ||
+      if (!matchesAll(altTocTokens, refTokens) &&
+          (identical(altTocNumeralTokens, altTocTokens) ||
               !matchesAll(altTocNumeralTokens, refTokens)) &&
           (chapterTokens == null ||
               !matchesAll(
