@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/work_status/work_status_cubit.dart';
@@ -76,32 +79,26 @@ class WorkStatusOverlay extends StatelessWidget {
                         // בחלון נמוך או בהודעה ארוכה הכרטיס מוגבל לגובה החלון,
                         // והתוכן נגלל.
                         child: SingleChildScrollView(
-                          child: _SteadySize(
-                            resetKey: [
-                              for (final item in items)
-                                _steadyKey(context, item),
-                            ].join(','),
-                            child: isSingle
-                                ? _PrimaryItemRow(item: items.single)
-                                : Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      for (final (index, item)
-                                          in items.indexed) ...[
-                                        if (index > 0)
-                                          Divider(
-                                            height: 13,
-                                            color: colorScheme
-                                                .surfaceContainerHighest,
-                                          ),
-                                        _WorkItemRow(
-                                          key: ValueKey(item.id),
-                                          item: item,
+                          child: isSingle
+                              ? _PrimaryItemRow(item: items.single)
+                              : Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    for (final (index, item)
+                                        in items.indexed) ...[
+                                      if (index > 0)
+                                        Divider(
+                                          height: 13,
+                                          color: colorScheme
+                                              .surfaceContainerHighest,
                                         ),
-                                      ],
+                                      _WorkItemRow(
+                                        key: ValueKey(item.id),
+                                        item: item,
+                                      ),
                                     ],
-                                  ),
-                          ),
+                                  ],
+                                ),
                         ),
                       ),
                     ),
@@ -437,53 +434,67 @@ class _ItemActionButton extends StatelessWidget {
   }
 }
 
-/// הכרטיס ושורת הפירוט לא מתכווצים כל עוד אותן עבודות רצות: שורת פירוט שמתארכת ומתקצרת
-/// (חילוץ PDF בין קובץ לקובץ, מספרים ברוחב משתנה) הזיזה את כל החלונית בכל
-/// עדכון (#8546). הכרטיס גדל פעם אחת ונשאר; מתאפס כשהעבודות, מצבן או גודל
-/// הטקסט משתנים.
 /// מתי [_SteadySize] מתאפס: עבודה אחרת, מצב אחר או גודל טקסט אחר.
 String _steadyKey(BuildContext context, WorkStatusItem item) =>
     '${item.id}:${item.kind.name}:${MediaQuery.textScalerOf(context)}';
 
-class _SteadySize extends StatefulWidget {
-  const _SteadySize({required this.resetKey, required this.child});
+/// שורת פירוט שמתקצרת ומתארכת בכל עדכון (חילוץ PDF) הזיזה את החלונית (#8546):
+/// היא לא מתכווצת עד [resetKey] אחר או רוחב זמין אחר (חלון שגודלו השתנה).
+class _SteadySize extends SingleChildRenderObjectWidget {
+  const _SteadySize({required this.resetKey, required super.child});
 
   final Object resetKey;
-  final Widget child;
 
   @override
-  State<_SteadySize> createState() => _SteadySizeState();
+  _RenderSteadySize createRenderObject(BuildContext context) =>
+      _RenderSteadySize(resetKey);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderSteadySize renderObject,
+  ) => renderObject.resetKey = resetKey;
 }
 
-class _SteadySizeState extends State<_SteadySize> {
-  final _key = GlobalKey();
+class _RenderSteadySize extends RenderProxyBox {
+  _RenderSteadySize(this._resetKey);
+
+  Object _resetKey;
+  double? _maxWidth;
   Size _min = Size.zero;
 
-  @override
-  void didUpdateWidget(_SteadySize oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.resetKey != widget.resetKey) _min = Size.zero;
+  set resetKey(Object value) {
+    if (value == _resetKey) return;
+    _resetKey = value;
+    _min = Size.zero;
+    markNeedsLayout();
   }
 
+  BoxConstraints _steady(BoxConstraints constraints) => BoxConstraints(
+    minWidth: _min.width,
+    minHeight: _min.height,
+  ).enforce(constraints);
+
   @override
-  Widget build(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final size = _key.currentContext?.size;
-      if (!mounted || size == null) return;
-      final grown = Size(
-        size.width > _min.width ? size.width : _min.width,
-        size.height > _min.height ? size.height : _min.height,
-      );
-      // רק מה שהתכווץ נשען על המינימום; הגדילה כבר צוירה.
-      if (grown != _min) _min = grown;
-    });
-    return ConstrainedBox(
-      key: _key,
-      constraints: BoxConstraints(
-        minWidth: _min.width,
-        minHeight: _min.height,
-      ),
-      child: widget.child,
+  Size computeDryLayout(BoxConstraints constraints) =>
+      child?.getDryLayout(_steady(constraints)) ?? constraints.smallest;
+
+  @override
+  void performLayout() {
+    if (constraints.maxWidth != _maxWidth) {
+      _maxWidth = constraints.maxWidth;
+      _min = Size.zero;
+    }
+    final child = this.child;
+    if (child == null) {
+      size = constraints.smallest;
+      return;
+    }
+    child.layout(_steady(constraints), parentUsesSize: true);
+    size = child.size;
+    _min = Size(
+      math.max(_min.width, size.width),
+      math.max(_min.height, size.height),
     );
   }
 }
