@@ -48,10 +48,12 @@ void main() {
     required bool visible,
     String toolId = 'builtin.measurements',
     PluginUpdatesCubit? updates,
+    bool reparent = false,
   }) async {
     final shown = ValueNotifier<bool>(visible);
     addTearDown(shown.dispose);
     final screen = ToolTabScreen(
+      key: reparent ? GlobalKey<ToolTabScreenState>() : null,
       tab: ToolTab(toolId: toolId, title: 'מידות ושיעורים'),
     );
     await tester.pumpWidget(
@@ -67,8 +69,11 @@ void main() {
           home: Scaffold(
             body: ValueListenableBuilder<bool>(
               valueListenable: shown,
-              builder: (context, enabled, child) =>
-                  TickerMode(enabled: enabled, child: child!),
+              builder: (context, enabled, child) => TickerMode(
+                key: reparent ? ValueKey(enabled) : null,
+                enabled: enabled,
+                child: child!,
+              ),
               child: screen,
             ),
           ),
@@ -98,6 +103,22 @@ void main() {
     debugOnRebuildDirtyWidget = null;
 
     expect(builds, 0);
+    expect(find.byType(MeasurementConverterScreen), findsOneWidget);
+  });
+
+  testWidgets('a hidden tool activates when moved to a visible ancestor', (
+    tester,
+  ) async {
+    final shown = await pumpTool(tester, visible: false, reparent: true);
+    final screen = find.byType(ToolTabScreen);
+    final originalState = tester.state(screen);
+    expect(find.byType(MeasurementConverterScreen), findsNothing);
+
+    shown.value = true;
+    await tester.pump();
+    await tester.pump();
+
+    expect(tester.state(screen), same(originalState));
     expect(find.byType(MeasurementConverterScreen), findsOneWidget);
   });
 

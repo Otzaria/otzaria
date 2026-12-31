@@ -167,10 +167,22 @@ class ToolTabScreenState extends State<ToolTabScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _updateVisibilityObserver();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    // פיצול טאב מעביר את החלונית הקיימת תחת TickerMode אחר.
+    _updateVisibilityObserver();
+  }
+
+  void _updateVisibilityObserver() {
     final visibility = TickerMode.getValuesNotifier(context);
     if (identical(visibility, _visibility)) return;
     _visibility?.removeListener(_onVisibilityChanged);
     _visibility = visibility..addListener(_onVisibilityChanged);
+    _onVisibilityChanged();
   }
 
   void _onVisibilityChanged() {
@@ -198,7 +210,6 @@ class ToolTabScreenState extends State<ToolTabScreen>
   Widget build(BuildContext context) {
     super.build(context);
 
-    if (!_activated && _isVisible) _markActivated();
     if (!_activated) return const SizedBox.shrink();
 
     // רק מה שהכלי קורא: שינוי הגדרה אחרת לא בונה מחדש כלי פתוח, גם ברקע.
