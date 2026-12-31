@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:ui' show ViewFocusDirection, ViewFocusEvent, ViewFocusState;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -199,6 +202,71 @@ void main() {
     expect(sets().last.arguments, last);
   });
 
+  testWidgets('a rejected set is only retried on view focus', (tester) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          return sets().length > 1;
+        });
+    await pumpFields(tester);
+    await tester.tap(find.byKey(const Key('field')));
+    await tester.pump();
+    expect(sets(), hasLength(1));
+    expect(caret.lastSent, isNull);
+
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(sets(), hasLength(1));
+
+    caret.didChangeViewFocus(
+      ViewFocusEvent(
+        viewId: tester.view.viewId + 1,
+        state: ViewFocusState.focused,
+        direction: ViewFocusDirection.undefined,
+      ),
+    );
+    await tester.pump();
+    expect(sets(), hasLength(1));
+
+    caret.didChangeViewFocus(
+      ViewFocusEvent(
+        viewId: tester.view.viewId,
+        state: ViewFocusState.focused,
+        direction: ViewFocusDirection.undefined,
+      ),
+    );
+    await tester.pump();
+    expect(sets(), hasLength(2));
+    expect(sets().last.arguments, sets().first.arguments);
+    expect(caret.lastSent, isNotNull);
+  });
+
+  testWidgets('an old reply cannot replace a newer acknowledgement', (
+    tester,
+  ) async {
+    final firstReply = Completer<bool>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          if (sets().length == 1) return firstReply.future;
+          return true;
+        });
+    await pumpFields(tester);
+    await tester.tap(find.byKey(const Key('field')));
+    await tester.pump();
+    expect(sets(), hasLength(1));
+
+    await tester.enterText(find.byKey(const Key('field')), 'abc');
+    await tester.pump();
+    expect(sets(), hasLength(2));
+    final latest = caret.lastSent;
+    expect(latest, isNotNull);
+
+    firstReply.complete(false);
+    await tester.pump();
+    expect(caret.lastSent, latest);
+    expect(sets(), hasLength(2));
+  });
+
   testWidgets('the place is sent after the composing rect of the same frame', (
     tester,
   ) async {
@@ -275,6 +343,36 @@ void main() {
     await tester.pump();
     expect(sets(), hasLength(count + 1), reason: 'sent after the commit');
     expect(sets().last.arguments, expectedCaret(tester));
+
+    final committedCaret = sets().last.arguments;
+    state.updateEditingValue(
+      const TextEditingValue(
+        text: '你好shi',
+        selection: TextSelection.collapsed(offset: 5),
+        composing: TextRange(start: 2, end: 5),
+      ),
+    );
+    await tester.pump();
+    expect(sets(), hasLength(count + 1), reason: 'nothing while composing');
+
+    // Cancelling the second composition restores the previous Dart caret.
+    // Windows has still destroyed its own caret and needs the same position.
+    state.updateEditingValue(
+      const TextEditingValue(
+        text: '你好',
+        selection: TextSelection.collapsed(offset: 2),
+      ),
+    );
+    await tester.pump();
+    expect(expectedCaret(tester), committedCaret);
+    expect(
+      sets(),
+      hasLength(count + 2),
+      reason: 'resent after cancellation',
+    );
+    expect(sets().last.arguments, committedCaret);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(sets(), hasLength(count + 2), reason: 'resent only once');
   });
 
   testWidgets('a read-only field sends nothing', (tester) async {

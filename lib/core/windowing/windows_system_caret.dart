@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
@@ -60,11 +61,15 @@ class WindowsSystemCaret with WidgetsBindingObserver {
   bool _installed = false;
   bool _callbackRegistered = false;
 
-  /// המקום האחרון שנשלח; null = הסמן לא הוזז על ידינו (או הוחזר ל-(0,0)).
-  SystemCaretPosition? _sent;
+  // זוכרים גם בקשה שנדחתה כדי לא לשלוח אותה בכל פריים. שינוי מיקום,
+  // פוקוס או סיום הרכבה מאפשרים לשלוח שוב.
+  SystemCaretPosition? _requested;
+  bool _accepted = false;
+  int _requestGeneration = 0;
+  bool _needsResendAfterComposition = false;
 
   @visibleForTesting
-  SystemCaretPosition? get lastSent => _sent;
+  SystemCaretPosition? get lastSent => _accepted ? _requested : null;
 
   /// מתחיל לעקוב. אחרי `WidgetsFlutterBinding.ensureInitialized`.
   void install() {
@@ -88,7 +93,8 @@ class WindowsSystemCaret with WidgetsBindingObserver {
   void uninstall() {
     if (!_installed) return;
     _installed = false;
-    _sent = null;
+    _clearRequest();
+    _needsResendAfterComposition = false;
     WidgetsBinding.instance.removeObserver(this);
   }
 
@@ -96,34 +102,67 @@ class WindowsSystemCaret with WidgetsBindingObserver {
   /// (WM_SETFOCUS), ולכן שולחים שוב את המקום גם אם הוא לא השתנה.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed || _sent == null) return;
-    _sent = null;
+    if (state == AppLifecycleState.resumed) _refreshFocusedCaret();
+  }
+
+  @override
+  void didChangeViewFocus(ViewFocusEvent event) {
+    if (event.state == ViewFocusState.focused &&
+        event.viewId == _requested?.viewId) {
+      _refreshFocusedCaret();
+    }
+  }
+
+  void _refreshFocusedCaret() {
+    if (_requested == null) return;
+    _clearRequest();
     SchedulerBinding.instance.scheduleFrame();
+  }
+
+  void _clearRequest() {
+    _requested = null;
+    _accepted = false;
+    _requestGeneration++;
   }
 
   void _sync() {
     if (!_installed) return;
     final state = _focusedEditable();
     // בזמן הרכבת IME ה-runner לא מזיז את הסמן, ובסיומה המנוע הורס אותו:
-    // לא שולחים ולא זוכרים, כדי שהמקום יישלח אחרי ה-commit גם אם לא זז.
+    // שולחים מחדש בסיום, גם אם המקום נשאר זהה לזה שנשלח לפני ההרכבה.
     final composing = state?.textEditingValue.composing;
     if (composing != null && composing.isValid && !composing.isCollapsed) {
+      _needsResendAfterComposition = true;
       return;
     }
     final position = state == null ? null : _caretOf(state);
-    if (position == _sent) return;
-    final previous = _sent;
-    _sent = position;
+    if (position == _requested && !_needsResendAfterComposition) return;
     if (position != null) {
       final arguments = _windowArguments(position.viewId);
       if (arguments == null) return;
-      _invoke('set', {
-        ...arguments,
-        'x': position.x,
-        'y': position.y,
-        'height': position.height,
-      });
-    } else if (previous != null) {
+      _needsResendAfterComposition = false;
+      _requested = position;
+      _accepted = false;
+      final generation = ++_requestGeneration;
+      _invoke(
+        'set',
+        {
+          ...arguments,
+          'x': position.x,
+          'y': position.y,
+          'height': position.height,
+        },
+        onResult: (accepted) {
+          if (generation == _requestGeneration) _accepted = accepted;
+        },
+      );
+      return;
+    }
+
+    _needsResendAfterComposition = false;
+    final previous = _requested;
+    _clearRequest();
+    if (previous != null) {
       final arguments = _windowArguments(previous.viewId);
       if (arguments == null) return;
       _invoke('park', arguments);
@@ -173,11 +212,15 @@ class WindowsSystemCaret with WidgetsBindingObserver {
     return null;
   }
 
-  void _invoke(String method, Map<String, int> arguments) {
+  void _invoke(
+    String method,
+    Map<String, int> arguments, {
+    void Function(bool)? onResult,
+  }) {
     _channel
-        .invokeMethod<void>(method, arguments)
+        .invokeMethod<bool>(method, arguments)
         .then<void>(
-          (_) {},
+          (accepted) => onResult?.call(accepted ?? false),
           onError: (Object e) => debugPrint('system caret failed: $e'),
         );
   }
