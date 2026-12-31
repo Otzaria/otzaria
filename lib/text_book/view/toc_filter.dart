@@ -25,7 +25,7 @@ List<TocEntry> filterTocEntriesForSearch(
             .toList()
       : const <String>[];
   final chain = parts.length > 1
-      ? _HeadingChain(parts, query, headingMatchIndices)
+      ? _HeadingChain(parts, headingMatchIndices)
       : null;
 
   List<_RetainedEntry> filter() => _filterEntries(
@@ -42,6 +42,11 @@ List<TocEntry> filterTocEntriesForSearch(
     chain.allowGaps = true;
     kept = filter();
   }
+  // כשאין שום התאמה, השאילתה כולה נבדקת גם בכותרת אחת בלי פסיק.
+  if (chain != null && kept.isEmpty) {
+    chain.looseLiteral = ' $query';
+    kept = filter();
+  }
 
   return [for (final entry in kept) entry.toTocEntry(null)];
 }
@@ -52,6 +57,7 @@ final Expando<String> _rankTextCache = Expando<String>();
 final Expando<String> _rankFullTextCache = Expando<String>();
 final Expando<int> _dafKeyCache = Expando<int>();
 final Expando<String> _wordsTextCache = Expando<String>();
+final Expando<String> _commaTextCache = Expando<String>();
 final _amudQueryPattern = RegExp(r'^(?:דף )?([א-ת]{1,4}) (?:ע|עמוד )?([אב])$');
 
 /// הטקסט שלפיו נקבעת ההתאמה.
@@ -63,9 +69,9 @@ bool _hasWords(TocEntry entry, String part) =>
     (_wordsTextCache[entry] ??= ' ${_matchText(entry)} ').contains(part);
 
 class _HeadingChain {
-  _HeadingChain(List<String> parts, String query, this.matchIndices)
+  _HeadingChain(List<String> parts, this.matchIndices)
     : parts = [for (final part in parts) ' $part '],
-      literal = ' $query';
+      literal = ' ${parts.join(' , ')} ';
 
   final List<String> parts;
   final String literal;
@@ -73,8 +79,15 @@ class _HeadingChain {
   bool allowGaps = false;
   bool hasMatch = false;
 
-  /// כל השאילתה בכותרת אחת, ממילים שלמות; המילה האחרונה עוד בהקלדה.
-  bool matchesLiteral(TocEntry entry) => _hasWords(entry, literal);
+  /// כל השאילתה כמילים שלמות, והאחרונה עוד בהקלדה; רק כשלא נמצא דבר אחר.
+  String? looseLiteral;
+
+  bool matchesLiteral(TocEntry entry) =>
+      entry.text.contains(',') &&
+          (_commaTextCache[entry] ??=
+                  ' ${entry.text.split(',').map(normalizeFindText).join(' , ')} ')
+              .contains(literal) ||
+      looseLiteral != null && _hasWords(entry, looseLiteral!);
 
   bool matchesEntry(TocEntry entry) {
     final matches = _hasWords(entry, parts.last);
