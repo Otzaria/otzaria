@@ -9,6 +9,7 @@ void main() {
     WidgetTester tester,
     PdfLayoutMode mode, {
     String? unavailable,
+    bool reversible = true,
   }) async {
     final selected = <PdfLayoutMode>[];
     await tester.pumpWidget(
@@ -20,6 +21,7 @@ void main() {
               mode: mode,
               onSelected: selected.add,
               bookViewUnavailable: unavailable,
+              reversible: reversible,
             ),
           ),
         ),
@@ -51,6 +53,19 @@ void main() {
     await tester.tap(find.textContaining('היפוך כיוון'));
     await tester.pumpAndSettle();
     expect(selected, [PdfLayoutMode.bookView]);
+  });
+
+  testWidgets('כשהמהדורה קובעת את הצד אין היפוך כיוון', (tester) async {
+    await open(tester, PdfLayoutMode.bookView, reversible: false);
+    expect(find.text('תצוגת ספר'), findsOneWidget);
+    expect(find.textContaining('היפוך כיוון'), findsNothing);
+    final action = buildBookLayoutAction(
+      mode: PdfLayoutMode.bookView,
+      onSelected: (_) {},
+      compact: false,
+      reversible: false,
+    );
+    expect(action.submenuItems, hasLength(2));
   });
 
   testWidgets('בחלון צר תצוגת ספר כבויה והתפריט מסביר למה', (tester) async {

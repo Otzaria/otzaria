@@ -12,6 +12,7 @@ class BookLayoutMenuButton extends StatelessWidget {
     required this.mode,
     required this.onSelected,
     this.bookViewUnavailable,
+    this.reversible = true,
     this.enabled = true,
     this.translate,
   });
@@ -23,6 +24,9 @@ class BookLayoutMenuButton extends StatelessWidget {
 
   /// הסיבה שתצוגת ספר אינה זמינה כעת, במקום שמה בתפריט; null כשהיא זמינה.
   final String? bookViewUnavailable;
+
+  /// האם להציע היפוך של זוגות העמודים. לא נחוץ כשהמהדורה קובעת את הצד.
+  final bool reversible;
   final bool enabled;
   final String Function(String)? translate;
 
@@ -33,6 +37,7 @@ class BookLayoutMenuButton extends StatelessWidget {
   static List<AppMenuEntry<PdfLayoutMode>> entriesFor(
     PdfLayoutMode mode, {
     String? bookViewUnavailable,
+    bool reversible = true,
     String Function(String)? translate,
   }) {
     String t(String label) => translate?.call(label) ?? label;
@@ -49,7 +54,7 @@ class BookLayoutMenuButton extends StatelessWidget {
         icon: iconOf(PdfLayoutMode.bookView),
         enabled: bookViewUnavailable == null,
       ),
-      if (mode.isBookView)
+      if (reversible && mode.isBookView)
         AppMenuEntry(
           value: mode.hasCoverPage
               ? PdfLayoutMode.bookViewNoCover
@@ -78,6 +83,7 @@ class BookLayoutMenuButton extends StatelessWidget {
     entries: entriesFor(
       mode,
       bookViewUnavailable: bookViewUnavailable,
+      reversible: reversible,
       translate: translate,
     ),
   );
@@ -89,6 +95,7 @@ ActionButtonData buildBookLayoutAction({
   required ValueChanged<PdfLayoutMode> onSelected,
   required bool compact,
   bool enabled = true,
+  bool reversible = true,
   String? bookViewUnavailable,
   String Function(String)? translate,
 }) => ActionButtonData(
@@ -96,6 +103,7 @@ ActionButtonData buildBookLayoutAction({
     mode: mode,
     onSelected: onSelected,
     enabled: enabled,
+    reversible: reversible,
     bookViewUnavailable: bookViewUnavailable,
     translate: translate,
   ),
@@ -108,6 +116,7 @@ ActionButtonData buildBookLayoutAction({
     for (final entry in BookLayoutMenuButton.entriesFor(
       mode,
       bookViewUnavailable: bookViewUnavailable,
+      reversible: reversible,
       translate: translate,
     ))
       ActionButtonData.simple(
