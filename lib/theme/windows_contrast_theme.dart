@@ -27,7 +27,6 @@ class WindowsContrastTheme {
   @visibleForTesting
   static WindowsSystemColors? debugColors;
 
-  static ColorScheme? _activeScheme;
   static bool _listening = false;
 
   /// מאזין להודעת ה-runner, פעם אחת לתהליך (כל החלונות באותו isolate).
@@ -48,31 +47,44 @@ class WindowsContrastTheme {
     if (!MediaQuery.highContrastOf(context)) return null;
     _listen();
     final colors = debugColors ?? WindowsSystemColors.read();
-    final cached = _cached;
-    if (cached != null &&
-        cached.colors == colors &&
-        cached.compactMenuMode == compactMenuMode) {
-      return cached.theme;
-    }
-    final theme = build(colors, compactMenuMode: compactMenuMode);
-    _cached = (colors: colors, compactMenuMode: compactMenuMode, theme: theme);
-    return theme;
+    return build(colors, compactMenuMode: compactMenuMode);
   }
 
-  static ({WindowsSystemColors colors, bool compactMenuMode, ThemeData theme})?
-  _cached;
+  /// הערכות שנבנו מצבעי המערכת הנוכחיים, לפי צפיפות ושורה נבחרת: כמה
+  /// חלונות באותו isolate, כל אחד בצפיפות שלו, לא זורקים זה לזה את הערכה.
+  static final Map<(bool compactMenuMode, bool selected), ThemeData> _themes =
+      {};
+  static WindowsSystemColors? _themesColors;
+  static final Set<ColorScheme> _schemes = {};
 
   /// [ThemeData] מצבעי המערכת [colors].
   static ThemeData build(
     WindowsSystemColors colors, {
     required bool compactMenuMode,
+  }) => _themeOf(colors, compactMenuMode, selected: false);
+
+  static ThemeData _themeOf(
+    WindowsSystemColors colors,
+    bool compactMenuMode, {
+    required bool selected,
   }) {
-    final cs = colors.toColorScheme();
-    _activeScheme = cs;
-    _selectedScheme = colors.onHighlight.toColorScheme();
-    _selectedSource = (colors: colors, compactMenuMode: compactMenuMode);
-    _selectedTheme = null;
-    return _build(colors, cs, compactMenuMode: compactMenuMode);
+    if (_themesColors != colors) {
+      _themesColors = colors;
+      _themes.clear();
+      _schemes.clear();
+    }
+    return _themes[(compactMenuMode, selected)] ??= () {
+      final painted = selected ? colors.onHighlight : colors;
+      final cs = painted.toColorScheme();
+      _schemes.add(cs);
+      final theme = _build(painted, cs, compactMenuMode: compactMenuMode);
+      return theme.copyWith(
+        extensions: [
+          ...theme.extensions.values,
+          _ContrastSource(colors, compactMenuMode, selected: selected),
+        ],
+      );
+    }();
   }
 
   static ThemeData _build(
@@ -117,9 +129,7 @@ class WindowsContrastTheme {
 
   /// האם [cs] היא סכמת ערכת הניגודיות (או הסכמה שעל שורה נבחרת): גוונים
   /// שמחלישים טקסט (כותרות בדרגות, קישור אפור) לא חלים עליה.
-  static bool isContrastScheme(ColorScheme cs) =>
-      (_activeScheme != null && cs == _activeScheme) ||
-      (_selectedScheme != null && cs == _selectedScheme);
+  static bool isContrastScheme(ColorScheme cs) => _schemes.contains(cs);
 
   /// גוון שורה בספר (סימון, הדגשה זמנית) בערכת הניגודיות: צבע הקישור,
   /// באטימות הגבוהה ביותר (עד 30%) שבה גם הטקסט וגם הקישור נשארים לפחות
@@ -137,22 +147,41 @@ class WindowsContrastTheme {
     return const Color(0x00000000);
   }
 
-  static ColorScheme? _selectedScheme;
-  static ({WindowsSystemColors colors, bool compactMenuMode})? _selectedSource;
-  static ThemeData? _selectedTheme;
-
   /// מה שמצויר על רקע הבחירה ([ColorScheme.secondaryContainer]): בערכת
-  /// הניגודיות כל זוג בו הוא צבע הבחירה וטקסט הבחירה של Windows; אחרת
-  /// [theme] עצמו.
+  /// הניגודיות כל זוג בו הוא צבע הבחירה וטקסט הבחירה של Windows, בצפיפות
+  /// של החלון ש-[theme] שלו; אחרת [theme] עצמו.
   static ThemeData onSelected(ThemeData theme) {
-    final source = _selectedSource;
-    if (source == null || theme.colorScheme != _activeScheme) return theme;
-    return _selectedTheme ??= _build(
-      source.colors.onHighlight,
-      _selectedScheme!,
-      compactMenuMode: source.compactMenuMode,
+    final source = theme.extension<_ContrastSource>();
+    if (source == null || source.selected) return theme;
+    final base = _themeOf(
+      source.colors,
+      source.compactMenuMode,
+      selected: false,
     );
+    // ערכה שעברה שינוי מקומי (Theme עם copyWith) נשארת כמו שהיא
+    if (theme.colorScheme != base.colorScheme) return theme;
+    return _themeOf(source.colors, source.compactMenuMode, selected: true);
   }
+}
+
+/// מאיזה צבעי מערכת וצפיפות נבנתה ערכת ניגודיות, ואם היא של שורה נבחרת.
+class _ContrastSource extends ThemeExtension<_ContrastSource> {
+  const _ContrastSource(
+    this.colors,
+    this.compactMenuMode, {
+    required this.selected,
+  });
+
+  final WindowsSystemColors colors;
+  final bool compactMenuMode;
+  final bool selected;
+
+  @override
+  _ContrastSource copyWith() => this;
+
+  @override
+  _ContrastSource lerp(_ContrastSource? other, double t) =>
+      t < 0.5 || other == null ? this : other;
 }
 
 /// שמונת צבעי המערכת שערכת ניגודיות קובעת.
