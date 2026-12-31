@@ -299,13 +299,16 @@ class _ItemsListViewState extends State<ItemsListView> {
       child: row,
     );
     if (onReorder == null) return withMenu;
-    return DragTarget<Object>(
-      onWillAcceptWithDetails: (details) => !identical(details.data, item),
-      onAcceptWithDetails: (details) => onReorder(details.data, index),
+    return DragTarget<_ReorderDrag>(
+      // רק שורה מהרשימה הזו; כרטיסייה או ספר שנגררים מעל השורה אינם שלנו.
+      onWillAcceptWithDetails: (details) =>
+          identical(details.data.list, this) &&
+          !identical(details.data.item, item),
+      onAcceptWithDetails: (details) => onReorder(details.data.item, index),
       builder: (context, candidates, _) {
         final from = candidates.isEmpty
             ? -1
-            : widget.items.indexOf(candidates.first);
+            : widget.items.indexOf(candidates.first!.item);
         final cs = Theme.of(context).colorScheme;
         final edge = BorderSide(color: cs.primary, width: 2);
         return DecoratedBox(
@@ -318,8 +321,8 @@ class _ItemsListViewState extends State<ItemsListView> {
                       ? Border(bottom: edge)
                       : Border(top: edge),
                 ),
-          child: ReorderDraggable<Object>(
-            data: item,
+          child: ReorderDraggable<_ReorderDrag>(
+            data: _ReorderDrag(this, item),
             feedback: _ReorderFeedback(title: title),
             child: withMenu,
           ),
@@ -714,6 +717,13 @@ class _ItemsListViewState extends State<ItemsListView> {
     );
     return widget.shrinkWrap ? SingleChildScrollView(child: state) : state;
   }
+}
+
+class _ReorderDrag {
+  final _ItemsListViewState list;
+  final Object item;
+
+  const _ReorderDrag(this.list, this.item);
 }
 
 class _ReorderFeedback extends StatelessWidget {
