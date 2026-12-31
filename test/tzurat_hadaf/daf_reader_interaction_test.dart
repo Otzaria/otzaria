@@ -32,7 +32,7 @@ class SlowDafSource extends FakeDafSource {
   final gate = Completer<void>();
   @override
   Future<DafPage> load(DafPageRef ref) async {
-    if (ref.page == 'ג-א') await gate.future;
+    if (ref.page == 'ג-ב') await gate.future;
     return super.load(ref);
   }
 }
@@ -137,6 +137,7 @@ void main() {
     for (final (choice, pages) in [('תצוגת ספר', 2), ('תצוגה רגילה', 1)]) {
       await t.tap(find.byTooltip('בחר מצב תצוגה').first);
       await t.pumpAndSettle();
+      expect(find.textContaining('היפוך כיוון'), findsNothing);
       await t.tap(find.text(choice).last);
       await settle(t);
       expect(t.takeException(), isNull, reason: choice);
@@ -234,7 +235,7 @@ void main() {
       final commands = DafReaderCommands();
       await t.pumpWidget(app(source: source, commands: commands));
       await settle(t);
-      commands.setLayout(DafBookLayout.pairs);
+      commands.setLayout(DafBookLayout.cover);
       await settle(t);
       final ready = t
           .widget<DafPageView>(
@@ -262,17 +263,17 @@ void main() {
       // The target is still waiting; the pointer listener and selection remain alive.
       source.gate.complete();
       await settle(t);
-      expect(stem(t), 'ג-א');
+      expect(stem(t), 'ג-ב');
       final page = t
           .widget<DafPageView>(
             find.byWidgetPredicate(
-              (w) => w is DafPageView && w.page.page.page == 'ג-א',
+              (w) => w is DafPageView && w.page.page.page == 'ג-ב',
             ),
           )
           .page;
       final next = t.renderObject<RenderDafPage>(
         find.byWidgetPredicate(
-          (w) => w is DafPageView && w.page.page.page == 'ג-א',
+          (w) => w is DafPageView && w.page.page.page == 'ג-ב',
         ),
       );
       final text = page.page.elements[0].text;
@@ -287,8 +288,8 @@ void main() {
       await gesture.up();
       await settle(t);
       expect(state(t).selection.anchor!.page, 1);
-      expect(state(t).selection.extent!.page, 2);
-      expect(await state(t).selection.selectedText(), contains('ג-א'));
+      expect(state(t).selection.extent!.page, 3);
+      expect(await state(t).selection.selectedText(), contains('ג-ב'));
       await t.pumpWidget(const SizedBox());
       await settle(t);
     },
@@ -302,7 +303,7 @@ void main() {
       final commands = DafReaderCommands();
       await t.pumpWidget(app(source: source, commands: commands));
       await settle(t);
-      commands.setLayout(DafBookLayout.pairs);
+      commands.setLayout(DafBookLayout.cover);
       await settle(t);
       Offset firstPoint() {
         final page = t

@@ -198,7 +198,7 @@ void main() {
     addTearDown(commands.dispose);
     await tester.pumpWidget(app(commands: commands));
     await settle(tester);
-    commands.setLayout(DafBookLayout.pairs);
+    commands.setLayout(DafBookLayout.cover);
     await settle(tester);
 
     await tester.pumpWidget(
@@ -561,7 +561,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final layout in [DafBookLayout.single, DafBookLayout.pairs]) {
+  for (final layout in [DafBookLayout.single, DafBookLayout.cover]) {
     testWidgets('rapid navigation settles once in ${layout.name}', (
       tester,
     ) async {
@@ -589,7 +589,7 @@ void main() {
       for (var i = 0; i < 12; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       }
-      final expected = layout == DafBookLayout.single ? 'ח-ב' : 'ג-א';
+      final expected = layout == DafBookLayout.single ? 'ח-ב' : 'ג-ב';
       for (var i = 0; i < 40; i++) {
         await tester.pump(const Duration(milliseconds: 20));
       }
@@ -650,7 +650,7 @@ void main() {
     addTearDown(commands.dispose);
     await tester.pumpWidget(app(commands: commands));
     await settle(tester);
-    commands.setLayout(DafBookLayout.pairs);
+    commands.setLayout(DafBookLayout.cover);
     await settle(tester);
     for (var i = 0; i < 12; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
@@ -659,13 +659,13 @@ void main() {
     for (var i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 20));
     }
-    expect(shownStem(tester), 'ג-א');
+    expect(shownStem(tester), 'ג-ב');
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await settle(tester);
-    expect(shownStem(tester), 'ג-ב');
+    expect(shownStem(tester), 'ד-א');
     await tester.pump(const Duration(seconds: 3));
     await settle(tester);
-    expect(shownStem(tester), 'ג-ב');
+    expect(shownStem(tester), 'ד-א');
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await settle(tester);
@@ -1188,6 +1188,19 @@ void main() {
     await settle(tester);
   });
 
+  testWidgets('a saved reversed pairing opens as the regular book view', (
+    tester,
+  ) async {
+    await Settings.setValue<String>('key-daf-layout-reversed', 'pairs');
+    final commands = DafReaderCommands();
+    addTearDown(commands.dispose);
+    await tester.pumpWidget(app(commands: commands, settingsKey: 'reversed'));
+    await settle(tester);
+    expect(commands.layout, DafBookLayout.cover);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
   testWidgets('a compact window shows the saved spread as continuous pages', (
     tester,
   ) async {
@@ -1201,13 +1214,13 @@ void main() {
     await settle(tester);
     expect(commands.layout, DafBookLayout.single);
     expect(commands.spreadsAllowed, isFalse);
-    commands.setLayout(DafBookLayout.pairs);
+    commands.setLayout(DafBookLayout.cover);
     await settle(tester);
     expect(commands.layout, DafBookLayout.single);
     tester.view.physicalSize = const Size(1000, 800);
     await settle(tester);
     expect(commands.spreadsAllowed, isTrue);
-    expect(commands.layout, DafBookLayout.pairs);
+    expect(commands.layout, DafBookLayout.cover);
     expect(find.byType(DafPageView), findsNWidgets(2));
     await tester.pumpWidget(const SizedBox());
     await settle(tester);
@@ -1308,18 +1321,17 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.home);
     await settle(tester);
 
-    commands.setLayout(DafBookLayout.pairs);
+    commands.setLayout(DafBookLayout.cover);
     await settle(tester);
     expect(shownStem(tester), 'ב-א');
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await settle(tester);
-    expect(shownStem(tester), 'ג-א');
+    expect(shownStem(tester), 'ב-ב');
     await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
     await settle(tester);
-    // הכפולה הראשונה, כמו חץ ימינה: העמוד הנוכחי הוא האחרון שבה.
-    expect(shownStem(tester), 'ב-ב');
+    expect(shownStem(tester), 'ב-א');
     await tester.pumpWidget(const SizedBox());
     await settle(tester);
   });
@@ -1337,22 +1349,23 @@ void main() {
     expect(shownStem(tester), 'ב-ב');
     expect(changes, isEmpty, reason: 'continuous reading pans without turning');
 
-    commands.setLayout(DafBookLayout.pairs);
+    commands.setLayout(DafBookLayout.cover);
     await settle(tester);
-    expect(commands.layout, DafBookLayout.pairs);
+    expect(commands.layout, DafBookLayout.cover);
     await tester.flingFrom(const Offset(400, 300), const Offset(300, 0), 2000);
     await settle(tester);
-    expect(shownStem(tester), 'ג-א', reason: 'finger to the right: next pair');
+    expect(shownStem(tester), 'ג-ב', reason: 'finger to the right: next pair');
     await tester.flingFrom(const Offset(400, 300), const Offset(-300, 0), 2000);
     await settle(tester);
-    expect(shownStem(tester), 'ב-ב');
+    // העמוד הנוכחי אחרי דפדוף לאחור הוא האחרון בכפולה (ב-ב | ג-א).
+    expect(shownStem(tester), 'ג-א');
 
     commands.zoomIn();
     await settle(tester);
     expect(commands.scale, greaterThan(1));
     await tester.flingFrom(const Offset(400, 300), const Offset(300, 0), 2000);
     await settle(tester);
-    expect(shownStem(tester), 'ב-ב', reason: 'zoomed book gesture pans');
+    expect(shownStem(tester), 'ג-א', reason: 'zoomed book gesture pans');
     await tester.pumpWidget(const SizedBox());
     await settle(tester);
   });
