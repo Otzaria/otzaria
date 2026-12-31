@@ -822,6 +822,8 @@ void main() {
         dialog: find.byType(TabbedReportDialog),
         reporting: harness.pendingReports.last,
       );
+      // #8581: a report that was queued is no longer a draft.
+      expect(find.textContaining('הטיוטה נשמרה'), findsNothing);
       final queued = (await reportIo(
         tester,
         () => DirectErrorReportService().getPendingReports(),

@@ -1328,6 +1328,107 @@ void main() {
     },
   );
 
+  visualTest(
+    'the draft notice follows every way out of the book report (issue #8581)',
+    (tester) async {
+      final drafts = <BookReportDraftCubit>[];
+
+      Future<void> run(
+        SettingsLanguage language,
+        String expected, {
+        required bool notice,
+        required Future<void> Function() leave,
+      }) async {
+        final draft = BookReportDraftCubit(
+          target: const {'bookTitle': 'אבות', 'libraryVersion': '1234'},
+          initialForm: const {'mode': 'freeText', 'details': ''},
+        );
+        drafts.add(draft);
+        await mount(
+          tester,
+          language,
+          Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: reportDialogBuilder(
+                    context,
+                    (_) => TabbedReportDialog(
+                      selectedText: 'טקסט לדוגמה',
+                      fontSize: 18,
+                      bookTitle: 'אבות',
+                      currentLineNumber: 12,
+                      directReportTargetLabel: 'Otzaria',
+                      draft: draft,
+                    ),
+                  ),
+                ),
+                child: const Text('open book report'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open book report'));
+        await nativeWork(tester);
+        await tester.enterText(
+          find.byKey(const ValueKey('report-details-field')),
+          'חסרה מילה בשורה',
+        );
+        await tester.pump();
+        await leave();
+        await nativeWork(tester);
+        expect(find.byType(TabbedReportDialog), findsNothing);
+        final text = UiSnack.normalizeFinalPeriod(expected);
+        expect(find.text(text), notice ? findsOneWidget : findsNothing);
+        UiSnack.hide();
+        await tester.pump(const Duration(seconds: 4));
+      }
+
+      const he = 'הטיוטה נשמרה. אפשר להמשיך אותה בהגדרות › מערכת › דיווחים.';
+      Future<void> tapKey(String key) async {
+        final button = find.byKey(ValueKey(key));
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+      }
+
+      await run(
+        SettingsLanguage.hebrew,
+        he,
+        notice: true,
+        leave: () => tester.sendKeyEvent(LogicalKeyboardKey.escape),
+      );
+      await run(
+        SettingsLanguage.hebrew,
+        he,
+        notice: true,
+        leave: () => tester.tap(find.byTooltip('סגור')),
+      );
+      await run(
+        SettingsLanguage.hebrew,
+        he,
+        notice: true,
+        leave: () => tester.tapAt(const Offset(4, 4)),
+      );
+      await run(
+        SettingsLanguage.hebrew,
+        he,
+        notice: false,
+        leave: () => tapKey('book-report-discard-draft'),
+      );
+      await run(
+        SettingsLanguage.english,
+        'The draft was saved. You can continue it in Settings › System › '
+        'Reports.',
+        notice: true,
+        leave: () => tapKey('book-report-save-draft'),
+      );
+      for (final draft in drafts) {
+        await tester.runAsync(draft.close);
+      }
+    },
+  );
+
   for (final (themeName, seed, brightness, size, scale) in [
     for (final (name, seed, brightness) in [
       ('light', AppSeedColors.defaultLight, Brightness.light),
