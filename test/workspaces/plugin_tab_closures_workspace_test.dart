@@ -79,8 +79,10 @@ void main() {
 
   /// טבלת היומן במסד התוספים: כל מופע של היומן הוא חיבור נפרד אליה.
   late List<PluginTabClosure> journal;
-  PluginTabClosures connection() =>
-      PluginTabClosures(read: () async => List.of(journal));
+  PluginTabClosures connection() => PluginTabClosures(
+    read: () async => List.of(journal),
+    readSync: () => List.of(journal),
+  );
 
   /// החלטה שנשמרה במסד; [via] — החיבור שרשם (ברירת מחדל: של החלון).
   Future<PluginTabClosure> record(
@@ -362,6 +364,44 @@ void main() {
 
     expect(await savedTitles('A'), ['plugin']);
     expect(await savedTitles('B'), ['plugin']);
+  });
+
+  test('ייבוא ממזג מגיבוי: השבתה שנשמרה בזמן הייבוא אינה גוזמת את השולחנות '
+      'מהגיבוי (סקירה 30.12, סעיף 3)', () async {
+    await repository.replaceWorkspaces([
+      Workspace(id: 'A', name: 'A', tabs: [_otherTab()]),
+    ], 'A');
+    final gate = repository.holdNextWrite();
+    final adding = repository.addRestoredWorkspaces(
+      (current) => [
+        Workspace(id: 'R', name: 'R', tabs: [_pluginTab()]),
+      ],
+    );
+    await gate.started;
+    // ההשבתה נשמרת אחרי שהייבוא התחיל ולפני שכתב: המשתמש לא אישר לסגור
+    // את מה שבגיבוי, כי הוא עוד לא היה בשולחנות.
+    await record(_plugin, PluginTabClosureKind.disable);
+    gate.release.complete();
+
+    expect(await adding, 1);
+    expect(await savedTitles('R'), ['plugin']);
+    expect(await savedTitles('A'), ['keep']);
+  });
+
+  test('שחזור מגיבוי: סימן המים כולל השבתה שנשמרה בחיבור אחר ועוד לא נקראה '
+      'בתהליך הזה', () async {
+    journal.add(
+      const PluginTabClosure(
+        seq: 1,
+        pluginId: _plugin,
+        kind: PluginTabClosureKind.disable,
+      ),
+    );
+    await repository.replaceWorkspaces([
+      Workspace(id: 'R', name: 'R', tabs: [_pluginTab()]),
+    ], 'R');
+
+    expect(await savedTitles('R'), ['plugin']);
   });
 
   test('בלי השבתה אין כתיבה בטעינה: טעינה רגילה אינה כותבת לשולחנות', () async {
