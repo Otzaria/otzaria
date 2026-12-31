@@ -231,11 +231,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       expect(selected(tester), isNotEmpty);
 
-      final bloc =
-          BlocProvider.of<TextBookBloc>(
-                tester.element(find.byType(CombinedView)),
-              )
-              as _TestTextBookBloc;
+      final bloc = BlocProvider.of<TextBookBloc>(
+        tester.element(find.byType(CombinedView)),
+      ) as _TestTextBookBloc;
       bloc.emitForTest(
         (bloc.state as TextBookLoaded).copyWith(continuousReadingMode: true),
       );
