@@ -1,6 +1,10 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/core/error_log_file.dart';
+import 'package:otzaria/utils/file/sfnt_bytes.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import 'integrated_page_database.dart';
@@ -189,7 +193,7 @@ class TalmudDafFontLoader {
       // רישום חלקי של המשקלים לא מאפשר חזרה בטוחה לגופן בחלון שכבר פתוח.
       final loader = FontLoader(family);
       for (final data in bytes) {
-        loader.addFont(Future.value(data));
+        loader.addFont(Future.value(_shown(data)));
       }
       await loader.load();
       final faces = [
@@ -341,6 +345,31 @@ class TalmudDafFontLoader {
     return true;
   }
 
+  static ByteData _shown(TypedData font) =>
+      Platform.isWindows ? smoothed(font) : ByteData.sublistView(font);
+
+  /// עותק להצגה שבו טבלת gasp ישנה מבקשת החלקה גם לגובה. בלעדיה Windows מצייר
+  /// אותיות קטנות של פרנק־ריהל משוננות.
+  @visibleForTesting
+  static ByteData smoothed(TypedData font) {
+    final bytes = Uint8List.fromList(Uint8List.sublistView(font));
+    final data = ByteData.sublistView(bytes);
+    for (var i = 0; i < bytes.sfntU16(4); i++) {
+      final entry = 12 + 16 * i;
+      if (bytes.sfntTag(entry) != 'gasp') continue;
+      final gasp = bytes.sfntU32(entry + 8);
+      if (bytes.sfntU16(gasp) != 0) break;
+      data.setUint16(gasp, 1);
+      for (var r = 0; r < bytes.sfntU16(gasp + 2); r++) {
+        final flags = gasp + 6 + 4 * r;
+        if (flags + 2 > bytes.length) break;
+        data.setUint16(flags, bytes.sfntU16(flags) | 0xA);
+      }
+      break;
+    }
+    return data;
+  }
+
   static final _sha256 = RegExp(r'^[0-9a-f]{64}$');
 
   /// המשפחה נגזרת מה-SHA של הקבצים, כך ששתי מהדורות עם אותו שם וקבצים
@@ -371,7 +400,7 @@ class TalmudDafFontLoader {
         }
         final loader = FontLoader(family);
         for (final data in files) {
-          loader.addFont(Future.value(ByteData.sublistView(data)));
+          loader.addFont(Future.value(_shown(data)));
         }
         await loader.load();
         _familyFaces[family] = files;
