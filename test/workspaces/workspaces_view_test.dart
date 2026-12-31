@@ -1013,6 +1013,56 @@ void main() {
       expect(bloc.addedEvents.whereType<ReorderWorkspaces>(), isEmpty);
     });
 
+    testWidgets(
+      'במגע: לחיצה ארוכה ותזוזה גוררת; לחיצה ארוכה בלי תזוזה פותחת תפריט',
+      (
+        tester,
+      ) async {
+        final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
+          'אלף',
+          'בית',
+          'גימל',
+        ]);
+        final ids = [for (final w in bloc.state.workspaces) w.id];
+
+        var gesture = await tester.startGesture(
+          tester.getCenter(row('גימל')),
+          kind: PointerDeviceKind.touch,
+        );
+        await tester.pump(
+          kLongPressTimeout + const Duration(milliseconds: 100),
+        );
+        await gesture.moveBy(const Offset(0, -20));
+        await tester.pump();
+        await gesture.moveTo(tester.getCenter(row('אלף')));
+        await tester.pump();
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        expect(find.text('הזז למעלה'), findsNothing);
+        expect(
+          [
+            for (final m in bloc.addedEvents.whereType<ReorderWorkspaces>())
+              (m.workspaceId, m.newIndex),
+          ],
+          [(ids[2], 0)],
+        );
+
+        gesture = await tester.startGesture(
+          tester.getCenter(row('בית')),
+          kind: PointerDeviceKind.touch,
+        );
+        await tester.pump(
+          kLongPressTimeout + const Duration(milliseconds: 100),
+        );
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        expect(find.text('הזז למעלה'), findsOneWidget);
+        expect(bloc.addedEvents.whereType<ReorderWorkspaces>(), hasLength(1));
+      },
+    );
+
     testWidgets('"הזז למעלה" / "הזז למטה" בתפריט השורה', (tester) async {
       final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
         'אלף',
