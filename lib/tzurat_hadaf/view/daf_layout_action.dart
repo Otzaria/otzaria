@@ -8,7 +8,8 @@ import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import '../models/daf_reader_geometry.dart';
 import 'daf_toolbar_labels.dart';
 
-/// לחצן התצוגה של קורא ה-PDF, עבור צורת הדף.
+/// לחצן התצוגה של קורא ה-PDF, עבור צורת הדף. כאן המהדורה קובעת את צד העמוד
+/// הראשון, ולכן אין היפוך כיוון.
 ActionButtonData buildDafLayoutAction(
   BuildContext context, {
   required DafBookLayout layout,
@@ -19,13 +20,10 @@ ActionButtonData buildDafLayoutAction(
   mode: switch (layout) {
     DafBookLayout.single => PdfLayoutMode.regularView,
     DafBookLayout.cover => PdfLayoutMode.bookView,
-    DafBookLayout.pairs => PdfLayoutMode.bookViewNoCover,
   },
-  onSelected: (mode) => onSelected(switch (mode) {
-    PdfLayoutMode.regularView => DafBookLayout.single,
-    PdfLayoutMode.bookView => DafBookLayout.cover,
-    PdfLayoutMode.bookViewNoCover => DafBookLayout.pairs,
-  }),
+  onSelected: (mode) =>
+      onSelected(mode.isBookView ? DafBookLayout.cover : DafBookLayout.single),
+  reversible: false,
   enabled: enabled,
   bookViewUnavailable: spreadsAllowed
       ? null

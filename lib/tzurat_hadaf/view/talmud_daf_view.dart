@@ -515,10 +515,12 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
           : Settings.getValue<String>(_preferenceKey!);
       _mode = _preferredMode =
           DafBookLayout.values.where((m) => m.name == saved).firstOrNull ??
-          ((Settings.getValue<bool>(
-                    SettingsRepository.keyPdfBookViewByDefault,
-                  ) ??
-                  false)
+          // 'pairs' הוא ערך שמור של תצוגת ספר בזיווג הפוך, שאינה מוצעת עוד.
+          (saved == 'pairs' ||
+                  (Settings.getValue<bool>(
+                        SettingsRepository.keyPdfBookViewByDefault,
+                      ) ??
+                      false)
               ? DafBookLayout.cover
               : DafBookLayout.single);
       _restoreZoom();
