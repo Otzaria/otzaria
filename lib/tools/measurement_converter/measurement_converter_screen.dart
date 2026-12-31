@@ -1,5 +1,7 @@
 // lib/tools/measurement_converter/measurement_converter_screen.dart
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -7,15 +9,20 @@ import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter/services.dart';
 
 import 'measurement_data.dart';
+import 'measurement_history_panel.dart';
+import 'measurement_history_store.dart';
 import 'measurement_link.dart';
 
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
 import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/controls/copy_feedback.dart';
+import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/shortcuts/current_window_search_activator.dart';
 import 'package:otzaria/widgets/navigation/sidebar_nav_item.dart';
@@ -87,6 +94,13 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
   static const _categories = ['אורך', 'שטח', 'נפח', 'משקל', 'זמן'];
   static const double _wideMinWidth = 700;
 
+  /// מרוחב זה ההיסטוריה מוצגת לצד התוכן; מתחתיו היא נפתחת מעליו.
+  static const double _historyWideMinWidth = 1100;
+
+  /// חישוב נרשם בהיסטוריה אחרי שנשאר כך בלי שינוי, כדי שהקלדת 120 לא תרשום
+  /// גם את 1 ואת 12.
+  static const _historyDelay = Duration(milliseconds: 1500);
+
   String _selectedCategory = 'אורך';
   String? _selectedFromUnit;
   String? _selectedToUnit;
@@ -101,6 +115,13 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
   bool _sidebarVisible = true;
   bool _narrowShowCategories = false;
   double _categoriesPaneWidth = 170.0;
+
+  bool _historyVisible = true;
+  bool _narrowShowHistory = false;
+  double _historyPaneWidth = 260.0;
+  List<MeasurementHistoryEntry> _history = const [];
+  Timer? _historyTimer;
+  StreamSubscription<String>? _historyChanges;
 
   // Maps to remember user selections for each category
   final Map<String, String> _rememberedFromUnits = {};
@@ -152,12 +173,20 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
     super.initState();
     _restoreSelectionsForCurrentCategory();
     if (_inputController.text.isNotEmpty) {
-      _convert();
+      _convert(record: false);
     }
+    _history = _loadHistory();
+    // הכלי יכול להיות פתוח גם בחלון או בטאב אחר.
+    _historyChanges = Settings.changes
+        .where((key) => key == MeasurementHistoryStore.key)
+        .listen((_) => _reloadHistory());
   }
 
   @override
   void dispose() {
+    _historyChanges?.cancel();
+    if (_historyTimer?.isActive ?? false) _writeToHistory();
+    _historyTimer?.cancel();
     _inputController.dispose();
     _resultController.dispose();
     _inputFocusNode.dispose();
@@ -200,6 +229,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
       return;
     }
 
+    _flushHistory();
     _saveCurrentSelections();
     setState(() {
       _selectedCategory = category;
@@ -210,7 +240,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
     });
 
     if (_inputController.text.isNotEmpty) {
-      _convert();
+      _convert(record: false);
     }
   }
 
@@ -220,7 +250,11 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
   @override
   void applyToolQuery(ToolQuery query) {
     final link = query.measurement;
-    if (link == null) return;
+    if (link != null && _openCalculation(link)) _scheduleHistory();
+  }
+
+  /// תוצאת החישוב שב-[link], או `null` כשהוא אינו תקף מול נתוני הכלי.
+  double? _resultOf(MeasurementLink link) {
     final units = _units[link.category];
     final opinions = _opinions[link.category];
     final input = double.tryParse(link.value);
@@ -231,19 +265,25 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
         input == null ||
         !input.isFinite ||
         (link.opinion != null && !opinions.contains(link.opinion))) {
-      return;
+      return null;
     }
 
-    final opinion = link.opinion ?? opinions.first;
     final result = _calculateConversion(
       input,
       link.category,
       link.fromUnit,
       link.toUnit,
-      opinion,
+      link.opinion ?? opinions.first,
     );
-    if (result == null || !result.isFinite) return;
+    return result != null && result.isFinite ? result : null;
+  }
 
+  /// מציג את החישוב שב-[link] במסך. מחזיר `false`, בלי לשנות דבר, כשאינו תקף.
+  bool _openCalculation(MeasurementLink link) {
+    final result = _resultOf(link);
+    if (result == null) return false;
+
+    _flushHistory();
     _saveCurrentSelections();
     setState(() {
       _selectedCategory = link.category;
@@ -251,11 +291,12 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
       _selectedFromUnit = link.fromUnit;
       _selectedToUnit = link.toUnit;
       if (link.opinion != null || _shouldShowOpinionSelector()) {
-        _selectedOpinion = opinion;
+        _selectedOpinion = link.opinion ?? _opinions[link.category]!.first;
       }
       _inputController.text = link.value;
     });
     _showResult(result);
+    return true;
   }
 
   MeasurementLink _currentLink() => MeasurementLink(
@@ -265,6 +306,103 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
     toUnit: _selectedToUnit!,
     opinion: _shouldShowOpinionSelector() ? _selectedOpinion : null,
   );
+
+  // ── היסטוריה ────────────────────────────────────────────────────────────────
+  List<MeasurementHistoryEntry> _loadHistory() => [
+    for (final entry in MeasurementHistoryStore.load())
+      if (_resultOf(entry.link) != null) entry,
+  ];
+
+  void _reloadHistory() {
+    if (mounted) setState(() => _history = _loadHistory());
+  }
+
+  void _scheduleHistory() {
+    _historyTimer?.cancel();
+    _historyTimer = Timer(_historyDelay, () {
+      _writeToHistory();
+      _reloadHistory();
+    });
+  }
+
+  /// רושם מיד חישוב שעדיין ממתין לרישום.
+  void _flushHistory() {
+    if (!(_historyTimer?.isActive ?? false)) return;
+    _historyTimer?.cancel();
+    _writeToHistory();
+    _reloadHistory();
+  }
+
+  void _writeToHistory() {
+    final result = _resultController.text;
+    if (_selectedFromUnit == _selectedToUnit ||
+        double.tryParse(result) == null) {
+      return;
+    }
+    unawaited(
+      MeasurementHistoryStore.add(
+        MeasurementHistoryEntry(link: _currentLink(), result: result),
+      ),
+    );
+  }
+
+  void _deleteFromHistory(MeasurementHistoryEntry entry) {
+    unawaited(MeasurementHistoryStore.remove(entry));
+    _reloadHistory();
+  }
+
+  Future<void> _clearHistory() async {
+    final confirmed = await showWarningDialog(
+      context: context,
+      title: 'למחוק את כל ההיסטוריה?',
+      content: 'כל החישובים השמורים יימחקו. לא ניתן לשחזר היסטוריה שנמחקה.',
+      confirmText: 'מחק',
+    );
+    if (confirmed != true) return;
+    unawaited(MeasurementHistoryStore.clear());
+    _reloadHistory();
+  }
+
+  bool _isHistoryOpen(double width) =>
+      width >= _historyWideMinWidth ? _historyVisible : _narrowShowHistory;
+
+  void _setHistoryOpen(double width, bool open) => setState(() {
+    if (width >= _historyWideMinWidth) {
+      _historyVisible = open;
+    } else {
+      _narrowShowHistory = open;
+    }
+  });
+
+  Widget _withHistoryPane({required double width, required Widget child}) {
+    const spec = SidePaneSpecs.measurementHistory;
+    return AdaptiveSidePane(
+      isOpen: _isHistoryOpen(width),
+      alignment: AlignmentDirectional.centerStart,
+      paneWidth: _historyPaneWidth,
+      minMainContentWidth: spec.minMainContentWidth,
+      onClose: () => _setHistoryOpen(width, false),
+      onOpen: () => _setHistoryOpen(width, true),
+      isResizable: true,
+      minPaneWidth: spec.minPaneWidth,
+      maxPaneWidth: spec.maxPaneWidth,
+      onPaneWidthChanged: (nextWidth) => _historyPaneWidth = nextWidth,
+      framelessInWideLayout: true,
+      mainContent: child,
+      paneContent: MeasurementHistoryPanel(
+        entries: _history,
+        onOpen: (entry) {
+          _openCalculation(entry.link);
+          if (width < _historyWideMinWidth) _setHistoryOpen(width, false);
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _screenFocusNode.requestFocus(),
+          );
+        },
+        onDelete: _deleteFromHistory,
+        onClear: _clearHistory,
+      ),
+    );
+  }
 
   void _saveCurrentSelections() {
     if (_selectedFromUnit != null) {
@@ -467,7 +605,8 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
     return (input * factorFrom) / factorTo;
   }
 
-  void _convert() {
+  void _convert({bool record = true}) {
+    if (record) _scheduleHistory();
     final input = double.tryParse(_inputController.text);
     final fromUnit = _selectedFromUnit;
     final toUnit = _selectedToUnit;
@@ -535,6 +674,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
                 final sidebarOpen = isWideBar
                     ? _sidebarVisible
                     : _narrowShowCategories;
+                final historyOpen = _isHistoryOpen(barConstraints.maxWidth);
                 return AppTopBar(
                   leadingItems: [
                     AppTopBarItem(
@@ -595,6 +735,20 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
                       ),
                     ],
                   ),
+                  trailingItems: [
+                    AppTopBarItem(
+                      widget: BarButton.icon(
+                        compact: AppDensity.of(context).isCompact,
+                        tooltip: historyOpen ? 'הסתר היסטוריה' : 'הצג היסטוריה',
+                        icon: FluentIcons.history_24_regular,
+                        selected: historyOpen,
+                        onPressed: () => _setHistoryOpen(
+                          barConstraints.maxWidth,
+                          !historyOpen,
+                        ),
+                      ),
+                    ),
+                  ],
                 );
               },
             ),
@@ -602,7 +756,10 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final isWide = constraints.maxWidth >= _wideMinWidth;
-                  return _buildAdaptiveContent(isWide: isWide);
+                  return _withHistoryPane(
+                    width: constraints.maxWidth,
+                    child: _buildAdaptiveContent(isWide: isWide),
+                  );
                 },
               ),
             ),
@@ -783,6 +940,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
                 _convert();
               },
               onSubmitted: (_) {
+                _flushHistory();
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (mounted && _screenFocusNode.canRequestFocus) {
                     _screenFocusNode.requestFocus();
@@ -819,6 +977,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
                         tooltip: 'נקה',
                         padding: EdgeInsets.zero,
                         onPressed: () {
+                          _flushHistory();
                           setState(() {
                             _inputController.clear();
                             _resultController.clear();
@@ -933,6 +1092,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
     final onColor = cs.onPrimaryContainer;
 
     return DecoratedBox(
+      key: const ValueKey('measurement-result'),
       decoration: BoxDecoration(
         color: cs.primaryContainer.withValues(alpha: 0.6),
         borderRadius: AppTokens.borderRadiusAll,

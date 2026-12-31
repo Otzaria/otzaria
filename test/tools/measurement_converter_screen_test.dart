@@ -279,10 +279,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('5 אצבעות ='), findsOneWidget);
-    expect(find.text('1.25 טפחים'), findsOneWidget);
+    // אותם טקסטים וכפתורים מופיעים גם ברשומות ההיסטוריה.
+    Finder inResult(Finder finder) => find.descendant(
+      of: find.byKey(const ValueKey('measurement-result')),
+      matching: finder,
+    );
 
-    await tester.tap(find.byIcon(OtzariaIcons.link_24_regular));
+    expect(inResult(find.text('5 אצבעות =')), findsOneWidget);
+    expect(inResult(find.text('1.25 טפחים')), findsOneWidget);
+
+    await tester.tap(inResult(find.byIcon(OtzariaIcons.link_24_regular)));
     await tester.pump();
     expect(clipboardText, link.toUri());
     await tester.pumpAndSettle(const Duration(seconds: 7));
@@ -295,10 +301,10 @@ void main() {
     );
     inbox.post(const ToolQuery.measurement(updated));
     await tester.pumpAndSettle();
-    expect(find.text('2.5e+1 ס"מ ='), findsOneWidget);
-    expect(find.text('250 מ"מ'), findsOneWidget);
+    expect(inResult(find.text('2.5e+1 ס"מ =')), findsOneWidget);
+    expect(inResult(find.text('250 מ"מ')), findsOneWidget);
     expect(inbox.take(), isNull);
-    await tester.tap(find.byIcon(OtzariaIcons.link_24_regular));
+    await tester.tap(inResult(find.byIcon(OtzariaIcons.link_24_regular)));
     await tester.pump();
     expect(clipboardText, updated.toUri());
     await tester.pumpAndSettle(const Duration(seconds: 7));
@@ -351,8 +357,8 @@ void main() {
     ]) {
       inbox.post(ToolQuery.measurement(invalid));
       await tester.pumpAndSettle();
-      expect(find.text('2.5e+1 ס"מ ='), findsOneWidget);
-      expect(find.text('250 מ"מ'), findsOneWidget);
+      expect(inResult(find.text('2.5e+1 ס"מ =')), findsOneWidget);
+      expect(inResult(find.text('250 מ"מ')), findsOneWidget);
     }
   });
 }

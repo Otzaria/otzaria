@@ -44,16 +44,19 @@ class MeasurementLink {
     );
   }
 
+  /// הפרמטרים ש-[fromParameters] מפענח.
+  Map<String, String> toParameters() => {
+    'category': category,
+    'value': value,
+    'from': fromUnit,
+    'to': toUnit,
+    'opinion': ?opinion,
+  };
+
   String toUri() => Uri(
     scheme: 'otzaria',
     host: 'open',
     path: '/measurements',
-    queryParameters: {
-      'category': category,
-      'value': value,
-      'from': fromUnit,
-      'to': toUnit,
-      'opinion': ?opinion,
-    },
+    queryParameters: toParameters(),
   ).toString();
 }
