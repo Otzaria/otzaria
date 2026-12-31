@@ -9,6 +9,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 
 import 'dart:convert';
 
+import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
@@ -18,7 +19,7 @@ import 'package:otzaria/migration/models/book.dart' as db_models;
 import 'package:otzaria/migration/models/toc_entry.dart' as db_models;
 import 'package:path/path.dart' as p;
 import 'package:otzaria/models/book_listing.dart';
-import 'package:otzaria/models/books.dart' show PdfBook;
+import 'package:otzaria/models/books.dart' show Book, PdfBook;
 import 'package:pdfrx/pdfrx.dart';
 
 import '../models/book_model.dart';
@@ -28,6 +29,15 @@ import '../services/shamor_zachor_bootstrap_worker.dart';
 import '../services/mishnah_tracking_catalog.dart';
 
 import 'package:otzaria/utils/file/document_format.dart';
+
+/// שמור וזכור נשען על מזהי seforim.db בלבד; ספר אישי/חיצוני מחזיק מזהה
+/// ממרחב אחר שעלול להתנגש עם ספר רשמי אקראי, ולכן אינו נתמך.
+bool isOfficialSeforimBook(Book book) =>
+    book.id != null &&
+    book.isOfficialLibraryBook &&
+    !DatabaseConstants.isTalmudBavliPdfExternalLibraryId(
+      book.externalLibraryId,
+    );
 
 typedef ShamorZachorCategoryTreeLoader = Future<Map<String, dynamic>> Function({
   required String dbPath,
