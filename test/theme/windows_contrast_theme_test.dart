@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -366,5 +367,44 @@ void main() {
         );
       }
     });
+  });
+
+  test('שני חלונות, צפוף ורגיל, נבנים לסירוגין (rev8583 3)', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    const colors = WindowsSystemColors.nightSky;
+    bool compactOf(ThemeData theme) =>
+        theme.extension<AppMenuMetrics>()!.compactMenus;
+
+    final compact = WindowsContrastTheme.build(colors, compactMenuMode: true);
+    final normal = WindowsContrastTheme.build(colors, compactMenuMode: false);
+    expect(compactOf(compact), isTrue);
+    expect(compactOf(normal), isFalse);
+    for (var turn = 0; turn < 2; turn++) {
+      // מה שעל שורה נבחרת בכל חלון: בצפיפות של אותו חלון
+      final onCompact = WindowsContrastTheme.onSelected(compact);
+      final onNormal = WindowsContrastTheme.onSelected(normal);
+      expect(compactOf(onCompact), isTrue, reason: 'turn $turn');
+      expect(compactOf(onNormal), isFalse, reason: 'turn $turn');
+      expect(onCompact.colorScheme.surface, colors.highlight);
+      expect(onNormal.colorScheme.surface, colors.highlight);
+      // ובנייה חוזרת של חלון לא זורקת את הערכה של החלון האחר
+      expect(
+        WindowsContrastTheme.build(colors, compactMenuMode: true),
+        same(compact),
+      );
+      expect(
+        WindowsContrastTheme.build(colors, compactMenuMode: false),
+        same(normal),
+      );
+      expect(WindowsContrastTheme.onSelected(compact), same(onCompact));
+    }
+    expect(WindowsContrastTheme.isContrastScheme(compact.colorScheme), isTrue);
+    expect(
+      WindowsContrastTheme.isContrastScheme(
+        WindowsContrastTheme.onSelected(normal).colorScheme,
+      ),
+      isTrue,
+    );
   });
 }
