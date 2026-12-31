@@ -32,8 +32,9 @@ import '../helpers/memory_settings_cache.dart';
 Future<_TestWorkspaceBloc> _pumpSwitcherAt(
   WidgetTester tester,
   Size window,
-  List<String> names,
-) async {
+  List<String> names, {
+  Widget? above,
+}) async {
   final workspaces = [
     for (final name in names) Workspace(name: name, tabs: const []),
   ];
@@ -73,7 +74,16 @@ Future<_TestWorkspaceBloc> _pumpSwitcherAt(
           GlobalWidgetsLocalizations.delegate,
         ],
         supportedLocales: const [Locale('he', 'IL')],
-        home: const Scaffold(body: WorkspacesView()),
+        home: Scaffold(
+          body: above == null
+              ? const WorkspacesView()
+              : Column(
+                  children: [
+                    above,
+                    const Expanded(child: WorkspacesView()),
+                  ],
+                ),
+        ),
       ),
     ),
   );
@@ -970,6 +980,37 @@ void main() {
       // גרירה ללא יעד אינה מזיזה.
       await dragRow(tester, 'בית', 'בית');
       expect(bloc.addedEvents.whereType<ReorderWorkspaces>(), hasLength(2));
+    });
+
+    testWidgets('גרירה זרה (כרטיסייה) על שורה אינה מתקבלת ואינה זורקת', (
+      tester,
+    ) async {
+      var canceled = false;
+      final bloc = await _pumpSwitcherAt(
+        tester,
+        const Size(1200, 1600),
+        ['אלף', 'בית'],
+        above: Draggable<OpenedTab>(
+          data: _PreviewTab('כרטיסייה'),
+          feedback: const SizedBox(width: 20, height: 20),
+          onDraggableCanceled: (_, _) => canceled = true,
+          child: const SizedBox(width: 200, height: 40, child: Text('גרור')),
+        ),
+      );
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('גרור')),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await gesture.moveTo(tester.getCenter(row('בית')));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      // הכרטיסייה מקבלת את "שוחררה בחוץ" שלה, כמו לפני הגרירה של #8467.
+      expect(canceled, isTrue);
+      expect(bloc.addedEvents.whereType<ReorderWorkspaces>(), isEmpty);
     });
 
     testWidgets('"הזז למעלה" / "הזז למטה" בתפריט השורה', (tester) async {
