@@ -178,14 +178,18 @@ class ToolTabScreenState extends State<ToolTabScreen>
     if (_isVisible) _markActivated();
     if (!_activated) return const SizedBox.shrink();
 
-    final settingsState = context.watch<SettingsBloc>().state;
+    // רק מה שהכלי קורא: שינוי הגדרה אחרת לא בונה מחדש כלי פתוח, גם ברקע.
+    final (hiddenBuiltInToolIds, isOfflineMode) = context
+        .select<SettingsBloc, (Set<String>, bool)>(
+          (bloc) => (bloc.state.hiddenBuiltInToolIds, bloc.state.isOfflineMode),
+        );
     final isFullscreen = context.watch<WindowFullscreenCubit>().state;
     final pluginState = context.watch<PluginSystemBloc>().state;
     final lookup = resolveToolLookup(
       lookupTool(
         widget.tab.toolId,
-        hiddenBuiltInToolIds: settingsState.hiddenBuiltInToolIds,
-        isOfflineMode: settingsState.isOfflineMode,
+        hiddenBuiltInToolIds: hiddenBuiltInToolIds,
+        isOfflineMode: isOfflineMode,
         pluginState: pluginState,
       ),
       _lastEntry,
