@@ -212,7 +212,12 @@ class AppSegmentedControl<T> extends StatelessWidget {
     return fit;
   }
 
-  static final Map<Object, _Fit> _fitCache = {};
+  /// גופן שנטען משנה מדידה, ולכן המטמון מתרוקן (כמו ב-newTextOverflowCache).
+  static final Map<Object, _Fit> _fitCache = () {
+    final cache = <Object, _Fit>{};
+    PaintingBinding.instance.systemFonts.addListener(cache.clear);
+    return cache;
+  }();
 
   /// מספר המדידות של [_fitOf], לבדיקות.
   @visibleForTesting
