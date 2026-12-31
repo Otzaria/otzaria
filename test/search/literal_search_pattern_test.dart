@@ -253,6 +253,57 @@ Future<void> main() async {
       }
     });
 
+    test('אות סופית בסוף השאילתה: מה שברשימה מודגש בספר (issue #8552)', () {
+      const lines = [
+        'ושוטה דהיינו שהוא יוצא',
+        'ועיין שם ביין נסך',
+        'וְהָיָה לָכֶם הַמֶּלֶךְ וְהַמְּלָכִים',
+        'אמר המלך לעבדיו והמלכים שמעו',
+      ];
+      for (final q in ['יין', 'מלך', ' מלך', 'אמר המלך']) {
+        for (final l in lines) {
+          final clean = utils.removeVolwels(l);
+          final search = [
+            for (final m in buildLiteralPattern(
+              q,
+              wholeWord: false,
+            )!.regExp.allMatches(clean))
+              for (final w in RegExp(r'\S+').allMatches(m.group(0)!))
+                (m.start + w.start, m.start + w.end),
+          ];
+          final highlight = [
+            for (final r in utils.computeHighlightRanges(
+              clean,
+              q,
+              partialWordMatch: true,
+            ))
+              (r.first, r.last),
+          ];
+          expect(highlight, search, reason: '"$q" ב-"$clean"');
+          final found = buildLiteralPattern(
+            q,
+            wholeWord: false,
+          )!.regExp.allMatches(clean).length;
+          expect(
+            utils.countMatches(clean, q, partialWordMatch: true),
+            found,
+            reason: 'מונה: "$q" ב-"$clean"',
+          );
+        }
+      }
+      // השורה של הדיווח: "יין" נמצא ב"דהיינו" ומודגש בה.
+      expect(
+        utils.computeHighlightRanges(
+          'ושוטה דהיינו שהוא',
+          'יין',
+          partialWordMatch: true,
+        ),
+        [
+          [8, 11],
+        ],
+      );
+    });
+
     test('תג HTML צמוד לקצה אינו גבול מילה, כמו בטקסט הנקי של החיפוש', () {
       for (final (q, html) in [
         (' הא', '<b>ו</b>הארץ'),
