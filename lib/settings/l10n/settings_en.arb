@@ -2239,5 +2239,6 @@
   "הסר את כולם": "Remove all",
   "הסר מסומנים ({count})": "Remove selected ({count})",
   "למחוק את התוסף?": "Delete the plugin?",
-  "האם למחוק את \"{name}\"?": "Delete \"{name}\"?"
+  "האם למחוק את \"{name}\"?": "Delete \"{name}\"?",
+  "תפריט הקשר": "Context menu"
 }
