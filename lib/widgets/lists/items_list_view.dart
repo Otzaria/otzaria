@@ -1,6 +1,8 @@
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/utils/ui/editable_focus.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
@@ -11,6 +13,7 @@ import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/lists/list_search_match.dart';
+import 'package:otzaria/widgets/lists/reorder_draggable.dart';
 import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
 
@@ -115,6 +118,11 @@ class ItemsListView extends StatefulWidget {
   /// האינדקס המקורי (originalIndex) נשמר גם אחרי מיון.
   final Comparator<dynamic>? itemSortComparator;
 
+  /// סידור ידני: גרירת שורה למקומה של אחרת, ו"הזז למעלה/למטה" בתפריט השורה.
+  /// [newIndex] — המקום של [item] ב-[items] אחרי ההזזה. רק כשהרשימה מוצגת
+  /// כמו שהיא: בלי חיפוש, מיון, קיבוץ או סינון.
+  final void Function(dynamic item, int newIndex)? onReorder;
+
   const ItemsListView({
     super.key,
     required this.items,
@@ -148,6 +156,7 @@ class ItemsListView extends StatefulWidget {
     this.groupKeyBuilder,
     this.groupTitleBuilder,
     this.itemSortComparator,
+    this.onReorder,
     this.titleBuilder,
     this.titleSpanBuilder,
   });
@@ -198,6 +207,13 @@ class _ItemsListViewState extends State<ItemsListView> {
     _cachedSortedEntries = entries;
     return entries;
   }
+
+  bool get _canReorder =>
+      widget.onReorder != null &&
+      _searchQuery.isEmpty &&
+      widget.itemSortComparator == null &&
+      widget.groupKeyBuilder == null &&
+      widget.additionalFilter == null;
 
   void _openItem(BuildContext context, MapEntry<int, dynamic> entry) {
     final inBackground = widget.onItemOpenInBackground;
@@ -252,8 +268,10 @@ class _ItemsListViewState extends State<ItemsListView> {
             : () => onOpenInBackground(context, item, entry.key),
       ),
     );
-    if (actions.isEmpty) return row;
-    return AppContextMenuRegion(
+    final onReorder = _canReorder ? widget.onReorder : null;
+    if (actions.isEmpty && onReorder == null) return row;
+    final index = entry.key;
+    final withMenu = AppContextMenuRegion(
       menuBuilder: (_, _) => [
         for (final action in actions)
           if (action.onPressed case final onPressed?)
@@ -263,8 +281,50 @@ class _ItemsListViewState extends State<ItemsListView> {
               isDestructive: action.isDestructive,
               onTap: onPressed,
             ),
+        if (onReorder != null) ...[
+          AppContextMenuEntry(
+            label: context.settingsText('הזז למעלה'),
+            icon: FluentIcons.arrow_up_24_regular,
+            enabled: index > 0,
+            onTap: () => onReorder(item, index - 1),
+          ),
+          AppContextMenuEntry(
+            label: context.settingsText('הזז למטה'),
+            icon: FluentIcons.arrow_down_24_regular,
+            enabled: index < widget.items.length - 1,
+            onTap: () => onReorder(item, index + 1),
+          ),
+        ],
       ],
       child: row,
+    );
+    if (onReorder == null) return withMenu;
+    return DragTarget<Object>(
+      onWillAcceptWithDetails: (details) => !identical(details.data, item),
+      onAcceptWithDetails: (details) => onReorder(details.data, index),
+      builder: (context, candidates, _) {
+        final from = candidates.isEmpty
+            ? -1
+            : widget.items.indexOf(candidates.first);
+        final cs = Theme.of(context).colorScheme;
+        final edge = BorderSide(color: cs.primary, width: 2);
+        return DecoratedBox(
+          // הקו מסמן איפה השורה הנגררת תעמוד: מעל היעד, או מתחתיו בגרירה למטה.
+          decoration: from == -1
+              ? const BoxDecoration()
+              : BoxDecoration(
+                  color: AppSurfaces.dragTargetHighlight(cs),
+                  border: from < index
+                      ? Border(bottom: edge)
+                      : Border(top: edge),
+                ),
+          child: ReorderDraggable<Object>(
+            data: item,
+            feedback: _ReorderFeedback(title: title),
+            child: withMenu,
+          ),
+        );
+      },
     );
   }
 
@@ -653,5 +713,35 @@ class _ItemsListViewState extends State<ItemsListView> {
       scrollable: !widget.shrinkWrap,
     );
     return widget.shrinkWrap ? SingleChildScrollView(child: state) : state;
+  }
+}
+
+class _ReorderFeedback extends StatelessWidget {
+  final Widget title;
+
+  const _ReorderFeedback({required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.spaceMD,
+          vertical: AppTokens.spaceSM,
+        ),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHighest,
+          borderRadius: AppTokens.borderRadiusAll,
+          boxShadow: AppShadows.floating(cs),
+        ),
+        child: DefaultTextStyle.merge(
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          child: title,
+        ),
+      ),
+    );
   }
 }

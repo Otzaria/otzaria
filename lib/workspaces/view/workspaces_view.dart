@@ -325,6 +325,12 @@ class _WorkspacesViewState extends State<WorkspacesView> {
       ),
       isSelectedBuilder: (item) =>
           (item as Workspace).id == state.activeWorkspaceId,
+      onReorder: (item, newIndex) => context.read<WorkspaceBloc>().add(
+        ReorderWorkspaces(
+          workspaceId: (item as Workspace).id,
+          newIndex: newIndex,
+        ),
+      ),
       onItemTap: (_, item, _) => _openWorkspace(item as Workspace),
       onItemOpenInBackground: (_, item, _) =>
           _openWorkspace(item as Workspace, keepOpen: true),
