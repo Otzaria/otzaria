@@ -123,9 +123,22 @@ class ItemsListView extends StatefulWidget {
   /// כמו שהיא: בלי חיפוש, מיון, קיבוץ או סינון.
   final void Function(dynamic item, int newIndex)? onReorder;
 
+  /// החלונית מציירת קו של 1 מעל הפיקסל החיצוני של הרשימה בצד ההתחלה, שם
+  /// עומדות הנקודות של רשימה שאפשר לסדר. הריווח שלהן מתחיל אחרי הקו.
+  final bool reorderEdgeLine;
+
   /// הריווח בצד ההתחלה של השורות ברשימה שאפשר לסדר, משתי שורות ומעלה.
   /// [CompactListFooter.startInset] של רשימה כזו: `reorderGutter - spaceSM`.
-  static const double reorderGutter = AppTokens.spaceMD;
+  /// מהקצה: הקו של החלונית ([edgeLine]), ריווח, תיבת הנקודות, אותו ריווח,
+  /// והרקע של השורה.
+  static double reorderGutter({required bool edgeLine}) =>
+      (edgeLine ? _edgeLine : 0) + _dotsGap + AppTokens.iconSM + _dotsGap;
+
+  static const double _edgeLine = 1;
+
+  /// מתווסף לריווח שבתוך תיבת הנקודות (כ-4.7) משני הצדדים, כך שהריווח הנקי
+  /// מהקצה (או מהקו) לנקודות שווה לריווח הנקי מהנקודות לרקע של השורה.
+  static const double _dotsGap = 1;
 
   const ItemsListView({
     super.key,
@@ -161,6 +174,7 @@ class ItemsListView extends StatefulWidget {
     this.groupTitleBuilder,
     this.itemSortComparator,
     this.onReorder,
+    this.reorderEdgeLine = false,
     this.titleBuilder,
     this.titleSpanBuilder,
   });
@@ -340,15 +354,20 @@ class _ItemsListViewState extends State<ItemsListView> {
       handle: ReorderHandle<_ReorderDrag>(
         data: _ReorderDrag(this, item),
         feedback: _ReorderFeedback(title: title),
+        dotsStart:
+            (widget.reorderEdgeLine ? ItemsListView._edgeLine : 0) +
+            ItemsListView._dotsGap,
       ),
     );
   }
 
   /// ברשימה שאפשר לסדר, הריווח שבצד ההתחלה של הרשימה עובר לתוך השורות.
-  /// משתי שורות ומעלה הוא 16, והידית (16) עומדת בו כולה, מחוץ לרקע של השורה.
+  /// משתי שורות ומעלה הוא 18 (19 מתחת לקו), והידית עומדת בו כולה, מחוץ לרקע
+  /// של השורה.
   /// הריווח נשאר גם כשהידיות נעלמות בחיפוש, כדי שהשורות לא יקפצו. בשורה
   /// אחת אין מה לסדר, והריווח 8 כמו ברשימה רגילה.
-  static const _reorderGutter = ItemsListView.reorderGutter;
+  double get _reorderGutter =>
+      ItemsListView.reorderGutter(edgeLine: widget.reorderEdgeLine);
 
   Widget _inGutter(Widget child) => widget.onReorder == null
       ? child

@@ -303,6 +303,13 @@ class _WorkspacesViewState extends State<WorkspacesView> {
       return docked ? message : SizedBox(height: 200, child: message);
     }
     final liveTabs = context.select((TabsBloc bloc) => bloc.state.tabs);
+    // הקו של החלונית (_FlyoutSurface) מצויר מעל הקצה הימני של הרשימה: בחלונית
+    // צפה תמיד, ובעמודה נעוצה כשהממשק משמאל לימין (הקו בצד הסוף של הכרום).
+    final edgeLine =
+        TitleBarFlyoutScope.maybeOf(context) != null &&
+        (!docked ||
+            SettingsTextScope.languageOf(context).textDirection ==
+                TextDirection.ltr);
     return ItemsListView(
       items: state.workspaces,
       shrinkWrap: !docked,
@@ -326,6 +333,7 @@ class _WorkspacesViewState extends State<WorkspacesView> {
       ),
       isSelectedBuilder: (item) =>
           (item as Workspace).id == state.activeWorkspaceId,
+      reorderEdgeLine: edgeLine,
       onReorder: (item, newIndex) => context.read<WorkspaceBloc>().add(
         ReorderWorkspaces(
           workspaceId: (item as Workspace).id,
@@ -348,7 +356,8 @@ class _WorkspacesViewState extends State<WorkspacesView> {
         // בקו אחד עם האייקונים של השולחנות, שזזים פנימה בשביל הידית.
         startInset: state.workspaces.length < 2
             ? 0
-            : ItemsListView.reorderGutter - AppTokens.spaceSM,
+            : ItemsListView.reorderGutter(edgeLine: edgeLine) -
+                  AppTokens.spaceSM,
       ),
     );
   }
