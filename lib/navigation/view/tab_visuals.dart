@@ -222,7 +222,7 @@ Widget buildFadedTabTitle(
       final bookPart = title.substring(0, title.length - suffix.length);
       if (constraints.maxWidth - suffixWidth < _kMinBookTitleBesideLocation) {
         // מיקום לבדו ("סימן יג") לא אומר של איזה ספר הכרטיסיה: תחילת שם
-        // הספר נשארת, והמיקום אחריו נדהה (issue #8554).
+        // הספר נשארת. מהמיקום נשאר הסוף, שבו התאומות נבדלות (issue #8554).
         return Row(
           children: [
             SizedBox(
@@ -235,7 +235,7 @@ Widget buildFadedTabTitle(
               ),
               child: _buildFadedText(bookPart),
             ),
-            Expanded(child: _buildFadedText(suffix)),
+            Expanded(child: _buildFadedText(suffix, tail: true)),
           ],
         );
       }
@@ -255,12 +255,15 @@ Widget buildFadedTabTitle(
 }
 
 /// TextOverflow.fade מציג בעברית את הסוף, לכן משתמשים ב-OverflowBox וב-ClipRect.
-Widget _buildFadedText(String rawTitle) => LayoutBuilder(
+/// [tail] — הטקסט נחתך ונדהה בתחילתו, וסופו נשאר גלוי.
+Widget _buildFadedText(String rawTitle, {bool tail = false}) => LayoutBuilder(
   builder: (context, constraints) {
     final direction = Directionality.of(context);
     final title = context.contentText(rawTitle);
     final titleBox = OverflowBox(
-      alignment: AlignmentDirectional.centerStart,
+      alignment: tail
+          ? AlignmentDirectional.centerEnd
+          : AlignmentDirectional.centerStart,
       minWidth: 0,
       maxWidth: double.infinity,
       child: Text(title, maxLines: 1, softWrap: false),
@@ -276,8 +279,12 @@ Widget _buildFadedText(String rawTitle) => LayoutBuilder(
       child: ShaderMask(
         blendMode: BlendMode.dstIn,
         shaderCallback: (rect) => LinearGradient(
-          begin: AlignmentDirectional.centerStart,
-          end: AlignmentDirectional.centerEnd,
+          begin: tail
+              ? AlignmentDirectional.centerEnd
+              : AlignmentDirectional.centerStart,
+          end: tail
+              ? AlignmentDirectional.centerStart
+              : AlignmentDirectional.centerEnd,
           stops: const [0.0, 0.82, 1.0],
           // ui-lint: allow UIL-015 — מסכת השקיפות של ShaderMask (dstIn); הצבע עצמו לא מצויר
           colors: const [Colors.white, Colors.white, Colors.transparent],
