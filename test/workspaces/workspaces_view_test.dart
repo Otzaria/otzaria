@@ -1035,6 +1035,61 @@ void main() {
       expect(movesOf(bloc), hasLength(2));
     });
 
+    testWidgets(
+      'השולחן הנגרר מתחלף במופע חדש (שמירת כרטיסיות): הקו נשאר, ושחרור על עצמו לא שולח',
+      (tester) async {
+        final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
+          'אלף',
+          'בית',
+          'גימל',
+        ]);
+        bool markedOn(String name) => find
+            .ancestor(
+              of: rowOf(name),
+              matching: find.byWidgetPredicate(
+                (w) =>
+                    w is DecoratedBox &&
+                    w.decoration is BoxDecoration &&
+                    (w.decoration as BoxDecoration).border != null,
+              ),
+            )
+            .evaluate()
+            .isNotEmpty;
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(handleOf('גימל')),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump(const Duration(milliseconds: 60));
+        await gesture.moveBy(const Offset(0, 4));
+        await tester.pump();
+        await gesture.moveTo(tester.getCenter(row('אלף')));
+        await tester.pump();
+        expect(markedOn('אלף'), isTrue);
+
+        // שמירה אוטומטית של הכרטיסיות יוצרת מופע חדש של אותו שולחן.
+        final current = bloc.state;
+        // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+        bloc.emit(
+          current.copyWith(
+            workspaces: [
+              for (final w in current.workspaces)
+                w.name == 'גימל' ? w.copyWith(tabs: [_PreviewTab('חדש')]) : w,
+            ],
+          ),
+        );
+        await tester.pump();
+        expect(markedOn('אלף'), isTrue);
+
+        await gesture.moveTo(tester.getCenter(row('גימל')));
+        await tester.pump();
+        expect(markedOn('גימל'), isFalse);
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(movesOf(bloc), isEmpty);
+      },
+    );
+
     testWidgets('גרירה זרה (כרטיסייה) על שורה אינה מתקבלת ואינה זורקת', (
       tester,
     ) async {
