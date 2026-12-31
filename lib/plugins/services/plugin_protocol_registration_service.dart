@@ -204,7 +204,7 @@ class PluginProtocolRegistrationService {
     final desktopCache = File(p.join(applicationsDir.path, 'mimeinfo.cache'));
     if (desktopChanged ||
         removesDesktopFile ||
-        (writesDesktopFile && !_mentions(desktopCache, desktopFileName))) {
+        (writesDesktopFile && !await _hasLinuxAssociations(desktopCache))) {
       await _runLinuxCommandIfAvailable('update-desktop-database', [
         applicationsDir.path,
       ]);
@@ -215,11 +215,7 @@ class PluginProtocolRegistrationService {
     final defaults = File(p.join(configHome, 'mimeapps.list'));
     if (desktopChanged ||
         (writesDesktopFile &&
-            !(_mentions(
-                  defaults,
-                  'x-scheme-handler/$scheme=$desktopFileName',
-                ) &&
-                _mentions(defaults, '$pluginMimeType=$desktopFileName')))) {
+            !await _hasLinuxAssociations(defaults, defaults: true))) {
       await _runLinuxCommandIfAvailable('xdg-mime', [
         'default',
         desktopFileName,
@@ -307,15 +303,48 @@ class PluginProtocolRegistrationService {
     return true;
   }
 
-  /// האם [file] קיים ומכיל את [text]. קבצים קטנים של הכלים עצמם.
-  static bool _mentions(File file, String text) {
+  static Future<bool> _hasLinuxAssociations(
+    File file, {
+    bool defaults = false,
+  }) async {
     try {
-      return utf8
-          .decode(file.readAsBytesSync(), allowMalformed: true)
-          .contains(text);
+      final content = utf8.decode(
+        await file.readAsBytes(),
+        allowMalformed: true,
+      );
+      return hasLinuxAssociations(content, defaults: defaults);
     } on FileSystemException {
       return false;
     }
+  }
+
+  @visibleForTesting
+  static bool hasLinuxAssociations(String content, {required bool defaults}) {
+    final group = defaults ? '[Default Applications]' : '[MIME Cache]';
+    final applications = <String, List<String>>{};
+    var inGroup = false;
+    for (final rawLine in const LineSplitter().convert(content)) {
+      final line = rawLine.trim();
+      if (line.startsWith('[')) {
+        inGroup = line == group;
+      } else if (inGroup && !line.startsWith('#')) {
+        final equals = line.indexOf('=');
+        if (equals < 0) continue;
+        applications[line.substring(0, equals).trim()] = line
+            .substring(equals + 1)
+            .split(';')
+            .map((id) => id.trim())
+            .where((id) => id.isNotEmpty)
+            .toList();
+      }
+    }
+    return ['x-scheme-handler/$scheme', pluginMimeType].every((mimeType) {
+      final ids = applications[mimeType];
+      if (ids == null || ids.isEmpty) return false;
+      return defaults
+          ? ids.first == desktopFileName
+          : ids.contains(desktopFileName);
+    });
   }
 
   Future<void> _runLinuxCommandIfAvailable(

@@ -340,6 +340,61 @@ void main() {
       skip: !Platform.isLinux,
     );
 
+    test('בודק את ברירת המחדל המדויקת עבור שני סוגי MIME', () {
+      const scheme = 'x-scheme-handler/otzaria';
+      const plugin = 'application/x-otzaria-plugin';
+      const handler = 'otzaria.desktop';
+      bool hasDefaults(String content) =>
+          PluginProtocolRegistrationService.hasLinuxAssociations(
+            content,
+            defaults: true,
+          );
+
+      expect(
+        hasDefaults(
+          '[Default Applications]\n$scheme=$handler;other.desktop;\n'
+          '$plugin=$handler;\n',
+        ),
+        isTrue,
+      );
+      expect(
+        hasDefaults(
+          '[Default Applications]\n$scheme=other.desktop;$handler;\n'
+          '$plugin=$handler;\n[Added Associations]\n$scheme=$handler;\n',
+        ),
+        isFalse,
+      );
+      expect(
+        hasDefaults(
+          '[Default Applications]\n$scheme=$handler;\n'
+          '[Removed Associations]\n$plugin=$handler;\n',
+        ),
+        isFalse,
+      );
+      expect(
+        hasDefaults(
+          '[Default Applications]\n$scheme=$handler.extra;\n'
+          '$plugin=$handler;\n',
+        ),
+        isFalse,
+      );
+    });
+
+    test('מטמון שולחן העבודה כולל את אוצריא לשני סוגי MIME', () {
+      const scheme = 'x-scheme-handler/otzaria';
+      const plugin = 'application/x-otzaria-plugin';
+      const handler = 'otzaria.desktop';
+      const incomplete = '[MIME Cache]\n$scheme=other.desktop;$handler;\n';
+      bool hasBoth(String content) =>
+          PluginProtocolRegistrationService.hasLinuxAssociations(
+            content,
+            defaults: false,
+          );
+
+      expect(hasBoth(incomplete), isFalse);
+      expect(hasBoth('$incomplete$plugin=$handler;\n'), isTrue);
+    });
+
     test('writeIfChanged כותב רק כשהתוכן שונה', () async {
       final dir = Directory.systemTemp.createTempSync('otz_write_');
       addTearDown(() => dir.deleteSync(recursive: true));
@@ -494,7 +549,8 @@ class _FakeLinuxTools {
         ).createSync(recursive: true);
       case 'update-desktop-database':
         File('${arguments.single}/mimeinfo.cache').writeAsStringSync(
-          '[MIME Cache]\nx-scheme-handler/otzaria=otzaria.desktop;\n',
+          '[MIME Cache]\nx-scheme-handler/otzaria=otzaria.desktop;\n'
+          'application/x-otzaria-plugin=otzaria.desktop;\n',
         );
       case 'xdg-mime':
         final list = File('${home.path}/.config/mimeapps.list');
