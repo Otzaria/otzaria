@@ -1879,37 +1879,45 @@ class _MergedSiblingsSectionState<S> extends State<MergedSiblingsSection<S>> {
         children: [
           Semantics(
             button: true,
-            child: InkWell(
-              onTap: () => setState(() => _expanded = !_expanded),
-              borderRadius: AppTokens.borderRadiusAll,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 4.0,
-                  vertical: 2.0,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      FluentIcons.layer_24_regular,
-                      size: 16,
-                      color: colorScheme.secondary,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      _badgeText,
-                      style: TextStyle(
-                        fontSize: 13,
+            // Handle activation here before the result card's Enter shortcut.
+            child: Shortcuts(
+              shortcuts: const {
+                SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+                SingleActivator(LogicalKeyboardKey.numpadEnter):
+                    ActivateIntent(),
+              },
+              child: InkWell(
+                onTap: () => setState(() => _expanded = !_expanded),
+                borderRadius: AppTokens.borderRadiusAll,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4.0,
+                    vertical: 2.0,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        FluentIcons.layer_24_regular,
+                        size: 16,
                         color: colorScheme.secondary,
                       ),
-                    ),
-                    const SizedBox(width: 4),
-                    ExpandingChevron(
-                      isExpanded: _expanded,
-                      size: 16,
-                      color: colorScheme.secondary,
-                    ),
-                  ],
+                      const SizedBox(width: 6),
+                      Text(
+                        _badgeText,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: colorScheme.secondary,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      ExpandingChevron(
+                        isExpanded: _expanded,
+                        size: 16,
+                        color: colorScheme.secondary,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
