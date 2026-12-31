@@ -37,8 +37,11 @@ class TargetLineLinks {
 }
 
 /// חתימת פונקציית הטעינה, מוזרקת כדי לאפשר החלפת מימוש ובדיקות.
-typedef TargetLineLinksLoader =
-    Future<List<Link>> Function(TextBook book, int startIndex, int endIndex);
+typedef TargetLineLinksLoader = Future<List<Link>> Function(
+  TextBook book,
+  int startIndex,
+  int endIndex,
+);
 
 /// טוען את הקישורים היוצאים מקטע היעד של [Link] — הבסיס לתתי-התפריטים
 /// "מפרשים" ו"קישורים" בתפריט ההקשר של מפרש או של קישור.
