@@ -61,6 +61,7 @@ import 'package:timezone/data/latest.dart' as tz;
 import 'package:window_manager/window_manager.dart' show TitleBarStyle;
 
 import '../support/side_panel_harness.dart';
+import '../test_helpers/error_log_flush.dart';
 import '../test_helpers/memory_cache_provider.dart';
 
 /// עלייה בלי כרטיסיות שמורות: מסך העיון הריק אינו תלוי בקטלוג, ולכן החלון
@@ -121,6 +122,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(OtzariaErrorState), findsOneWidget);
       expect(tester.takeException(), isNull);
+      // שגיאת הקטלוג נרשמת ב-errors.txt ברקע: מחכים שהקובץ ייסגר.
+      await flushErrorLog(tester);
     });
 
     testWidgets('ספרייה חסרה מחליפה את המסך הריק במסך ההגדרה', (tester) async {
