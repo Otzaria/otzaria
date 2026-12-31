@@ -22,6 +22,9 @@ const _linksPerLine = 4;
 class _WindowLinksRepository extends TextBookRepository {
   _WindowLinksRepository() : super(fileSystem: FileSystemData.instance);
 
+  /// החלונות שנקראו מהמסד, לפי הסדר.
+  final windows = <({int start, int end})>[];
+
   static final _lines = List.generate(_lineCount, (i) => 'שורה $i');
 
   @override
@@ -37,14 +40,17 @@ class _WindowLinksRepository extends TextBookRepository {
     required int startIndex,
     required int endIndex,
     Iterable<String>? targetBookTitles,
-  }) async => [
-    for (var i = startIndex; i <= endIndex && i < _lineCount; i++) ...[
-      _link(i + 1, 'רשי.txt', LinkTypes.commentary),
-      _link(i + 1, 'תוספות.txt', LinkTypes.commentary),
-      _link(i + 1, 'הפניה א.txt', 'reference'),
-      _link(i + 1, 'הפניה ב.txt', 'reference'),
-    ],
-  ];
+  }) async {
+    windows.add((start: startIndex, end: endIndex));
+    return [
+      for (var i = startIndex; i <= endIndex && i < _lineCount; i++) ...[
+        _link(i + 1, 'רשי.txt', LinkTypes.commentary),
+        _link(i + 1, 'תוספות.txt', LinkTypes.commentary),
+        _link(i + 1, 'הפניה א.txt', 'reference'),
+        _link(i + 1, 'הפניה ב.txt', 'reference'),
+      ],
+    ];
+  }
 
   @override
   Future<BookContentRange?> getBookContentRange(
@@ -76,10 +82,10 @@ Link _link(
   baseProvenance: baseProvenance,
 );
 
-Future<TextBookBloc> _loadedBloc() async {
+Future<TextBookBloc> _loadedBloc([_WindowLinksRepository? repository]) async {
   await Settings.init(cacheProvider: MemoryCacheProvider());
   final bloc = TextBookBloc(
-    repository: _WindowLinksRepository(),
+    repository: repository ?? _WindowLinksRepository(),
     initialState: TextBookInitial.named(
       TextBook(title: 'ספר צפוף'),
       0,
@@ -175,9 +181,9 @@ void main() {
       (s) => s is TextBookLoaded && s.links.contains(incoming),
     );
     bloc.add(UpdateLinks([incoming], retainLines: (start: 3800, end: 4200)));
-    final links =
-        ((await updated.timeout(const Duration(seconds: 10))) as TextBookLoaded)
-            .links;
+    final links = ((await updated.timeout(
+      const Duration(seconds: 10),
+    )) as TextBookLoaded).links;
     expect(
       links,
       containsAll([...selectedLinks, visibleLink, atFirst, atLast]),
@@ -357,6 +363,52 @@ void main() {
         links.where((l) => l.index1 == 2001 && l.path2 == 'הפניה א.txt'),
         isNotEmpty,
       );
+    },
+  );
+
+  test(
+    'גלילה חזרה לשורות שכבר הוצגו אינה קוראת שוב את הקישורים שלהן',
+    () async {
+      await Settings.init(cacheProvider: MemoryCacheProvider());
+      final repository = _WindowLinksRepository();
+      final bloc = await _loadedBloc(repository);
+      Future<void> scrollTo(int line) async {
+        final settled = bloc.stream.firstWhere(
+          (s) =>
+              s is TextBookLoaded &&
+              s.visibleIndices.first == line &&
+              !s.linksLoading,
+        );
+        bloc.add(
+          UpdateVisibleIndecies([for (var i = line; i < line + 30; i++) i]),
+        );
+        await settled.timeout(const Duration(seconds: 10));
+        // קריאה שהתחילה נגמרת לפני הצעד הבא.
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+
+      // 200 שורות קדימה, ואז חזרה אל ההתחלה, פעמיים.
+      for (var line = 1000; line <= 1200; line += 10) {
+        await scrollTo(line);
+      }
+      final readsDown = repository.windows.length;
+      for (var round = 0; round < 2; round++) {
+        for (var line = 1190; line >= 1000; line -= 10) {
+          await scrollTo(line);
+        }
+        for (var line = 1010; line <= 1200; line += 10) {
+          await scrollTo(line);
+        }
+      }
+      expect(
+        repository.windows.length,
+        readsDown,
+        reason: 'הקישורים של השורות האלה כבר בזיכרון: ${repository.windows}',
+      );
+      final state = bloc.state as TextBookLoaded;
+      for (final line in [851, 1001, 1231, 1401]) {
+        expect(state.linksByLine[line]?.length, _linksPerLine, reason: '$line');
+      }
     },
   );
 }
