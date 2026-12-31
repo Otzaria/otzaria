@@ -139,31 +139,39 @@ void main() {
   testWidgets('תווית מקטע קטועה בשל ריווח נגישות ניתנת לקריאה בריחוף', (
     tester,
   ) async {
-    const label = 'abcdefg';
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Directionality(
-            textDirection: TextDirection.rtl,
-            child: MediaQuery(
-              data: const MediaQueryData(letterSpacingOverride: 12),
-              child: SizedBox(
-                width: 260,
-                child: AppSegmentedControl<int>(
-                  expandToFillWidth: true,
-                  options: const [
-                    SegmentOption(value: 0, label: label),
-                    SegmentOption(value: 1, label: 'b'),
-                  ],
-                  currentValue: 0,
-                  onChanged: (_) {},
-                ),
+    Widget app(String label) => MaterialApp(
+      home: Scaffold(
+        body: Directionality(
+          textDirection: TextDirection.rtl,
+          child: MediaQuery(
+            data: const MediaQueryData(letterSpacingOverride: 12),
+            child: SizedBox(
+              width: 260,
+              child: AppSegmentedControl<int>(
+                expandToFillWidth: true,
+                options: [
+                  SegmentOption(value: 0, label: label),
+                  const SegmentOption(value: 1, label: 'b'),
+                ],
+                currentValue: 0,
+                onChanged: (_) {},
               ),
             ),
           ),
         ),
       ),
     );
+    // נכנסת כשהיא לבד בשורה: אפשרות בכל שורה, והתווית שלמה (#8493).
+    const fits = 'abcdefg';
+    await tester.pumpWidget(app(fits));
+    expect(
+      tester.renderObject<RenderParagraph>(find.text(fits)).didExceedMaxLines,
+      isFalse,
+    );
+    expect(find.byType(SegmentedButton<int>), findsNWidgets(2));
+    // גם לבד בשורה לא נכנסת: נחתכת, והתווית המלאה בריחוף.
+    const label = 'abcdefghijklmnop';
+    await tester.pumpWidget(app(label));
     expect(
       tester.renderObject<RenderParagraph>(find.text(label)).didExceedMaxLines,
       isTrue,
