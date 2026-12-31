@@ -121,42 +121,14 @@ class PluginBookCorrectionService {
         'error.report_email_required: יש להגדיר כתובת מייל בהגדרות דיווח השגיאות באוצריא.',
       );
     }
-    final sources = <PluginBookReportSource>[];
-    final plainLines = <String>[];
-    for (var index = first; index <= last; index++) {
-      final snapshot = snapshots[index - first];
-      if (snapshot is! Map ||
-          snapshot['index'] != index ||
-          snapshot['text'] is! String) {
-        throw Exception('error.invalid_params: חסרה תמונת מקור רציפה.');
-      }
-      final source = await loadSource(index);
-      final plain = TextRendererService.stripHtml(source.rawText);
-      if (plain != snapshot['text']) {
-        throw Exception(
-          'error.source_changed: מקור הספר השתנה מאז פתיחת העורך.',
-        );
-      }
-      sources.add(source);
-      plainLines.add(plain);
-    }
+    final (sources, plainLines) = await _loadMatchingSources(
+      first,
+      last,
+      snapshots,
+      loadSource,
+    );
     final plain = plainLines.join('\n');
-    int? selectionStart;
-    if (start is int && end is int) {
-      if (start < 0 ||
-          end < start ||
-          end > plain.length ||
-          plain.substring(start, end) != original) {
-        throw Exception('error.invalid_params: הטווח אינו תואם לטקסט המקורי.');
-      }
-      selectionStart = start;
-    } else if (original.isNotEmpty) {
-      final index = plain.indexOf(original);
-      if (index < 0) {
-        throw Exception('error.invalid_params: התיקון אינו נמצא בתמונת המקור.');
-      }
-      if (plain.lastIndexOf(original) == index) selectionStart = index;
-    }
+    final selectionStart = _selectionStart(plain, original, start, end);
     TextCorrection? correction;
     final raw = sources.first.rawText;
     // פיצול פסקה (ירידת שורה בהצעה) אינו תיקון מובנה: נשלח כדיווח חופשי.
@@ -165,31 +137,12 @@ class PluginBookCorrectionService {
         first == last &&
         raw.length <= TextCorrection.maxTextLength) {
       if (selectionStart != null) {
-        final mapped = PluginCorrectionText(raw).replacement(
+        correction = _mappedCorrection(
+          raw,
           selectionStart,
-          selectionStart + original.length,
+          original,
           proposed,
         );
-        if (mapped != null) {
-          final replacement = raw.replaceRange(
-            mapped.start,
-            mapped.end,
-            mapped.replacement,
-          );
-          if (replacement.length <= TextCorrection.maxTextLength) {
-            correction = mapped.start == mapped.end
-                ? TextCorrection.wholeLine(
-                    originalLine: raw,
-                    proposedText: replacement,
-                  )
-                : TextCorrection.selection(
-                    originalLine: raw,
-                    start: mapped.start,
-                    end: mapped.end,
-                    proposedText: mapped.replacement,
-                  );
-          }
-        }
       }
     }
     if (requireTextCorrection && correction == null) {
@@ -270,5 +223,96 @@ class PluginBookCorrectionService {
           ? correction != null && !result.correctionNotSupported
           : null,
     };
+  }
+
+  /// טוען את מקור כל פסקה בטווח ומוודא שהוא זהה לתמונה שהתוסף ראה.
+  static Future<(List<PluginBookReportSource>, List<String>)>
+  _loadMatchingSources(
+    int first,
+    int last,
+    List<dynamic> snapshots,
+    Future<PluginBookReportSource> Function(int) loadSource,
+  ) async {
+    final sources = <PluginBookReportSource>[];
+    final plainLines = <String>[];
+    for (var index = first; index <= last; index++) {
+      final snapshot = snapshots[index - first];
+      if (snapshot is! Map ||
+          snapshot['index'] != index ||
+          snapshot['text'] is! String) {
+        throw Exception('error.invalid_params: חסרה תמונת מקור רציפה.');
+      }
+      final source = await loadSource(index);
+      final plain = TextRendererService.stripHtml(source.rawText);
+      if (plain != snapshot['text']) {
+        throw Exception(
+          'error.source_changed: מקור הספר השתנה מאז פתיחת העורך.',
+        );
+      }
+      sources.add(source);
+      plainLines.add(plain);
+    }
+    return (sources, plainLines);
+  }
+
+  /// מיקום המקור בטקסט הפשוט: הטווח שנשלח, או מופע יחיד של [original].
+  static int? _selectionStart(
+    String plain,
+    String original,
+    Object? start,
+    Object? end,
+  ) {
+    int? selectionStart;
+    if (start is int && end is int) {
+      if (start < 0 ||
+          end < start ||
+          end > plain.length ||
+          plain.substring(start, end) != original) {
+        throw Exception('error.invalid_params: הטווח אינו תואם לטקסט המקורי.');
+      }
+      selectionStart = start;
+    } else if (original.isNotEmpty) {
+      final index = plain.indexOf(original);
+      if (index < 0) {
+        throw Exception('error.invalid_params: התיקון אינו נמצא בתמונת המקור.');
+      }
+      if (plain.lastIndexOf(original) == index) selectionStart = index;
+    }
+    return selectionStart;
+  }
+
+  /// תיקון מובנה בשורה [raw], או null כשאי אפשר למפות את השינוי במדויק.
+  static TextCorrection? _mappedCorrection(
+    String raw,
+    int selectionStart,
+    String original,
+    String proposed,
+  ) {
+    final mapped = PluginCorrectionText(raw).replacement(
+      selectionStart,
+      selectionStart + original.length,
+      proposed,
+    );
+    if (mapped != null) {
+      final replacement = raw.replaceRange(
+        mapped.start,
+        mapped.end,
+        mapped.replacement,
+      );
+      if (replacement.length <= TextCorrection.maxTextLength) {
+        return mapped.start == mapped.end
+            ? TextCorrection.wholeLine(
+                originalLine: raw,
+                proposedText: replacement,
+              )
+            : TextCorrection.selection(
+                originalLine: raw,
+                start: mapped.start,
+                end: mapped.end,
+                proposedText: mapped.replacement,
+              );
+      }
+    }
+    return null;
   }
 }
