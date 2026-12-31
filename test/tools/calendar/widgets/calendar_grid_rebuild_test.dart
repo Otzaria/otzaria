@@ -12,6 +12,7 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/tools/calendar/calendar_screen.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
 import 'package:otzaria/tools/calendar/widgets/calendar_day_cell.dart';
+import 'package:otzaria/tools/calendar/widgets/calendar_main_panel.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -162,4 +163,43 @@ void main() {
     expect(builds, greaterThanOrEqualTo(42));
     expect(find.textContaining('שיעור בדיקה'), findsWidgets);
   });
+
+  // פתיחת החלונית בצד וגרירת גבול החלון משנות את רוחב הלוח בכל פריים.
+  testWidgets('שינוי רוחב הלוח אינו בונה מחדש את תאי הימים', (tester) async {
+    await pumpCalendar(tester);
+
+    final builds = await dayCellBuilds(
+      tester,
+      () => tester.view.physicalSize = const Size(1250, 900),
+    );
+
+    expect(builds, 0);
+  });
+
+  for (final size in [const Size(1400, 600), const Size(700, 900)]) {
+    testWidgets('הלוח באמצע, ברוחב לכל היותר פי 1.52 מהגובה: $size', (
+      tester,
+    ) async {
+      await pumpCalendar(tester);
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+
+      final panel = tester.getRect(find.byType(CalendarMainPanel));
+      final grid = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(CalendarMainPanel),
+              matching: find.byType(Padding),
+            )
+            .first,
+      );
+      final tall = panel.height > panel.width * 1.15;
+      final expected = tall
+          ? panel.width
+          : (panel.height * 1.52).clamp(0.0, panel.width);
+      expect(grid.width, closeTo(expected, 0.01));
+      expect(grid.height, closeTo(panel.height, 0.01));
+      expect(grid.center.dx, closeTo(panel.center.dx, 0.01));
+    });
+  }
 }
