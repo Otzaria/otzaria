@@ -2056,7 +2056,7 @@ class _FlyoutAnchor extends StatelessWidget {
 /// האייקון ושם השולחן הפעיל — משטח קבוע אחד לריחוף וללחיצה, שהוא גם ההפרדה
 /// מהכרטיסיות. בחלון בינוני הכרטיסיות והגלולות שבשורה צריכות את המקום,
 /// ולכן נשאר כפתור האייקון לבדו, והשם מופיע ב-tooltip שלו.
-class _WorkspaceSwitchButton extends StatelessWidget {
+class _WorkspaceSwitchButton extends StatefulWidget {
   const _WorkspaceSwitchButton({
     required this.shortcut,
     required this.isOpen,
@@ -2066,6 +2066,20 @@ class _WorkspaceSwitchButton extends StatelessWidget {
   final String shortcut;
   final bool isOpen;
   final VoidCallback onPressed;
+
+  @override
+  State<_WorkspaceSwitchButton> createState() => _WorkspaceSwitchButtonState();
+}
+
+class _WorkspaceSwitchButtonState extends State<_WorkspaceSwitchButton> {
+  // החלונית מחזירה פוקוס לכפתור שפתח אותה גם אם צורת הכפתור השתנתה.
+  final _focusNode = FocusNode(debugLabel: 'workspace launcher');
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2078,7 +2092,7 @@ class _WorkspaceSwitchButton extends StatelessWidget {
     );
     final plainTooltip = context.settingsText(
       'החלף שולחן עבודה ({shortcut})',
-      args: {'shortcut': shortcut},
+      args: {'shortcut': widget.shortcut},
     );
     final windowClass = WindowClass.of(context);
     if (name == null ||
@@ -2089,14 +2103,15 @@ class _WorkspaceSwitchButton extends StatelessWidget {
         size: AppIconButtonSize.small,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         icon: const Icon(OtzariaIcons.window_overlap_24_regular),
-        isSelected: isOpen ? true : null,
+        focusNode: _focusNode,
+        isSelected: widget.isOpen ? true : null,
         tooltip: name == null
             ? plainTooltip
             : context.settingsText(
                 'החלף שולחן עבודה ({shortcut}) · נוכחי: {name}',
-                args: {'shortcut': shortcut, 'name': name},
+                args: {'shortcut': widget.shortcut, 'name': name},
               ),
-        onPressed: onPressed,
+        onPressed: widget.onPressed,
       );
     }
     final theme = Theme.of(context);
@@ -2110,10 +2125,10 @@ class _WorkspaceSwitchButton extends StatelessWidget {
     // (`surfaceContainerHighest`, הנייטרלי של AppIconButton) עושה את ה-+ ואת
     // השם לחתיכה אחת גם בלי ריחוף, והוא שמבדיל את הגלולה מהכרטיסיות.
     final style = TextButton.styleFrom(
-      backgroundColor: isOpen
+      backgroundColor: widget.isOpen
           ? AppSurfaces.selectedRow(theme.colorScheme)
           : theme.colorScheme.surfaceContainerHighest,
-      foregroundColor: isOpen
+      foregroundColor: widget.isOpen
           ? AppSurfaces.onSelectedRow(theme.colorScheme)
           : null,
       minimumSize: Size(height, height),
@@ -2159,6 +2174,7 @@ class _WorkspaceSwitchButton extends StatelessWidget {
               ),
               child: BarButton.text(
                 key: const ValueKey('title-bar-workspace-name'),
+                focusNode: _focusNode,
                 // שם עברי בכרום LTR: הפיסוק בסופו בצד שלו (issue #8372).
                 text: context.contentText(name),
                 icon: OtzariaIcons.window_overlap_24_regular,
@@ -2166,7 +2182,7 @@ class _WorkspaceSwitchButton extends StatelessWidget {
                     ? '${context.contentText(name)}\n$plainTooltip'
                     : plainTooltip,
                 maxLines: 1,
-                onPressed: onPressed,
+                onPressed: widget.onPressed,
               ),
             );
             return Semantics(
