@@ -243,15 +243,17 @@ jobs:
           # waitid/WNOWAIT is available starting with Python 3.13 on macOS.
           python-version: '3.15'
 
-      - name: Install the existing pinned Linux WPE runtime
+      # Both source revisions, including historical ones, use this same runtime.
+      # Newer WebViews fall back to their internal clipboard with this SDK.
+      - name: Install the pinned Linux WPE runtime for paired measurements
         if: matrix.platform.name == 'Linux'
         env:
-          WPE_RUNTIME_SHA256: aba3c8995830b2f8cd715a9c2d22ff92ecaf4df751fd7721150cc83020e82340
+          WPE_RUNTIME_SHA256: ca7e706c0ec2f66623fede2c369e3e13339448843e125f2ccd1553f4a3c4bcaf
         run: |
           set -euo pipefail
           echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
           asset=wpe-runtime-2.48.7-linux-x86_64.tar.zst
-          base=https://github.com/Otzaria/otzaria-wpe-runtime/releases/download/wpe-2.48.7-context-menu-clipboard
+          base=https://github.com/Otzaria/otzaria-wpe-runtime/releases/download/wpe-2.48.7-print-to-pdf
           curl -fSL --retry 3 --retry-delay 5 --max-time 300 \
             -o "$RUNNER_TEMP/$asset" "$base/$asset"
           printf '%s  %s\n' "$WPE_RUNTIME_SHA256" "$RUNNER_TEMP/$asset" | sha256sum -c -
