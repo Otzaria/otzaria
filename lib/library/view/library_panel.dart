@@ -143,6 +143,11 @@ class _LibraryPanelState extends State<LibraryPanel>
   /// השורות שברשימת העץ; בזמן תנועה של מגירה הן שונות מ-[_treeRows].
   List<LibraryTreeEntry> _treeEntries = const [];
 
+  /// שורת עץ שנבנתה, לפי המפתח שלה, עם כל מה שנבנתה ממנו. שורה שלא השתנתה
+  /// חוזרת כאותו ווידג'ט, ולכן פתיחת תיקייה, סוף תנועת מגירה וחץ במקלדת
+  /// בונים מחדש רק את השורות שהשתנו.
+  final _treeRowCache = <(Key, bool), (Object, Widget)>{};
+
   TextEditingController get _query => _focus.librarySearchController;
 
   LibraryBloc get _bloc => context.read<LibraryBloc>();
@@ -1141,6 +1146,7 @@ class _LibraryPanelState extends State<LibraryPanel>
     final itemOfKey = {
       for (final (item, entry) in entries.indexed) entry.key: item,
     };
+    _treeRowCache.removeWhere((key, _) => !itemOfKey.containsKey(key.$1));
     return _buildList(
       key: const ValueKey('library-tree'),
       itemCount: entries.length,
@@ -1154,7 +1160,7 @@ class _LibraryPanelState extends State<LibraryPanel>
         headers: _sticky,
         headerBuilder: (item) => ValueListenableBuilder(
           valueListenable: _marked,
-          builder: (context, marked, _) => _treeRow(
+          builder: (context, marked, _) => _cachedTreeRow(
             entries[item],
             isMarked: marked >= 0 && marked == entries[item].index,
             isSticky: true,
@@ -1172,10 +1178,43 @@ class _LibraryPanelState extends State<LibraryPanel>
         },
         child: LibraryDrawerSlice(
           slots: entries[item].slots,
-          child: _treeRow(entries[item], isMarked: isMarked),
+          child: _cachedTreeRow(entries[item], isMarked: isMarked),
         ),
       ),
     );
+  }
+
+  /// [_treeRow], מהמטמון כשדבר ממה שהשורה נבנית ממנו לא השתנה.
+  Widget _cachedTreeRow(
+    LibraryTreeEntry entry, {
+    required bool isMarked,
+    bool isSticky = false,
+  }) {
+    final row = entry.row;
+    final inputs = (
+      row.kind,
+      row.category,
+      row.book,
+      row.level,
+      row.parentPath,
+      row.hiddenBooks,
+      row.isGroupStart,
+      row.isGroupEnd,
+      row.isBranchStart,
+      row.opensBranch,
+      row.closedBranches,
+      row.category != null &&
+          _memory.expandedPaths.contains(row.category!.path),
+      // רק שורת ספר משתמשת במקומה (סימון בפתיחה ברקע).
+      row.kind == LibraryTreeRowKind.book ? entry.index : null,
+      isMarked,
+    );
+    final cacheKey = (entry.key, isSticky);
+    final cached = _treeRowCache[cacheKey];
+    if (cached != null && cached.$1 == inputs) return cached.$2;
+    final widget = _treeRow(entry, isMarked: isMarked, isSticky: isSticky);
+    _treeRowCache[cacheKey] = (inputs, widget);
+    return widget;
   }
 
   /// שורה בעץ. ב-[isSticky] ראש המגירה שמעל השורה מצויר עם הכותרת שמעליה.
