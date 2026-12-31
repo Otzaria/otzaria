@@ -7,7 +7,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/models/books.dart';
-import 'package:otzaria/models/links.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_event.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
@@ -22,6 +21,7 @@ import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
 
 import '../../../test_helpers/memory_cache_provider.dart';
+import '../../../test_helpers/no_links_text_book_repository.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
 
 const _title = 'ספר בדיקה';
@@ -40,20 +40,7 @@ class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>
   void emitForTest(TextBookState state) => emit(state);
 
   @override
-  final TextBookRepository repository = _TestTextBookRepository();
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _TestTextBookRepository implements TextBookRepository {
-  @override
-  Future<List<Link>> getBookLinksInRange(
-    TextBook book, {
-    required int startIndex,
-    required int endIndex,
-    Iterable<String>? targetBookTitles,
-  }) async => const [];
+  final TextBookRepository repository = NoLinksTextBookRepository();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

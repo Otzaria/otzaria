@@ -6,7 +6,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/models/books.dart';
-import 'package:otzaria/models/links.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
@@ -26,6 +25,7 @@ import 'package:otzaria/text_book/view/widgets/continuous_reading_paragraph.dart
 import 'package:positioned_sliver_list/positioned_list.dart';
 
 import '../../../test_helpers/memory_cache_provider.dart';
+import '../../../test_helpers/no_links_text_book_repository.dart';
 import '../../../test_helpers/reading_toc.dart';
 import '../../../test_helpers/stub_navigation_bloc.dart';
 import '../../../test_helpers/stub_personal_notes_bloc.dart';
@@ -62,20 +62,7 @@ class _RecordingBloc extends Bloc<TextBookEvent, TextBookState>
   final paragraphTaps = <int?>[];
 
   @override
-  final TextBookRepository repository = _EmptyLinksRepository();
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _EmptyLinksRepository implements TextBookRepository {
-  @override
-  Future<List<Link>> getBookLinksInRange(
-    TextBook book, {
-    required int startIndex,
-    required int endIndex,
-    Iterable<String>? targetBookTitles,
-  }) async => const [];
+  final TextBookRepository repository = NoLinksTextBookRepository();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
