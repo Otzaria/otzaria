@@ -89,6 +89,14 @@ class TabsRepository {
 
   int? get _sessionSlot => window.slot;
 
+  /// סימן המים של יומן סגירות התוספים לשמירה עם הכרטיסיות
+  /// ([WindowSession.pluginClosureSeq]); `TabsBloc` מחבר אותו לשלו.
+  int? Function()? readPluginClosureSeq;
+
+  /// סימן המים של הסשן ש-[loadTabs] האחרון קרא; null — לא ידוע.
+  int? get restoredPluginClosureSeq => _restoredPluginClosureSeq;
+  int? _restoredPluginClosureSeq;
+
   /// דור הסשן של החלון הזה: עולה בכל [importRaw]. `TabsBloc` שנבנה לפני
   /// הייבוא אינו שומר יותר — אחרת סגירתו בעת ההפעלה מחדש הייתה כותבת את
   /// הכרטיסיות שבזיכרונו על אלה ששוחזרו.
@@ -229,11 +237,13 @@ class TabsRepository {
   /// ⚠️ סינכרוני — נקרא מבנאי של bloc. מחייב שהמסד כבר נפתח באתחול.
   List<OpenedTab> loadTabs({bool newRuntime = false}) {
     _restoredCurrentIndex = null;
+    _restoredPluginClosureSeq = null;
     final slot = _sessionSlot;
     if (slot == null) return const [];
     try {
       final session = _store.loadOpened(slot);
       if (session == null) return const [];
+      _restoredPluginClosureSeq = session.pluginClosureSeq;
       final tabs = <OpenedTab>[];
       final indexByOriginal = <int, int>{};
       final rawTabs = _decodeTabs(session.tabsJson);
@@ -300,6 +310,7 @@ class TabsRepository {
       slot,
       tabsJson: jsonEncode(tabs.map((tab) => tab.toJson()).toList()),
       currentIndex: persistedCurrentIndex,
+      pluginClosureSeq: readPluginClosureSeq?.call(),
     );
   }
 

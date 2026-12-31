@@ -49,6 +49,7 @@ class _MemorySessions extends WindowSessionStore {
     int slot, {
     required String tabsJson,
     required int currentIndex,
+    int? pluginClosureSeq,
   }) async {
     final old = rows[slot];
     rows[slot] = WindowSession(
@@ -57,6 +58,7 @@ class _MemorySessions extends WindowSessionStore {
       currentIndex: currentIndex,
       activeWorkspaceId: old?.activeWorkspaceId,
       boundsJson: old?.boundsJson,
+      pluginClosureSeq: pluginClosureSeq,
     );
   }
 

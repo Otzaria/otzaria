@@ -124,6 +124,7 @@ class UserStateDatabase {
         current_index INTEGER NOT NULL,
         active_workspace_id TEXT,
         bounds_json TEXT,
+        plugin_closure_seq INTEGER,
         updated_at INTEGER NOT NULL
       )
     ''');
@@ -162,6 +163,16 @@ class UserStateDatabase {
   void _migrateSchema(Database db) {
     final current = firstIntValue(db.select('PRAGMA user_version')) ?? 0;
     _createdOnOpen = current == 0;
+    // לפי העמודות ולא לפי הגרסה: גרסה קודמת של התוכנה שפותחת את המסד אחר
+    // כך אינה מורידה את המספר, ואינה מכירה את העמודה (#7883).
+    final sessionColumns = db
+        .select('PRAGMA table_info(window_sessions)')
+        .map((row) => row['name']);
+    if (!sessionColumns.contains('plugin_closure_seq')) {
+      db.execute(
+        'ALTER TABLE window_sessions ADD COLUMN plugin_closure_seq INTEGER',
+      );
+    }
     if (current >= _schemaVersion) return;
     db.execute('PRAGMA user_version = $_schemaVersion');
   }

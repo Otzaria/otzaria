@@ -361,10 +361,17 @@ class PluginTabClosureWatcher {
   }
 
   /// מה שכבר ביומן כשהחלון עלה קדם לו: הכרטיסיות ששוחזרו לחלון נחשבות
-  /// עדכניות, כמו ב-dev (כרטיסייה של תוסף מושבת מציגה "התוסף מושבת").
+  /// עדכניות, כמו ב-dev (כרטיסייה של תוסף מושבת מציגה "התוסף מושבת") — חוץ
+  /// מסשן שנשמר עם סימן מים ישן יותר (חלון שנסגר לפני ההשבתה ושוחזר לפני
+  /// שהיומן נקרא): הרשומות שאחריו נסגרות כאן.
   void _setBaseline() {
-    _seen = closures.latestSeq;
-    tabs.markPluginClosuresSeen(closures.latestSeq);
+    final restored = tabs.pluginClosureSeq;
+    final seen = restored != null && restored < closures.latestSeq
+        ? restored
+        : closures.latestSeq;
+    _seen = seen;
+    tabs.markPluginClosuresSeen(seen);
+    if (seen < closures.latestSeq) _onChanged();
   }
 
   void _onChanged() {

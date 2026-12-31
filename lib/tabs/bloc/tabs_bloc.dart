@@ -25,6 +25,7 @@ import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/reading_tab_search_state.dart';
 import 'package:otzaria/tabs/models/resolving_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/plugins/services/plugin_tab_closures.dart';
 import 'package:otzaria/plugins/services/plugin_text_reader_registry.dart';
 import 'package:otzaria/plugins/services/plugin_unsaved_changes_registry.dart';
 import 'package:otzaria/plugins/services/plugin_search_completed_publisher.dart';
@@ -360,6 +361,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
        _sessionGeneration = (session ?? WindowTabsSession.current)
            .beginRuntime(),
        super(TabsState.initial()) {
+    _repository.readPluginClosureSeq = () => _pluginClosureSeq;
     on<LoadTabs>(_onLoadTabs, transformer: sequential());
     on<RemapBookPaths>(_onRemapBookPaths, transformer: sequential());
     on<RefreshCatalogTitles>(
@@ -531,7 +533,32 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       _repository.loadTabs(newRuntime: true),
       currentIndex: _repository.loadCurrentTabIndex(),
     );
-    final tabs = restored.tabs;
+    var tabs = restored.tabs;
+    var currentIndex = restored.currentIndex;
+    final closed = _pluginsClosedSince(_repository.restoredPluginClosureSeq);
+    if (closed.isNotEmpty) {
+      bool keep(OpenedTab pane) =>
+          pane is! ToolTab || !pane.isPlugin || !closed.contains(pane.toolId);
+      final active = currentIndex >= 0 && currentIndex < tabs.length
+          ? tabs[currentIndex]
+          : null;
+      final kept = <OpenedTab>[];
+      for (final tab in tabs) {
+        if (identical(tab, active)) currentIndex = kept.length;
+        final pruned = prunePanes(tab, keep);
+        if (identical(pruned, tab)) {
+          kept.add(tab);
+          continue;
+        }
+        for (final pane in leafPanes(tab).where((p) => !keep(p))) {
+          pane.dispose();
+        }
+        if (pruned == null) continue;
+        if (tab.isPinned) pruned.isPinned = true;
+        kept.add(pruned);
+      }
+      tabs = kept;
+    }
     _separateHistorySlots(tabs, existingTabs: const []);
 
     emit(
@@ -539,9 +566,27 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
         tabs: tabs,
         currentTabIndex: tabs.isEmpty
             ? 0
-            : restored.currentIndex.clamp(0, tabs.length - 1),
+            : currentIndex.clamp(0, tabs.length - 1),
       ),
     );
+  }
+
+  /// התוספים שנסגרו ביומן (`PluginTabClosures`, #7883) אחרי [seq] — סימן המים
+  /// של סשן ששוחזר, למשל חלון שנסגר לפני ההשבתה ומשוחזר אחריה. כשהיומן עוד
+  /// לא נקרא, הכרטיסיות נחשבות נקיות עד [seq] בלבד, וה-`PluginTabClosureWatcher`
+  /// של החלון סוגר את השאר כשהוא נקרא.
+  Set<String> _pluginsClosedSince(int? seq) {
+    if (seq == null) return const {};
+    final closures = PluginTabClosures.instance;
+    if (!closures.isLoaded) {
+      markPluginClosuresSeen(seq);
+      return const {};
+    }
+    markPluginClosuresSeen(closures.latestSeq);
+    return {
+      for (final entry in closures.entries)
+        if (entry.seq > seq && entry.closesTabs) entry.pluginId,
+    };
   }
 
   /// ממפה נתיבי ספרים פתוחים מ-[from] ל-[to] (זיכרון + Hive) וממתין לסיום.
