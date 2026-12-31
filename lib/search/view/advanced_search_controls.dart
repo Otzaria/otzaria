@@ -40,6 +40,9 @@ class AdvancedSearchControls extends StatefulWidget {
   /// ואין להציג עבורו אפשרויות פר-מילה.
   final bool supportsCategorySyntax;
 
+  /// null: חלופה היא מילה אחת בלבד.
+  final PhraseAlternativesRule? takesPhraseAlternatives;
+
   const AdvancedSearchControls({
     super.key,
     required this.tab,
@@ -47,15 +50,38 @@ class AdvancedSearchControls extends StatefulWidget {
     this.inputFocusNotifier,
     this.supportsVocalized = false,
     this.supportsCategorySyntax = false,
+    this.takesPhraseAlternatives,
   });
 
   @override
   State<AdvancedSearchControls> createState() => _AdvancedSearchControlsState();
 }
 
-/// ההודעה שמוצגת כשמוקלדות כמה מילים בשדה המילה החילופית (#6351).
+/// ההודעה שמוצגת כשמוקלדות כמה מילים בשדה המילה החילופית, במקום שאין בו
+/// חלופה כזו בכלל (המילים המוחרגות; #6351).
 const String kMultiWordAlternativeMessage =
     'מילה חילופית יכולה להיות מילה אחת בלבד';
+
+/// ההודעה כשהמנוע אינו מחפש חלופה של כמה מילים בהגדרות הנוכחיות (#6351).
+const String kPhraseAlternativeSettingsMessage =
+    'חלופה של כמה מילים נמצאת רק כשכל המילים נדרשות, לפי הסדר שהוקלד ובמרווח מוגדר';
+
+/// ההודעה על חלופה של כמה מילים שלא תימצא, או null כשאין כזו.
+String? phraseAlternativeError(
+  Iterable<String> alternatives,
+  PhraseAlternativesRule? rule,
+  Iterable<List<String>> all,
+) {
+  if (!alternatives.any(SearchQueryBuilder.hasMultipleWords)) return null;
+  if (rule == null) return kMultiWordAlternativeMessage;
+  return rule(all) ? null : kPhraseAlternativeSettingsMessage;
+}
+
+/// האם חלופות של כמה מילים נמצאות כביטוי במקום המילה, עם [alternatives] של
+/// כל המילים ([SearchQueryBuilder.takesPhraseAlternatives]).
+typedef PhraseAlternativesRule = bool Function(
+  Iterable<List<String>> alternatives,
+);
 
 class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
   final TextEditingController _alternativeWordController =
@@ -507,7 +533,14 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
                 decoration: InputDecoration(
                   labelText: 'מילה חילופית',
                   hintText: 'הקלד מילה...',
-                  errorText: _alternativeError,
+                  // גם חלופה שכבר נוספה, כשההגדרות השתנו מאז ואינן מחפשות אותה
+                  errorText:
+                      _alternativeError ??
+                      phraseAlternativeError(
+                        _currentAlternatives,
+                        widget.takesPhraseAlternatives,
+                        _alternativeWords.values,
+                      ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 8,
@@ -581,10 +614,19 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
   void _addAlternative() {
     final text = _alternativeWordController.text.trim();
     if (text.isEmpty || _wordIndex == null) return;
-    // המנוע מחפש חלופה כמונח יחיד, ולכן חלופה של כמה מילים לא הייתה
-    // נמצאת לעולם — בלי שום הודעה (#6351).
-    if (SearchQueryBuilder.hasMultipleWords(text)) {
-      setState(() => _alternativeError = kMultiWordAlternativeMessage);
+    // חלופה של כמה מילים נמצאת רק כביטוי, ורק במקום שהמנוע מחפש כך;
+    // במקום אחר היא הייתה נשמטת בלי שום הודעה (#6351).
+    final error = phraseAlternativeError(
+      [text],
+      widget.takesPhraseAlternatives,
+      [
+        for (final MapEntry(:key, :value) in _alternativeWords.entries)
+          if (key != _wordIndex) value,
+        [...?_alternativeWords[_wordIndex], text],
+      ],
+    );
+    if (error != null) {
+      setState(() => _alternativeError = error);
       return;
     }
 

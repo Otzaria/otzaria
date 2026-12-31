@@ -82,6 +82,7 @@ class SearchWordOptionsSection extends StatefulWidget {
     this.showsEditor = true,
     this.spacingEnabled = true,
     this.disabledOptionIds = const {},
+    this.takesPhraseAlternatives,
   });
 
   final String title;
@@ -106,6 +107,9 @@ class SearchWordOptionsSection extends StatefulWidget {
 
   /// אפשרויות שתוסף פעיל סימן כלא תואמות למנוע שלו.
   final Set<String> disabledOptionIds;
+
+  /// null: חלופה היא מילה אחת בלבד (כמו במילים המוחרגות).
+  final PhraseAlternativesRule? takesPhraseAlternatives;
 
   @override
   State<SearchWordOptionsSection> createState() =>
@@ -153,15 +157,26 @@ class _SearchWordOptionsSectionState extends State<SearchWordOptionsSection> {
 
   void _addAlternative(QueryWordSpan word) {
     final text = _alternativeController.text.trim();
-    // המנוע מחפש חלופה כמונח יחיד, ולכן כמה מילים לא היו נמצאות (#6351).
-    if (SearchQueryBuilder.hasMultipleWords(text)) {
-      setState(() => _alternativeError = kMultiWordAlternativeMessage);
+    // חלופה של כמה מילים נמצאת רק כביטוי, ורק במקום שהמנוע מחפש כך (#6351).
+    final error = _phraseError(word, [text], added: text);
+    if (error != null) {
+      setState(() => _alternativeError = error);
     } else if (text.isNotEmpty) {
       _words.addAlternative(word, text);
       _alternativeController.clear();
     }
     _alternativeFocus.requestFocus();
   }
+
+  /// ההודעה על [alternatives] של [word] שלא יימצאו, עם [added] שנוספת לה.
+  String? _phraseError(
+    QueryWordSpan word,
+    Iterable<String> alternatives, {
+    String? added,
+  }) => phraseAlternativeError(alternatives, widget.takesPhraseAlternatives, [
+    for (final w in _words.words)
+      [..._words.alternativesOf(w), if (w.index == word.index) ?added],
+  ]);
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -291,7 +306,9 @@ class _SearchWordOptionsSectionState extends State<SearchWordOptionsSection> {
         decoration: InputDecoration(
           isDense: true,
           hintText: context.settingsText('הוספת מילה חילופית'),
-          errorText: switch (_alternativeError) {
+          // גם חלופה שכבר נוספה, כשההגדרות השתנו מאז ואינן מחפשות אותה
+          errorText: switch (_alternativeError ??
+              _phraseError(word, _words.alternativesOf(word))) {
             final error? => context.settingsText(error),
             null => null,
           },
