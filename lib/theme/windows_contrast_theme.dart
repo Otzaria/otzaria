@@ -91,6 +91,15 @@ class WindowsContrastTheme {
       // מילוי פוקוס המקלדת (ListTile ועוד): כמו גוון שורה, שהטקסט והקישור
       // יישארו קריאים מעליו.
       focusColor: lineTint(cs),
+      // בחירת טקסט: אותו גוון במקום 28%/38% הקבועים, שהורידו את הטקסט או
+      // הקישור מתחת ל-4.5:1 (Desert, Dusk). הבחירה נשארת נראית גם כשאין
+      // גוון כזה.
+      textSelectionTheme: theme.textSelectionTheme.copyWith(
+        selectionColor: switch (lineTint(cs)) {
+          final tint when tint.a > 0 => tint,
+          _ => cs.primary.withValues(alpha: 0.1),
+        },
+      ),
       // הלשונית הנבחרת יושבת על צבע הבחירה.
       tabBarTheme: theme.tabBarTheme.copyWith(
         labelColor: cs.onSecondaryContainer,
