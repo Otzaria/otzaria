@@ -5,6 +5,7 @@ import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
 import '../helpers/seforim_fixture_db.dart';
@@ -77,7 +78,7 @@ void main() {
   }) => [
     for (final i in matchAltTocFlatIndex(
       index,
-      tokens,
+      altTocParashaQueryTokens(tokens),
       maxRefTokens: maxRefTokens,
     ))
       index.referenceOf(i),

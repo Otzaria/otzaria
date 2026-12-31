@@ -1036,6 +1036,7 @@ class FindRefRepository {
     bool preferBavli = false,
     FindRefVisibility? visibility,
   }) async {
+    queryTokens = altTocParashaQueryTokens(queryTokens);
     try {
       final occupied = <AltTocResultKey>[];
       final replaceable = <AltTocResultKey>[];
@@ -1092,11 +1093,10 @@ class FindRefRepository {
       }
 
       final flat = await _getAltTocFlatCache();
-      final altTocQuery = altTocParashaQueryTokens(queryTokens);
-      final matches = altTocFlatMatchChapter(altTocQuery, (tokens) {
+      final matches = altTocFlatMatchChapter(queryTokens, (tokens) {
         final dafCitation = parseDafCitationFromDafToken(tokens);
         final volumeDaf = parseVolumeDafCitation(tokens, dafCitation);
-        final citesChapter = !identical(tokens, altTocQuery);
+        final citesChapter = !identical(tokens, queryTokens);
         return altTocFlatMatchesAll((variants) {
           final hostTitleWords = <String, Set<String>>{};
           final hostTitleTokens = <String, List<String>>{};
