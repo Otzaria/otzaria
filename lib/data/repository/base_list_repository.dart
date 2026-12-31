@@ -31,6 +31,10 @@ abstract class BaseListRepository<T> {
   Future<List<T>> mutate(List<T> Function(List<T> current) apply) async =>
       _repo.mutate(apply);
 
+  /// ראו [UserStateListRepository.mutateInWorker].
+  Future<R> mutateInWorker<R>((List<T>, R) Function(List<T> current) apply) =>
+      _repo.mutateInWorker(apply);
+
   /// דריסה מוחלטת, בלי מיזוג. שחזור מגיבוי בלבד.
   Future<void> overwrite(List<T> items) async => _repo.overwrite(items);
 

@@ -19,13 +19,15 @@ import 'package:otzaria/search/models/search_engine_types.dart'
 
 import '../../helpers/memory_settings_cache.dart';
 import '../../support/search_engine_test_init.dart';
+import '../../helpers/inline_worker_mutation.dart';
 
 /// הכרטיסיה הפעילה נלכדת בסגירה. בלי זה הספר שנקרא עכשיו לא נרשם כלל:
 /// הלכידה שבפתיחתו רצה לפני שה-bloc שלו נטען ומחזירה null, ואחריה אין
 /// לכידה נוספת כל עוד הוא נשאר הכרטיסיה הפעילה.
 ///
 /// הכרטיסיה כאן היא טאב חיפוש — היחיד שמייצר רשומת היסטוריה בלי מסך חי.
-class _MemoryHistoryRepository extends HistoryRepository {
+class _MemoryHistoryRepository extends HistoryRepository
+    with InlineWorkerMutation<Bookmark> {
   List<Bookmark> stored = [];
   Object? writeError;
   int failedWrites = 0;

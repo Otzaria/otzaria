@@ -24,6 +24,8 @@ import '../helpers/memory_settings_cache.dart';
 
 import 'package:otzaria/text_book/utils/reading_position.dart';
 
+import '../helpers/inline_worker_mutation.dart';
+
 // ─── Fakes ───────────────────────────────────────────────────────────────────
 
 class _FakeNavigationRepository implements NavigationRepository {
@@ -56,7 +58,8 @@ class _CapturingTabsBloc extends TabsBloc {
 }
 
 /// HistoryRepository מינימלי שלא דורש Hive
-class _FakeHistoryRepository extends HistoryRepository {
+class _FakeHistoryRepository extends HistoryRepository
+    with InlineWorkerMutation<Bookmark> {
   final List<Bookmark> _items;
 
   _FakeHistoryRepository([this._items = const []]);
@@ -251,7 +254,11 @@ void main() {
       final tabsBloc = _CapturingTabsBloc();
       final coordinator = _makeCoordinator(tabsBloc: tabsBloc);
 
-      coordinator.openBook(_makeBook('ספר בדיקה'), 0, 'חיפוש רגיל');
+      coordinator.openBook(
+        _makeBook('ספר בדיקה'),
+        0,
+        'חיפוש רגיל',
+      );
 
       final tab =
           ((tabsBloc.capturedEvents.first as OpenOrFocusTab).tab

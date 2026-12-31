@@ -14,8 +14,10 @@ import 'package:otzaria/tabs/tabs_repository.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../support/search_engine_test_init.dart';
+import '../helpers/inline_worker_mutation.dart';
 
-class _MemoryHistoryRepository extends HistoryRepository {
+class _MemoryHistoryRepository extends HistoryRepository
+    with InlineWorkerMutation<Bookmark> {
   List<Bookmark> stored = [];
 
   @override
