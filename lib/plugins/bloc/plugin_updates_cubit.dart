@@ -2,10 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/core/download_network_policy.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_store_trust.dart';
+import 'package:otzaria/plugins/services/plugin_download_service.dart';
+import 'package:otzaria/plugins/services/plugin_installed_archive_prover.dart';
 import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/plugins/services/plugin_update_check_service.dart';
+import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/update/app_release_version.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -52,7 +56,15 @@ class PluginUpdatesCubit extends Cubit<PluginUpdatesState> {
   final Future<String> Function() _appVersionLoader;
   final DateTime Function() _clock;
   final PluginTrustStore _trustStore;
+  final PluginDownloadService Function() _downloadServiceFactory;
+  final Future<InstalledPlugin?> Function(String pluginId) _readPlugin;
   late final StreamSubscription<void> _trustChanges;
+
+  /// הורדות ההשוואה שרצות כעת; `null` כשאין.
+  PluginDownloadService? _proofDownloads;
+
+  @visibleForTesting
+  Future<void> pendingProofs = Future.value();
 
   final Set<String> _dismissed = {};
   Map<String, PluginUpdateInfo> _fetched = const {};
@@ -67,10 +79,17 @@ class PluginUpdatesCubit extends Cubit<PluginUpdatesState> {
     Future<String> Function()? appVersionLoader,
     DateTime Function()? clock,
     PluginTrustStore? trustStore,
+    PluginDownloadService Function()? downloadServiceFactory,
+    Future<InstalledPlugin?> Function(String pluginId)? readPlugin,
   }) : _service = service ?? PluginUpdateCheckService(),
        _appVersionLoader = appVersionLoader ?? _loadAppVersion,
        _clock = clock ?? DateTime.now,
        _trustStore = trustStore ?? PluginTrustStore.instance,
+       _downloadServiceFactory =
+           downloadServiceFactory ?? PluginDownloadService.new,
+       _readPlugin =
+           readPlugin ??
+           ((id) => PluginSystemDatabase.instance.getInstalledPlugin(id)),
        super(const PluginUpdatesState({})) {
     // התקנה, הסרה ואסימון שליד ארכיון מעדכנים את הסימון גם בלי בדיקה מקוונת.
     _trustChanges = _trustStore.changes.listen((_) {
@@ -122,14 +141,54 @@ class PluginUpdatesCubit extends Cubit<PluginUpdatesState> {
       _nextCheckAt = _clock().add(checkTtl);
       _checkedInstallations = eligible;
       _fetched = result.updates;
-      await _trustStore.applyOnlineCheck(
+      final unrecorded = await _trustStore.applyOnlineCheck(
         checked: eligible,
         present: result.present,
       );
       if (isClosed) return;
       _emitFiltered();
+      unawaited(
+        pendingProofs = _proveUnrecorded(unrecorded, result.present),
+      );
     } finally {
       _checkInFlight = false;
+    }
+  }
+
+  /// כשל (רשת, חנות) נבלע; הבדיקה המקוונת הבאה תנסה שוב.
+  Future<void> _proveUnrecorded(
+    List<PluginUnrecordedInstall> installs,
+    Map<String, PluginStoreTokens> present,
+  ) async {
+    if (installs.isEmpty || _proofDownloads != null) return;
+    final downloads = _proofDownloads = _downloadServiceFactory();
+    final prover = PluginInstalledArchiveProver(
+      _trustStore,
+      downloads,
+      readPlugin: _readPlugin,
+    );
+    try {
+      for (final install in installs) {
+        if (isClosed || !_service.canUseNetwork) return;
+        final network = await DownloadNetworkPolicy.instance.refresh();
+        if (network != DownloadNetworkStatus.allowed) return;
+        final storeId = present[install.pluginId]?.storeId;
+        if (storeId == null) continue;
+        try {
+          await prover.prove(
+            install,
+            archiveUri: PluginUpdateCheckService.archiveUri(
+              storeId,
+              install.claim.artifact.version,
+            ),
+          );
+        } catch (error) {
+          debugPrint('Plugin archive proof skipped: $error');
+        }
+      }
+    } finally {
+      _proofDownloads = null;
+      downloads.dispose();
     }
   }
 
@@ -155,6 +214,7 @@ class PluginUpdatesCubit extends Cubit<PluginUpdatesState> {
   Future<void> close() {
     // בלי await: המתנה לביטול תוקעת את close() תחת fake async (testWidgets).
     unawaited(_trustChanges.cancel());
+    _proofDownloads?.dispose();
     return super.close();
   }
 }
