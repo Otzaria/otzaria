@@ -123,7 +123,7 @@ class BackupRestoreFlow {
         ),
       if (result.restoredPlugins > 0)
         context.settingsText(
-          'התוספים שוחזרו מושבתים. יש להפעיל אותם בהגדרות ← ניהול כלים, '
+          'התוספים שוחזרו מושבתים. יש להפעיל אותם בהגדרות ← כלים, '
           'ולתת מחדש גישה לתיקיות אם נדרשת.',
         ),
       if (missingFolders.isNotEmpty)

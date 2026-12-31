@@ -33,11 +33,17 @@ class DesignSettingsTab extends StatelessWidget {
     ),
     SettingsSearchEntry(
       id: 'design.theme.follow_system',
-      title: 'מעקב אחר צבע המערכת',
-      subtitle: 'התאמת ערכת הנושא לצבע מערכת ההפעלה',
+      title: 'מצב ערכת נושא',
+      subtitle: 'התוכנה תתאים את המראה באופן אוטומטי להגדרות מערכת ההפעלה',
       tab: SettingsTab.design,
       cardId: 'design.theme',
-      keywords: ['ערכת נושא', 'מערכת', 'מופעל', 'לא מופעל'],
+      keywords: [
+        'מעקב אחר צבע המערכת',
+        'ערכת נושא',
+        'מערכת',
+        'מופעל',
+        'לא מופעל',
+      ],
     ),
     SettingsSearchEntry(
       id: 'design.theme.dark_mode',

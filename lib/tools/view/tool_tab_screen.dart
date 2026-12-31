@@ -325,7 +325,7 @@ class ToolTabScreenState extends State<ToolTabScreen>
     final (message, subtitle) = switch (unavailable.reason) {
       ToolUnavailableReason.builtInHidden => (
         'הכלי "$name" מוסתר',
-        'ניתן להציג אותו דרך הגדרות ← ניהול כלים',
+        'ניתן להציג אותו דרך הגדרות ← כלים',
       ),
       ToolUnavailableReason.pluginDisabled when PluginSafeMode.isActive => (
         'התוסף "$name" מושבת במצב בטוח',
@@ -333,7 +333,7 @@ class ToolTabScreenState extends State<ToolTabScreen>
       ),
       ToolUnavailableReason.pluginDisabled => (
         'התוסף "$name" מושבת',
-        'ניתן להפעיל אותו דרך הגדרות ← ניהול כלים',
+        'ניתן להפעיל אותו דרך הגדרות ← כלים',
       ),
       ToolUnavailableReason.pluginRequiresInternet => (
         'התוסף "$name" דורש חיבור אינטרנט',
