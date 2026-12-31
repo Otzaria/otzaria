@@ -53,8 +53,9 @@ typedef TargetLineLinksLoader = Future<List<Link>> Function(
 /// המטמון גלובלי ומוגבל, ונשמר בין מסכים. הטעינה עצלה ומתרעננת דרך
 /// [refreshStream]; [clearCache] נדרש כשהמסד עצמו משתנה.
 class TargetLineLinksService {
-  /// מספר הקטעים במטמון לפני פינוי הישן ביותר.
-  static const int _maxCacheEntries = 256;
+  /// מספר הקטעים במטמון לפני פינוי הישן ביותר. כל קטע בחלונית המפרשים
+  /// טוען דרכו את העוגנים שלו, ולכן הוא בגודל מטמון התוכן של אותם קטעים.
+  static const int _maxCacheEntries = 400;
 
   /// תקרת שורות לקישור-טווח, שלא ייטען קטע ענק בגלל מפרש ארוך.
   static const int _maxRangeLines = 10;

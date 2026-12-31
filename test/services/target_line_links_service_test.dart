@@ -494,7 +494,7 @@ void main() {
       final slow = _link(path2: 'איטי');
 
       service.prefetch(slow);
-      for (var i = 1; i <= 300; i++) {
+      for (var i = 1; i <= 500; i++) {
         service.prefetch(_link(path2: 'ספר', index2: i));
       }
       await pumpEventQueue();
@@ -511,7 +511,7 @@ void main() {
     test('המטמון מפנה לפי שימוש אחרון ולא לפי סדר הכנסה', () async {
       final service = TargetLineLinksService(loader: (_, _, _) async => []);
 
-      for (var i = 1; i <= 256; i++) {
+      for (var i = 1; i <= 400; i++) {
         service.prefetch(_link(path2: 'ספר', index2: i));
       }
       await pumpEventQueue();
@@ -591,15 +591,15 @@ void main() {
         },
       );
 
-      for (var i = 1; i <= 300; i++) {
+      for (var i = 1; i <= 500; i++) {
         service.prefetch(_link(path2: 'ספר', index2: i));
       }
       await pumpEventQueue();
 
-      expect(service.cacheSize, 256);
-      expect(loads, 256);
+      expect(service.cacheSize, 400);
+      expect(loads, 400);
       expect(service.cached(_link(path2: 'ספר', index2: 1)), isNotNull);
-      expect(service.cached(_link(path2: 'ספר', index2: 300)), isNull);
+      expect(service.cached(_link(path2: 'ספר', index2: 500)), isNull);
     });
   });
 
