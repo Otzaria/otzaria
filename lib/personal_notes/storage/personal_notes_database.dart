@@ -322,8 +322,15 @@ class PersonalNotesDatabase {
       'SELECT * FROM $_tableNotes WHERE $_columnBookId = ?',
       [bookId],
     ).toMapList();
-    return sortPersonalNotes(maps.map(decodeNote).toList());
+    final notes = sortPersonalNotes(maps.map(decodeNote).toList());
+    _readAt[notes] = revision.value;
+    return notes;
   }
+
+  static final _readAt = Expando<int>();
+
+  /// האם [notes] נקראו מ-[loadNotes] ומאז לא נכתבה אף הערה.
+  bool isCurrent(List<PersonalNote> notes) => _readAt[notes] == revision.value;
 
   /// Insert a new note
   Future<void> insertNote(PersonalNote note) => _insertNote(note);
