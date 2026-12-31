@@ -234,10 +234,18 @@ class WindowsSystemColors {
   /// הבהירות לפי הרקע, לא לפי בחירת בהיר/כהה באפליקציה.
   Brightness get brightness => ThemeData.estimateBrightnessForColor(window);
 
-  /// טקסט הכפתור, או טקסט החלון כשהכפתור באותו צבע כמו הרקע ([buttonFace]
-  /// שונה מ-[window] בערכה מותאמת) והטקסט אינו קריא עליו.
-  Color get readableButtonText =>
-      _contrast(buttonText, window) >= 4.5 ? buttonText : windowText;
+  /// טקסט על הכפתור, שמצויר על [buttonFace] (בערכה מותאמת הוא יכול להיות
+  /// שונה מ-[window]): טקסט הכפתור, או טקסט החלון, הראשון שקריא עליו;
+  /// אחרת שחור או לבן, מה שקריא יותר.
+  Color get readableButtonText {
+    for (final text in [buttonText, windowText]) {
+      if (_contrast(text, buttonFace) >= 4.5) return text;
+    }
+    return _contrast(const Color(0xFF000000), buttonFace) >=
+            _contrast(const Color(0xFFFFFFFF), buttonFace)
+        ? const Color(0xFF000000)
+        : const Color(0xFFFFFFFF);
+  }
 
   static double _contrast(Color a, Color b) {
     final la = a.computeLuminance();
