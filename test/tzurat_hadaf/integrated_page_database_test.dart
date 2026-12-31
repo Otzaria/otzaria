@@ -22,6 +22,19 @@ import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 import '../support/zstd_test_lib.dart';
 import 'integrated_page_test_support.dart';
 
+/// רושם את השאילתות על טבלת העמודים.
+class _RecordingConnection extends IntegratedConnection {
+  _RecordingConnection(super.db);
+
+  final pageQueries = <String>{};
+
+  @override
+  ResultSet select(String sql, [List<Object?> parameters = const []]) {
+    if (sql.contains('fixed_page_page')) pageQueries.add(sql);
+    return super.select(sql, parameters);
+  }
+}
+
 // אם קריאת גופן שולחת את אינדקס העמודים ל־isolate, השליחה תיכשל.
 class _LocalTract extends DafTract {
   _LocalTract(this.port) : super('local', 0, 0);
@@ -333,6 +346,59 @@ void main() {
     });
   });
 
+  group('page order', () {
+    // האינדקס נוסף לסכמה מאוחר יותר, ולכן יש ספריות בלעדיו.
+    for (final indexed in [false, true]) {
+      test(
+        'is by volume and ordinal, ${indexed ? 'with' : 'without'} the index',
+        () {
+          if (indexed) fixture.readOrderIndex();
+          for (final (page, ordinal) in [('ד', 3), ('ב', 1), ('ג', 2)]) {
+            fixture.page(page: page, ordinal: ordinal);
+          }
+          for (final (page, ordinal) in [('ב', 0), ('א', 1)]) {
+            fixture.page(volume: 'הלכות אבל', page: page, ordinal: ordinal);
+          }
+          final index = fixture.index;
+          expect(index.invalidEditions, isEmpty);
+          expect(
+            {
+              for (final MapEntry(:key, :value) in index.pages.entries)
+                (jsonDecode(key) as List).last: [
+                  for (final ref in value) (ref.page, ref.ord),
+                ],
+            },
+            {
+              'הלכות אבל': [('ב', 0), ('א', 1)],
+              integratedTestVolume: [('א', 0), ('ב', 1), ('ג', 2), ('ד', 3)],
+            },
+          );
+          expect(
+            index.pages.keys.map((key) => (jsonDecode(key) as List).last),
+            ['הלכות אבל', integratedTestVolume],
+          );
+        },
+      );
+    }
+
+    test('is read from the indexes alone, without the page contents', () {
+      fixture.readOrderIndex();
+      final db = _RecordingConnection(fixture.db);
+      expect(readIntegratedIndexFrom(db)!.pages, isNotEmpty);
+      expect(db.pageQueries, isNotEmpty);
+      for (final sql in db.pageQueries) {
+        final plan = [
+          for (final row in fixture.db.select('EXPLAIN QUERY PLAN $sql', [
+            'rambam',
+          ]))
+            row['detail'] as String,
+        ].where((step) => step.startsWith(RegExp('SEARCH|SCAN')));
+        expect(plan, isNotEmpty, reason: sql);
+        expect(plan, everyElement(contains('COVERING INDEX')), reason: sql);
+      }
+    });
+  });
+
   group('a malformed edition hides only itself', () {
     final zstd = openZstdForTests();
     const good = {'rambam'};
@@ -419,6 +485,24 @@ void main() {
         "UPDATE fixed_page_page SET volume=x'41' WHERE editionId='broken'",
       );
       expectOnlyBrokenHidden('volume is a blob');
+      fixture.db.execute(
+        "UPDATE fixed_page_page SET volume=? WHERE editionId='broken'",
+        [volume],
+      );
+      // עמוד יחיד בכרך: המספר שלו תקין, ורק סוג העמודה פוסל.
+      fixture.db.execute(
+        "UPDATE fixed_page_page SET volume=x'41',ordinal=0 WHERE editionId='broken' AND page='ב'",
+      );
+      expectOnlyBrokenHidden('the volume of one page is a blob');
+      fixture.db.execute(
+        "UPDATE fixed_page_page SET volume=?,ordinal=1 WHERE editionId='broken' AND page='ב'",
+        [volume],
+      );
+      expect(fixture.index.invalidEditions, isEmpty);
+      fixture.db.execute(
+        "UPDATE fixed_page_page SET page=x'41' WHERE editionId='broken' AND ordinal=1",
+      );
+      expectOnlyBrokenHidden('page is a blob');
     });
 
     test('a gap, a duplicate or a late start in page order', () {
