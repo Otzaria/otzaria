@@ -10,6 +10,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:otzaria/app_scope/external_activation_service.dart';
 import 'package:otzaria/app_scope/process_duties.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/window_persistence.dart';
 import 'package:otzaria/core/windowing/app_window_controller.dart';
@@ -74,6 +75,15 @@ void main() {
     await QueryLoader.initialize();
   });
   tearDownAll(() async {
+    // כתיבת לוג ברקע שעוד לא הסתיימה מחזיקה את logs/errors.txt פתוח, ואז
+    // המחיקה נכשלת ב-Windows (errno 32). כתיבה שהושלמה חוזרת מיד.
+    final flush = Stopwatch()..start();
+    await ErrorLogFile.flushPending(timeout: const Duration(seconds: 10));
+    expect(
+      flush.elapsed,
+      lessThan(const Duration(seconds: 10)),
+      reason: 'כתיבת לוג ברקע של בדיקה לא הסתיימה לפני מחיקת התיקייה',
+    );
     AppPaths.debugOverrideDataRootPath(null);
     await dataRoot.delete(recursive: true);
   });
