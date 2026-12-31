@@ -251,10 +251,11 @@ void main() {
       'lib/settings/dialogs/change_location_dialog.dart',
     ).readAsStringSync();
     final saveLibraryPath = source.indexOf(
-      'SettingsRepository.keyLibraryPath,\n      newLibrary,',
+      'SettingsRepository.keyLibraryPath,\n    newLibrary,',
     );
     final recordLibraryPath = source.indexOf(
       'await AppPaths.recordLibraryPathForUninstaller();',
+      saveLibraryPath,
     );
 
     expect(saveLibraryPath, greaterThanOrEqualTo(0));
