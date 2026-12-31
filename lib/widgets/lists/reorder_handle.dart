@@ -95,22 +95,15 @@ class _RenderHandleRow extends RenderStack {
   };
 }
 
-/// שש נקודות לגרירת שורה למקום אחר. בהיר מהטקסט, ומתחזק בריחוף.
+/// שש נקודות לגרירת שורה למקום אחר, בתיבה של [AppTokens.iconSM] בצד
+/// ההתחלה. הדיו (‎6.7 פיקסלים) באמצע התיבה, כך שנשאר רווח של כ-4.7 מכל צד.
+/// הנקודות על הרקע של הלוח ולא על הרקע של השורה, ולכן הצבע לא תלוי בשורה
+/// הנבחרת: outline, בניגודיות של 3:1 לפחות, ובריחוף onSurfaceVariant.
 class ReorderHandle<T extends Object> extends StatefulWidget {
-  const ReorderHandle({
-    super.key,
-    required this.data,
-    required this.feedback,
-    required this.isSelected,
-    required this.dotsWidth,
-  });
+  const ReorderHandle({super.key, required this.data, required this.feedback});
 
   final T data;
   final Widget feedback;
-  final bool isSelected;
-
-  /// רוחב הרצועה בצד ההתחלה שבמרכזה עומדות הנקודות.
-  final double dotsWidth;
 
   @override
   State<ReorderHandle<T>> createState() => _ReorderHandleState<T>();
@@ -122,9 +115,6 @@ class _ReorderHandleState<T extends Object> extends State<ReorderHandle<T>> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final color = widget.isSelected
-        ? (_hovered ? AppSurfaces.onSelectedRow(cs) : cs.outline)
-        : (_hovered ? cs.outline : cs.outlineVariant);
     return _HeldDraggable<T>(
       data: widget.data,
       feedback: widget.feedback,
@@ -137,16 +127,10 @@ class _ReorderHandleState<T extends Object> extends State<ReorderHandle<T>> {
           onExit: (_) => setState(() => _hovered = false),
           child: Align(
             alignment: AlignmentDirectional.centerStart,
-            child: SizedBox(
-              width: widget.dotsWidth,
-              child: OverflowBox(
-                maxWidth: AppTokens.iconSM,
-                child: Icon(
-                  FluentIcons.re_order_dots_vertical_24_regular,
-                  size: AppTokens.iconSM,
-                  color: color,
-                ),
-              ),
+            child: Icon(
+              FluentIcons.re_order_dots_vertical_24_regular,
+              size: AppTokens.iconSM,
+              color: _hovered ? cs.onSurfaceVariant : cs.outline,
             ),
           ),
         ),

@@ -123,6 +123,10 @@ class ItemsListView extends StatefulWidget {
   /// כמו שהיא: בלי חיפוש, מיון, קיבוץ או סינון.
   final void Function(dynamic item, int newIndex)? onReorder;
 
+  /// הריווח בצד ההתחלה של השורות ברשימה שאפשר לסדר, משתי שורות ומעלה.
+  /// [CompactListFooter.startInset] של רשימה כזו: `reorderGutter - spaceSM`.
+  static const double reorderGutter = AppTokens.spaceMD;
+
   const ItemsListView({
     super.key,
     required this.items,
@@ -328,7 +332,7 @@ class _ItemsListViewState extends State<ItemsListView> {
       },
     );
     if (widget.items.length < 2) return _inGutter(target);
-    // הנקודות במרכז הרווח שלפני השורה, והלחיצה עליהן נכנסת לשורה עד האייקון.
+    // הנקודות בתחילת הרווח שלפני השורה, והלחיצה עליהן נכנסת לשורה עד האייקון.
     return ReorderHandleRow(
       gutter: _reorderGutter,
       handleWidth: _reorderGutter + AppTokens.spaceSMD,
@@ -336,20 +340,22 @@ class _ItemsListViewState extends State<ItemsListView> {
       handle: ReorderHandle<_ReorderDrag>(
         data: _ReorderDrag(this, item),
         feedback: _ReorderFeedback(title: title),
-        isSelected: isSelected,
-        dotsWidth: _reorderGutter,
       ),
     );
   }
 
-  /// ברשימה שאפשר לסדר, הריווח שבצד ההתחלה של הרשימה עובר לתוך השורות, כדי
-  /// שהידית תעמוד בו ותקבל בו לחיצות. המיקום של כל שורה לא משתנה.
-  static const _reorderGutter = AppTokens.spaceSM;
+  /// ברשימה שאפשר לסדר, הריווח שבצד ההתחלה של הרשימה עובר לתוך השורות.
+  /// משתי שורות ומעלה הוא 16, והידית (16) עומדת בו כולה, מחוץ לרקע של השורה.
+  /// הריווח נשאר גם כשהידיות נעלמות בחיפוש, כדי שהשורות לא יקפצו. בשורה
+  /// אחת אין מה לסדר, והריווח 8 כמו ברשימה רגילה.
+  static const _reorderGutter = ItemsListView.reorderGutter;
 
   Widget _inGutter(Widget child) => widget.onReorder == null
       ? child
       : Padding(
-          padding: const EdgeInsetsDirectional.only(start: _reorderGutter),
+          padding: EdgeInsetsDirectional.only(
+            start: widget.items.length < 2 ? AppTokens.spaceSM : _reorderGutter,
+          ),
           child: child,
         );
 
