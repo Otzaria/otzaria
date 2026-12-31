@@ -1,11 +1,16 @@
 import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show debugPrint, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut.dart';
+import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
+import 'package:otzaria/shortcuts/shortcut_change.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
+import 'package:otzaria/shortcuts/stored_shortcut.dart';
 import 'package:otzaria/settings/engine/settings_wrapper.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
@@ -1382,6 +1387,51 @@ class SettingsRepository {
       updatedShortcuts.remove(legacyKey);
     }
     await _settings.setValue('shortcuts', updatedShortcuts);
+  }
+
+  /// שומר את [change] כולו. כשהכתיבה נכשלת המצב הקודם חוזר והשגיאה נזרקת.
+  Future<void> saveShortcutChange(ShortcutChange change) async {
+    try {
+      await _writeShortcuts(change.after, change.dynamicAfter);
+    } catch (_) {
+      try {
+        await _writeShortcuts(change.before, change.dynamicBefore);
+      } catch (error) {
+        debugPrint('Restoring the previous shortcuts failed: $error');
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _writeShortcuts(
+    Map<String, StoredShortcut> values,
+    List<DynamicShortcut>? dynamicShortcuts,
+  ) {
+    final central = Map<String, String>.from(
+      _settings.getValue<Map<dynamic, dynamic>>(
+        ShortcutValidator.centralShortcutsKey,
+        defaultValue: <dynamic, dynamic>{},
+      ),
+    );
+    final writes = <String, Object?>{};
+    for (final MapEntry(:key, value: stored) in values.entries) {
+      for (final storageKey in StoredShortcut.storageKeysOf(key)) {
+        writes[storageKey] = stored.direct[storageKey];
+        central.remove(storageKey);
+      }
+      central.addAll(stored.central);
+    }
+    return Future.wait([
+      if (values.isNotEmpty)
+        _settings.setAll({
+          ...writes,
+          ShortcutValidator.centralShortcutsKey: central.isEmpty
+              ? null
+              : central,
+        }),
+      if (dynamicShortcuts != null)
+        DynamicShortcutRegistry.instance.replaceAll(dynamicShortcuts),
+    ]);
   }
 
   /// Initialize default settings to disk if this is the first app launch

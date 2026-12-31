@@ -64,6 +64,17 @@ class DynamicShortcutRegistry extends ChangeNotifier {
     _commit();
   }
 
+  /// מחליף את הרשימה כולה, כולל הסדר (שינוי של כמה קיצורים יחד, וביטול).
+  /// הרשימה מתעדכנת מיד, וההמתנה היא לשמירה.
+  Future<void> replaceAll(List<DynamicShortcut> shortcuts) {
+    _ensureLoaded();
+    final next = [...shortcuts];
+    _shortcuts
+      ..clear()
+      ..addAll(next);
+    return _commit();
+  }
+
   void clear() {
     _ensureLoaded();
     _shortcuts.clear();
@@ -73,7 +84,10 @@ class DynamicShortcutRegistry extends ChangeNotifier {
   /// מזהה חדש ייחודי.
   String newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36);
 
-  /// טוען מ-JSON גולמי (לבדיקות ולגיבוי).
+  /// קורא שוב את מה ששמור, אחרי שההגדרות אופסו או שוחזרו מגיבוי.
+  void reload() => loadFromJson(Settings.getValue<String>(settingsKey) ?? '');
+
+  /// טוען מ-JSON גולמי.
   void loadFromJson(String raw) {
     _parse(raw);
     notifyListeners();
@@ -109,12 +123,13 @@ class DynamicShortcutRegistry extends ChangeNotifier {
     _parse(Settings.getValue<String>(settingsKey) ?? '');
   }
 
-  void _commit() {
-    if (persist) {
-      Settings.setValue(settingsKey, toJsonString());
-    }
+  Future<void> _commit() {
+    final saved = persist
+        ? Settings.setValue(settingsKey, toJsonString())
+        : Future<void>.value();
     _syncValidator();
     notifyListeners();
+    return saved;
   }
 
   void _syncValidator() {
