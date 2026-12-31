@@ -373,5 +373,31 @@ Future<void> main() async {
       },
       skip: engineReady ? false : searchEngineSkipReason,
     );
+
+    test(
+      'a comma query that matches title and subtitle adds no loose headings',
+      () {
+        final root = _entry(text: 'ספר', index: 0, level: 1);
+        final chapter = _entry(text: 'פרק א', index: 1, level: 2, parent: root);
+        chapter.children = [
+          _entry(text: 'הלכה ב', index: 2, level: 3, parent: chapter),
+        ];
+        root.children = [
+          chapter,
+          _entry(text: 'סימן א בדין המים', index: 3, level: 2, parent: root),
+        ];
+
+        expect(
+          [
+            for (final entry in flattenToc(
+              filterTocEntriesForSearch([root], 'א, ב'),
+            ))
+              entry.index,
+          ],
+          [0, 1, 2],
+        );
+      },
+      skip: engineReady ? false : searchEngineSkipReason,
+    );
   });
 }
