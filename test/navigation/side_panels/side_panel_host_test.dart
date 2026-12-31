@@ -187,6 +187,27 @@ void main() {
     expect(selectedItems(tester), {'חיפוש'});
   }, variant: windows);
 
+  testWidgets('הקיצור שעל "חזרה לקריאה" מגיע לאותו מקום כמו הכפתור', (
+    tester,
+  ) async {
+    await pumpWindow(tester, screen: SmallScreen.search);
+    for (final leave in <Future<void> Function()>[
+      () => tester.tap(find.byType(BackToReadingItem)),
+      () async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+      },
+    ]) {
+      navItem(tester, 'הגדרות').onTap();
+      await settle(tester);
+      expect(currentScreen(tester), Screen.settings);
+      await leave();
+      await settle(tester);
+      expect(currentScreen(tester), Screen.search);
+    }
+  }, variant: windows);
+
   testWidgets('"חזרה לקריאה" בראש ההגדרות מחזירה לקריאה, ו"עיון" אינו בסרגל', (
     tester,
   ) async {

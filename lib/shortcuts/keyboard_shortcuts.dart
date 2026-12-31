@@ -14,6 +14,7 @@ import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
+import 'package:otzaria/navigation/utils/leave_settings.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/navigation/view/tab_search_menu.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
@@ -566,9 +567,15 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     if (ShortcutHelper.matchesShortcut(event, readingScreenShortcut)) {
       if (!closeOverlayRoutes()) return KeyEventResult.handled;
       SidePanelsController.of(context).close();
-      context.read<NavigationBloc>().add(
-        const NavigateToScreen(Screen.reading),
-      );
+      // הקיצור מוצג על "חזרה לקריאה", ולכן בהגדרות הוא מגיע לאותו מקום.
+      if (context.read<NavigationBloc>().state.currentScreen ==
+          Screen.settings) {
+        leaveSettings(context);
+      } else {
+        context.read<NavigationBloc>().add(
+          const NavigateToScreen(Screen.reading),
+        );
+      }
       return KeyEventResult.handled;
     }
 

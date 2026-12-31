@@ -10,12 +10,14 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/view/custom_title_bar.dart';
 import 'package:otzaria/navigation/view/main_navigation_bar.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/settings/l10n/settings_text_scope.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 
 import '../../helpers/memory_settings_cache.dart';
 import '../../support/golden_fonts.dart';
@@ -116,6 +118,28 @@ void main() {
     await tapSettings();
     expect(screen(), Screen.settings);
     expect(selected(), {'הגדרות'});
+    // "הגדרות" פעם אחת מעל הסרגל התחתון (DD-15, ss3): בסרגל של המסך.
+    expect(
+      find.descendant(
+        of: find.byType(AppTopBar),
+        matching: find.text('הגדרות'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(CustomTitleBar),
+        matching: find.text('הגדרות'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(CustomTitleBar),
+        matching: find.text('אוצריא'),
+      ),
+      findsOneWidget,
+    );
     await tapSettings();
     expect(screen(), Screen.reading);
     expect(selected(), isEmpty);

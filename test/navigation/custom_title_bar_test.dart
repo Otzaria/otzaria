@@ -5405,6 +5405,36 @@ void main() {
     expect((searchX - bookmarkX).abs(), lessThan((tabX - bookmarkX).abs()));
   });
 
+  // הגדרות צרות מציגות את שמן בסרגל שלהן, ולכן הוא לא חוזר בכותרת החלון.
+  for (final (width, title) in [
+    (420.0, 'אוצריא'),
+    (640.0, 'אוצריא'),
+    (1024.0, 'הגדרות'),
+  ]) {
+    testWidgets('בהגדרות ברוחב $width כותרת החלון היא "$title"', (
+      tester,
+    ) async {
+      final tabsBloc = _TestTabsBloc(TabsState(tabs: [], currentTabIndex: 0));
+      final navigationBloc = _TestNavigationBloc(
+        const NavigationState(currentScreen: Screen.settings),
+      );
+      final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+      addTearDown(() async {
+        await tabsBloc.close();
+        await navigationBloc.close();
+        await settingsBloc.close();
+      });
+      await _setSurfaceSize(tester, Size(width, 800));
+      await _pumpTitleBar(
+        tester,
+        tabsBloc: tabsBloc,
+        navigationBloc: navigationBloc,
+        settingsBloc: settingsBloc,
+      );
+      expect(find.text(title), findsOneWidget);
+    });
+  }
+
   for (final (screen, title) in [
     (Screen.settings, 'הגדרות'),
     (Screen.reading, 'אוצריא'),
