@@ -147,7 +147,7 @@ def verify(sdk, arch, *, contract=None, runtime=True, precache=False):
                     "The invoked Flutter SDK is not the selected permanent SDK.")
             dart = subprocess.run([str(sdk / "bin/cache/dart-sdk/bin/dart.exe"), "--version"], cwd=sdk,
                                   capture_output=True, text=True, encoding="utf-8-sig", check=True)
-            require(re.search(rf"Dart SDK version: 3\.14\.0\b.*\bwindows_{arch}\b", dart.stdout + dart.stderr),
+            require(re.search(rf"Dart SDK version: 3\.14\.4\b.*\bwindows_{arch}\b", dart.stdout + dart.stderr),
                     "The SDK Dart executable differs from the native Windows target.")
         if precache:
             run_sdk(sdk, arch, ["precache", "--windows"])
