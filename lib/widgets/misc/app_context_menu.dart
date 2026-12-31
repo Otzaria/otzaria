@@ -150,8 +150,10 @@ class AppContextMenuRegionState extends State<AppContextMenuRegion> {
       // קורא מסך אינו יכול ללחוץ לחיצה ימנית: פעולת נגישות פותחת את התפריט.
       child: Semantics(
         customSemanticsActions: {
-          CustomSemanticsAction(label: context.settingsText('תפריט הקשר')):
-              showMenu,
+          CustomSemanticsAction(
+            label: context.settingsText('תפריט הקשר'),
+          ): () =>
+              _menuKey.currentState?.showMenuFromSemantics(),
         },
         child: widget.child,
       ),

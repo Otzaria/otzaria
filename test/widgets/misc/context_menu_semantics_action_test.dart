@@ -45,6 +45,36 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('accessibility prepares the same target as a secondary tap', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    Offset? prepared;
+    Offset? builtAt;
+    await tester.pumpWidget(
+      _app(
+        AppContextMenuRegion(
+          onSecondaryTapDown: (details) => prepared = details.globalPosition,
+          menuBuilder: (_, position) {
+            builtAt = position;
+            return [AppContextMenuEntry(label: 'העתק', onTap: () {})];
+          },
+          child: const SizedBox(width: 180, height: 64, child: Text('שורה')),
+        ),
+      ),
+    );
+    final node = tester.getSemantics(find.text('שורה'));
+    tester.binding.pipelineOwner.semanticsOwner!.performAction(
+      node.id,
+      SemanticsAction.customAction,
+      CustomSemanticsAction.getIdentifier(_menuAction),
+    );
+    await tester.pumpAndSettle();
+    expect(builtAt, isNotNull);
+    expect(prepared, builtAt);
+    handle.dispose();
+  });
+
   testWidgets('the line keeps a single semantics node', (tester) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(
