@@ -71,7 +71,11 @@ class _WindowBRepository extends PluginRegistryRepository {
 
 /// הסרה שמחקה את רשומת התוסף ונכשלה אחר כך בניקוי (סקירת 25.12, סעיף 4).
 class _FailingCleanupInstaller extends PluginInstallerService {
-  _FailingCleanupInstaller({required super.repository, this.onCleanup});
+  _FailingCleanupInstaller({
+    required super.repository,
+    required super.alertsClient,
+    this.onCleanup,
+  });
   final Future<void> Function()? onCleanup;
 
   @override
@@ -150,6 +154,9 @@ void main() {
     Future<void> Function()? onCleanup,
     FakeAlertsClient? alerts,
   }) async {
+    // בלי לקוח מזויף ההסרה מפעילה את בעל ההתראות האמיתי, ותיאום הלוח שלו
+    // קורא את מסד התוספים גם אחרי tearDown.
+    alerts ??= FakeAlertsClient();
     await PluginRegistryRepository(
       database: database,
     ).savePluginWithPermissions(_plugin('${tempDir.path}/installed'), const {});
@@ -159,6 +166,7 @@ void main() {
       installerService: failingCleanupInA
           ? _FailingCleanupInstaller(
               repository: repositoryA,
+              alertsClient: alerts,
               onCleanup: onCleanup,
             )
           : null,
@@ -169,6 +177,7 @@ void main() {
     windowB = PluginSystemBloc(
       repository: repositoryB!,
       tabClosures: closures,
+      alertsClient: FakeAlertsClient(),
     );
     for (final bloc in [windowA!, windowB!]) {
       bloc.add(LoadPlugins());
