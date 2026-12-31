@@ -199,12 +199,27 @@ class PluginProtocolRegistrationService {
     if (mimeChanged || !await mimeCompiled.exists()) {
       await _runLinuxCommandIfAvailable('update-mime-database', [mimeDir]);
     }
-    if (desktopChanged || removesDesktopFile) {
+    // כמו במהדר ה-MIME: גם כשהקובץ לא השתנה, מריצים שוב אם הפלט של הכלי
+    // חסר — ריצה קודמת נכשלה, או שהשיוך נמחק בזמן שהאפליקציה הייתה סגורה.
+    final desktopCache = File(p.join(applicationsDir.path, 'mimeinfo.cache'));
+    if (desktopChanged ||
+        removesDesktopFile ||
+        (writesDesktopFile && !_mentions(desktopCache, desktopFileName))) {
       await _runLinuxCommandIfAvailable('update-desktop-database', [
         applicationsDir.path,
       ]);
     }
-    if (desktopChanged) {
+    final configHome =
+        (this.home == null ? Platform.environment['XDG_CONFIG_HOME'] : null) ??
+        p.join(home, '.config');
+    final defaults = File(p.join(configHome, 'mimeapps.list'));
+    if (desktopChanged ||
+        (writesDesktopFile &&
+            !(_mentions(
+                  defaults,
+                  'x-scheme-handler/$scheme=$desktopFileName',
+                ) &&
+                _mentions(defaults, '$pluginMimeType=$desktopFileName')))) {
       await _runLinuxCommandIfAvailable('xdg-mime', [
         'default',
         desktopFileName,
@@ -290,6 +305,17 @@ class PluginProtocolRegistrationService {
     }
     await file.writeAsString(content, flush: true);
     return true;
+  }
+
+  /// האם [file] קיים ומכיל את [text]. קבצים קטנים של הכלים עצמם.
+  static bool _mentions(File file, String text) {
+    try {
+      return utf8
+          .decode(file.readAsBytesSync(), allowMalformed: true)
+          .contains(text);
+    } on FileSystemException {
+      return false;
+    }
   }
 
   Future<void> _runLinuxCommandIfAvailable(
