@@ -509,6 +509,45 @@ void main() {
       final footer = _readArchiveFile(archive, 'word/footer1.xml');
       expect(footer, contains('NUMPAGES'));
     });
+
+    // #8639: וורד הציג בכותרת התחתונה "11 מתוך 1 עמוד". כמו בגוף המסמך, כל
+    // פסקה בכותרת העליונה ובתחתונה מסומנת bidi וכל ריצה בה rtl, כולל ריצות
+    // השדות של מספרי העמודים.
+    for (final part in ['word/header1.xml', 'word/footer1.xml']) {
+      test('$part: פסקה מימין לשמאל וכל ריצה rtl', () {
+        const w =
+            'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+        final xml = XmlDocument.parse(
+          _readArchiveFile(
+            _buildArchive(const [
+              PrintBlock(kind: PrintBlockKind.text, text: 'טקסט'),
+            ], title: 'ברכות 2'),
+            part,
+          ),
+        );
+        final paragraphs = xml.findAllElements('p', namespace: w).toList();
+        expect(paragraphs, isNotEmpty);
+        for (final paragraph in paragraphs) {
+          expect(
+            paragraph
+                .getElement('pPr', namespace: w)
+                ?.getElement('bidi', namespace: w),
+            isNotNull,
+          );
+        }
+        final runs = xml.findAllElements('r', namespace: w).toList();
+        expect(runs, isNotEmpty);
+        for (final run in runs) {
+          expect(
+            run
+                .getElement('rPr', namespace: w)
+                ?.getElement('rtl', namespace: w),
+            isNotNull,
+            reason: run.toXmlString(),
+          );
+        }
+      });
+    }
   });
 
   // ─── כותרת מסמך ──────────────────────────────────────────────────────────────
