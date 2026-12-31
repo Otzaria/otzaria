@@ -302,6 +302,15 @@ Future<void> main() async {
           [8, 11],
         ],
       );
+      final spans = <String>[];
+      utils.highLight(
+        'ושוטה דהיינו שהוא',
+        'יין',
+        partialWordMatch: true,
+        visit: (start, end, _) =>
+            spans.add('ושוטה דהיינו שהוא'.substring(start, end)),
+      );
+      expect(spans, ['יינ']);
     });
 
     test('תג HTML צמוד לקצה אינו גבול מילה, כמו בטקסט הנקי של החיפוש', () {

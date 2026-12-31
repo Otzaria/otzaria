@@ -26,7 +26,11 @@ import 'package:otzaria/utils/many_listener_value_notifier.dart';
 import 'package:otzaria/search/models/search_match_policy.dart';
 import 'package:otzaria/theme/search_highlight_css.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart'
-    show LiteralEdgeCheck, isOverlongSearchQuery, literalEdgeCheck;
+    show
+        LiteralEdgeCheck,
+        isOverlongSearchQuery,
+        literalEdgeCheck,
+        literalPartialRegularLetter;
 import 'package:otzaria/search/utils/user_regex_query.dart';
 
 export 'find_ref_text_matching.dart';
@@ -1253,6 +1257,7 @@ _CompiledHighlightPattern? _resolveHighlightPattern(
   bool isFuzzy, {
   bool anyOrder = false,
   SearchQuerySemantics querySemantics = SearchQuerySemantics.regular,
+  bool partialWordMatch = false,
 }) {
   if (!isFuzzy) querySemantics = SearchQuerySemantics.regular;
   final userRegex = UserRegexQuery.matcher(searchQuery);
@@ -1269,6 +1274,9 @@ _CompiledHighlightPattern? _resolveHighlightPattern(
   }
   if (!isFuzzy || querySemantics == SearchQuerySemantics.smart) {
     alternativeWords = withHolyNameAlternatives(searchQuery, alternativeWords);
+  }
+  if (partialWordMatch) {
+    alternativeWords = _withPartialRegularLetter(searchQuery, alternativeWords);
   }
   final key = _highlightRequestKey(
     searchQuery,
@@ -1312,6 +1320,28 @@ _CompiledHighlightPattern? _resolveHighlightPattern(
   _highlightCacheValue = compiled;
   _highlightCacheValid = true;
   return compiled;
+}
+
+/// בהתאמה חלקית המילה האחרונה מתאימה גם בצורה הרגילה של האות הסופית שבסופה,
+/// כמו ברשימת התוצאות של החיפוש בספר ([literalPartialRegularLetter]): "יין"
+/// נמצא בתוך "דהיינו" וצריך להיות מודגש שם.
+Map<int, List<String>> _withPartialRegularLetter(
+  String query,
+  Map<int, List<String>> alternativeWords,
+) {
+  final regular = literalPartialRegularLetter(query);
+  final words = regular == null ? const <String>[] : splitQueryWords(query);
+  if (words.isEmpty) return alternativeWords;
+  final last = words.length - 1;
+  final word = removeVolwels(words[last]);
+  if (literalPartialRegularLetter(word) != regular) return alternativeWords;
+  final alternative = '${word.substring(0, word.length - 1)}$regular';
+  final existing = alternativeWords[last] ?? const <String>[];
+  if (existing.contains(alternative)) return alternativeWords;
+  return {
+    ...alternativeWords,
+    last: [...existing, alternative],
+  };
 }
 
 class _HighlightMatch {
@@ -1811,6 +1841,7 @@ void _visitSearchHighlights(
     isFuzzy,
     anyOrder: matchPolicy.anyOrder && !isFuzzy,
     querySemantics: matchPolicy.querySemantics,
+    partialWordMatch: partialWordMatch && !yellowBackground,
   );
   if (compiled == null) return;
 
@@ -2025,6 +2056,7 @@ List<_HighlightMatch> _computeHighlightMatches(
     isFuzzy,
     anyOrder: (anyOrder ?? matchPolicy.anyOrder) && !isFuzzy,
     querySemantics: matchPolicy.querySemantics,
+    partialWordMatch: partialWordMatch,
   );
   if (compiled == null) return const [];
   return _matchesWithHighlightPattern(
@@ -2185,6 +2217,7 @@ List<_HighlightMatch> _queryMatches(
     const {},
     0,
     false,
+    partialWordMatch: partialWordMatch,
   );
   if (compiled == null) return const [];
   final requireTokenBoundaries = [
