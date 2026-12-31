@@ -75,4 +75,33 @@ void main() {
       handle.dispose();
     });
   }
+
+  testWidgets('ערכת ניגודיות: שורה שאינה נבחרת שומרת את IconTheme של ההורה', (
+    tester,
+  ) async {
+    // למשל AppCard בגוון primary/error, שקובע את צבע הסמל מעל OnSelectedRow.
+    const ambient = IconThemeData(color: Color(0xFFAA0011), size: 13);
+    for (final selected in [false, true]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: themes['ערכת ניגודיות'],
+          home: IconTheme.merge(
+            data: ambient,
+            child: OnSelectedRow(
+              selected: selected,
+              child: const Icon(Icons.star),
+            ),
+          ),
+        ),
+      );
+      final icon = IconTheme.of(tester.element(find.byType(Icon)));
+      if (selected) {
+        // בשורה נבחרת הסמל בצבע טקסט הבחירה, כמו קודם.
+        expect(icon.color, isNot(ambient.color));
+      } else {
+        expect(icon.color, ambient.color);
+        expect(icon.size, ambient.size);
+      }
+    }
+  });
 }
