@@ -5407,7 +5407,7 @@ void main() {
 
   for (final (screen, title) in [
     (Screen.settings, 'הגדרות'),
-    (Screen.reading, 'עיון'),
+    (Screen.reading, 'אוצריא'),
   ]) {
     testWidgets('בהגדלת טקסט ×2 הכותרת "$title" נכנסת בגובה השורה', (
       tester,

@@ -271,7 +271,7 @@ void main() {
       expect(panel, findsNothing);
       expect(selected(), before, reason: 'בהגדרות אחרי סגירת האיתור');
       expect(owner.hasFocus, isFalse);
-      await tester.tap(navButton('עיון'));
+      await tester.tap(find.text('חזרה לקריאה'));
       await settle();
       expect(selected(), before, reason: 'בחזרה מההגדרות לעיון');
       expect(owner.hasFocus, isTrue);

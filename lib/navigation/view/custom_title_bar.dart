@@ -621,7 +621,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  context.settingsText('עיון'),
+                  context.settingsText('אוצריא'),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
@@ -990,7 +990,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          context.settingsText('עיון'),
+                          context.settingsText('אוצריא'),
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),

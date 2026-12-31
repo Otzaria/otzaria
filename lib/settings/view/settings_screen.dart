@@ -8,6 +8,7 @@ import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/utils/leave_settings.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/settings/panels/tools_management_panel.dart';
@@ -25,6 +26,7 @@ import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/navigation/keyboard_navigator.dart';
+import 'package:otzaria/settings/widgets/back_to_reading_item.dart';
 import 'package:otzaria/settings/widgets/settings_card.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
@@ -527,8 +529,8 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
 
           // ── מצב מובייל: תפריט הלשוניות או לשונית אחת, ובראשם שדה החיפוש ──
           if (isMobile) {
-            // בתפריט ללא חיפוש אין לאן לחזור; בכל מצב אחר "חזור" סוגר את
-            // החיפוש, ואם אין חיפוש — חוזר לתפריט.
+            // בתפריט ללא חיפוש רק החץ יוצא מההגדרות, ולא Esc או Backspace; בכל
+            // מצב אחר "חזור" סוגר את החיפוש, ואם אין חיפוש — חוזר לתפריט.
             final onBack = _showMobileMenu && !isSearching
                 ? null
                 : _handleMobileBack;
@@ -541,34 +543,36 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
                 backgroundColor: bgColor,
                 body: Column(
                   children: [
-                    // הכותרת נדרשת רק כשיש לאן לחזור, כדי לא לכפול את כותרת החלון.
-                    if (onBack != null)
-                      AppTopBar(
-                        leadingItems: [
-                          AppTopBarItem(
-                            widget: BarButton.icon(
-                              tooltip: context.settingsText('חזור (Esc)'),
-                              icon: FluentIcons.arrow_left_24_regular,
-                              onPressed: onBack,
+                    AppTopBar(
+                      leadingItems: [
+                        AppTopBarItem(
+                          widget: BarButton.icon(
+                            tooltip: context.settingsText(
+                              onBack == null ? 'חזרה לקריאה' : 'חזור (Esc)',
                             ),
+                            icon: FluentIcons.arrow_left_24_regular,
+                            onPressed: onBack ?? () => leaveSettings(context),
                           ),
-                        ],
-                        center: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: AppTopBarTitle(
-                            child: Text(
-                              context.settingsText(
-                                isSearching
-                                    ? 'תוצאות חיפוש'
-                                    : _tabsData[_selectedIndex].label,
-                              ),
-                              style: AppTopBar.titleStyle(context),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                      center: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: AppTopBarTitle(
+                          child: Text(
+                            context.settingsText(
+                              isSearching
+                                  ? 'תוצאות חיפוש'
+                                  : _showMobileMenu
+                                  ? 'הגדרות'
+                                  : _tabsData[_selectedIndex].label,
                             ),
+                            style: AppTopBar.titleStyle(context),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ),
+                    ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
                       child: SettingsSearchField(
@@ -624,29 +628,15 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
                       child: Container(
                         color: bgColor,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 28,
+                          horizontal: AppTokens.spaceSM,
+                          vertical: AppTokens.spaceLG,
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // בחלון נמוך (טלפון לרוחב) הכותרת רק חוזרת על שורת
-                            // הכותרת של החלון, ולוקחת מהגובה של הרשימה.
-                            if (!WindowClass.isShortOf(context))
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  right: 12,
-                                  left: 12,
-                                  bottom: 20,
-                                ),
-                                child: Text(
-                                  context.settingsText('הגדרות'),
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineSmall
-                                      ?.copyWith(fontWeight: FontWeight.bold),
-                                ),
-                              ),
+                            // מחוץ לרשימה, כדי שיישאר גלוי גם כשהיא נגללת.
+                            const BackToReadingItem(),
+                            const Divider(height: AppTokens.spaceMD),
                             Expanded(
                               child: ListView.builder(
                                 itemCount: availableTabIndexes.length,
