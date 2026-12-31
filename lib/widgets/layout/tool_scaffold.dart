@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
+import 'package:otzaria/widgets/misc/page_keys.dart';
 import 'package:otzaria/widgets/misc/tool_ui_helpers.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 
@@ -74,18 +75,20 @@ class ToolScaffold extends StatelessWidget {
           )
         : body;
 
-    final column = Column(
-      children: [
-        topBar,
-        if (ready && filters != null) filters!,
-        Expanded(
-          child: ToolPanelWrapper(
-            centerContent: centerContent || !ready,
-            child: content,
+    final column = PageKeysRegion(
+      child: Column(
+        children: [
+          topBar,
+          if (ready && filters != null) filters!,
+          Expanded(
+            child: ToolPanelWrapper(
+              centerContent: centerContent || !ready,
+              child: content,
+            ),
           ),
-        ),
-        if (ready && footer != null) footer!,
-      ],
+          if (ready && footer != null) footer!,
+        ],
+      ),
     );
 
     final shortcut = onSearchShortcut;

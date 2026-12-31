@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:otzaria/pdf_book/view/book_view_turn_button.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
+import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_event.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,6 +12,7 @@ import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 
+import '../helpers/key_chords.dart';
 import '../helpers/memory_settings_cache.dart';
 
 import 'package:flutter/gestures.dart';
@@ -50,6 +54,7 @@ void main() {
     FocusNode? fieldFocus,
     FakeDafSource? source,
     DafReaderCommands? commands,
+    Future<bool> Function(DafPrintJob job)? onPrint,
   }) => MaterialApp(
     theme: AppThemeData.light(
       AppThemeData.createColorScheme(
@@ -68,6 +73,7 @@ void main() {
               child: TalmudDafView.withBloc(
                 focusKey: focusKey,
                 commands: commands,
+                onPrint: onPrint,
                 createBloc: () => TalmudDafBloc(
                   tract: 'ברכות',
                   initialStem: 'ב-ב',
@@ -85,6 +91,13 @@ void main() {
       ),
     ),
   );
+  Future<void> openBookView(WidgetTester t) async {
+    await t.tap(find.byTooltip('בחר מצב תצוגה').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('תצוגת ספר').last);
+    await settle(t);
+  }
+
   TalmudDafPagerState state(WidgetTester t) =>
       t.state<TalmudDafPagerState>(find.byType(TalmudDafPager));
   String stem(WidgetTester t) =>
@@ -147,6 +160,105 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await settle(t);
   });
+
+  testWidgets('הדפסה פועלת לפי הקיצור שבהגדרות, ולא ב-Ctrl+P קבוע', (t) async {
+    final jobs = <DafPrintJob>[];
+    await t.pumpWidget(
+      app(
+        onPrint: (job) async {
+          jobs.add(job);
+          return true;
+        },
+      ),
+    );
+    await settle(t);
+    const ctrl = [LogicalKeyboardKey.controlLeft];
+
+    expect(await t.sendKeyChord(LogicalKeyboardKey.keyP, ctrl), isTrue);
+    await settle(t);
+    expect(jobs, hasLength(1));
+
+    await Settings.setValue<String>(ShortcutValidator.printKey, 'ctrl+j');
+    expect(await t.sendKeyChord(LogicalKeyboardKey.keyP, ctrl), isFalse);
+    // החזקה נבלעת ואינה פותחת הדפסה נוספת.
+    expect(
+      await t.sendKeyChord(LogicalKeyboardKey.keyJ, ctrl, repeats: 2),
+      isTrue,
+    );
+    await settle(t);
+    expect(jobs, hasLength(2));
+
+    await Settings.setValue<String>(ShortcutValidator.printKey, '');
+    expect(await t.sendKeyChord(LogicalKeyboardKey.keyP, ctrl), isFalse);
+    expect(await t.sendKeyChord(LogicalKeyboardKey.keyJ, ctrl), isFalse);
+    await settle(t);
+    expect(jobs, hasLength(2));
+    await t.pumpWidget(const SizedBox());
+    await settle(t);
+  });
+
+  testWidgets('כפתורי הדפדוף השקופים אינם תחנות Tab, ובריחוף כן', (t) async {
+    t.view.physicalSize = const Size(1200, 700);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(app());
+    await settle(t);
+    await openBookView(t);
+    Iterable<FocusNode> stops() =>
+        FocusManager.instance.rootScope.traversalDescendants.where(
+          (node) =>
+              node.context
+                  ?.findAncestorWidgetOfExactType<BookViewTurnButton>() !=
+              null,
+        );
+    expect(find.byType(BookViewTurnButton), findsWidgets);
+    expect(stops(), isEmpty);
+
+    final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(t.getCenter(find.byType(BookViewTurnButton).first));
+    await settle(t);
+    expect(stops(), hasLength(1));
+    await t.pumpWidget(const SizedBox());
+    await settle(t);
+  });
+
+  for (final modifier in [
+    LogicalKeyboardKey.metaLeft,
+    LogicalKeyboardKey.controlLeft,
+  ]) {
+    testWidgets('ב-Mac ${modifier.debugName}+גלגלת משנה זום בתצוגת ספר', (
+      t,
+    ) async {
+      t.view.physicalSize = const Size(1200, 700);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      ShortcutHelper.isMacForTesting = true;
+      addTearDown(() => ShortcutHelper.isMacForTesting = null);
+      await t.pumpWidget(app());
+      await settle(t);
+      await openBookView(t);
+      double scale() =>
+          state(t).transformationController.value.getMaxScaleOnAxis();
+      final before = scale();
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      await t.sendEventToBinding(
+        pointer.hover(t.getCenter(find.byType(TalmudDafPager))),
+      );
+      await t.sendEventToBinding(pointer.scroll(const Offset(0, -100)));
+      await settle(t);
+      expect(scale(), before, reason: 'גלגלת בלי מקש צירוף אינה משנה זום');
+
+      await t.sendKeyDownEvent(modifier);
+      await t.sendEventToBinding(pointer.scroll(const Offset(0, -100)));
+      await t.sendKeyUpEvent(modifier);
+      await settle(t);
+      expect(scale(), greaterThan(before));
+      await t.pumpWidget(const SizedBox());
+      await settle(t);
+    });
+  }
 
   testWidgets(
     'registered tab focus reaches pager; editable fields keep arrows',

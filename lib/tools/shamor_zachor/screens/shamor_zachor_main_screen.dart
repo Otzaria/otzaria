@@ -33,6 +33,7 @@ import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/shortcuts/current_window_search_activator.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/widgets/misc/tool_ui_helpers.dart';
 import 'package:otzaria/widgets/layout/tool_scaffold.dart';
 
@@ -310,10 +311,10 @@ class _ShamorZachorMainScreenState extends State<ShamorZachorMainScreen>
           ? KeyEventResult.handled
           : KeyEventResult.ignored;
     }
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-
-    if (event.logicalKey == LogicalKeyboardKey.escape ||
-        event.logicalKey == LogicalKeyboardKey.backspace) {
+    if (event is KeyDownEvent &&
+        (event.logicalKey == LogicalKeyboardKey.escape ||
+            event.logicalKey == LogicalKeyboardKey.backspace &&
+                ShortcutHelper.hasNoModifiers)) {
       if (_selectedBookName != null && _selectedBookDetails != null) {
         _closeBookDetails();
         return KeyEventResult.handled;
@@ -321,18 +322,7 @@ class _ShamorZachorMainScreenState extends State<ShamorZachorMainScreen>
       return KeyEventResult.ignored;
     }
 
-    if (event.logicalKey == LogicalKeyboardKey.space ||
-        event.logicalKey == LogicalKeyboardKey.pageDown) {
-      scrollToolContentByPage(_contentScrollController, forward: true);
-      return KeyEventResult.handled;
-    }
-
-    if (event.logicalKey == LogicalKeyboardKey.pageUp) {
-      scrollToolContentByPage(_contentScrollController, forward: false);
-      return KeyEventResult.handled;
-    }
-
-    return KeyEventResult.ignored;
+    return handleToolPageKey(node, event, _contentScrollController);
   }
 
   BookCategory? _findCategoryByName(
@@ -434,15 +424,15 @@ class _ShamorZachorMainScreenState extends State<ShamorZachorMainScreen>
 
     return CallbackShortcuts(
       bindings: {
-        ?configuredActivator(
+        for (final activator in configuredActivators(
           context,
           'key-shortcut-shamor-zachor-cycle-filter',
-          mapCtrlToMeta: false,
-        ): () {
-          if (_isTextFieldFocused()) return;
-          _cycleFilter();
-        },
-        ?currentWindowSearchActivator(context, mapCtrlToMeta: false): () {
+        ))
+          activator: () {
+            if (_isTextFieldFocused()) return;
+            _cycleFilter();
+          },
+        ?currentWindowSearchActivator(context): () {
           _focusSearchField();
         },
       },

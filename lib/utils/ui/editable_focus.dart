@@ -12,13 +12,13 @@ bool isEditableTextFocusTarget([FocusNode? node]) {
   return focusContext.findAncestorWidgetOfExactType<EditableText>() != null;
 }
 
-/// מחזיר את הפוקוס מחלונית שנסגרת אל [node], אם הוא עדיין יעד תקין. לא אל שדה
-/// טקסט, שהיה פותח מקלדת וירטואלית.
-bool restoreFocusTo(FocusNode? node) {
+/// מחזיר את הפוקוס אל [node], אם הוא עדיין יעד תקין. לא אל שדה טקסט, שהיה פותח
+/// מקלדת וירטואלית, אלא אם [allowTextField].
+bool restoreFocusTo(FocusNode? node, {bool allowTextField = false}) {
   if (node == null ||
       !(node.context?.mounted ?? false) ||
       !node.canRequestFocus ||
-      isEditableTextFocusTarget(node)) {
+      !allowTextField && isEditableTextFocusTarget(node)) {
     return false;
   }
   node.requestFocus();

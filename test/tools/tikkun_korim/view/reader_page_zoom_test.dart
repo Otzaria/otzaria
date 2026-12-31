@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/tools/tikkun_korim/models/tikkun_models.dart';
 import 'package:otzaria/tools/tikkun_korim/settings/tikkun_settings.dart';
 import 'package:otzaria/tools/tikkun_korim/view/tikkun_render_metrics.dart';
@@ -243,6 +244,38 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
 
     expect(changes, [1.1, 0.9], reason: 'מדרגה אחת מעל 1.0 ואחת מתחתיה');
+  });
+
+  testWidgets('ב-Mac גם Cmd+גלגלת מקפיצה זום ונועלת את הגלילה', (tester) async {
+    ShortcutHelper.isMacForTesting = true;
+    addTearDown(() => ShortcutHelper.isMacForTesting = null);
+    final changes = <double>[];
+    await _pump(
+      tester,
+      const TikkunSettings(),
+      onZoomChanged: changes.add,
+      lineCount: 80,
+    );
+    final vertical = _scrollPosition(tester, Axis.vertical);
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(
+      pointer.hover(tester.getCenter(find.byType(ReaderPage))),
+    );
+
+    for (final modifier in [
+      LogicalKeyboardKey.metaLeft,
+      LogicalKeyboardKey.controlLeft,
+    ]) {
+      changes.clear();
+      await tester.sendKeyDownEvent(modifier);
+      await tester.pump();
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, 50)));
+      await tester.pump();
+      await tester.sendKeyUpEvent(modifier);
+      await tester.pump();
+      expect(changes, [0.9], reason: '${modifier.debugName}');
+      expect(vertical.pixels, 0, reason: '${modifier.debugName}');
+    }
   });
 
   testWidgets('צביטה בשתי אצבעות משנה את הזום', (tester) async {

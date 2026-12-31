@@ -12,8 +12,11 @@ import 'package:otzaria/app_report/view/widgets/app_report_image_viewer.dart';
 import 'package:otzaria/app_report/view/widgets/app_report_images_section.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/plugins/services/plugin_file_drop_service.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
+
+import '../../helpers/key_chords.dart';
 
 /// מריץ את הזמן האמיתי (פענוח וקידוד במנוע) עד שהתנאי מתקיים.
 Future<void> _waitFor(WidgetTester tester, bool Function() done) async {
@@ -269,6 +272,27 @@ void main() {
 
       expect(images.map((i) => i.fileName), ['screenshot-1.png']);
       expect(sources.clipboardReads, [false]);
+    });
+
+    testWidgets('במקלדת בסגנון Mac (גם אייפד) Cmd+V מדביק תמונה, ו-Ctrl+V לא', (
+      tester,
+    ) async {
+      ShortcutHelper.isMacForTesting = true;
+      addTearDown(() => ShortcutHelper.isMacForTesting = null);
+      final sources = _FakeSources(clipboard: [_image('shot.png')]);
+      await pump(tester, sources);
+
+      await tester.sendKeyChord(LogicalKeyboardKey.keyV, const [
+        LogicalKeyboardKey.controlLeft,
+      ]);
+      await tester.pumpAndSettle();
+      expect(images, isEmpty);
+
+      await tester.sendKeyChord(LogicalKeyboardKey.keyV, const [
+        LogicalKeyboardKey.metaLeft,
+      ]);
+      await tester.pumpAndSettle();
+      expect(images.map((i) => i.fileName), ['shot.png']);
     });
 
     testWidgets('הדבקה כשהפוקוס בשדה טקסט — נקראת רק תמונה בלי טקסט', (

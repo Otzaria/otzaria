@@ -21,6 +21,7 @@ import 'package:positioned_sliver_list/positioned_sliver_list.dart'
 import '../support/search_engine_test_init.dart';
 import '../test_helpers/memory_cache_provider.dart';
 import 'scope_menu_harness.dart';
+import '../helpers/key_chords.dart';
 
 const _torahPath = '/תנ״ך/תורה';
 const _halachaPath = '/הלכה';
@@ -585,6 +586,60 @@ Future<void> main() async {
       await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
       await tester.pumpAndSettle();
       expect(scopeText('ספרי יסוד'), findsOneWidget);
+    });
+
+    testWidgets('צירופי מקשים אינם מזיזים את הסימון ואינם מפעילים שורה', (
+      tester,
+    ) async {
+      final page = await ScopeMenuHarness.pump(tester, library: _library());
+      final navigation = [
+        LogicalKeyboardKey.arrowDown,
+        LogicalKeyboardKey.arrowUp,
+        LogicalKeyboardKey.enter,
+        LogicalKeyboardKey.numpadEnter,
+        LogicalKeyboardKey.space,
+      ];
+      // אחרי חץ אחד מסומנת שורת התיקייה, ש-Enter או רווח היו מפעילים.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      for (final modifier in const [
+        LogicalKeyboardKey.altLeft,
+        LogicalKeyboardKey.shiftLeft,
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.metaLeft,
+      ]) {
+        for (final key in navigation) {
+          final sent = '${modifier.debugName}+${key.debugName}';
+          await tester.sendKeyChord(key, [modifier]);
+          await tester.pumpAndSettle();
+          expect(page.selection, {'/'}, reason: sent);
+          expect(page.closes, 0, reason: sent);
+          expect(scopeText('הלכה'), findsNothing, reason: sent);
+        }
+      }
+
+      // הסימון נשאר על התיקייה: Enter חשוף נכנס אליה.
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(scopeText('הלכה'), findsOneWidget);
+    });
+
+    testWidgets('Shift+חץ למעלה בוחר טקסט בשדה הסינון', (tester) async {
+      await ScopeMenuHarness.pump(tester, library: _library());
+      await filterScope(tester, 'תורה');
+      final controller = tester
+          .widget<EditableText>(find.byType(EditableText))
+          .controller;
+
+      await tester.sendKeyChord(LogicalKeyboardKey.arrowUp, const [
+        LogicalKeyboardKey.shiftLeft,
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(
+        controller.selection,
+        const TextSelection(baseOffset: 4, extentOffset: 0),
+      );
     });
 
     testWidgets('Enter בלי שורה מסומנת מאשר', (tester) async {

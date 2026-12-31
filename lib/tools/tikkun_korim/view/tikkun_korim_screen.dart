@@ -31,6 +31,7 @@ import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
 import 'package:otzaria/widgets/misc/app_dropdown_field.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
+import 'package:otzaria/widgets/misc/page_keys.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/widgets/widgets_exports.dart' show showWarningDialog;
@@ -354,11 +355,11 @@ class _TikkunKorimViewState extends State<TikkunKorimView> {
 
     final bindings = <ShortcutActivator, VoidCallback>{};
     void register(String key, String fallback, VoidCallback callback) {
-      final activator = ShortcutHelper.activatorFromShortcut(
+      for (final activator in ShortcutHelper.activatorsFromShortcut(
         shortcuts[key] ?? fallback,
-        mapCtrlToMeta: false,
-      );
-      if (activator != null) bindings[activator] = callback;
+      )) {
+        bindings[activator] = callback;
+      }
     }
 
     register('key-shortcut-print', 'ctrl+p', () {
@@ -389,30 +390,19 @@ class _TikkunKorimViewState extends State<TikkunKorimView> {
     if (_settingsOpen || _bookmarksOpen) {
       bindings[const SingleActivator(LogicalKeyboardKey.escape)] = _closePanels;
     }
-    for (final key in [
-      LogicalKeyboardKey.equal,
-      LogicalKeyboardKey.add,
-      LogicalKeyboardKey.numpadAdd,
+    for (final (shortcut, zoom) in <(String, VoidCallback)>[
+      ('ctrl+equal', () => _stepZoom(1)),
+      ('ctrl+minus', () => _stepZoom(-1)),
+      ('ctrl+0', () => _setZoom(1)),
     ]) {
-      bindings[SingleActivator(key, control: true)] = () => _stepZoom(1);
-    }
-    for (final key in [
-      LogicalKeyboardKey.minus,
-      LogicalKeyboardKey.numpadSubtract,
-    ]) {
-      bindings[SingleActivator(key, control: true)] = () => _stepZoom(-1);
-    }
-    for (final key in [
-      LogicalKeyboardKey.digit0,
-      LogicalKeyboardKey.numpad0,
-    ]) {
-      bindings[SingleActivator(key, control: true)] = () => _setZoom(1);
+      for (final activator in ShortcutHelper.activatorsFromShortcut(shortcut)) {
+        bindings[activator] = zoom;
+      }
     }
     return bindings;
   }
 
-  /// חיצים ו-PageUp/PageDown גוללים את טור הקריאה, בצעדים של `ScrollAction`
-  /// ב-Flutter: שורה 50px, עמוד 80% מהחלון. רק כשהמוקד במסך עצמו — לא בשדה,
+  /// חיצים (50px) ומקשי הדפדוף ([handlePageKeys]) גוללים את טור הקריאה. רק כשהמוקד במסך עצמו — לא בשדה,
   /// בכפתור או בחלונית — ובלי מקש שינוי (Ctrl+חץ מדפדף, Ctrl נועל לזום).
   KeyEventResult _scrollByKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent ||
@@ -421,12 +411,10 @@ class _TikkunKorimViewState extends State<TikkunKorimView> {
         HardwareKeyboard.instance.logicalKeysPressed.length > 1) {
       return KeyEventResult.ignored;
     }
-    final page = (context.size?.height ?? 0) * 0.8;
+    if (isPageKey(event)) return handlePageKeys(context, event);
     final offset = switch (event.logicalKey) {
       LogicalKeyboardKey.arrowDown => 50.0,
       LogicalKeyboardKey.arrowUp => -50.0,
-      LogicalKeyboardKey.pageDown => page,
-      LogicalKeyboardKey.pageUp => -page,
       _ => null,
     };
     if (offset == null) return KeyEventResult.ignored;

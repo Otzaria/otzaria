@@ -98,6 +98,7 @@ Future<_Harness> _mount(
   _View view,
   Map<String, String> shortcuts, {
   bool asInTextBookScreen = false,
+  bool inPageView = false,
 }) async {
   for (final MapEntry(:key, :value) in shortcuts.entries) {
     await Settings.setValue<String>(key, value);
@@ -147,27 +148,31 @@ Future<_Harness> _mount(
         home: Scaffold(
           body: KeyboardShortcuts(
             onFindRefRequested: () {},
-            child: Column(
-              children: [
-                OutlinedButton(
-                  focusNode: button,
-                  onPressed: () {},
-                  child: const Text('כפתור'),
-                ),
-                TextField(controller: field),
-                if (view != _View.outside)
-                  Expanded(
-                    // כמו ב-TextBookScreen: Alt+חיצים עוברים את אזורי הבחירה.
-                    child: asInTextBookScreen
-                        ? Focus(
-                            canRequestFocus: false,
-                            skipTraversal: true,
-                            onKeyEvent: passSegmentArrowsToGlobalShortcuts,
-                            child: _readerView(view, tab),
-                          )
-                        : _readerView(view, tab),
+            // כמו ב-MainWindowScreen: ה-PageView תופס את Ctrl+חץ של Flutter.
+            child: _maybePageView(
+              inPageView,
+              Column(
+                children: [
+                  OutlinedButton(
+                    focusNode: button,
+                    onPressed: () {},
+                    child: const Text('כפתור'),
                   ),
-              ],
+                  TextField(controller: field),
+                  if (view != _View.outside)
+                    Expanded(
+                      // כמו ב-TextBookScreen: Alt+חיצים עוברים את אזורי הבחירה.
+                      child: asInTextBookScreen
+                          ? Focus(
+                              canRequestFocus: false,
+                              skipTraversal: true,
+                              onKeyEvent: passSegmentArrowsToGlobalShortcuts,
+                              child: _readerView(view, tab),
+                            )
+                          : _readerView(view, tab),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -197,6 +202,14 @@ Future<_Harness> _mount(
   expect(FocusManager.instance.primaryFocus, same(readerFocus));
   return _Harness(tab, navigation, field);
 }
+
+Widget _maybePageView(bool enabled, Widget child) => enabled
+    ? PageView(
+        scrollDirection: Axis.vertical,
+        physics: const NeverScrollableScrollPhysics(),
+        children: [child],
+      )
+    : child;
 
 Widget _readerView(_View view, TextBookTab tab) => view == _View.pageShape
     ? SimpleTextViewer(
@@ -305,6 +318,28 @@ void main() {
       expect(testSidePanels.panel, SidePanel.library);
       expect(harness.navigation.events, isEmpty);
       expect(harness.counts, [0, 1, 0, 0]);
+    });
+  }
+
+  for (final view in [_View.text, _View.pageShape, _View.outside]) {
+    _test('קיצור על חץ עם מקש צירוף פועל פעם אחת גם מתוך הספר '
+        '(${view.name})', (tester) async {
+      final harness = await _mount(tester, view, const {
+        'key-shortcut-next-segment': 'alt+arrowright',
+        'key-shortcut-next-toc': 'ctrl+arrowdown',
+      }, inPageView: true);
+      await _hold(
+        tester,
+        LogicalKeyboardKey.arrowRight,
+        modifier: LogicalKeyboardKey.altLeft,
+      );
+      expect(harness.counts, [0, 1, 0, 0]);
+      await _hold(
+        tester,
+        LogicalKeyboardKey.arrowDown,
+        modifier: _shortcutModifier,
+      );
+      expect(harness.counts, [0, 1, 0, 1]);
     });
   }
 

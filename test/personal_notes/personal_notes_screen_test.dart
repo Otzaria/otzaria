@@ -41,6 +41,7 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/widgets/layout/app_card.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 
+import '../helpers/key_chords.dart';
 import '../test_helpers/memory_cache_provider.dart';
 import '../test_helpers/memory_personal_notes_search.dart';
 
@@ -1435,6 +1436,54 @@ void main() {
       TargetPlatform.android,
     }),
   );
+
+  testWidgets('רווח ודפדוף עם מקש צירוף אינם גוללים, והחזקה ממשיכה', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpScreenWithManyNotes(tester, count: 60);
+    final list = tester
+        .state<ScrollableState>(
+          find
+              .ancestor(
+                of: find.text('כותרת 0'),
+                matching: find.byType(Scrollable),
+              )
+              .last,
+        )
+        .position;
+
+    for (final modifier in const [
+      LogicalKeyboardKey.controlLeft,
+      LogicalKeyboardKey.altLeft,
+      LogicalKeyboardKey.shiftLeft,
+      LogicalKeyboardKey.metaLeft,
+    ]) {
+      for (final key in [
+        LogicalKeyboardKey.space,
+        LogicalKeyboardKey.pageDown,
+      ]) {
+        await tester.sendKeyChord(key, [modifier]);
+        await tester.pumpAndSettle();
+        expect(
+          list.pixels,
+          0,
+          reason: '${modifier.debugName}+${key.debugName}',
+        );
+      }
+    }
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    final afterPress = list.pixels;
+    expect(afterPress, greaterThan(0));
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    await tester.pumpAndSettle();
+    expect(list.pixels, greaterThan(afterPress));
+  });
 
   group('formatNotesFilterDate - תאריך בבאנר לפי סוג הלוח', () {
     final date = DateTime(2026, 12, 6);

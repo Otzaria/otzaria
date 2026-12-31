@@ -54,6 +54,7 @@ import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:otzaria/text_book/view/selection/selection_persistence.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
 
+import '../../../helpers/key_chords.dart';
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
 
@@ -176,6 +177,47 @@ void main() {
     expect(tab.navNextSegmentNotifier.value, 1);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'רווח עם Ctrl, Alt או Meta שייך לקיצורים; Shift+רווח מדפדף אחורה',
+    (
+      tester,
+    ) async {
+      final lines = LineScrollController();
+      addTearDown(lines.dispose);
+      await _pumpMarkedViewer(
+        tester,
+        lines: [for (var i = 0; i < 500; i++) 'שורה $i'],
+        lineScroll: lines,
+      );
+      final link = lines.scrollToLine(200);
+      await tester.pumpAndSettle();
+      await link;
+      final start = lines.captureAnchor()!.line;
+
+      for (final modifier in const [
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.altLeft,
+        LogicalKeyboardKey.metaLeft,
+      ]) {
+        final reason = '${modifier.debugName}';
+        expect(
+          await tester.sendKeyChord(LogicalKeyboardKey.space, [modifier]),
+          isFalse,
+          reason: reason,
+        );
+        await tester.pumpAndSettle();
+        expect(lines.captureAnchor()!.line, start, reason: reason);
+      }
+
+      await tester.sendKeyChord(LogicalKeyboardKey.space, const [
+        LogicalKeyboardKey.shiftLeft,
+      ]);
+      await tester.pumpAndSettle();
+      expect(lines.captureAnchor()!.line, lessThan(start));
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('רווח אחרי החזקת חץ ממשיך מהמיקום הנראה ושומר חזרה אחת', (
     tester,
@@ -2092,6 +2134,45 @@ void main() {
           hasSelectedIndex: true,
           addNoteShortcut: 'ctrl+n',
           isControlPressed: true,
+        ),
+        CommentaryKeyAction.copy,
+      );
+    });
+
+    for (final (name, shift, alt) in [
+      ('Ctrl+Shift+C', true, false),
+      ('Ctrl+Alt+C', false, true),
+    ]) {
+      test('$name במפרש אינו העתקה', () {
+        expect(
+          resolveCommentaryKeyAction(
+            event: keyDown(PhysicalKeyboardKey.keyC, LogicalKeyboardKey.keyC),
+            isActiveCommentary: true,
+            hasSelection: true,
+            hasSelectedIndex: true,
+            addNoteShortcut: 'ctrl+n',
+            isControlPressed: true,
+            isShiftPressed: shift,
+            isAltPressed: alt,
+          ),
+          CommentaryKeyAction.none,
+        );
+      });
+    }
+
+    test('ב-Mac Cmd+C במפרש מעתיק, גם בפריסה עברית', () {
+      ShortcutHelper.isMacForTesting = true;
+      expect(
+        resolveCommentaryKeyAction(
+          event: keyDown(
+            PhysicalKeyboardKey.keyC,
+            const LogicalKeyboardKey(0x05d1),
+          ),
+          isActiveCommentary: true,
+          hasSelection: true,
+          hasSelectedIndex: true,
+          addNoteShortcut: 'ctrl+n',
+          isMetaPressed: true,
         ),
         CommentaryKeyAction.copy,
       );

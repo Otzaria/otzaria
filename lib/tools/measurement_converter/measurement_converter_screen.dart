@@ -1,6 +1,7 @@
 // lib/tools/measurement_converter/measurement_converter_screen.dart
 
 import 'package:flutter/material.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -1272,10 +1273,13 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
 
       // Check if the pressed key is a number or decimal point
       if (RegExp(r'[0-9.]').hasMatch(character)) {
+        // Ctrl+ספרה וכדומה הם קיצורים (מעבר לכרטיסייה), לא הקלדה.
+        if (!ShortcutHelper.isTypingInput) return KeyEventResult.ignored;
         // Auto-focus the input field and add the character
         if (!_inputFocusNode.hasFocus) {
           _inputFocusNode.requestFocus();
           WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
             final currentText = _inputController.text;
             final newText = currentText + character;
             _inputController.text = newText;
@@ -1289,12 +1293,14 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
         }
       }
       // Check if the pressed key is a delete/backspace key
-      else if (event.logicalKey == LogicalKeyboardKey.backspace ||
-          event.logicalKey == LogicalKeyboardKey.delete) {
+      else if ((event.logicalKey == LogicalKeyboardKey.backspace ||
+              event.logicalKey == LogicalKeyboardKey.delete) &&
+          ShortcutHelper.hasNoModifiers) {
         // Auto-focus the input field and handle deletion
         if (!_inputFocusNode.hasFocus) {
           _inputFocusNode.requestFocus();
           WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
             final currentText = _inputController.text;
             if (currentText.isNotEmpty) {
               final newText = currentText.substring(0, currentText.length - 1);

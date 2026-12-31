@@ -62,13 +62,21 @@ class ShortcutHelper {
     final isModifiedText =
         event.character != null &&
         !modifiers.meta &&
-        (modifiers.altGr || (preserveModifiedText && modifiers.effectiveAlt));
+        (modifiers.altGr ||
+            preserveModifiedText &&
+                modifiers.effectiveAlt &&
+                (_altTypesText || _treatRightAltAsAltGr && modifiers.control));
     return (isModifiedText ||
             (preserveModifiedText &&
                 _isMacControlEditingEvent(event, modifiers)) ||
             (isUnmodified && !_isEditingException(event.logicalKey))) &&
         isEditingText;
   }
+
+  /// Option ב-Mac ו-Alt באנדרואיד מקלידים. ב-Windows וב-Linux האירוע של Alt+אות
+  /// נושא תו, אבל השדה לא מקליד אותו. Ctrl+Alt השמאליים ב-Windows הם AltGr.
+  static bool get _altTypesText =>
+      _treatCtrlAsMeta || (!kIsWeb && Platform.isAndroid);
 
   static bool _isEditingException(LogicalKeyboardKey key) =>
       key == LogicalKeyboardKey.escape ||
@@ -139,6 +147,12 @@ class ShortcutHelper {
         : keyboard.isControlPressed && !keyboard.isMetaPressed;
   }
 
+  /// [isCtrlOrMacCmdOnly] בלי Shift ובלי Alt או AltGr.
+  static bool get isCtrlOrMacCmdAlone =>
+      isCtrlOrMacCmdOnly &&
+      !isAltModifierPressed &&
+      !HardwareKeyboard.instance.isShiftPressed;
+
   static bool get _treatRightAltAsAltGr =>
       isWindowsForTesting ?? (!kIsWeb && Platform.isWindows);
 
@@ -170,6 +184,23 @@ class ShortcutHelper {
   static bool get isAltModifierPressed {
     final keyboard = HardwareKeyboard.instance;
     return keyboard.isAltPressed || _isAltGrPressed(keyboard);
+  }
+
+  /// האם אין אף מקש צירוף לחוץ: Ctrl, Shift, Alt, AltGr או Meta. מקש חשוף
+  /// שייך לרכיב הממוקד; מקש עם צירוף נשאר לעריכת טקסט ולקיצורי המשתמש.
+  static bool get hasNoModifiers {
+    final pressed = _resolveModifiers();
+    return !pressed.control &&
+        !pressed.shift &&
+        !pressed.effectiveAlt &&
+        !pressed.meta;
+  }
+
+  /// האם תו שמוקש עכשיו הוא הקלדה ולא קיצור: בלי Ctrl, Alt או Meta, למעט
+  /// AltGr שמפיק תו בעצמו (וב-Windows מדווח כ-Ctrl+Alt).
+  static bool get isTypingInput {
+    final pressed = _resolveModifiers();
+    return !pressed.meta && (pressed.altGr || !pressed.control && !pressed.alt);
   }
 
   /// האם Ctrl (או Cmd ב-Mac) לחוץ כ-modifier נקי — ללא Alt/AltGr.
@@ -299,10 +330,10 @@ class ShortcutHelper {
     );
   }
 
-  /// האם [key] הוא תו מקומי לא-מוכר ש-macOS מדווח עבור מקש סימן או ספרה.
-  /// רק במצב החריג הזה המיקום הפיזי מזהה את הקיצור.
+  /// האם [key] הוא תו לא-מוכר ש-macOS או Linux מדווחים עבור מקש סימן: אות
+  /// מקומית, וב-Linux גם התו של Shift. רק אז המיקום הפיזי מזהה את הקיצור.
   static bool isLayoutSpecificKey(LogicalKeyboardKey key) {
-    if (!_treatCtrlAsMeta) return false;
+    if (!_treatCtrlAsMeta && !_isLinux) return false;
     final id = key.keyId;
     if (id >= 0x61 && id <= 0x7a) return false; // a–z
     return KeyMap.labelFor(key) == null;
@@ -598,8 +629,8 @@ class ShortcutHelper {
       .replaceAll(_trailingSlash, '/')
       .replaceAll('ENTER', 'Enter');
 
-  /// כל המפעילים שיש לרשום עבור [shortcut]: הצירוף עצמו, ובנוסף המקשים
-  /// המקבילים (לוח הספרות) — בסימטריה ל-[matchesShortcut].
+  /// כל המפעילים שיש לרשום עבור [shortcut]: הצירוף עצמו, המקשים המקבילים
+  /// (לוח הספרות), ו-'+' של השורה הראשית — בסימטריה ל-[matchesShortcut].
   static List<ShortcutActivator> activatorsFromShortcut(
     String shortcut, {
     bool mapCtrlToMeta = true,
@@ -615,6 +646,10 @@ class ShortcutHelper {
     if (mainKey == null) return [primary];
 
     final modifiers = parts.where(_modifiers.contains);
+    // '+' בשורה הראשית מוקש כ-Shift+Equal.
+    final acceptsShift =
+        (mainKey == 'equal' || mainKey == 'plus') &&
+        !modifiers.contains('shift');
     return [
       primary,
       for (final equivalent in KeyMap.equivalentKeysFor(mainKey))
@@ -622,6 +657,12 @@ class ShortcutHelper {
           [...modifiers, ?KeyMap.labelFor(equivalent)].join('+'),
           mapCtrlToMeta: mapCtrlToMeta,
         ),
+      if (acceptsShift)
+        for (final key in const ['equal', 'plus'])
+          ?activatorFromShortcut(
+            [...modifiers, 'shift', key].join('+'),
+            mapCtrlToMeta: mapCtrlToMeta,
+          ),
     ];
   }
 

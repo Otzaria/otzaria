@@ -40,12 +40,13 @@ import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_event.dart';
 
-/// המקש שמפעיל בחירה מרובה: Ctrl בכל הפלטפורמות, Command במק.
+/// המקש שמפעיל בחירה מרובה: Ctrl בכל הפלטפורמות, Command במק ובאייפד.
 bool get isMultiSelectModifierPressed {
   final keyboard = HardwareKeyboard.instance;
-  return defaultTargetPlatform == TargetPlatform.macOS
-      ? keyboard.isMetaPressed
-      : keyboard.isControlPressed;
+  return switch (defaultTargetPlatform) {
+    TargetPlatform.macOS || TargetPlatform.iOS => keyboard.isMetaPressed,
+    _ => keyboard.isControlPressed,
+  };
 }
 
 /// Ctrl/Cmd+לחיצה ו-Shift+לחיצה בונים בחירה מרובה לסגירה קבוצתית (כמו

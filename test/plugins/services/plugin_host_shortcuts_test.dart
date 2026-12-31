@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/services/plugin_host_shortcuts.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
+import 'package:otzaria/shortcuts/shortcut_validator.dart';
 
 void main() {
   setUp(() => ShortcutHelper.isMacForTesting = false);
@@ -43,6 +44,32 @@ void main() {
       expect(home.codes, ['KeyH']);
       expect(home.ctrl, isTrue);
       expect(home.shift, isTrue);
+    });
+
+    test('קיצורי ניווט שהמשתמש הגדיר מועברים, גם פתיחת תוסף', () {
+      const openPlugin = 'key-shortcut-open-plugin-com.example.demo';
+      ShortcutValidator.registerPluginShortcutKeys(const {
+        openPlugin: 'פתח הדגמה',
+      });
+      addTearDown(
+        () => ShortcutValidator.registerPluginShortcutKeys(const {}),
+      );
+      const keys = [
+        ShortcutValidator.lastViewedTabKey,
+        'key-shortcut-save-group-bookmark',
+        openPlugin,
+      ];
+      expect(
+        PluginHostShortcuts.build(const {}).map((s) => s.id),
+        isNot(anyElement(isIn(keys))),
+      );
+
+      final list = PluginHostShortcuts.build({
+        for (final (i, key) in keys.indexed) key: 'ctrl+alt+${i + 1}',
+      });
+      for (final (i, key) in keys.indexed) {
+        expect(byId(list, key).codes, ['Digit${i + 1}', 'Numpad${i + 1}']);
+      }
     });
 
     test('קיצורי עריכה של התוכנה אינם מועברים לתוסף', () {

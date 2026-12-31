@@ -11,6 +11,8 @@ import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 
+import '../helpers/key_chords.dart';
+
 void main() {
   Future<quill.QuillController> pumpEditorWith(
     WidgetTester tester,
@@ -174,6 +176,57 @@ void main() {
 
     expect(saved, 1);
   });
+
+  for (final key in const [
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+  ]) {
+    testWidgets('Ctrl או Alt עם ${key.debugName} שומרים מהעורך ומהתגיות', (
+      tester,
+    ) async {
+      var saved = 0;
+      final focusNode = FocusNode();
+      addTearDown(focusNode.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PersonalNoteEditorBody(
+              controller: buildPersonalNoteEditorController(
+                initialContent: '',
+                initialFormat: PersonalNoteContentFormat.plain,
+              ),
+              focusNode: focusNode,
+              scrollController: ScrollController(),
+              autofocus: false,
+              linkableNotes: const [],
+              onSaveShortcut: () => saved++,
+            ),
+          ),
+        ),
+      );
+      focusNode.requestFocus();
+      await tester.pump();
+      for (final modifier in const [
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.altLeft,
+      ]) {
+        await tester.sendKeyChord(key, [modifier]);
+      }
+      expect(saved, 2, reason: 'עורך');
+
+      await tester.tap(find.byIcon(FluentIcons.tag_24_regular));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      for (final modifier in const [
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.altLeft,
+      ]) {
+        await tester.sendKeyChord(key, [modifier]);
+      }
+      expect(saved, 4, reason: 'שדה התגיות');
+    });
+  }
 
   for (final (name, icon, attribute) in [
     ('bold', FluentIcons.text_bold_24_regular, quill.Attribute.bold),

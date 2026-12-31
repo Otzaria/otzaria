@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart'
     show KeepAlivePage;
@@ -11,6 +12,8 @@ import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
 import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
+
+import '../helpers/key_chords.dart';
 
 /// לשונית מדומה עם חיפוש משני: כותרת עם אייקון החיפוש ושלוש שורות.
 class _Host extends StatefulWidget {
@@ -458,6 +461,79 @@ void main() {
       expect(downs, 2);
       expect(ups, 1);
       expect(tester.binding.focusManager.primaryFocus, beforeFocus);
+    });
+
+    testWidgets('חץ עם מקש צירוף אינו מדפדף ואינו יוצא מהשדה', (tester) async {
+      var steps = 0;
+      var shortcutRuns = 0;
+      for (final host in [
+        _Host(onArrowDown: () => steps++, onArrowUp: () => steps++),
+        const _Host(),
+      ]) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(
+          wrap(
+            CallbackShortcuts(
+              bindings: {
+                ShortcutHelper.activatorFromShortcut('alt+arrowdown')!: () =>
+                    shortcutRuns++,
+              },
+              child: host,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _openField(tester);
+
+        for (final modifier in const [
+          LogicalKeyboardKey.altLeft,
+          LogicalKeyboardKey.shiftLeft,
+          LogicalKeyboardKey.controlLeft,
+          LogicalKeyboardKey.metaLeft,
+        ]) {
+          await tester.sendKeyChord(LogicalKeyboardKey.arrowDown, [modifier]);
+          await tester.sendKeyChord(LogicalKeyboardKey.arrowUp, [modifier]);
+          await tester.pumpAndSettle();
+          expect(steps, 0, reason: '${modifier.debugName}');
+          expect(
+            _fieldHasFocus(tester),
+            isTrue,
+            reason: '${modifier.debugName}',
+          );
+        }
+      }
+      expect(shortcutRuns, 2);
+    });
+
+    testWidgets('Shift+חץ למעלה בוחר טקסט, וחץ מוחזק ממשיך לדפדף', (
+      tester,
+    ) async {
+      var downs = 0;
+      await tester.pumpWidget(
+        wrap(_Host(onArrowDown: () => downs++, onArrowUp: () {})),
+      );
+      await tester.pumpAndSettle();
+      await _openField(tester);
+      await tester.enterText(find.byType(OtzariaSearchField), 'אבג');
+      await tester.pumpAndSettle();
+      final controller = tester
+          .state<_HostState>(find.byType(_Host))
+          .controller;
+
+      await tester.sendKeyChord(LogicalKeyboardKey.arrowUp, const [
+        LogicalKeyboardKey.shiftLeft,
+      ]);
+      expect(
+        controller.selection,
+        const TextSelection(baseOffset: 3, extentOffset: 0),
+      );
+
+      await tester.sendKeyChord(
+        LogicalKeyboardKey.arrowDown,
+        const [],
+        repeats: 2,
+      );
+      expect(downs, 3);
     });
 
     testWidgets('חץ ימין/שמאל נשארים בטקסט', (tester) async {

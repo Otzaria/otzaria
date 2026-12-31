@@ -1040,6 +1040,91 @@ void main() {
     });
   });
 
+  group('ShortcutHelper.hasNoModifiers', () {
+    testWidgets('אמת בלי מקש צירוף, גם כשמקש אחר לחוץ', (tester) async {
+      expect(ShortcutHelper.hasNoModifiers, isTrue);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+      expect(ShortcutHelper.hasNoModifiers, isTrue);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+    });
+
+    for (final modifier in const [
+      LogicalKeyboardKey.controlLeft,
+      LogicalKeyboardKey.controlRight,
+      LogicalKeyboardKey.shiftLeft,
+      LogicalKeyboardKey.shiftRight,
+      LogicalKeyboardKey.altLeft,
+      LogicalKeyboardKey.altRight,
+      LogicalKeyboardKey.metaLeft,
+      LogicalKeyboardKey.metaRight,
+    ]) {
+      testWidgets('שקר כל עוד ${modifier.debugName} לחוץ', (tester) async {
+        await tester.sendKeyDownEvent(modifier);
+        expect(ShortcutHelper.hasNoModifiers, isFalse);
+
+        await tester.sendKeyUpEvent(modifier);
+        expect(ShortcutHelper.hasNoModifiers, isTrue);
+      });
+    }
+
+    testWidgets('שקר כל עוד AltGr לחוץ, גם כשהוא מדווח כ-AltGraph', (
+      tester,
+    ) async {
+      HardwareKeyboard.instance.handleKeyEvent(
+        const KeyDownEvent(
+          physicalKey: PhysicalKeyboardKey.altRight,
+          logicalKey: LogicalKeyboardKey.altGraph,
+          timeStamp: Duration.zero,
+        ),
+      );
+      expect(ShortcutHelper.hasNoModifiers, isFalse);
+
+      HardwareKeyboard.instance.handleKeyEvent(
+        const KeyUpEvent(
+          physicalKey: PhysicalKeyboardKey.altRight,
+          logicalKey: LogicalKeyboardKey.altGraph,
+          timeStamp: Duration.zero,
+        ),
+      );
+      expect(ShortcutHelper.hasNoModifiers, isTrue);
+    });
+  });
+
+  group('ShortcutHelper.isTypingInput', () {
+    tearDown(() => ShortcutHelper.isWindowsForTesting = null);
+
+    for (final (modifiers, isWindows, typing) in const [
+      (<LogicalKeyboardKey>[], false, true),
+      ([LogicalKeyboardKey.shiftLeft], false, true),
+      ([LogicalKeyboardKey.controlLeft], false, false),
+      ([LogicalKeyboardKey.altLeft], false, false),
+      ([LogicalKeyboardKey.metaLeft], false, false),
+      (
+        [LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.altRight],
+        false,
+        false,
+      ),
+      (
+        [LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.altRight],
+        true,
+        true,
+      ),
+    ]) {
+      final names = modifiers.map((key) => key.debugName).join('+');
+      testWidgets('[$names] Windows=$isWindows: הקלדה=$typing', (tester) async {
+        ShortcutHelper.isWindowsForTesting = isWindows;
+        for (final modifier in modifiers) {
+          await tester.sendKeyDownEvent(modifier);
+        }
+        expect(ShortcutHelper.isTypingInput, typing);
+        for (final modifier in modifiers) {
+          await tester.sendKeyUpEvent(modifier);
+        }
+      });
+    }
+  });
+
   group('אכיפת עריכת טקסט ב-matchesShortcut וב-activatorFromShortcut', () {
     const tEvent = KeyDownEvent(
       physicalKey: PhysicalKeyboardKey.keyT,

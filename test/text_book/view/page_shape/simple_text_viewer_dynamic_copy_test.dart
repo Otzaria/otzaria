@@ -259,15 +259,11 @@ void main() {
         Future<bool> pressCtrlCAndCopyReached() async {
           final before = copied.length;
           await pressCtrlC();
-          if (target != null) {
-            expect(
-              copied.length,
-              before + 1,
-              reason: 'כל לחיצה מעתיקה פעם אחת בלבד',
-            );
-          } else {
-            expect(copied.length, greaterThan(before));
-          }
+          expect(
+            copied.length,
+            before + 1,
+            reason: 'כל לחיצה מעתיקה פעם אחת בלבד',
+          );
           if (target != null) expect(copied.last, 'פירוש');
           return copied.length > before;
         }

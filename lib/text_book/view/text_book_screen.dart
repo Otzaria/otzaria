@@ -18,6 +18,7 @@ import 'package:otzaria/book_protection/utils/copy_guard.dart';
 import 'package:otzaria/bookmarks/view/book_bookmarks_action.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
+import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
 import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
@@ -2869,45 +2870,36 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                   ..onEnd = ((_) => _onPinchEnd()),
               ),
         },
-        child: CallbackShortcuts(
-          bindings: <ShortcutActivator, VoidCallback>{
-            LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyF):
-                _openSearchFromToolbar,
-            // Mac: Cmd+F
-            LogicalKeySet(LogicalKeyboardKey.meta, LogicalKeyboardKey.keyF):
-                _openSearchFromToolbar,
-          },
-          child: Focus(
-            canRequestFocus: false,
-            skipTraversal: true,
-            onKeyEvent: passSegmentArrowsToGlobalShortcuts,
-            child: TextBookScaffold(
-              content: state.content,
-              openBookCallback: widget.openBookCallback,
-              openLeftPaneTab: _openLeftPaneTab,
-              onSelectedTextChanged: _onSelectedTextChanged,
-              searchTextController: TextEditingValue(text: state.searchText),
-              tab: widget.tab,
-              initialSidebarTabIndex: _sidebarTabIndex,
-              openInitialSidebarTab: _sidebarOpenRequested,
-              onSidebarPaneClosed: () {
-                if (_sidebarOpenRequested) {
-                  setState(() => _sidebarOpenRequested = false);
-                }
-              },
-              onSidebarTabChanged: (index) {
-                if (_sidebarTabIndex != index) {
-                  setState(() {
-                    _sidebarTabIndex = index;
-                  });
-                }
-              },
-              pageShapeKey: _pageShapeKey,
-              splitViewKey: _splitViewKey,
-              pageShapePrintBoundaryKey: _pageShapePrintBoundaryKey,
-              pageShapeOpenSettingsNotifier: _pageShapeOpenSettingsNotifier,
-              openSearch: _openSearchWithText,
-            ),
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: passSegmentArrowsToGlobalShortcuts,
+          child: TextBookScaffold(
+            content: state.content,
+            openBookCallback: widget.openBookCallback,
+            openLeftPaneTab: _openLeftPaneTab,
+            onSelectedTextChanged: _onSelectedTextChanged,
+            searchTextController: TextEditingValue(text: state.searchText),
+            tab: widget.tab,
+            initialSidebarTabIndex: _sidebarTabIndex,
+            openInitialSidebarTab: _sidebarOpenRequested,
+            onSidebarPaneClosed: () {
+              if (_sidebarOpenRequested) {
+                setState(() => _sidebarOpenRequested = false);
+              }
+            },
+            onSidebarTabChanged: (index) {
+              if (_sidebarTabIndex != index) {
+                setState(() {
+                  _sidebarTabIndex = index;
+                });
+              }
+            },
+            pageShapeKey: _pageShapeKey,
+            splitViewKey: _splitViewKey,
+            pageShapePrintBoundaryKey: _pageShapePrintBoundaryKey,
+            pageShapeOpenSettingsNotifier: _pageShapeOpenSettingsNotifier,
+            openSearch: _openSearchWithText,
           ),
         ),
       ),
@@ -3006,17 +2998,24 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
                   return NavPanelSearchSlot(
                     index: _searchTabIndex,
-                    child: CallbackShortcuts(
-                      bindings: <ShortcutActivator, VoidCallback>{
-                        LogicalKeySet(
-                          LogicalKeyboardKey.control,
-                          LogicalKeyboardKey.keyF,
-                        ): openSearch,
-                        // Mac: Cmd+F
-                        LogicalKeySet(
-                          LogicalKeyboardKey.meta,
-                          LogicalKeyboardKey.keyF,
-                        ): openSearch,
+                    // מתוך לשונית החיפוש הקיצור רק מחזיר לשדה, בלי להחליף את
+                    // השאילתה בטקסט המסומן בספר.
+                    child: Focus(
+                      canRequestFocus: false,
+                      skipTraversal: true,
+                      onKeyEvent: (_, event) {
+                        if (ShortcutHelper.shouldIgnoreWhileEditing(event) ||
+                            !ShortcutHelper.matchesShortcut(
+                              event,
+                              ShortcutValidator.getShortcutValue(
+                                    ShortcutValidator.currentWindowSearchKey,
+                                  ) ??
+                                  '',
+                            )) {
+                          return KeyEventResult.ignored;
+                        }
+                        openSearch();
+                        return KeyEventResult.handled;
                       },
                       child: _buildSearchView(state),
                     ),
@@ -3108,14 +3107,13 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 KeyEventResult passSegmentArrowsToGlobalShortcuts(FocusNode _, KeyEvent event) {
   final keyboard = HardwareKeyboard.instance;
   final isSegmentArrow =
-      const SingleActivator(
-        LogicalKeyboardKey.arrowUp,
-        alt: true,
-      ).accepts(event, keyboard) ||
-      const SingleActivator(
-        LogicalKeyboardKey.arrowDown,
-        alt: true,
-      ).accepts(event, keyboard);
+      event is! KeyUpEvent &&
+      (event.logicalKey == LogicalKeyboardKey.arrowUp ||
+          event.logicalKey == LogicalKeyboardKey.arrowDown) &&
+      ShortcutHelper.isAltModifierPressed &&
+      !keyboard.isShiftPressed &&
+      !keyboard.isControlPressed &&
+      !keyboard.isMetaPressed;
   if (!isSegmentArrow ||
       isTextInputFocusNode(FocusManager.instance.primaryFocus)) {
     return KeyEventResult.ignored;
@@ -3556,7 +3554,11 @@ bool _handleGlobalKeyEvent(
       !keyboard.isControlPressed &&
       !keyboard.isMetaPressed &&
       !ShortcutHelper.isAltModifierPressed;
+  // Ctrl+Shift+Home/End מרחיב בחירה קיימת.
+  final extendsSelection =
+      keyboard.isShiftPressed && hasFocusedSelectableRegionSelection();
   if ((isCtrlOrCmd || isBareKey) &&
+      !extendsSelection &&
       !isTextInputFocusNode(FocusManager.instance.primaryFocus)) {
     switch (event.logicalKey) {
       // Home - תחילת הספר

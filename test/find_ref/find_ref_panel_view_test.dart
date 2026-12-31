@@ -44,6 +44,7 @@ import 'package:otzaria/plugins/models/plugin_library_book_provider.dart';
 import 'package:otzaria/plugins/services/plugin_search_field_session_service.dart';
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_header.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
@@ -52,6 +53,7 @@ import 'package:provider/provider.dart';
 import '../helpers/memory_settings_cache.dart';
 import '../support/side_panel_harness.dart';
 import '../helpers/inline_worker_mutation.dart';
+import '../helpers/key_chords.dart';
 
 /// מחזיר תוצאות קבועות לכל שאילתה — החלונית נבדקת על הפריסה, לא על המנוע.
 class _FakeRepository implements FindRefRepository {
@@ -1458,6 +1460,134 @@ void main() {
         controller.selection,
         TextSelection(baseOffset: 0, extentOffset: controller.text.length),
       );
+    });
+
+    testWidgets('חצים ומקשי עמוד עם צירוף אינם מזיזים את הסימון', (
+      tester,
+    ) async {
+      await pumpMany(tester);
+
+      for (final modifier in const [
+        LogicalKeyboardKey.altLeft,
+        LogicalKeyboardKey.shiftLeft,
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.metaLeft,
+      ]) {
+        for (final key in const [
+          LogicalKeyboardKey.arrowDown,
+          LogicalKeyboardKey.pageDown,
+        ]) {
+          await tester.sendKeyChord(key, [modifier]);
+          await tester.pumpAndSettle();
+          expect(
+            _selectedTiles(tester),
+            ['בראשית פרק 1'],
+            reason: '${modifier.debugName}+${key.debugName}',
+          );
+        }
+      }
+    });
+
+    testWidgets('Shift+חץ למעלה בוחר טקסט בשדה', (tester) async {
+      await pumpMany(tester);
+      final controller = FocusRepository().findRefSearchController;
+
+      await tester.sendKeyChord(LogicalKeyboardKey.arrowUp, const [
+        LogicalKeyboardKey.shiftLeft,
+      ]);
+
+      expect(
+        controller.selection,
+        TextSelection(baseOffset: controller.text.length, extentOffset: 0),
+      );
+    });
+
+    testWidgets('Ctrl+Alt ו-AltGr אינם Ctrl לבדו', (tester) async {
+      await pumpMany(tester);
+
+      await tester.sendKeyChord(LogicalKeyboardKey.end, const [
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.altLeft,
+      ]);
+      await tester.pumpAndSettle();
+      expect(_selectedTiles(tester), ['בראשית פרק 1']);
+
+      await tester.sendAltGrChord(LogicalKeyboardKey.end);
+      await tester.pumpAndSettle();
+      expect(_selectedTiles(tester), ['בראשית פרק 1']);
+
+      expect(
+        await tester.sendKeyChord(LogicalKeyboardKey.enter, const [
+          LogicalKeyboardKey.controlLeft,
+          LogicalKeyboardKey.altLeft,
+        ]),
+        isFalse,
+      );
+    });
+
+    testWidgets('ב-Mac גם Cmd+End ו-Cmd+Home קופצים בתוצאות', (tester) async {
+      ShortcutHelper.isMacForTesting = true;
+      addTearDown(() => ShortcutHelper.isMacForTesting = null);
+      await pumpMany(tester);
+
+      await tester.sendKeyChord(LogicalKeyboardKey.end, const [
+        LogicalKeyboardKey.metaLeft,
+      ]);
+      await tester.pumpAndSettle();
+      expect(_selectedTiles(tester), ['בראשית פרק 40']);
+
+      await tester.sendKeyChord(LogicalKeyboardKey.home, const [
+        LogicalKeyboardKey.metaLeft,
+      ]);
+      await tester.pumpAndSettle();
+      expect(_selectedTiles(tester), ['בראשית פרק 1']);
+    });
+
+    testWidgets('החזקת חץ ממשיכה לנווט', (tester) async {
+      await pumpMany(tester);
+
+      await tester.sendKeyChord(
+        LogicalKeyboardKey.arrowDown,
+        const [],
+        repeats: 3,
+      );
+      await tester.pumpAndSettle();
+      expect(_selectedTiles(tester), ['בראשית פרק 5']);
+    });
+
+    testWidgets('Shift+Tab מהשדה אינו נעצר בעטיפה בלתי נראית', (tester) async {
+      await pumpMany(tester);
+      final field = FocusManager.instance.primaryFocus!;
+
+      await tester.sendKeyChord(LogicalKeyboardKey.tab, const [
+        LogicalKeyboardKey.shiftLeft,
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(field.hasPrimaryFocus, isFalse);
+      expect(
+        field.ancestors,
+        isNot(contains(FocusManager.instance.primaryFocus)),
+      );
+      expect(focusStopsAround(field), isEmpty);
+    });
+
+    testWidgets('כפתור הגלילה לסוף אינו תחנת Tab כשהוא שקוף', (tester) async {
+      await pumpMany(tester);
+      await tester.pumpAndSettle();
+      Iterable<FocusNode> buttonStops() =>
+          FocusManager.instance.rootScope.traversalDescendants.where((node) {
+            final tooltip = node.context
+                ?.findAncestorWidgetOfExactType<Tooltip>();
+            return tooltip?.message == 'גלול לסוף הרשימה';
+          });
+      expect(buttonStops(), hasLength(1));
+
+      await tester.sendKeyChord(LogicalKeyboardKey.end, const [
+        LogicalKeyboardKey.controlLeft,
+      ]);
+      await tester.pumpAndSettle();
+      expect(buttonStops(), isEmpty);
     });
 
     testWidgets('PageDown ו-PageUp מזיזים עמוד שלם של שורות', (tester) async {

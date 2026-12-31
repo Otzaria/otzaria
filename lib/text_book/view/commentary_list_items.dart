@@ -658,6 +658,8 @@ class _NotesCommentaryWidgetState extends State<_NotesCommentaryWidget> {
             child: child,
           );
     return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
       onKeyEvent: (_, event) {
         if (event is! KeyDownEvent ||
             !widget.state.book.isOfficialLibraryBook ||

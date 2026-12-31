@@ -4,10 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:provider/provider.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tools/shamor_zachor/models/book_model.dart';
 import 'package:otzaria/tools/shamor_zachor/models/error_model.dart';
 import 'package:otzaria/tools/shamor_zachor/models/progress_model.dart';
@@ -23,7 +25,9 @@ import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
 import 'package:otzaria/tools/shamor_zachor/widgets/category_books_grid.dart';
 import 'package:otzaria/tools/shamor_zachor/widgets/category_progress.dart';
 
+import '../helpers/key_chords.dart';
 import '../test_helpers/memory_cache_provider.dart';
+import '../test_helpers/stub_settings_bloc.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -407,6 +411,127 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(find.text('כתובות'), findsOneWidget);
+    });
+
+    testWidgets('רווח, דפדוף ו-Backspace עם מקש צירוף אינם שייכים למסך', (
+      tester,
+    ) async {
+      await pumpMainScreen(tester, _ManyBooksDataProvider(), width: 1200);
+      ScrollPosition scroll(Type view) => tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(view),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+
+      for (final modifier in const [
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.altLeft,
+        LogicalKeyboardKey.shiftLeft,
+        LogicalKeyboardKey.metaLeft,
+      ]) {
+        for (final key in [
+          LogicalKeyboardKey.space,
+          LogicalKeyboardKey.pageDown,
+        ]) {
+          await tester.sendKeyChord(key, [modifier]);
+          await tester.pumpAndSettle();
+          expect(
+            scroll(CategoryBooksGrid).pixels,
+            0,
+            reason: '${modifier.debugName}+${key.debugName}',
+          );
+        }
+      }
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(scroll(CategoryBooksGrid).pixels, greaterThan(0));
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('ספר 0'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyChord(LogicalKeyboardKey.backspace, const [
+        LogicalKeyboardKey.controlLeft,
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.byType(BookDetailScreen), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pumpAndSettle();
+      expect(find.byType(BookDetailScreen), findsNothing);
+    });
+
+    testWidgets('החזקת PageDown ממשיכה לגלול', (tester) async {
+      await pumpMainScreen(tester, _ManyBooksDataProvider(), width: 700);
+      final scroll = tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(CategoryBooksGrid),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.pageDown);
+      await tester.pumpAndSettle();
+      final afterPress = scroll.pixels;
+      expect(afterPress, lessThan(scroll.maxScrollExtent));
+      expect(
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.pageDown),
+        isTrue,
+      );
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.pageDown);
+      await tester.pumpAndSettle();
+      expect(scroll.pixels, greaterThan(afterPress));
+    });
+
+    testWidgets('ב-Mac הקיצורים שבהגדרות פועלים עם Cmd', (tester) async {
+      ShortcutHelper.isMacForTesting = true;
+      addTearDown(() => ShortcutHelper.isMacForTesting = null);
+      await pumpMainScreen(
+        tester,
+        _FakeShamorZachorDataProvider(),
+        width: 1200,
+      );
+      expect(find.text('ספר הושלם'), findsNothing);
+
+      await tester.sendKeyChord(LogicalKeyboardKey.keyS, const [
+        LogicalKeyboardKey.metaLeft,
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('ספר הושלם'), findsOneWidget);
+
+      await tester.sendKeyChord(LogicalKeyboardKey.keyF, const [
+        LogicalKeyboardKey.metaLeft,
+      ]);
+      await tester.pumpAndSettle();
+      expect(ShortcutHelper.isEditingText, isTrue);
+    });
+
+    testWidgets('קיצור הסינון על ספרה פועל גם מלוח הספרות', (tester) async {
+      const key = 'key-shortcut-shamor-zachor-cycle-filter';
+      addTearDown(settingsBloc.close);
+      settingsBloc = StubSettingsBloc(
+        SettingsState.initial().copyWith(shortcuts: const {key: 'ctrl+1'}),
+      );
+      await pumpMainScreen(
+        tester,
+        _FakeShamorZachorDataProvider(),
+        width: 1200,
+      );
+
+      await tester.sendKeyChord(LogicalKeyboardKey.numpad1, const [
+        LogicalKeyboardKey.controlLeft,
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('ספר הושלם'), findsOneWidget);
     });
 
     testWidgets('space key is not swallowed while typing in search field', (

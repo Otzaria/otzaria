@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/messages/tools_messages.dart';
 import 'package:otzaria/settings/settings_exports.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
+import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tools/tikkun_korim/bloc/tikkun_korim_bloc.dart';
 import 'package:otzaria/tools/tikkun_korim/repository/tikkun_korim_repository.dart';
 import 'package:otzaria/tools/tikkun_korim/repository/tikkun_contracts.dart';
@@ -17,6 +19,7 @@ import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
 import 'package:otzaria/widgets/misc/app_dropdown_field.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 
+import '../../../helpers/key_chords.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
 import '../support/tikkun_fakes.dart';
 
@@ -35,6 +38,7 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(1400, 900),
     Map<String, String>? texts,
+    Map<String, String>? shortcuts,
   }) async {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -60,7 +64,11 @@ void main() {
           textDirection: TextDirection.rtl,
           child: MultiBlocProvider(
             providers: [
-              BlocProvider<SettingsBloc>(create: (_) => StubSettingsBloc()),
+              BlocProvider<SettingsBloc>(
+                create: (_) => StubSettingsBloc(
+                  SettingsState.initial().copyWith(shortcuts: shortcuts),
+                ),
+              ),
               BlocProvider<TikkunKorimBloc>.value(value: bloc),
             ],
             child: TikkunKorimView(data: data),
@@ -331,6 +339,87 @@ void main() {
     await tester.pumpAndSettle();
     expect(bloc.state.nav.currentColumnIndex, before + 1);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+  });
+
+  for (final isMac in [false, true]) {
+    final modifier = isMac
+        ? LogicalKeyboardKey.metaLeft
+        : LogicalKeyboardKey.controlLeft;
+    final name = isMac ? 'Cmd ב-Mac' : 'Ctrl';
+
+    testWidgets('$name: הדפסה, דפדוף וזום לפי חוזה הקיצורים', (tester) async {
+      ShortcutHelper.isMacForTesting = isMac;
+      addTearDown(() => ShortcutHelper.isMacForTesting = null);
+      await pumpScreen(tester);
+      final bloc = tester
+          .element(find.byType(ReaderPage))
+          .read<TikkunKorimBloc>();
+      Future<void> press(LogicalKeyboardKey key, {bool shift = false}) async {
+        await tester.sendKeyChord(key, [
+          modifier,
+          if (shift) LogicalKeyboardKey.shiftLeft,
+        ]);
+        await tester.pumpAndSettle();
+      }
+
+      final column = bloc.state.nav.currentColumnIndex;
+      await press(LogicalKeyboardKey.pageDown);
+      expect(bloc.state.nav.currentColumnIndex, column + 1);
+      await press(LogicalKeyboardKey.pageUp);
+      expect(bloc.state.nav.currentColumnIndex, column);
+
+      double zoom() => bloc.state.settings.zoom;
+      for (final (key, shift) in [
+        (LogicalKeyboardKey.equal, false),
+        (LogicalKeyboardKey.equal, true),
+        (LogicalKeyboardKey.numpadAdd, false),
+      ]) {
+        await press(key, shift: shift);
+        expect(zoom(), greaterThan(1), reason: '${key.debugName} $shift');
+        await press(LogicalKeyboardKey.digit0);
+        expect(zoom(), 1);
+      }
+      for (final key in [
+        LogicalKeyboardKey.minus,
+        LogicalKeyboardKey.numpadSubtract,
+      ]) {
+        await press(key);
+        expect(zoom(), lessThan(1), reason: '${key.debugName}');
+        await press(LogicalKeyboardKey.numpad0);
+        expect(zoom(), 1);
+      }
+
+      await press(LogicalKeyboardKey.keyP);
+      expect(find.text('המשך'), findsOneWidget);
+    });
+  }
+
+  testWidgets('קיצור על ספרה פועל גם מלוח הספרות, וקיצור כבוי אינו פועל', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      shortcuts: const {
+        ShortcutValidator.tikkunNextPageKey: 'ctrl+1',
+        ShortcutValidator.tikkunPrevPageKey: '',
+      },
+    );
+    final bloc = tester
+        .element(find.byType(ReaderPage))
+        .read<TikkunKorimBloc>();
+    final before = bloc.state.nav.currentColumnIndex;
+
+    await tester.sendKeyChord(LogicalKeyboardKey.numpad1, const [
+      LogicalKeyboardKey.controlLeft,
+    ]);
+    await tester.pumpAndSettle();
+    expect(bloc.state.nav.currentColumnIndex, before + 1);
+
+    await tester.sendKeyChord(LogicalKeyboardKey.pageUp, const [
+      LogicalKeyboardKey.controlLeft,
+    ]);
+    await tester.pumpAndSettle();
+    expect(bloc.state.nav.currentColumnIndex, before + 1);
   });
 
   testWidgets('אין הפטרה במנהג — מוצגת ההודעה של ה-BLoC', (tester) async {

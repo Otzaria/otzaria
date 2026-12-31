@@ -8,6 +8,7 @@ import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/feedback/edge_scrollbar_behavior.dart';
 import 'package:otzaria/widgets/layout/floating_panel.dart';
 import 'package:otzaria/widgets/layout/resizable_drag_handle.dart';
+import 'package:otzaria/widgets/misc/page_keys.dart';
 
 /// חלונית צד אדפטיבית:
 /// במסך רחב דוחקת תוכן (או מרחפת מעליו — [floatOverContent]), ובמסך צר נפתחת כ-overlay.
@@ -175,10 +176,16 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
         // בקשת פוקוס לתוכן בפריים שפותח את החלונית נדחית: מבקשים אחרי הפריים.
         descendantsAreFocusable: widget.isOpen,
         includeSemantics: false,
+        onKeyEvent: _onPaneKey,
         child: FocusTraversalGroup(child: widget.paneContent),
       ),
     ),
   );
+
+  KeyEventResult _onPaneKey(FocusNode node, KeyEvent event) {
+    final pane = node.context;
+    return pane == null ? KeyEventResult.ignored : handlePageKeys(pane, event);
+  }
 
   static const double _kWideTopGap = 14;
   static const double _kWideBottomGap = 10;

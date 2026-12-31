@@ -249,6 +249,13 @@ class _PersonalNoteEditorBodyState extends State<PersonalNoteEditorBody>
   PointerDeviceKind? _lastPointerKind;
   bool _tagsVisible = false;
 
+  /// Ctrl+Enter (במק Cmd+Enter) הוא הקיצור המומלץ; Alt+Enter נשאר לתאימות.
+  /// שניהם גם עם Enter של לוח הספרות.
+  static List<ShortcutActivator> get _saveActivators => [
+    ...ShortcutHelper.activatorsFromShortcut('ctrl+enter'),
+    ...ShortcutHelper.activatorsFromShortcut('alt+enter'),
+  ];
+
   // עוטף את אזור הכתיבה כדי לגלול אותו לתוך התצוגה כשהוא יורד מתחת לחלון.
   final GlobalKey _editorAreaKey = GlobalKey();
   Timer? _settleTimer;
@@ -601,16 +608,9 @@ class _PersonalNoteEditorBodyState extends State<PersonalNoteEditorBody>
                       },
                       child: CallbackShortcuts(
                         bindings: {
-                          if (widget.onSaveShortcut != null) ...{
-                            // Ctrl+Enter (במק Cmd+Enter) — קיצור השמירה המומלץ.
-                            ShortcutHelper.activatorFromShortcut('ctrl+enter')!:
-                                widget.onSaveShortcut!,
-                            // Alt+Enter — לתאימות לאחור.
-                            const SingleActivator(
-                              LogicalKeyboardKey.enter,
-                              alt: true,
-                            ): widget.onSaveShortcut!,
-                          },
+                          if (widget.onSaveShortcut case final save?)
+                            for (final activator in _saveActivators)
+                              activator: save,
                         },
                         child: AppContextMenuRegion(
                           key: _editMenuKey,
@@ -698,12 +698,8 @@ class _PersonalNoteEditorBodyState extends State<PersonalNoteEditorBody>
         if (_tagsVisible)
           CallbackShortcuts(
             bindings: {
-              if (widget.onSaveShortcut != null) ...{
-                ShortcutHelper.activatorFromShortcut('ctrl+enter')!:
-                    widget.onSaveShortcut!,
-                const SingleActivator(LogicalKeyboardKey.enter, alt: true):
-                    widget.onSaveShortcut!,
-              },
+              if (widget.onSaveShortcut case final save?)
+                for (final activator in _saveActivators) activator: save,
               if (widget.onCancelShortcut != null)
                 const SingleActivator(LogicalKeyboardKey.escape):
                     widget.onCancelShortcut!,

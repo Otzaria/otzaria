@@ -9,6 +9,7 @@ import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart' show bookIdentity;
 
 import 'package:flutter/material.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/tabs/models/commentators_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
@@ -589,22 +590,25 @@ class _FindRefPanelState extends State<FindRefPanel> {
         return AnimatedOpacity(
           opacity: hasMore ? 1.0 : 0.0,
           duration: AppMotion.duration(context, AppTokens.animFast),
-          child: IgnorePointer(
-            ignoring: !hasMore,
-            child: IconButton(
-              iconSize: AppTokens.iconSM,
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(FluentIcons.chevron_down_24_regular),
-              tooltip: context.settingsText('גלול לסוף הרשימה'),
-              onPressed: () {
-                final position = _resultsScrollController.position;
-                AppMotion.scrollPosition(
-                  position,
-                  position.maxScrollExtent,
-                  AppTokens.animNormal,
-                  curve: Curves.easeOut,
-                );
-              },
+          child: ExcludeFocus(
+            excluding: !hasMore,
+            child: IgnorePointer(
+              ignoring: !hasMore,
+              child: IconButton(
+                iconSize: AppTokens.iconSM,
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(FluentIcons.chevron_down_24_regular),
+                tooltip: context.settingsText('גלול לסוף הרשימה'),
+                onPressed: () {
+                  final position = _resultsScrollController.position;
+                  AppMotion.scrollPosition(
+                    position,
+                    position.maxScrollExtent,
+                    AppTokens.animNormal,
+                    curve: Curves.easeOut,
+                  );
+                },
+              ),
             ),
           ),
         );
@@ -1333,6 +1337,8 @@ class _FindRefPanelState extends State<FindRefPanel> {
     final controller = focusRepository.findRefSearchController;
 
     return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
       onKeyEvent: (node, event) {
         // טיפול גם ב-KeyDownEvent וגם ב-KeyRepeatEvent (לחיצה רצופה)
         if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
@@ -1342,13 +1348,13 @@ class _FindRefPanelState extends State<FindRefPanel> {
         final key = event.logicalKey;
         final current = _selectedIndex.value;
         // Home/End (גם Ctrl+Shift לבחירה) שייכים לשדה; Ctrl לבדו — לרשימה.
-        final keyboard = HardwareKeyboard.instance;
-        final ctrlOnly = keyboard.isControlPressed && !keyboard.isShiftPressed;
+        final bare = ShortcutHelper.hasNoModifiers;
+        final withAlt = ShortcutHelper.isAltModifierPressed;
+        final ctrlOnly = ShortcutHelper.isCtrlOrMacCmdAlone;
         if ((key == LogicalKeyboardKey.enter ||
                 key == LogicalKeyboardKey.numpadEnter) &&
-            (keyboard.isShiftPressed ||
-                keyboard.isControlPressed ||
-                keyboard.isMetaPressed)) {
+            !bare &&
+            !withAlt) {
           final state = _findRefBloc.state;
           if (event is KeyDownEvent &&
               !_openingResults &&
@@ -1360,11 +1366,12 @@ class _FindRefPanelState extends State<FindRefPanel> {
           return KeyEventResult.handled;
         }
         final int? target = switch (key) {
-          LogicalKeyboardKey.arrowDown => current + 1,
-          LogicalKeyboardKey.arrowUp => current - 1,
-          LogicalKeyboardKey.pageDown =>
+          LogicalKeyboardKey.arrowDown when bare => current + 1,
+          LogicalKeyboardKey.arrowUp when bare => current - 1,
+          LogicalKeyboardKey.pageDown when bare =>
             current + _resultsPageStep(resultCount),
-          LogicalKeyboardKey.pageUp => current - _resultsPageStep(resultCount),
+          LogicalKeyboardKey.pageUp when bare =>
+            current - _resultsPageStep(resultCount),
           LogicalKeyboardKey.home when ctrlOnly => 0,
           LogicalKeyboardKey.end when ctrlOnly => resultCount - 1,
           _ => null,

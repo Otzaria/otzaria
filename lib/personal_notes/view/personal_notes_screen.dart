@@ -365,21 +365,10 @@ class _PersonalNotesManagerScreenState
   }
 
   KeyEventResult _handleWindowKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (FocusManager.instance.primaryFocus != _windowFocusNode) {
       return KeyEventResult.ignored;
     }
-
-    if (event.logicalKey == LogicalKeyboardKey.space ||
-        event.logicalKey == LogicalKeyboardKey.pageDown) {
-      scrollToolContentByPage(_contentScrollController, forward: true);
-      return KeyEventResult.handled;
-    }
-    if (event.logicalKey == LogicalKeyboardKey.pageUp) {
-      scrollToolContentByPage(_contentScrollController, forward: false);
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
+    return handleToolPageKey(node, event, _contentScrollController);
   }
 
   @override

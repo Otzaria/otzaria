@@ -16,6 +16,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
+import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
@@ -189,6 +190,62 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
         expect(pane.hasFocus, isFalse, reason: 'Tab מספר $i');
+      }
+    }
+  });
+
+  group('קיצור החיפוש בספר לפי ההגדרה', () {
+    tearDown(() => ShortcutHelper.isMacForTesting = null);
+
+    for (final (setting, name) in [('', 'בוטל'), ('f6', 'הועבר ל-F6')]) {
+      for (final mac in [false, true]) {
+        testWidgets('כשהקיצור $name, ${mac ? 'Cmd' : 'Ctrl'}+F פנוי', (
+          tester,
+        ) async {
+          ShortcutHelper.isMacForTesting = mac;
+          await Settings.setValue(
+            ShortcutValidator.currentWindowSearchKey,
+            setting,
+          );
+          final bloc = await pumpScreen(tester, showLeftPane: false);
+          Future<bool> press(
+            LogicalKeyboardKey key, [
+            LogicalKeyboardKey? modifier,
+          ]) async {
+            if (modifier != null) await tester.sendKeyDownEvent(modifier);
+            final handled = await tester.sendKeyDownEvent(key);
+            await tester.sendKeyUpEvent(key);
+            if (modifier != null) await tester.sendKeyUpEvent(modifier);
+            await settle(tester);
+            return handled;
+          }
+
+          bool isPaneOpen() => (bloc.state as TextBookLoaded).showLeftPane;
+          for (final modifier in [
+            LogicalKeyboardKey.controlLeft,
+            LogicalKeyboardKey.metaLeft,
+          ]) {
+            expect(await press(LogicalKeyboardKey.keyF, modifier), isFalse);
+            expect(isPaneOpen(), isFalse);
+          }
+
+          await press(LogicalKeyboardKey.f6);
+          expect(isPaneOpen(), setting.isNotEmpty);
+
+          if (setting.isEmpty) return;
+          // גם כשהפוקוס בלשונית החיפוש עצמה.
+          expect(searchField(tester).hasPrimaryFocus, isTrue);
+          expect(await press(LogicalKeyboardKey.f6), isTrue);
+          expect(
+            await press(
+              LogicalKeyboardKey.keyF,
+              mac
+                  ? LogicalKeyboardKey.metaLeft
+                  : LogicalKeyboardKey.controlLeft,
+            ),
+            isFalse,
+          );
+        });
       }
     }
   });

@@ -41,6 +41,7 @@ import 'package:otzaria/widgets/layout/panel_scrollable_content.dart';
 import 'package:otzaria/widgets/layout/resizable_drag_handle.dart';
 import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/widgets/misc/escape_layers.dart';
+import 'package:otzaria/widgets/misc/page_keys.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 
@@ -272,7 +273,8 @@ class _ContextOverlayPanelState extends State<ContextOverlayPanel> {
   }
 
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
-    if (!widget.isOpen || !_isEscapeDown(event)) return KeyEventResult.ignored;
+    if (!widget.isOpen) return KeyEventResult.ignored;
+    if (!_isEscapeDown(event)) return handlePageKeys(context, event);
     (widget.onEscape ?? widget.onClose)();
     return KeyEventResult.handled;
   }

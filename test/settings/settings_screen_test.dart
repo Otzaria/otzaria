@@ -73,7 +73,8 @@ void main() {
       );
     });
 
-    Widget buildScreen() {
+    Widget buildScreen({bool inMainPageView = false}) {
+      const screen = MySettingsScreen();
       return MaterialApp(
         home: RepositoryProvider<SettingsRepository>.value(
           value: settingsRepository,
@@ -82,7 +83,13 @@ void main() {
               BlocProvider<SettingsBloc>.value(value: settingsBloc),
               BlocProvider<NavigationBloc>.value(value: navigationBloc),
             ],
-            child: const MySettingsScreen(),
+            child: inMainPageView
+                ? PageView(
+                    scrollDirection: Axis.vertical,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: const [screen],
+                  )
+                : screen,
           ),
         ),
       );
@@ -540,16 +547,13 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
 
-    // מקשי הגלילה פונים ל-PrimaryScrollController שמעל הפוקוס. כשבקר התוכן
-    // מתחת לפוקוס, הם מגיעים לבקר של ה-route: בדסקטופ ריק, וב-Android של הסרגל.
+    // באפליקציה המסך יושב ב-PageView שאינו נגלל; הוא תופס את מקשי הגלילה של
+    // Flutter לפני ה-PrimaryScrollController.
     testWidgets(
-      'PageDown/PageUp ו-Ctrl+חצים גוללים את התוכן בפתיחה ואחרי בחירת לשונית',
+      'מקשי הדפדוף והחצים גוללים את התוכן בפתיחה ואחרי בחירת לשונית',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(1400, 900));
         addTearDown(() => tester.binding.setSurfaceSize(null));
-        final modifier = defaultTargetPlatform == TargetPlatform.macOS
-            ? LogicalKeyboardKey.metaLeft
-            : LogicalKeyboardKey.controlLeft;
         double contentOffset() => tester
             .state<ScrollableState>(
               find
@@ -561,10 +565,8 @@ void main() {
             )
             .position
             .pixels;
-        Future<void> press(LogicalKeyboardKey key, {bool mod = false}) async {
-          if (mod) await tester.sendKeyDownEvent(modifier);
+        Future<void> press(LogicalKeyboardKey key) async {
           await tester.sendKeyEvent(key);
-          if (mod) await tester.sendKeyUpEvent(modifier);
           await tester.pumpAndSettle();
         }
 
@@ -574,13 +576,17 @@ void main() {
           expect(contentOffset(), greaterThan(0), reason: '$when: PageDown');
           await press(LogicalKeyboardKey.pageUp);
           expect(contentOffset(), 0, reason: '$when: PageUp');
-          await press(LogicalKeyboardKey.arrowDown, mod: true);
-          expect(contentOffset(), greaterThan(0), reason: '$when: Ctrl+↓');
-          await press(LogicalKeyboardKey.arrowUp, mod: true);
-          expect(contentOffset(), 0, reason: '$when: Ctrl+↑');
+          await press(LogicalKeyboardKey.arrowDown);
+          expect(contentOffset(), greaterThan(0), reason: '$when: ↓');
+          await press(LogicalKeyboardKey.arrowUp);
+          expect(contentOffset(), 0, reason: '$when: ↑');
+          await press(LogicalKeyboardKey.end);
+          expect(contentOffset(), greaterThan(0), reason: '$when: End');
+          await press(LogicalKeyboardKey.home);
+          expect(contentOffset(), 0, reason: '$when: Home');
         }
 
-        await tester.pumpWidget(buildScreen());
+        await tester.pumpWidget(buildScreen(inMainPageView: true));
         await tester.pumpAndSettle();
         // כמו MainWindowScreen במעבר למסך ההגדרות.
         FocusRepository.of(
@@ -600,5 +606,56 @@ void main() {
         TargetPlatform.android,
       }),
     );
+
+    for (final size in const [Size(1400, 900), Size(420, 800)]) {
+      testWidgets('משדה החיפוש: ↓ נכנס לתוצאה הראשונה, PageDown גולל ($size)', (
+        tester,
+      ) async {
+        await tester.binding.setSurfaceSize(size);
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(buildScreen(inMainPageView: true));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(SettingsSearchField));
+        await tester.enterText(find.byType(EditableText), 'ספר');
+        await tester.pumpAndSettle();
+        final results = find.byType(SettingsSearchResultsView);
+        final position = tester
+            .stateList<ScrollableState>(
+              find.ancestor(of: results, matching: find.byType(Scrollable)),
+            )
+            .followedBy(
+              tester.stateList<ScrollableState>(
+                find.descendant(of: results, matching: find.byType(Scrollable)),
+              ),
+            )
+            .map((state) => state.position)
+            .firstWhere((position) => position.maxScrollExtent > 0);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+        await tester.pumpAndSettle();
+        expect(position.pixels, greaterThan(0));
+        await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
+        await tester.pumpAndSettle();
+        expect(position.pixels, 0);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        final focused = FocusManager.instance.primaryFocus!;
+        expect(
+          find.ancestor(
+            of: find.byElementPredicate((e) => e == focused.context),
+            matching: results,
+          ),
+          findsOneWidget,
+        );
+        final firstTop = focused.rect.top;
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        expect(
+          FocusManager.instance.primaryFocus!.rect.top,
+          greaterThan(firstTop),
+        );
+      });
+    }
   });
 }
