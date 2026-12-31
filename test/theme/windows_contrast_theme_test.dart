@@ -261,4 +261,69 @@ void main() {
       );
     });
   }
+
+  group('טקסט הכפתור על צבע הכפתור (rev8583 1)', () {
+    // ערכות מותאמות שבהן הכפתור (COLOR_3DFACE) שונה מהרקע (COLOR_WINDOW)
+    const custom = {
+      // טקסט הכפתור קריא על הרקע, לא על הכפתור
+      'button text only on window': WindowsSystemColors(
+        window: Color(0xFF000000),
+        windowText: Color(0xFFFFFFFF),
+        hotlight: Color(0xFF8080FF),
+        grayText: Color(0xFFA6A6A6),
+        highlight: Color(0xFFFFFF00),
+        highlightText: Color(0xFF000000),
+        buttonFace: Color(0xFFFFFFFF),
+        buttonText: Color(0xFFFFFF00),
+      ),
+      // טקסט הכפתור קריא על הכפתור, לא על הרקע
+      'button text only on buttonFace': WindowsSystemColors(
+        window: Color(0xFFFFFFFF),
+        windowText: Color(0xFF000000),
+        hotlight: Color(0xFF0000C0),
+        grayText: Color(0xFF606060),
+        highlight: Color(0xFF000080),
+        highlightText: Color(0xFFFFFFFF),
+        buttonFace: Color(0xFF000000),
+        buttonText: Color(0xFFFFFFFF),
+      ),
+      // גם טקסט החלון לא קריא על הכפתור
+      'neither on buttonFace': WindowsSystemColors(
+        window: Color(0xFFFFFFFF),
+        windowText: Color(0xFF000000),
+        hotlight: Color(0xFF0000C0),
+        grayText: Color(0xFF606060),
+        highlight: Color(0xFF000080),
+        highlightText: Color(0xFFFFFFFF),
+        buttonFace: Color(0xFF202020),
+        buttonText: Color(0xFF303030),
+      ),
+    };
+    for (final MapEntry(key: name, value: colors) in {
+      ..._themes,
+      ...custom,
+    }.entries) {
+      test(name, () {
+        expect(
+          _contrast(colors.readableButtonText, colors.buttonFace),
+          greaterThanOrEqualTo(4.5),
+        );
+        // הכפתור המצויר: הטקסט שלו על הרקע שלו
+        final style = WindowsContrastTheme.build(
+          colors,
+          compactMenuMode: false,
+        ).outlinedButtonTheme.style!;
+        final background = style.backgroundColor!.resolve({})!;
+        expect(background, colors.buttonFace);
+        expect(
+          _contrast(style.foregroundColor!.resolve({})!, background),
+          greaterThanOrEqualTo(4.5),
+        );
+        // טקסט הכפתור של המערכת נשמר כשהוא קריא על הכפתור
+        if (_contrast(colors.buttonText, colors.buttonFace) >= 4.5) {
+          expect(colors.readableButtonText, colors.buttonText);
+        }
+      });
+    }
+  });
 }
