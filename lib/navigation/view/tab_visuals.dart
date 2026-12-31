@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -179,13 +181,14 @@ Widget buildTabFallbackIcon(
   color: color ?? Theme.of(context).colorScheme.onSurface,
 );
 
-/// הרוחב המינימלי שבו עוד מוצג שם הספר לצד המיקום; מתחתיו מוצג רק המיקום.
+/// הרוחב שתחילת שם הספר מקבלת לפני המיקום; מתחתיו המיקום נדהה ולא שם הספר.
 const double _kMinBookTitleBesideLocation = 24;
 
 /// כותרת מוצמדת ל-start ונדהית בסוף רק כשהיא נחתכת.
 ///
 /// כש-[location] מוצג בכותרת והוא מה שמבדיל בין כרטיסיות (ראה
-/// [tabsWithTwinTitle]), כשאין מקום שם הספר מתכווץ ונדהה והמיקום נשאר שלם.
+/// [tabsWithTwinTitle]), כשאין מקום שם הספר מתכווץ ונדהה והמיקום נשאר שלם;
+/// כשאין מקום גם לזה תחילת שם הספר נשארת והמיקום נדהה.
 /// כשניתן [bookTitle], הוא מוצג לבדו אם הכותרת המלאה לא נכנסת.
 Widget buildFadedTabTitle(
   BuildContext context,
@@ -216,16 +219,29 @@ Widget buildFadedTabTitle(
       }
       final suffix = ', $splitLocation';
       final suffixWidth = _measuredTitleWidth(suffix, style, scaler, direction);
+      final bookPart = title.substring(0, title.length - suffix.length);
       if (constraints.maxWidth - suffixWidth < _kMinBookTitleBesideLocation) {
-        return _buildFadedText(splitLocation);
+        // מיקום לבדו ("סימן יג") לא אומר של איזה ספר הכרטיסיה: תחילת שם
+        // הספר נשארת, והמיקום אחריו נדהה (issue #8554).
+        return Row(
+          children: [
+            SizedBox(
+              width: math.min(
+                constraints.maxWidth,
+                math.min(
+                  _kMinBookTitleBesideLocation,
+                  _measuredTitleWidth(bookPart, style, scaler, direction),
+                ),
+              ),
+              child: _buildFadedText(bookPart),
+            ),
+            Expanded(child: _buildFadedText(suffix)),
+          ],
+        );
       }
       return Row(
         children: [
-          Expanded(
-            child: _buildFadedText(
-              title.substring(0, title.length - suffix.length),
-            ),
-          ),
+          Expanded(child: _buildFadedText(bookPart)),
           // הפסיק נשאר ליד שם הספר; רק המיקום מבודד (issue #8372).
           Text(
             ', ${context.contentText(splitLocation)}',
