@@ -324,7 +324,8 @@ class _ItemsListViewState extends State<ItemsListView> {
           child: ReorderDraggable<_ReorderDrag>(
             data: _ReorderDrag(this, item),
             feedback: _ReorderFeedback(title: title),
-            child: withMenu,
+            onMenu: (position) => openContextMenuWithin(context, position),
+            child: ContextMenuLongPressOwner(child: withMenu),
           ),
         );
       },
