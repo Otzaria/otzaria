@@ -1,4 +1,5 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,10 +39,13 @@ void main() {
     void Function(BuildContext, dynamic, int)? onItemTap,
     String? Function(dynamic)? subtitleBuilder,
     double? width,
+    void Function(dynamic item, int newIndex)? onReorder,
+    TextDirection? direction,
   }) {
     Widget child = ItemsListView(
       items: testItems,
       onItemTap: onItemTap ?? (_, _, _) {},
+      onReorder: onReorder,
       hintText: 'חיפוש...',
       emptyText: 'ריק',
       notFoundText: 'לא נמצא',
@@ -49,6 +53,9 @@ void main() {
       searchKeyBuilder: searchKeyBuilder,
       subtitleBuilder: subtitleBuilder,
     );
+    if (direction != null) {
+      child = Directionality(textDirection: direction, child: child);
+    }
     if (width != null) {
       child = Center(
         child: SizedBox(width: width, child: child),
@@ -929,5 +936,134 @@ void main() {
         findsNothing,
       );
     });
+
+    testWidgets('בלי onReorder הריווח של הרשימה לא השתנה: 8 מכל צד', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(800, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(buildWidget());
+      await tester.pump();
+
+      final list = tester.getRect(find.byType(ScrollablePositionedList));
+      final row = tester.getRect(find.byType(CompactListRow).first);
+      expect(row.left - list.left, 8);
+      expect(list.right - row.right, 8);
+      expect(row.top - list.top, 8);
+    });
+
+    for (final direction in TextDirection.values) {
+      group(direction.name, () {
+        final dots = find.byIcon(FluentIcons.re_order_dots_vertical_24_regular);
+
+        Future<Rect> pumpList(
+          WidgetTester tester, {
+          void Function(dynamic item, int newIndex)? onReorder,
+        }) async {
+          await tester.binding.setSurfaceSize(const Size(800, 600));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+          await tester.pumpWidget(
+            buildWidget(direction: direction, onReorder: onReorder),
+          );
+          await tester.pump();
+          return tester.getRect(find.byType(ScrollablePositionedList));
+        }
+
+        /// המרחק מקצה ההתחלה של הרשימה (ימין ב-RTL, שמאל ב-LTR).
+        double fromStart(Rect list, double x) =>
+            direction == TextDirection.rtl ? list.right - x : x - list.left;
+
+        testWidgets('הנקודות ברווח שלפני השורה, 4 מקצה הרשימה, והשורה במקומה', (
+          tester,
+        ) async {
+          await pumpList(tester);
+          final rowsBefore = [
+            for (final e in find.byType(CompactListRow).evaluate())
+              tester.getRect(find.byWidget(e.widget)),
+          ];
+          final titleBefore = tester.getRect(find.text('ברכות ב.'));
+
+          final list = await pumpList(tester, onReorder: (_, _) {});
+          expect(dots, findsNWidgets(3));
+          final rows = [
+            for (final e in find.byType(CompactListRow).evaluate())
+              tester.getRect(find.byWidget(e.widget)),
+          ];
+          // הרקע, האייקון והשם בדיוק כמו ברשימה בלי סידור.
+          expect(rows, rowsBefore);
+          expect(tester.getRect(find.text('ברכות ב.')), titleBefore);
+          for (var i = 0; i < 3; i++) {
+            final c = tester.getCenter(dots.at(i));
+            expect(fromStart(list, c.dx), 4, reason: 'שורה $i');
+            expect(c.dy, rows[i].center.dy, reason: 'שורה $i');
+            // הנקודות (‎6.7 פיקסלים מתוך 16) לא נוגעות ברקע של השורה.
+            expect(fromStart(list, c.dx) + 3.4, lessThan(8));
+          }
+        });
+
+        testWidgets('גרירה שמתחילה ברווח שלפני השורה, בקצה הרשימה', (
+          tester,
+        ) async {
+          final moves = <(Object?, int)>[];
+          final list = await pumpList(
+            tester,
+            onReorder: (item, i) => moves.add(((item as _Item).ref, i)),
+          );
+          final from = tester.getRect(find.byType(CompactListRow).at(2));
+          final startX = direction == TextDirection.rtl
+              ? list.right - 1
+              : list.left + 1;
+          final gesture = await tester.startGesture(
+            Offset(startX, from.center.dy),
+            kind: PointerDeviceKind.mouse,
+          );
+          await tester.pump(const Duration(milliseconds: 60));
+          await gesture.moveBy(const Offset(0, -10));
+          await tester.pump();
+          await gesture.moveTo(tester.getCenter(find.text('שבת עד:')));
+          await tester.pump();
+          await gesture.up();
+          await tester.pumpAndSettle();
+
+          expect(moves, [('הלכות שבת', 0)]);
+        });
+
+        testWidgets('אזור הידית: מקצה הרשימה עד 12 פיקסלים לתוך השורה', (
+          tester,
+        ) async {
+          final list = await pumpList(tester, onReorder: (_, _) {});
+          final row = tester.getRect(find.byType(CompactListRow).first);
+          final handleBox = tester.renderObject(
+            find
+                .ancestor(
+                  of: dots.first,
+                  matching: find.byWidgetPredicate(
+                    (w) =>
+                        w is MouseRegion && w.cursor == SystemMouseCursors.grab,
+                  ),
+                )
+                .first,
+          ) as RenderBox;
+          bool onHandle(double distanceFromListStart) {
+            final x = direction == TextDirection.rtl
+                ? list.right - distanceFromListStart
+                : list.left + distanceFromListStart;
+            final result = HitTestResult();
+            tester.binding.hitTestInView(
+              result,
+              Offset(x, row.center.dy),
+              tester.view.viewId,
+            );
+            return result.path.any((e) => identical(e.target, handleBox));
+          }
+
+          expect(onHandle(0.5), isTrue);
+          expect(onHandle(8 + 11.5), isTrue);
+          // מכאן האייקון של השורה, והוא לא מכוסה.
+          expect(onHandle(8 + 12.5), isFalse);
+        });
+      });
+    }
   });
 }

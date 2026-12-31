@@ -19,7 +19,8 @@ import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/widgets/lists/compact_list_row.dart';
 import 'package:otzaria/widgets/lists/compact_row_edit.dart';
-import 'package:otzaria/widgets/misc/app_context_menu.dart';
+import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
+import 'package:otzaria/widgets/lists/reorder_handle.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
@@ -943,15 +944,21 @@ void main() {
     Finder rowOf(String name) =>
         find.ancestor(of: row(name), matching: find.byType(CompactListRow));
 
-    // הידית יושבת מעל קצה השורה, ולכן היא אחות של השורה ולא צאצא שלה.
+    // הידית יושבת לפני השורה, ולכן היא אחות של השורה ולא צאצא שלה.
     Finder handleOf(String name) => find.descendant(
       of: find
-          .ancestor(
-            of: rowOf(name),
-            matching: find.byType(AppContextMenuRegion),
-          )
+          .ancestor(of: rowOf(name), matching: find.byType(ReorderHandleRow))
           .first,
       matching: handle,
+    );
+
+    Rect listRect(WidgetTester tester) => tester.getRect(
+      find
+          .descendant(
+            of: find.byType(WorkspacesView),
+            matching: find.byType(Scrollable),
+          )
+          .last,
     );
 
     List<(String, int)> movesOf(_TestWorkspaceBloc bloc) => [
@@ -1130,29 +1137,39 @@ void main() {
     });
 
     group('ידית גרירה (שש נקודות)', () {
-      testWidgets('ידית בכל שורה, צמודה לקצה, והשם והאייקון לא זזים', (
+      testWidgets('ידית בכל שורה, ברווח שבקצה הרשימה, והשורה לא זזה', (
         tester,
       ) async {
         await _pumpSwitcherAt(tester, const Size(1200, 1600), ['בית']);
         expect(handle, findsNothing);
         final alone = tester.getRect(rowOf('בית'));
         final titleAlone = tester.getRect(row('בית'));
+        final iconAlone = tester.getRect(
+          find.descendant(of: rowOf('בית'), matching: find.byType(Icon)).first,
+        );
 
         await _pumpSwitcherAt(tester, const Size(1200, 1600), [
-          'אלף',
           'בית',
+          'אלף',
           'גימל',
         ]);
         expect(handle, findsNWidgets(3));
-        final rowRect = tester.getRect(rowOf('בית'));
-        // RTL: הידית בתוך הריווח שבקצה הימני של השורה, לפני השם.
+        final list = listRect(tester);
+        // RTL: הנקודות במרכז הרווח של 8 שבין קצה הרשימה לרקע של השורה.
         final handleCenter = tester.getCenter(handleOf('בית'));
-        expect(rowRect.right - handleCenter.dx, AppTokens.spaceSMD / 2);
+        expect(list.right - handleCenter.dx, AppTokens.spaceSM / 2);
         expect(tester.getSize(handleOf('בית')).width, AppTokens.iconSM);
-        // השם במרחק זהה מהקצה כמו בשורה בלי ידית.
+        // הרקע, האייקון והשם בדיוק במקום של שורה בלי ידית.
+        expect(tester.getRect(rowOf('בית')), alone);
+        expect(list.right - alone.right, AppTokens.spaceSM);
+        expect(tester.getRect(row('בית')), titleAlone);
         expect(
-          rowRect.right - tester.getRect(row('בית')).right,
-          alone.right - titleAlone.right,
+          tester.getRect(
+            find
+                .descendant(of: rowOf('בית'), matching: find.byType(Icon))
+                .first,
+          ),
+          iconAlone,
         );
         expect(
           find.ancestor(
@@ -1329,6 +1346,102 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('הזז למעלה'), findsOneWidget);
       });
+
+      testWidgets(
+        'ברווח שבקצה הרשימה: ריחוף, לחיצה ולחיצה ימנית מגיעים לשורה',
+        (
+          tester,
+        ) async {
+          final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
+            'אלף',
+            'בית',
+            'גימל',
+          ]);
+          final ids = [for (final w in bloc.state.workspaces) w.id];
+          final cs = Theme.of(tester.element(handle.first)).colorScheme;
+          Offset edgeOf(String name) => Offset(
+            listRect(tester).right - 1,
+            tester.getCenter(row(name)).dy,
+          );
+
+          final mouse = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+          );
+          addTearDown(mouse.removePointer);
+          await mouse.addPointer(location: edgeOf('בית'));
+          await tester.pump();
+          expect(tester.widget<Icon>(handleOf('בית')).color, cs.outline);
+          expect(
+            find.descendant(
+              of: rowOf('בית'),
+              matching: find.byIcon(FluentIcons.delete_24_regular),
+            ),
+            findsOneWidget,
+          );
+          await mouse.moveTo(Offset.zero);
+          await tester.pump();
+
+          await tester.tapAt(edgeOf('בית'), kind: PointerDeviceKind.mouse);
+          await tester.pumpAndSettle();
+          expect(
+            [
+              for (final s in bloc.addedEvents.whereType<SwitchToWorkspace>())
+                s.targetWorkspaceId,
+            ],
+            [ids[1]],
+          );
+
+          await tester.tapAt(
+            edgeOf('גימל'),
+            buttons: kSecondaryButton,
+            kind: PointerDeviceKind.mouse,
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('הזז למעלה'), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'רשימה ארוכה: פס הגלילה מחוץ לרשימה, צמוד לרווח, וגרירה מהקצה עובדת',
+        (tester) async {
+          final bloc = await _pumpSwitcherAt(tester, const Size(500, 400), [
+            for (var i = 1; i <= 30; i++) 'שולחן $i',
+          ]);
+          final ids = [for (final w in bloc.state.workspaces) w.id];
+          final list = listRect(tester);
+          // ב-dev המסילה בקצה ההתחלה (ימין ב-RTL), מחוץ לרשימה. הידית לא
+          // נכנסת לשטח שלה, והמסילה לא מכסה את הנקודות.
+          final track = tester.getRect(
+            find.byKey(ScrollablePositionedListScrollbar.trackKey),
+          );
+          expect(track.left, greaterThanOrEqualTo(list.right));
+          // הדיו של הנקודות: ‎6.7 פיקסלים במרכז האייקון של 16.
+          final dots = tester.getCenter(handleOf('שולחן 1')).dx + 3.4;
+          expect(dots, lessThanOrEqualTo(track.left));
+          final result = HitTestResult();
+          tester.binding.hitTestInView(
+            result,
+            Offset(track.center.dx, tester.getCenter(row('שולחן 3')).dy),
+            tester.view.viewId,
+          );
+          expect(
+            result.path.any(
+              (e) => identical(
+                e.target,
+                tester.renderObject(handleOf('שולחן 3')),
+              ),
+            ),
+            isFalse,
+          );
+
+          await dragFrom(
+            tester,
+            Offset(list.right - 1, tester.getCenter(row('שולחן 3')).dy),
+            'שולחן 1',
+          );
+          expect(movesOf(bloc), [(ids[2], 0)]);
+        },
+      );
 
       testWidgets('במגע החלקה על השורה מחוץ לידית גוללת ואינה גוררת', (
         tester,
