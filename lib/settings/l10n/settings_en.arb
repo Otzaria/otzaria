@@ -1754,6 +1754,7 @@
   "השלכת הטיוטה נכשלה. נסו שוב.": "The draft could not be discarded. Please try again.",
   "לחץ כאן על מנת לתקן את הספר בעצמך": "Edit the book yourself",
   "ספר זה מקורו בדיקטה — התיקון ייפתח באתר אוצריא ישירות בקטע שנבחר. לחילופין, ניתן להמשיך בדיווח רגיל.": "This book comes from Dicta. Editing opens on the Otzaria website at the selected passage. You can also continue with a regular report.",
+  "דיווח על קישור עשוי להישלח לספריא לפי מקורות הקישור. בשליחה לספריא תועבר גם כתובת השולח.": "A link report may be sent to Sefaria depending on the link sources. If sent to Sefaria, the sender email will also be shared.",
   "הדיווח יישלח לספריא. דווחו רק על טעות בטקסט עצמו (כתיב, הקלדה, מילה חסרה או מיותרת) — לא על פתיחת ראשי תיבות, מראי מקומות חסרים או עיצוב.": "This report will be sent to Sefaria. Report errors in the text itself (spelling, typing, or missing or extra words). Expanding abbreviations, missing references and formatting are outside this reporting route.",
   "הצעת תיקון": "Suggest a fix",
   "מקור הספר השתנה מאז שמירת הטיוטה. הצעת התיקון נשמרה לעיון בלבד; אפשר להתחיל דיווח חדש מהספר המעודכן.": "The book source has changed since this draft was saved. The correction is retained for reference only. You can start a new report from the updated book.",

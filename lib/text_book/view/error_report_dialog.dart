@@ -1579,6 +1579,9 @@ const double _compactReportDialogHeight = 600;
 /// האימייל נשאר מתחת לקפל ונראה כאילו חסר בטופס.
 const double _linkTargetReportDialogHeight = 720;
 
+const _linkReportRecipientNotice =
+    'דיווח על קישור עשוי להישלח לספריא לפי מקורות הקישור. בשליחה לספריא תועבר גם כתובת השולח.';
+
 class _TabbedReportDialogState extends State<TabbedReportDialog> {
   bool _leaving = false;
   final ValueNotifier<bool> _regularTabDirty = ValueNotifier(false);
@@ -2062,10 +2065,10 @@ class _RegularReportTabState extends State<RegularReportTab> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (!_isLinkTarget && widget.isSefariaSource) ...[
+                  if (_isLinkTarget || widget.isSefariaSource) ...[
                     Text(
                       context.settingsText(
-                        'הדיווח יישלח לספריא. דווחו רק על טעות בטקסט עצמו (כתיב, הקלדה, מילה חסרה או מיותרת) — לא על פתיחת ראשי תיבות, מראי מקומות חסרים או עיצוב.',
+                        _isLinkTarget ? _linkReportRecipientNotice : 'הדיווח יישלח לספריא. דווחו רק על טעות בטקסט עצמו (כתיב, הקלדה, מילה חסרה או מיותרת) — לא על פתיחת ראשי תיבות, מראי מקומות חסרים או עיצוב.',
                       ),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -2278,12 +2281,17 @@ class _RegularReportTabState extends State<RegularReportTab> {
     final shouldSend = await showTwoActionsDialog(
       context: context,
       title: context.settingsText('אישור שליחת דיווח'),
-      content: context.settingsText(
-        'לחיצה על שלח דיווח תשלח את השגיאה ישירות ל{target}. יש לבדוק את תקינות הדיווח לפני השליחה.',
-        args: {
-          'target': reportTargetText(context, widget.directReportTargetLabel),
-        },
-      ),
+      content: _isLinkTarget
+          ? context.settingsText(_linkReportRecipientNotice)
+          : context.settingsText(
+              'לחיצה על שלח דיווח תשלח את השגיאה ישירות ל{target}. יש לבדוק את תקינות הדיווח לפני השליחה.',
+              args: {
+                'target': reportTargetText(
+                  context,
+                  widget.directReportTargetLabel,
+                ),
+              },
+            ),
       cancelText: context.settingsText('ביטול'),
       confirmText: context.settingsText('שלח דיווח'),
     );
@@ -2339,15 +2347,19 @@ class _RegularReportTabState extends State<RegularReportTab> {
                     : null,
               ),
             ActionButton.recommended(
-              text: context.settingsText(
-                _offline ? 'שמור בתור ל{target}' : 'שלח ישירות ל{target}',
-                args: {
-                  'target': reportTargetText(
-                    context,
-                    widget.directReportTargetLabel,
-                  ),
-                },
-              ),
+              text: _isLinkTarget
+                  ? context.settingsText(
+                      _offline ? 'שמור לשליחה מאוחרת' : 'שלח דיווח',
+                    )
+                  : context.settingsText(
+                      _offline ? 'שמור בתור ל{target}' : 'שלח ישירות ל{target}',
+                      args: {
+                        'target': reportTargetText(
+                          context,
+                          widget.directReportTargetLabel,
+                        ),
+                      },
+                    ),
               icon: FluentIcons.arrow_upload_24_regular,
               tooltip: ShortcutHelper.formatShortcutForDisplay(_sendShortcut),
               onPressed: _canSubmit ? _confirmAndSendDirect : null,

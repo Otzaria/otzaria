@@ -745,7 +745,7 @@ void main() {
         'sefaria',
       );
       expect(find.textContaining('הדיווח יישלח לספריא'), findsNothing);
-      final send = find.widgetWithText(ActionButton, 'שמור בתור לאוצריא');
+      final send = find.widgetWithText(ActionButton, 'שמור לשליחה מאוחרת');
       expect(
         tester.widget<ActionButton>(send).onPressed,
         isNull,
@@ -801,7 +801,7 @@ void main() {
         'qa@example.com',
       );
       await harness.open(_capture());
-      final send = find.widgetWithText(ActionButton, 'שמור בתור לאוצריא');
+      final send = find.widgetWithText(ActionButton, 'שמור לשליחה מאוחרת');
       expect(tester.widget<ActionButton>(send).onPressed, isNull);
 
       await _chooseLinkProblem(tester, choice);
@@ -841,7 +841,7 @@ void main() {
       'qa@example.com',
     );
     await harness.open(_capture());
-    final send = find.widgetWithText(ActionButton, 'שמור בתור לאוצריא');
+    final send = find.widgetWithText(ActionButton, 'שמור לשליחה מאוחרת');
     await _chooseLinkProblem(tester, 'זה לא קישור');
     await _chooseLinkProblem(tester, 'הגדרת היעד הנכון');
     expect(tester.widget<ActionButton>(send).onPressed, isNull);
