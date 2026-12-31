@@ -1,0 +1,514 @@
+part of 'selection_fill_text.dart';
+
+class _RenderSelectionFillParagraph extends RenderParagraph {
+  _RenderSelectionFillParagraph(
+    super.text, {
+    super.textAlign,
+    required super.textDirection,
+    super.softWrap,
+    super.overflow,
+    super.textScaler,
+    super.maxLines,
+    super.locale,
+    super.strutStyle,
+    super.textWidthBasis,
+    super.textHeightBehavior,
+    super.selectionColor,
+    super.devicePixelRatio,
+  });
+
+  /// הבחירה ממיינת את הנרשמים לפי מיקומם, ופסקה שלא נפרסה (פריט רשימה שמור
+  /// מחוץ לתצוגה) מפילה את המיון — לכן נרשמים לבחירה רק אחרי הפריסה הראשונה.
+  SelectionRegistrar? _pendingRegistrar;
+
+  @override
+  SelectionRegistrar? get registrar =>
+      hasSize ? super.registrar : _pendingRegistrar;
+
+  @override
+  set registrar(SelectionRegistrar? value) {
+    if (hasSize) {
+      super.registrar = value;
+    } else {
+      _pendingRegistrar = value;
+    }
+  }
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    _hardBreakShifts = null;
+    _selectionBounds = null;
+    final pending = _pendingRegistrar;
+    if (pending != null) {
+      _pendingRegistrar = null;
+      super.registrar = pending;
+    }
+  }
+
+  _MarkColors? _markColors;
+
+  set markColors(_MarkColors? value) {
+    if (_markColors == value) return;
+    _markColors = value;
+    if (_markPainter != null) markNeedsPaint();
+  }
+
+  ({InlineSpan text, Color? mark, Color? search, bool hasLinkMark})? _markInput;
+  TextPainter? _markPainter;
+  TextPainter? _selectionMaskPainter;
+  ({InlineSpan text, _MarkColors colors, Color selection})? _selectionMaskInput;
+  double _selectionMaskOpacity = 0;
+  void Function(List<ui.TextBox>)? _paintAdjustedSelection;
+  String? _cachedPlainText;
+
+  String get _plainText =>
+      _cachedPlainText ??= text.toPlainText(includeSemanticsLabels: false);
+
+  @override
+  set text(InlineSpan value) {
+    final colors = _markColors;
+    final previous = _markInput;
+    if (previous != null &&
+        identical(previous.text, value) &&
+        previous.mark == colors?.background &&
+        previous.search == colors?.search) {
+      return;
+    }
+    var hasLinkMark = false;
+    final foreground = colors == null
+        ? value
+        : _mapTextStyles(value, (style) {
+            if (!_paintsUnderSelection(style, colors.search)) return style;
+            hasLinkMark =
+                hasLinkMark || _hasMarkBackground(style, colors.background);
+            return style!.copyWith(background: _transparentPaint);
+          });
+    _markInput = (
+      text: value,
+      mark: colors?.background,
+      search: colors?.search,
+      hasLinkMark: hasLinkMark,
+    );
+    if (identical(foreground, value)) {
+      if (_markPainter != null) {
+        _markPainter!.dispose();
+        _markPainter = null;
+        _selectionMaskPainter?.dispose();
+        _selectionMaskPainter = null;
+        _selectionMaskInput = null;
+        markNeedsPaint();
+      }
+    } else {
+      (_markPainter ??= TextPainter(textDirection: textDirection)).text =
+          _backgroundsOnly(value, _markColors!);
+      markNeedsPaint();
+    }
+    final previousText = text;
+    super.text = foreground;
+    if (!identical(text, previousText)) _cachedPlainText = null;
+  }
+
+  @override
+  void systemFontsDidChange() {
+    super.systemFontsDidChange();
+    _markPainter?.markNeedsLayout();
+    _selectionMaskPainter?.markNeedsLayout();
+  }
+
+  @override
+  void dispose() {
+    _markPainter?.dispose();
+    _selectionMaskPainter?.dispose();
+    super.dispose();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final painter = _markPainter;
+    if (painter == null) return super.paint(context, offset);
+
+    // הרקע משתמש באותן ריצות טקסט כמו הגליפים, כולל גרפמה שחוצה ספאנים.
+    // Flutter מצייר מעליו את הבחירה, את רקע החיפוש ואת הגליפים.
+    _layoutMarkPainter(painter);
+    final canvas = context.canvas;
+    final clip =
+        overflow != TextOverflow.visible &&
+        (painter.didExceedMaxLines ||
+            size.height < painter.height ||
+            size.width < painter.width);
+    if (clip) {
+      canvas.save();
+      canvas.clipRect(offset & size);
+    }
+    painter.paint(canvas, offset);
+    if (clip) canvas.restore();
+
+    final color = selectionColor;
+    if (color != null &&
+        _markInput!.hasLinkMark &&
+        _updateSelectionMask(color)) {
+      _paintAdjustedSelection = (boxes) {
+        _paintSelectionWithMask(context.canvas, offset, boxes, color);
+      };
+    }
+    try {
+      super.paint(context, offset);
+    } finally {
+      _paintAdjustedSelection = null;
+    }
+  }
+
+  void _layoutMarkPainter(TextPainter painter) {
+    painter
+      ..textAlign = textAlign
+      ..textDirection = textDirection
+      ..textScaler = textScaler
+      ..maxLines = maxLines
+      ..locale = locale
+      ..strutStyle = strutStyle
+      ..textWidthBasis = textWidthBasis
+      ..textHeightBehavior = textHeightBehavior
+      ..hyphens = hyphens
+      ..ellipsis = overflow == TextOverflow.ellipsis ? '…' : null;
+    if (firstChild != null) {
+      painter.setPlaceholderDimensions(
+        layoutInlineChildren(
+          constraints.maxWidth,
+          (child, _) => child.size,
+          (child, _, baseline) =>
+              child.getDistanceToBaseline(baseline, onlyReal: true),
+        ),
+      );
+    }
+    painter.layout(
+      minWidth: constraints.minWidth,
+      maxWidth: softWrap || overflow == TextOverflow.ellipsis
+          ? constraints.maxWidth
+          : double.infinity,
+    );
+  }
+
+  bool _updateSelectionMask(Color selection) {
+    final colors = _markColors!;
+    final text = _markInput!.text;
+    final previous = _selectionMaskInput;
+    if (previous != null &&
+        identical(previous.text, text) &&
+        previous.colors == colors &&
+        previous.selection == selection) {
+      return _selectionMaskOpacity > 0;
+    }
+    _selectionMaskPainter?.dispose();
+    _selectionMaskPainter = null;
+    _selectionMaskInput = (text: text, colors: colors, selection: selection);
+    _selectionMaskOpacity = _selectionOpacityToRemove(selection, colors);
+    return _selectionMaskOpacity > 0;
+  }
+
+  void _paintSelectionWithMask(
+    Canvas canvas,
+    Offset offset,
+    List<ui.TextBox> boxes,
+    Color color,
+  ) {
+    final rects = [
+      for (final box in boxes)
+        if (!box.toRect().isEmpty) box.toRect().shift(offset),
+    ];
+    if (rects.isEmpty) return;
+    final bounds = rects.reduce((a, b) => a.expandToInclude(b));
+    final mask = _selectionMaskPainter ??= TextPainter(
+      textDirection: textDirection,
+      text: _backgroundsOnly(
+        _markInput!.text,
+        _markColors!,
+        mask: Paint()
+          ..color = AppSurfaces.markedSelectionMask(_selectionMaskOpacity)
+          ..blendMode = BlendMode.dstOut,
+      ),
+    );
+    _layoutMarkPainter(mask);
+    // מסכת הרקע מחלישה רק את הבחירה מעל הסימון. השכבה מוגבלת לבחירה,
+    // ונוצרת רק כשצבע הבחירה הרגיל מוריד את הניגודיות מתחת לסף.
+    canvas.save();
+    canvas.clipRect(bounds);
+    canvas.saveLayer(bounds, Paint());
+    final selection = Paint()..color = color;
+    for (final rect in rects) {
+      canvas.drawRect(rect, selection);
+    }
+    mask.paint(canvas, offset);
+    canvas.restore();
+    canvas.restore();
+  }
+
+  /// ציור הבחירה בפריימוורק קורא לכאן בלי `boxHeightStyle`, כלומר `tight`.
+  /// סגנון שהמתקשר ביקש במפורש נשאר שלו.
+  @override
+  List<ui.TextBox> getBoxesForSelection(
+    TextSelection selection, {
+    ui.BoxHeightStyle boxHeightStyle = ui.BoxHeightStyle.tight,
+    ui.BoxWidthStyle boxWidthStyle = ui.BoxWidthStyle.tight,
+  }) {
+    final boxes = _unshiftBoxes(
+      super.getBoxesForSelection(
+        selection,
+        boxHeightStyle: boxHeightStyle == ui.BoxHeightStyle.tight
+            ? ui.BoxHeightStyle.max
+            : boxHeightStyle,
+        boxWidthStyle: boxWidthStyle,
+      ),
+    );
+    if (!hasSize) return boxes;
+    final clamped = [
+      for (final box in boxes)
+        ui.TextBox.fromLTRBD(
+          math.max(0, box.left),
+          box.top,
+          math.min(size.width, box.right),
+          box.bottom,
+          box.direction,
+        ),
+    ];
+    // בעת ציור הפסקה Flutter קורא לכאן כדי לקבל את תיבות מילוי הבחירה.
+    final adjust = _paintAdjustedSelection;
+    if (adjust == null) return clamped;
+    adjust(clamped);
+    return const [];
+  }
+
+  // Flutter מבקש את פינת תיבות הבחירה, שב-RTL עשויה להצביע אחרי הספרה הראשונה.
+  // TODO: להסיר כש-https://github.com/flutter/flutter/issues/196327 יתוקן.
+  @override
+  TextPosition getPositionForOffset(Offset offset) {
+    if (textDirection != TextDirection.rtl) {
+      return _snapToGrapheme(super.getPositionForOffset(offset), offset);
+    }
+    final bounds = _selectionBounds ??= _measureSelectionBounds();
+    if (offset.dy <= bounds.top) return const TextPosition(offset: 0);
+    if (offset.dy >= bounds.bottom) {
+      return TextPosition(
+        offset: bounds.length,
+        affinity: TextAffinity.upstream,
+      );
+    }
+    final dx = _shiftAt(offset.dy)?.dx ?? 0;
+    return _snapToGrapheme(
+      super.getPositionForOffset(offset.translate(dx, 0)),
+      offset,
+    );
+  }
+
+  /// עמדה בין אות לניקוד שלה מוצמדת לקצה הקרוב של הצירוף (#6828).
+  TextPosition _snapToGrapheme(TextPosition position, Offset offset) {
+    final i = position.offset;
+    if (i <= 0) return position;
+    final plain = _plainText;
+    // העמדה בין \r ל-\n היא סוף השורה.
+    if (i >= plain.length || plain.codeUnitAt(i) == 0x0a) return position;
+    final graphemes = CharacterBoundary(plain);
+    final start = graphemes.getLeadingTextBoundaryAt(i);
+    if (start == null ||
+        start == i ||
+        plain.codeUnitAt(start) == PlaceholderSpan.placeholderCodeUnit) {
+      return position;
+    }
+    final end = graphemes.getTrailingTextBoundaryAt(i);
+    if (end == null) return position;
+    final boxes = _unshiftBoxes(
+      super.getBoxesForSelection(
+        TextSelection(baseOffset: start, extentOffset: end),
+        boxHeightStyle: ui.BoxHeightStyle.max,
+      ),
+    );
+    final first = boxes.firstOrNull;
+    if (first == null) return position;
+    final last = boxes.last;
+    // משווים מרחק אופקי באותה שורה, ומרחק לשני קצות הצירוף אם הוא נשבר.
+    final sameLineY = first.top == last.top ? offset.dy : null;
+    final leading = Offset(
+      first.start,
+      sameLineY ?? (first.top + first.bottom) / 2,
+    );
+    final trailing = Offset(
+      last.end,
+      sameLineY ?? (last.top + last.bottom) / 2,
+    );
+    final pastCenter =
+        (offset - trailing).distanceSquared <
+        (offset - leading).distanceSquared;
+    return pastCenter
+        ? TextPosition(offset: end, affinity: TextAffinity.upstream)
+        : TextPosition(offset: start);
+  }
+
+  /// הסמן נגזר מתיבת האות המתוקנת לפי ה-affinity, כמו ב-TextPainter.
+  /// TODO: להסיר כש-flutter#196326 יתוקן.
+  @override
+  Offset getOffsetForCaret(TextPosition position, Rect caretPrototype) {
+    final offset = super.getOffsetForCaret(position, caretPrototype);
+    final shift = _shifts.isEmpty ? null : _shiftAt(offset.dy + 1);
+    if (shift == null) return offset;
+    final plain = _plainText;
+    final graphemes = CharacterBoundary(plain);
+    // לחלק מאות מנוקדת אין תיבה, ולכן נמדדת האות כולה.
+    ui.TextBox? boxOnLine(int i) {
+      if (i < 0 || i >= plain.length || plain[i] == '\n') return null;
+      final box = _glyphBoxesForSelection(
+        TextSelection(
+          baseOffset: graphemes.getLeadingTextBoundaryAt(i)!,
+          extentOffset: graphemes.getTrailingTextBoundaryAt(i)!,
+        ),
+      ).firstOrNull;
+      final y = box?.toRect().center.dy;
+      return y != null && y >= shift.top && y < shift.bottom ? box : null;
+    }
+
+    final i = position.offset;
+    final upstream =
+        position.affinity == TextAffinity.upstream &&
+        i > 0 &&
+        plain[i - 1] != '\n';
+    final beforeBox = boxOnLine(i - 1);
+    // מיקום באמצע אות נצמד, כמו ב-TextPainter, לאות שאחריה.
+    final afterBox = boxOnLine(
+      i > 0 ? graphemes.getTrailingTextBoundaryAt(i - 1) ?? i : i,
+    );
+    final before = beforeBox != null && (upstream || afterBox == null);
+    final box = before ? beforeBox : afterBox;
+    if (box == null) return offset;
+    final rtl = box.direction == TextDirection.rtl;
+    final edge = before == rtl ? box.left : box.right;
+    final dx = rtl ? edge - caretPrototype.width : edge;
+    return Offset(dx.clamp(0, size.width), offset.dy);
+  }
+
+  ({double top, double bottom, int length})? _selectionBounds;
+
+  ({double top, double bottom, int length}) _measureSelectionBounds() {
+    final length = _plainText.length;
+    final boxes = getBoxesForSelection(
+      TextSelection(baseOffset: 0, extentOffset: length),
+      boxHeightStyle: ui.BoxHeightStyle.max,
+    );
+    return (
+      top: boxes.firstOrNull?.top ?? 0,
+      bottom: boxes.lastOrNull?.bottom ?? size.height,
+      length: length,
+    );
+  }
+
+  List<ui.TextBox> _glyphBoxesForSelection(TextSelection selection) =>
+      _unshiftBoxes(super.getBoxesForSelection(selection));
+
+  List<_LineShift>? _hardBreakShifts;
+
+  List<_LineShift> get _shifts => _hardBreakShifts ??= _measureHardBreakShifts(
+    this,
+    super.getBoxesForSelection,
+  );
+
+  _LineShift? _shiftAt(double dy) => _lineShiftAt(_shifts, dy);
+
+  List<ui.TextBox> _unshiftBoxes(List<ui.TextBox> boxes) =>
+      _unshiftLineBoxes(boxes, _shifts);
+}
+
+typedef _MarkColors = ({
+  Color background,
+  Color foreground,
+  Color reader,
+  Color search,
+});
+
+double _selectionOpacityToRemove(Color selection, _MarkColors colors) {
+  if (selection.a == 0) return 0;
+  final mark = Color.alphaBlend(colors.background, colors.reader);
+  final foreground = colors.foreground.computeLuminance() + 0.05;
+  double contrast(double alpha) {
+    final background =
+        AppSurfaces.selectedMarkBackground(
+          mark,
+          selection,
+          alpha,
+        ).computeLuminance() +
+        0.05;
+    return math.max(foreground, background) / math.min(foreground, background);
+  }
+
+  if (contrast(selection.a) >= 4.5 || contrast(0) < 4.5) return 0;
+  var low = 0.0;
+  var high = selection.a;
+  // מרווח קטן עבור העיגול של הרקע בצביעה בפועל.
+  for (var i = 0; i < 8; i++) {
+    final middle = (low + high) / 2;
+    if (contrast(middle) >= 4.55) {
+      low = middle;
+    } else {
+      high = middle;
+    }
+  }
+  return 1 - low / selection.a;
+}
+
+Color? _backgroundOf(TextStyle? style) =>
+    style?.backgroundColor ?? style?.background?.color;
+
+bool _hasMarkBackground(TextStyle? style, Color mark) =>
+    _backgroundOf(style)?.toARGB32() == mark.toARGB32();
+
+/// רקע של ספאן שמצויר מתחת לבחירה: הסימון ([_MarkColors.background], #6756)
+/// וכל רקע שמגיע מהספר עצמו, כמו מרקר של Word (#8484), שהוא אטום ומסתיר את
+/// הבחירה לגמרי. רק רקע התוצאה הנוכחית בחיפוש נשאר מעל הבחירה (#2198).
+bool _paintsUnderSelection(TextStyle? style, Color search) {
+  final color = _backgroundOf(style);
+  return color != null && color.toARGB32() != search.toARGB32();
+}
+
+final _transparentPaint = Paint()..color = const Color(0x00000000);
+
+/// הרקעים שמצוירים מתחת לבחירה, בלי הגליפים. עם [mask] (מסכת הבחירה) רק
+/// הסימון מצויר, ב-[mask].
+InlineSpan _backgroundsOnly(
+  InlineSpan span,
+  _MarkColors colors, {
+  Paint? mask,
+}) => _mapTextStyles(span, (style) {
+  final hasBackground = _backgroundOf(style) != null;
+  return (style ?? const TextStyle()).copyWith(
+    foreground: _transparentPaint,
+    background: !hasBackground
+        ? null
+        : mask != null
+        ? (_hasMarkBackground(style, colors.background)
+              ? mask
+              : _transparentPaint)
+        : _paintsUnderSelection(style, colors.search)
+        ? null
+        : _transparentPaint,
+    shadows: const [],
+    decoration: TextDecoration.none,
+  );
+});
+
+InlineSpan _mapTextStyles(
+  InlineSpan span,
+  TextStyle? Function(TextStyle?) map,
+) {
+  if (span is! TextSpan || span.runtimeType != TextSpan) return span;
+  final style = map(span.style);
+  final children = span.children;
+  List<InlineSpan>? updated;
+  if (children != null) {
+    for (var i = 0; i < children.length; i++) {
+      final child = _mapTextStyles(children[i], map);
+      if (!identical(child, children[i])) {
+        (updated ??= children.toList())[i] = child;
+      }
+    }
+  }
+  return identical(style, span.style) && updated == null
+      ? span
+      : _copyTextSpan(span, style, updated ?? children);
+}
