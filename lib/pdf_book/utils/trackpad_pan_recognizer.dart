@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:otzaria/pdf_book/utils/trackpad_fling.dart';
 
 /// מנתב pan לנעילת הציר החכמה, ומשאיר pinch במסלול המקורי של pdfrx.
 /// [onPanZoomEvent] מאפשר להעביר גם מחווה שהופכת מ-pan ל-pinch בהמשכה.
@@ -159,10 +160,13 @@ class TrackpadPanRecognizer extends OneSequenceGestureRecognizer {
         pan.dx * delta.dx > 0 ? pan.dx : 0,
         pan.dy * delta.dy > 0 ? pan.dy : 0,
       );
+      // ההחלקה עוברת לכל היותר את מרחק האצבעות: מחווה קצרה לא זורקת את הדף (#8664).
       velocity = Velocity(
-        pixelsPerSecond:
-            continuingPan *
-            (Duration.microsecondsPerSecond / window.inMicroseconds),
+        pixelsPerSecond: TrackpadFling.limitVelocity(
+          continuingPan *
+              (Duration.microsecondsPerSecond / window.inMicroseconds),
+          continuingPan,
+        ),
       );
     }
     return velocity.clampMagnitude(0, kMaxFlingVelocity).pixelsPerSecond;
