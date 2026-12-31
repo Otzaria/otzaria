@@ -559,6 +559,29 @@ void main() {
       expect(service.cacheSize, 0);
     });
 
+    test('גלילה חזרה ברשימת המפרשים אינה טוענת שוב קטעים שכבר הוצגו', () async {
+      // 200 שורות עם שלושה מפרשים מציגות כ-300 קטעים, וכל קטע טוען את
+      // הקישורים של שורת היעד שלו (PanelAnchorLinksMixin).
+      var loads = 0;
+      final service = TargetLineLinksService(
+        loader: (_, _, _) async {
+          loads++;
+          return [];
+        },
+      );
+      Future<void> pass(Iterable<int> lines) async {
+        for (final i in lines) {
+          service.prefetch(_link(path2: 'ספר', index2: i));
+          await pumpEventQueue();
+        }
+      }
+
+      await pass([for (var i = 1; i <= 300; i++) i]);
+      await pass([for (var i = 300; i >= 1; i--) i]);
+
+      expect(loads, 300);
+    });
+
     test('המטמון חסום כשכל הערכים מתחילים להיטען יחד', () async {
       var loads = 0;
       final service = TargetLineLinksService(
