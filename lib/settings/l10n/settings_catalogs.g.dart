@@ -1367,7 +1367,6 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'ללא קבוצה': 'No group',
     'ללא שימוש במשך 30 ימי שימוש באוצריא': 'Not used during 30 days of using Otzaria',
     'ללא שינוי': 'No Change',
-    'ללא|searchExclude': 'Without',
     'למחוק את הנתונים המיובאים?': 'Delete the imported data?',
     'למחוק את הסיסמה?': 'Delete the password?',
     'למחוק את הספר?': 'Delete this Sefer?',
