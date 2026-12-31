@@ -1705,7 +1705,7 @@ jobs:
           WPE_RUNTIME_VERSION: "2.48.7"
           # digest שמפרסם GitHub לנכס של tag זה, לפי ארכיטקטורה. עדכון גרסה מחייב
           # עדכון מפורש של ה-hash, כדי שנכס שהוחלף ב-release לא ייכנס לבנייה בשקט.
-          WPE_RUNTIME_SHA256: ${{ matrix.arch == 'aarch64' && 'd59f7c7a00d2d15370afc805dfa3a2e017c04833320805f5299989865913dc3d' || 'ca7e706c0ec2f66623fede2c369e3e13339448843e125f2ccd1553f4a3c4bcaf' }}
+          WPE_RUNTIME_SHA256: ${{ matrix.arch == 'aarch64' && '7ab6160141dbd3c6d04622e4688a869d709715c6c45536a20603cda3b2b8816f' || 'aba3c8995830b2f8cd715a9c2d22ff92ecaf4df751fd7721150cc83020e82340' }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail

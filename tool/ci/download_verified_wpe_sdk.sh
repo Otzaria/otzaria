@@ -14,8 +14,8 @@ expected_sha="$3"
 destination="$4"
 
 case "$version/$arch" in
-  2.48.7/x86_64) asset_id=540161229 ;;
-  2.48.7/aarch64) asset_id=540319689 ;;
+  2.48.7/x86_64) asset_id=979332877 ;;
+  2.48.7/aarch64) asset_id=979332906 ;;
   *)
     echo "::error::No pinned WPE release asset ID for $version/$arch" >&2
     exit 2
@@ -29,7 +29,7 @@ fi
 
 asset="wpe-runtime-${version}-linux-${arch}.tar.zst"
 api_url="https://api.github.com/repos/Otzaria/otzaria-wpe-runtime/releases/assets/${asset_id}"
-release_url="https://github.com/Otzaria/otzaria-wpe-runtime/releases/download/wpe-2.48.7-print-to-pdf/${asset}"
+release_url="https://github.com/Otzaria/otzaria-wpe-runtime/releases/download/wpe-2.48.7-context-menu-clipboard/${asset}"
 mkdir -p "$(dirname "$destination")"
 partial="$(mktemp "${destination}.partial.XXXXXX")"
 trap 'rm -f "$partial"' EXIT

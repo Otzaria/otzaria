@@ -246,12 +246,12 @@ jobs:
       - name: Install the existing pinned Linux WPE runtime
         if: matrix.platform.name == 'Linux'
         env:
-          WPE_RUNTIME_SHA256: ca7e706c0ec2f66623fede2c369e3e13339448843e125f2ccd1553f4a3c4bcaf
+          WPE_RUNTIME_SHA256: aba3c8995830b2f8cd715a9c2d22ff92ecaf4df751fd7721150cc83020e82340
         run: |
           set -euo pipefail
           echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
           asset=wpe-runtime-2.48.7-linux-x86_64.tar.zst
-          base=https://github.com/Otzaria/otzaria-wpe-runtime/releases/download/wpe-2.48.7-print-to-pdf
+          base=https://github.com/Otzaria/otzaria-wpe-runtime/releases/download/wpe-2.48.7-context-menu-clipboard
           curl -fSL --retry 3 --retry-delay 5 --max-time 300 \
             -o "$RUNNER_TEMP/$asset" "$base/$asset"
           printf '%s  %s\n' "$WPE_RUNTIME_SHA256" "$RUNNER_TEMP/$asset" | sha256sum -c -

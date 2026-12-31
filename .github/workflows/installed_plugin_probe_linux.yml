@@ -83,13 +83,13 @@ jobs:
             runner: ubuntu-26.04
             wpe_arch: x86_64
             jdk_arch: amd64
-            wpe_sha256: ca7e706c0ec2f66623fede2c369e3e13339448843e125f2ccd1553f4a3c4bcaf
+            wpe_sha256: aba3c8995830b2f8cd715a9c2d22ff92ecaf4df751fd7721150cc83020e82340
             pdfium_sha256: 1c251efce460d67437a4c76d4be9033ae2f17bf5603f5bff1af10209b94ca723
           - arch: arm64
             runner: ubuntu-24.04-arm
             wpe_arch: aarch64
             jdk_arch: arm64
-            wpe_sha256: d59f7c7a00d2d15370afc805dfa3a2e017c04833320805f5299989865913dc3d
+            wpe_sha256: 7ab6160141dbd3c6d04622e4688a869d709715c6c45536a20603cda3b2b8816f
             # Producer binary hash: actions/runs/42466419382, ARM64 identity audit.
             pdfium_sha256: 8cdc437dce84a6493b9ec6c4f5ad9ff2c299e505acfd7b0ad38cb440805b2c70
     runs-on: ${{ matrix.runner }}
@@ -196,7 +196,7 @@ jobs:
         run: |
           set -euo pipefail
           asset=wpe-runtime-2.48.7-linux-${{ matrix.wpe_arch }}.tar.zst
-          base=https://github.com/Otzaria/otzaria-wpe-runtime/releases/download/wpe-2.48.7-print-to-pdf
+          base=https://github.com/Otzaria/otzaria-wpe-runtime/releases/download/wpe-2.48.7-context-menu-clipboard
           curl -fSL --retry 3 --retry-delay 5 --max-time 300 \
             -o "$RUNNER_TEMP/$asset" "$base/$asset"
           printf '%s  %s\n' "$WPE_RUNTIME_SHA256" "$RUNNER_TEMP/$asset" \
