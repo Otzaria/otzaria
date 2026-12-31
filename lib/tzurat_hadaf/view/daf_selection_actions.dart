@@ -17,6 +17,7 @@ import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/core/messages/text_book_messages.dart';
 import 'package:otzaria/core/share/shared_selection.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/core/windowing/device_chrome.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
@@ -112,6 +113,21 @@ typedef DafReportTarget = ({DafCoveredSource? source, int line});
 
 /// ספר המפרש ושורתו הגולמית, לטופס הדיווח.
 typedef DafReportSource = ({TextBook book, String line});
+
+/// ספר רשמי לפי זהות המקור, כולל ספרי מפרשים שאינם מוצגים בעץ.
+@visibleForTesting
+TextBook? dafReportBook(Library library, DafCoveredSource source) => library
+    .getIndexableBooks()
+    .whereType<TextBook>()
+    .where(
+      (b) =>
+          b.runtimeType == TextBook &&
+          b.id == source.bookId &&
+          b.title == source.title &&
+          b.versionTitle == null &&
+          b.isOfficialLibraryBook,
+    )
+    .firstOrNull;
 
 /// הספר והשורה לדיווח על טעות. null כשאין ספר ושורה ודאיים: בחירה בלי
 /// מקור, בחירה שחלקה מהספר וחלקה ממפרש, או מכמה ספרים — כדי שהטופס לא
@@ -319,6 +335,7 @@ class DafSelectionActions implements DafSelectionHost {
     this.openLeftPaneTab,
     this.currentSelection,
     this.verifiedSources,
+    this.completeReportSources,
   });
 
   final TextBookTab tab;
@@ -340,6 +357,7 @@ class DafSelectionActions implements DafSelectionHost {
   final void Function(int, {String? searchText})? openLeftPaneTab;
   final DafSelectionController? Function()? currentSelection;
   final Future<List<DafTextSource>> Function()? verifiedSources;
+  final Future<List<DafTextSource>> Function()? completeReportSources;
 
   String? _text;
   DafBookSelection? _exact;
@@ -912,17 +930,7 @@ class DafSelectionActions implements DafSelectionHost {
     int line,
   ) async {
     final library = await DataRepository.instance.library;
-    final book = library
-        .getAllBooks()
-        .whereType<TextBook>()
-        .where(
-          (b) =>
-              b.runtimeType == TextBook &&
-              b.id == source.bookId &&
-              b.title == source.title &&
-              b.isOfficialLibraryBook,
-        )
-        .firstOrNull;
+    final book = dafReportBook(library, source);
     if (book == null) return null;
     final row = (await DbReadWorker.lines(
       SqliteDataProvider.instance.dbPath,
@@ -976,6 +984,27 @@ class DafSelectionActions implements DafSelectionHost {
           i == target.line ? loaded.line : '',
       ],
     );
+  }
+
+  Future<void> _reportSelection(
+    BuildContext context,
+    TextBookLoaded state,
+    DafSelectionController selection,
+    String text,
+    DafReportTarget target,
+  ) async {
+    final verify = completeReportSources;
+    if (selection.hasSelection && verify != null) {
+      final key = _keyOf(selection);
+      try {
+        final sources = await verify();
+        if (!_isCurrent(selection, key) || sources.isEmpty) return;
+      } catch (_) {
+        return;
+      }
+    }
+    if (!context.mounted || _disposed) return;
+    await reportError(context, state, text, target);
   }
 
   @visibleForTesting
@@ -1103,7 +1132,9 @@ class DafSelectionActions implements DafSelectionHost {
           unawaited(addTextSectionBookmark(context, state, line)),
       onReportError: report == null
           ? null
-          : () => unawaited(reportError(context, state, text ?? '', report)),
+          : () => unawaited(
+              _reportSelection(context, state, selection, text ?? '', report),
+            ),
       copyParagraph: (
         enabled: mapped.lines.isNotEmpty,
         onTap: () => unawaited(copyParagraph(line)),

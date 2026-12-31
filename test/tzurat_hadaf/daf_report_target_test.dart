@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
+import 'package:otzaria/library/hidden/hidden_library_filter.dart';
+import 'package:otzaria/library/hidden/hidden_library_selection.dart';
+import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_listing.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
@@ -61,6 +66,36 @@ void main() {
   setUpAll(() async => Settings.init(cacheProvider: MemoryCacheProvider()));
 
   final book = TextBook(title: _book, id: 10);
+
+  test('finds official commentary outside the tree by exact identity', () {
+    final commentary = TextBook(
+      title: _ibnEzra,
+      id: 20,
+      listing: BookListing.unlistedUnsearchable,
+    );
+    final personal = TextBook(title: _ibnEzra, id: 20, source: BookSource.user);
+    final library = filterHiddenFromLibrary(
+      Library(
+        categories: [
+          Category(
+            title: 'מפרשים',
+            description: '',
+            shortDescription: '',
+            order: 0,
+            subCategories: [],
+            books: [personal, commentary],
+            parent: null,
+          ),
+        ],
+      ),
+      const HiddenLibrarySelection(),
+    );
+    final source = DafCoveredSource(20, _ibnEzra, 3, 3, 'hash');
+    expect(library.getAllBooks(), [personal]);
+    expect(dafReportBook(library, source), same(commentary));
+    library.offTreeBooks = const [];
+    expect(dafReportBook(library, source), isNull);
+  });
 
   group('dafReportTarget (#8631)', () {
     DafReportTarget? target(
