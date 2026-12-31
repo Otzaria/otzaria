@@ -1275,13 +1275,10 @@ _CompiledHighlightPattern? _resolveHighlightPattern(
   if (!isFuzzy || querySemantics == SearchQuerySemantics.smart) {
     alternativeWords = withHolyNameAlternatives(searchQuery, alternativeWords);
   }
-  if (partialWordMatch) {
-    alternativeWords = _withPartialRegularLetter(searchQuery, alternativeWords);
-  }
-  final key = _highlightRequestKey(
+  String keyOf(Map<int, List<String>> alternatives) => _highlightRequestKey(
     searchQuery,
     searchOptions,
-    alternativeWords,
+    alternatives,
     spacingValues,
     searchDistance,
     isFuzzy,
@@ -1289,10 +1286,19 @@ _CompiledHighlightPattern? _resolveHighlightPattern(
     querySemantics,
   );
   // תבנית מבוססת-אינדקס שהוזנה מראש קודמת ל-fallback: היא מדגישה את
-  // הווריאנטים שהחיפוש באמת התאים, לא רק את צורת השאילתה.
+  // הווריאנטים שהחיפוש באמת התאים, לא רק את צורת השאילתה. היא הוכנה בלי
+  // החלופה של ההתאמה החלקית, ולכן נמצאת לפי המפתח שבלעדיה.
+  var key = keyOf(alternativeWords);
   final primed = _primedHighlightCache[key];
   if (primed != null) {
     return primed;
+  }
+  if (partialWordMatch) {
+    final extended = _withPartialRegularLetter(searchQuery, alternativeWords);
+    if (!identical(extended, alternativeWords)) {
+      alternativeWords = extended;
+      key = keyOf(alternativeWords);
+    }
   }
   if (_highlightCacheValid && key == _highlightCacheKey) {
     return _highlightCacheValue;
