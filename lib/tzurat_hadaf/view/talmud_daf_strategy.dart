@@ -526,6 +526,15 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     if (ordered.isNotEmpty) {
       widget.tab?.bloc.add(UpdateVisibleIndecies(ordered, currentTitle: title));
       widget.onVisibleLinesChanged?.call(ordered);
+    } else if (sourceTitle != null) {
+      // עמוד בלי שורה של הספר (הקדמות, פירושים): רק הכותרת מתעדכנת.
+      final bloc = widget.tab?.bloc;
+      final state = bloc?.state;
+      if (state is TextBookLoaded) {
+        bloc!.add(
+          UpdateVisibleIndecies(state.visibleIndices, currentTitle: title),
+        );
+      }
     }
     if (_paneOpen && !_segmentScope) _refreshCommentary();
   }
