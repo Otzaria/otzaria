@@ -2123,6 +2123,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         _loadedLinksStart != null &&
         _loadedLinksEnd != null &&
         _loadedLinksTargetBookTitlesSignature == targetBookTitlesSignature &&
+        // חלון שנחתך בתחילת הספר אינו מכסה את הסף בשורות שלפני המיקום.
+        (start > 0 || _loadedLinksStart == 0) &&
         start >= (_loadedLinksStart! - linksReloadThresholdLines) &&
         end <= (_loadedLinksEnd! + linksReloadThresholdLines);
   }
