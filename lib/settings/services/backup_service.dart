@@ -1837,20 +1837,18 @@ class BackupService {
     BackupImportCounts? counts,
   }) async {
     final repo = WorkspaceRepository();
-    // שחזור אינו השבתה: השולחנות מהגיבוי אינם נגזמים לפי יומן הסגירות (#7883).
-    final workspaces = await repo.stampRestored(
-      workspacesData.map((data) => Workspace.fromJson(data)).toList(),
-    );
+    // שחזור אינו השבתה: השולחנות מהגיבוי אינם נגזמים לפי יומן הסגירות (#7883);
+    // סימן המים נלקח בצעד הכתיבה עצמו.
+    final workspaces = workspacesData
+        .map((data) => Workspace.fromJson(data))
+        .toList();
     if (counts != null) {
       final (existing, _) = await repo.loadWorkspaces();
-      final toAdd = BackupImportMerge.workspacesToAdd(existing, workspaces);
-      if (toAdd.isEmpty) return;
-      counts.workspaces += toAdd.length;
-      await repo.mutateWorkspaces(
-        (current) => [
-          ...current,
-          ...BackupImportMerge.workspacesToAdd(current, workspaces),
-        ],
+      if (BackupImportMerge.workspacesToAdd(existing, workspaces).isEmpty) {
+        return;
+      }
+      counts.workspaces += await repo.addRestoredWorkspaces(
+        (current) => BackupImportMerge.workspacesToAdd(current, workspaces),
       );
       return;
     }

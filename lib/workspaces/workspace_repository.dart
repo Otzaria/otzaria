@@ -93,9 +93,11 @@ class WorkspaceRepository {
 
   /// שולחנות משחזור או מייבוא מגיבוי: סימן המים מתקדם לרשומה האחרונה בלי
   /// גיזום — השבתה ישנה אינה מוחקת מהם דבר, כי שחזור אינו החלטה להשבית.
-  Future<List<Workspace>> stampRestored(List<Workspace> workspaces) async {
-    await _readStoredClosures();
-    final seq = currentClosureSeq;
+  /// נקרא בתוך צעד הכתיבה עצמו ([replaceWorkspaces], [addRestoredWorkspaces]):
+  /// סימן שנלקח לפני קריאה אסינכרונית היה מפספס השבתה שנשמרה בינתיים, וזו
+  /// הייתה גוזמת מהגיבוי כרטיסיות שהמשתמש לא אישר לסגור.
+  List<Workspace> _stampRestoredNow(List<Workspace> workspaces) {
+    final seq = closures.readLatestSeqSync();
     return [for (final w in workspaces) w.withPluginClosureSeq(seq)];
   }
 
@@ -207,8 +209,24 @@ class WorkspaceRepository {
     List<Workspace> workspaces,
     String? currentWorkspaceId,
   ) async {
-    await _list.overwrite(await stampRestored(workspaces));
+    await closures.ensureLoaded();
+    await _list.overwrite(_stampRestoredNow(workspaces));
     await saveActiveWorkspaceId(currentWorkspaceId);
+  }
+
+  /// ייבוא ממזג מגיבוי: מוסיף את מה ש-[pick] בוחר מתוך הרשימה הטרייה, עם
+  /// סימן מים מתוך צעד הכתיבה ([_stampRestoredNow]). מחזיר כמה נוספו.
+  Future<int> addRestoredWorkspaces(
+    List<Workspace> Function(List<Workspace> current) pick,
+  ) async {
+    await closures.ensureLoaded();
+    var added = 0;
+    await mutateWorkspaces((current) {
+      final restored = _stampRestoredNow(pick(current));
+      added = restored.length;
+      return [...current, ...restored];
+    });
+    return added;
   }
 }
 

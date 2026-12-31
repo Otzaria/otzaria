@@ -48,7 +48,7 @@ class Workspace extends Equatable {
   /// כאן כבר נקיות מכל השבתה או הסרה עד ה-seq הזה, ורשומה מאוחרת ממנו עוד
   /// תיגזם מהן בטעינה ובכתיבה הבאות. `null` — שולחן שנשמר לפני היומן (כמו
   /// 0): כל רשומה חלה עליו. שחזור וייבוא מגיבוי מקבלים את הרשומה האחרונה
-  /// (`WorkspaceRepository.replaceWorkspaces`, `stampRestored`), כי שחזור אינו
+  /// (`WorkspaceRepository.replaceWorkspaces`, `addRestoredWorkspaces`), כי שחזור אינו
   /// החלטה להשבית.
   final int? pluginClosureSeq;
 

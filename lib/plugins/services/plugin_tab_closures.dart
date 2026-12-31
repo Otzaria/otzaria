@@ -60,12 +60,20 @@ class PluginTabClosure {
 ///   צילום שהוקפא לפני ההשבתה ונכתב אחריה אינו מחזיר את הכרטיסייה.
 class PluginTabClosures extends ChangeNotifier {
   /// [read] — קריאת היומן; ברירת המחדל: `plugin_tab_closure` במסד התוספים.
-  PluginTabClosures({Future<List<PluginTabClosure>> Function()? read})
-    : _read = read ?? PluginSystemDatabase.instance.readTabClosures;
+  /// [readSync] — אותה קריאה בלי המתנה, למסד שכבר נפתח ([readLatestSeqSync]).
+  PluginTabClosures({
+    Future<List<PluginTabClosure>> Function()? read,
+    List<PluginTabClosure> Function()? readSync,
+  }) : _read = read ?? PluginSystemDatabase.instance.readTabClosures,
+       _readSync =
+           readSync ??
+           (read == null
+               ? PluginSystemDatabase.instance.readTabClosuresSync
+               : null);
 
   /// יומן בזיכרון בלבד, בלי מסד — לבדיקות.
   @visibleForTesting
-  PluginTabClosures.memory() : _read = null {
+  PluginTabClosures.memory() : _read = null, _readSync = null {
     _loaded = true;
   }
 
@@ -79,6 +87,7 @@ class PluginTabClosures extends ChangeNotifier {
   }
 
   final Future<List<PluginTabClosure>> Function()? _read;
+  final List<PluginTabClosure> Function()? _readSync;
 
   List<PluginTabClosure> _entries = const [];
   bool _loaded = false;
@@ -96,6 +105,15 @@ class PluginTabClosures extends ChangeNotifier {
 
   /// ה-seq האחרון הידוע; 0 כשהיומן ריק.
   int get latestSeq => _entries.isEmpty ? 0 : _entries.last.seq;
+
+  /// ה-seq האחרון שנשמר, בקריאה סינכרונית מהמסד: אפשר לקרוא אותו בתוך צעד
+  /// הכתיבה עצמו, כך שהחלטה שנשמרה לפני הכתיבה כבר נכללת בו. בלי קריאה
+  /// סינכרונית (או לפני שהמסד נפתח: [ensureLoaded]) — [latestSeq].
+  int readLatestSeqSync() {
+    final stored = _readSync?.call() ?? const <PluginTabClosure>[];
+    final seq = stored.isEmpty ? 0 : stored.last.seq;
+    return seq > latestSeq ? seq : latestSeq;
+  }
 
   /// קורא את היומן פעם אחת, אם עוד לא נקרא.
   Future<void> ensureLoaded() => _loaded ? Future.value() : refresh();
