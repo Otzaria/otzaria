@@ -168,60 +168,15 @@ class DatabaseGenerator {
       final existingBook = await repository
           .checkBookExistsInCategoryWithFileType(title, categoryId, fileType);
       if (existingBook != null) {
-        if ((format?.isProductionSupported ?? false) && processContent) {
-          if (insertContent) {
-            await repository.clearBookContent(existingBook.id);
-          }
-          try {
-            await processBookContent(bookPath, existingBook.id, insertContent);
-          } catch (_) {
-            if (insertContent) {
-              await repository.clearBookContent(existingBook.id);
-            }
-            rethrow;
-          }
-          // Keep file stats and storage location in sync. If insertContent is true and it's a txt file, filePath becomes null.
-          try {
-            final file = File(bookPath);
-            final stat = await file.stat();
-            await repository.updateBookStorage(
-              existingBook.id,
-              targetFilePath,
-              stat.size,
-              stat.modified.millisecondsSinceEpoch,
-            );
-          } catch (e) {
-            _log.warning(
-              'Failed to update storage stats for file: $bookPath',
-              e,
-            );
-          }
-        } else {
-          try {
-            if (format?.isTextual ?? false) {
-              // We're moving to file-backed storage, so clear lines from DB to save space, but preserve TOC
-              await repository.deleteBookLines(existingBook.id);
-              await repository.updateBookTotalLines(existingBook.id, 0);
-            }
-            final file = File(bookPath);
-            final stat = await file.stat();
-            await repository.updateBookStorage(
-              existingBook.id,
-              targetFilePath,
-              stat.size,
-              stat.modified.millisecondsSinceEpoch,
-            );
-          } catch (e) {
-            _log.warning(
-              'Failed to update storage stats for file: $bookPath',
-              e,
-            );
-          }
-        }
-
-        if (existingBook.sourceId != sourceId) {
-          await repository.updateBookSourceId(existingBook.id, sourceId);
-        }
+        await _updateExistingBook(
+          existingBook,
+          bookPath,
+          format: format,
+          insertContent: insertContent,
+          processContent: processContent,
+          targetFilePath: targetFilePath,
+          sourceId: sourceId,
+        );
 
         _processedBooksCount++;
         onProgress?.call(
@@ -294,6 +249,73 @@ class DatabaseGenerator {
       debugPrint('   Error: $e');
       debugPrint('   Stack trace: $stackTrace');
       rethrow; // Re-throw so FileSyncService can handle it
+    }
+  }
+
+  /// ספר באותו שם, קטגוריה וסוג קובץ כבר קיים: התוכן, מיקום האחסון והמקור
+  /// שלו מתעדכנים במקום ליצור ספר חדש.
+  Future<void> _updateExistingBook(
+    Book existingBook,
+    String bookPath, {
+    required DocumentFormat? format,
+    required bool insertContent,
+    required bool processContent,
+    required String? targetFilePath,
+    required int sourceId,
+  }) async {
+    if ((format?.isProductionSupported ?? false) && processContent) {
+      if (insertContent) {
+        await repository.clearBookContent(existingBook.id);
+      }
+      try {
+        await processBookContent(bookPath, existingBook.id, insertContent);
+      } catch (_) {
+        if (insertContent) {
+          await repository.clearBookContent(existingBook.id);
+        }
+        rethrow;
+      }
+      // Keep file stats and storage location in sync. If insertContent is true and it's a txt file, filePath becomes null.
+      try {
+        final file = File(bookPath);
+        final stat = await file.stat();
+        await repository.updateBookStorage(
+          existingBook.id,
+          targetFilePath,
+          stat.size,
+          stat.modified.millisecondsSinceEpoch,
+        );
+      } catch (e) {
+        _log.warning(
+          'Failed to update storage stats for file: $bookPath',
+          e,
+        );
+      }
+    } else {
+      try {
+        if (format?.isTextual ?? false) {
+          // We're moving to file-backed storage, so clear lines from DB to save space, but preserve TOC
+          await repository.deleteBookLines(existingBook.id);
+          await repository.updateBookTotalLines(existingBook.id, 0);
+        }
+        final file = File(bookPath);
+        final stat = await file.stat();
+        await repository.updateBookStorage(
+          existingBook.id,
+          targetFilePath,
+          stat.size,
+          stat.modified.millisecondsSinceEpoch,
+        );
+      } catch (e) {
+        _log.warning(
+          'Failed to update storage stats for file: $bookPath',
+          e,
+        );
+      }
+    }
+
+    if (existingBook.sourceId != sourceId) {
+      await repository.updateBookSourceId(existingBook.id, sourceId);
     }
   }
 
