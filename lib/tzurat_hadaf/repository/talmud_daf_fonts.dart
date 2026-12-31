@@ -192,7 +192,7 @@ class TalmudDafFontLoader {
       // רישום חלקי של המשקלים לא מאפשר חזרה בטוחה לגופן בחלון שכבר פתוח.
       final loader = FontLoader(family);
       for (final data in bytes) {
-        loader.addFont(Future.value(_smoothed(data)));
+        loader.addFont(Future.value(smoothed(data)));
       }
       await loader.load();
       final faces = [
@@ -346,7 +346,8 @@ class TalmudDafFontLoader {
 
   /// עותק להצגה שבו טבלת gasp ישנה מבקשת החלקה גם לגובה. בלעדיה Windows מצייר
   /// אותיות קטנות של פרנק־ריהל משוננות.
-  static ByteData _smoothed(TypedData font) {
+  @visibleForTesting
+  static ByteData smoothed(TypedData font) {
     final bytes = Uint8List.fromList(Uint8List.sublistView(font));
     final data = ByteData.sublistView(bytes);
     for (var i = 0; i < bytes.sfntU16(4); i++) {
@@ -395,7 +396,7 @@ class TalmudDafFontLoader {
         }
         final loader = FontLoader(family);
         for (final data in files) {
-          loader.addFont(Future.value(_smoothed(data)));
+          loader.addFont(Future.value(smoothed(data)));
         }
         await loader.load();
         _familyFaces[family] = files;

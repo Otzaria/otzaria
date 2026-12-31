@@ -1,9 +1,12 @@
 // ב-Windows גופן עם טבלת gasp ישנה מצויר באותיות קטנות בלי החלקה לגובה.
+import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
+import 'package:otzaria/utils/file/sfnt_bytes.dart';
 
 /// היחס בין מעברים חדים לרכים בין פיקסלים שזה מעל זה.
 Future<double> _hardEdges(String family) async {
@@ -51,5 +54,48 @@ void main() {
   test('small Frank Ruehl text of a page is smoothed vertically', () async {
     final set = await TalmudDafFontLoader.load(face: DafSquareFace.frankRuehl);
     expect(await _hardEdges(set.fonts.square), lessThan(0.35));
+  }, skip: !Platform.isWindows);
+
+  int gaspOf(Uint8List font) {
+    for (var entry = 12; ; entry += 16) {
+      if (font.sfntTag(entry) == 'gasp') return font.sfntU32(entry + 8);
+    }
+  }
+
+  for (final asset in TalmudDafFontLoader.frankRuehlAssets) {
+    test('$asset asks for smoothing at every size', () {
+      final font = File(asset).readAsBytesSync();
+      final gasp = gaspOf(font);
+      expect(font.sfntU16(gasp), 0);
+      final original = Uint8List.fromList(font);
+      final shown = Uint8List.sublistView(TalmudDafFontLoader.smoothed(font));
+
+      expect(font, original);
+      expect(shown.sfntU16(gasp), 1);
+      final ranges = shown.sfntU16(gasp + 2);
+      expect(ranges, greaterThan(0));
+      for (var r = 0; r < ranges; r++) {
+        // GASP_DOGRAY | GASP_SYMMETRIC_SMOOTHING
+        expect(shown.sfntU16(gasp + 6 + 4 * r) & 0xA, 0xA);
+      }
+      final changed = [
+        for (var i = 0; i < font.length; i++)
+          if (font[i] != shown[i]) i,
+      ];
+      expect(
+        changed.every((i) => i >= gasp && i < gasp + 4 + 4 * ranges),
+        isTrue,
+      );
+    });
+  }
+
+  test('a font cut inside its gasp table is left without an error', () {
+    final font = File(TalmudDafFontLoader.frankRuehlAssets.first)
+        .readAsBytesSync();
+    final gasp = gaspOf(font);
+    for (var length = gasp; length < gasp + 8; length++) {
+      final cut = Uint8List.sublistView(font, 0, length);
+      expect(TalmudDafFontLoader.smoothed(cut).lengthInBytes, length);
+    }
   });
 }
