@@ -8,6 +8,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/view/commentary_search_pane.dart';
+import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
+import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
@@ -44,6 +46,21 @@ class _FakeSettingsBloc extends Bloc<SettingsEvent, SettingsState>
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
+  _FakeBookmarkBloc() : super(BookmarkState.initial());
+
+  final addedPages = <int>[];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #addPdfCommentatorsBookmark) {
+      addedPages.add(invocation.namedArguments[#index] as int);
+      return true;
+    }
+    return super.noSuchMethod(invocation);
+  }
 }
 
 class _FakePersonalNotesBloc
@@ -591,6 +608,40 @@ void main() {
     await tester.pump();
 
     expect(find.text('מפרשים על PDF בדיקה, עמוד 7'), findsOneWidget);
+  });
+
+  testWidgets('Ctrl+B מוסיף סימניה לעמוד שמפרשיו מוצגים', (tester) async {
+    ShortcutHelper.isMacForTesting = false;
+    addTearDown(() => ShortcutHelper.isMacForTesting = null);
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final sourceTab = PdfBookTab(
+      book: PdfBook(title: 'PDF בדיקה', path: '/tmp/book.pdf'),
+      pageNumber: 7,
+    );
+    addTearDown(sourceTab.dispose);
+    final bookmarks = _FakeBookmarkBloc();
+    addTearDown(bookmarks.close);
+    await tester.pumpWidget(
+      _wrap(
+        BlocProvider<BookmarkBloc>.value(
+          value: bookmarks,
+          child: PdfCommentatorsTabScreen(
+            tab: PdfCommentatorsTab(sourceTab: sourceTab),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+
+    expect(bookmarks.addedPages, [7]);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('כרטסיית מפרשי PDF מסתנכרנת עם currentTitle של sourceTab', (

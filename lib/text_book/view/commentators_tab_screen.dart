@@ -823,11 +823,13 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
               return Focus(
                 autofocus: true,
                 onKeyEvent: (_, event) => handleCommentatorsTabShortcuts(
+                  context,
                   event,
                   onZoom: _changeCommentaryFontSize,
                   onResetZoom: _changeCommentaryFontSize,
                   onPrint: () =>
                       _commentaryKey.currentState?.printDisplayedCommentaries(),
+                  onAddBookmark: () => _addBookmark(context, state, chapters),
                   onSearch: _openSearchPane,
                   onToggleNavPane: _toggleNavPane,
                   onPrevMajor: () => _navigateToPrevChapter(chapters),
@@ -1085,8 +1087,14 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
   Future<void> _addBookmark(
     BuildContext context,
     TextBookLoaded state,
-    List<int>? effectiveIndexes,
+    List<TocEntry> chapters,
   ) async {
+    final effectiveIndexes = _computeIndexes(
+      chapters,
+      _selectedChapter,
+      _selectedVerseIdx,
+      state.content.length,
+    );
     final workspaceId = activeWorkspaceIdOf(context);
     final fallbackIndex =
         state.selectedIndex ??
@@ -1140,16 +1148,6 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
     List<TocEntry> chapters,
   ) {
     final isCompact = AppDensity.of(context).isCompact;
-    void addBookmark() => _addBookmark(
-      context,
-      state,
-      _computeIndexes(
-        chapters,
-        _selectedChapter,
-        _selectedVerseIdx,
-        state.content.length,
-      ),
-    );
     return CommentatorsTabTopBar(
       onZoom: _changeCommentaryFontSize,
       title: 'מפרשים על ${_currentTitleRef(state, chapters)}',
@@ -1180,7 +1178,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
       allExpanded: _allExpandedInChild,
       onToggleAllExpanded: () =>
           _commentaryKey.currentState?.toggleAllExpanded(),
-      onAddBookmark: addBookmark,
+      onAddBookmark: () => _addBookmark(context, state, chapters),
       book: state.book,
     );
   }

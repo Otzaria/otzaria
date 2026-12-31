@@ -1,5 +1,6 @@
 import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/navigation/side_panels/content_covered.dart';
+import 'package:otzaria/shortcuts/keyboard_shortcuts.dart';
 import 'package:otzaria/widgets/navigation/book_layout_action.dart';
 import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
@@ -1615,8 +1616,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       },
       onKey: (params, key, isRealKeyPress) {
         // הפוקוס החיצוני מטפל גם בחזרות ובשחרור, כולל ביטול תור הדפדוף.
-        if (_isPageTurnKey(key)) return false;
+        if (_isPageTurnKey(key) || _isBookEdgeKey(key)) return false;
         final keyboard = HardwareKeyboard.instance;
+        // Shift+רווח נשאר דפדוף לאחור של הצופה.
+        if (keyboard.isShiftPressed && _isVerticalArrow(key)) return false;
         // צירופי Ctrl, כולל Ctrl+C ו-Ctrl+A, מטופלים בפוקוס החיצוני.
         if (keyboard.isAltPressed ||
             keyboard.isControlPressed ||
@@ -1970,7 +1973,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
           onFocusChange: (hasFocus) {
             if (!hasFocus) {
               _pdfTextSelectionActions.cancel();
-              _stopHorizontalScroll();
+              // בלי פוקוס ה-KeyUp לא יגיע לכאן, והגלילה הייתה נמשכת לבד.
+              _stopContinuousScroll();
             }
           },
           onKeyEvent: (FocusNode node, KeyEvent event) {
@@ -2003,68 +2007,27 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                 }
               }
               final key = event.logicalKey;
-              if (!_noModifiers &&
-                  (key == LogicalKeyboardKey.arrowLeft ||
-                      key == LogicalKeyboardKey.arrowRight) &&
+              if (!_noModifiers) {
+                // צירופים של חץ אנכי שייכים לקיצורים, כמו בספר טקסט.
+                if (_isVerticalArrow(key)) return KeyEventResult.ignored;
+              }
+              if (((!_noModifiers && _isHorizontalArrow(key)) ||
+                      _isBookEdgeKey(key)) &&
                   _configurableBindings().keys.any(
                     (activator) => activator.accepts(event, keyboard),
                   )) {
                 return KeyEventResult.ignored;
               }
+              // קיצור שהמשתמש הגדיר על חץ עם מקש צירוף קודם לדפדוף.
+              if (event is KeyDownEvent &&
+                  !_noModifiers &&
+                  _isHorizontalArrow(key) &&
+                  KeyboardShortcuts.handleConfiguredShortcut(context, event)) {
+                return KeyEventResult.handled;
+              }
             }
             if (event is KeyDownEvent) {
-              final printShortcut =
-                  ShortcutValidator.getShortcutValue(
-                    ShortcutValidator.printKey,
-                  ) ??
-                  '';
-              if (ShortcutHelper.matchesShortcut(event, printShortcut)) {
-                _handlePrintPress(context);
-                return KeyEventResult.handled;
-              }
-              // העתקת קישורים — קיצורים אופציונליים. ב-PDF "קישור למקטע" מעתיק
-              // קישור לעמוד הנוכחי (אותו מפתח כמו קישור-למקטע בספר טקסט).
-              final copyBookLinkShortcut =
-                  ShortcutValidator.getShortcutValue(
-                    ShortcutValidator.copyBookLinkKey,
-                  ) ??
-                  '';
-              final copyPageLinkShortcut =
-                  ShortcutValidator.getShortcutValue(
-                    ShortcutValidator.copySectionLinkKey,
-                  ) ??
-                  '';
-              if (copyBookLinkShortcut.isNotEmpty &&
-                  ShortcutHelper.matchesShortcut(event, copyBookLinkShortcut)) {
-                final bookId = widget.tab.book.id;
-                if (bookId == null) {
-                  UiSnack.showError(PdfMessages.directLinkUnavailableForBook);
-                } else {
-                  copyLinkToClipboard(
-                    buildPdfBookLink(bookId, source: widget.tab.book.source),
-                  );
-                }
-                return KeyEventResult.handled;
-              }
-              if (copyPageLinkShortcut.isNotEmpty &&
-                  ShortcutHelper.matchesShortcut(event, copyPageLinkShortcut)) {
-                final bookId = widget.tab.book.id;
-                if (bookId == null) {
-                  UiSnack.showError(PdfMessages.directLinkUnavailableForBook);
-                } else {
-                  final page =
-                      widget.tab.pdfViewerController.pageNumber ??
-                      widget.tab.pageNumber;
-                  copyLinkToClipboard(
-                    buildPdfPageLink(
-                      bookId,
-                      page,
-                      source: widget.tab.book.source,
-                    ),
-                  );
-                }
-                return KeyEventResult.handled;
-              }
+              if (_handleBookActionKey(event)) return KeyEventResult.handled;
               final isCopyShortcut = ShortcutHelper.matchesShortcut(
                 event,
                 'ctrl+c',
@@ -2102,6 +2065,19 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                 return KeyEventResult.handled;
               }
               final key = event.logicalKey;
+              // Home/End, לבד או עם Ctrl — קצות הספר, כמו בספר טקסט.
+              if (_isBookEdgeKey(key) &&
+                  (_noModifiers || ShortcutHelper.isPlainCtrlOrCmdPressed)) {
+                if (!widget.tab.pdfViewerController.isReady) {
+                  return KeyEventResult.ignored;
+                }
+                _jumpToBookEdge(
+                  key == LogicalKeyboardKey.home
+                      ? PdfPageAnchor.top
+                      : PdfPageAnchor.bottom,
+                );
+                return KeyEventResult.handled;
+              }
               if (_isHorizontalArrow(key)) {
                 if (_noModifiers && _horizontalArrowTravel(key) > 0) {
                   _startContinuousScroll(key);
@@ -2806,6 +2782,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   Future<void> _goToPageWithSpreadLock(
     int pageNumber, {
     Duration duration = const Duration(milliseconds: 200),
+    PdfPageAnchor? edge,
   }) async {
     final controller = widget.tab.pdfViewerController;
     if (!controller.isReady || controller.pageNumber == null) {
@@ -2819,6 +2796,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       controller,
       pageNumber,
       duration: duration,
+      edge: edge,
     );
     if (mounted &&
         session == _pdfDocumentSession &&
@@ -2831,9 +2809,15 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     PdfViewerController controller,
     int pageNumber, {
     required Duration duration,
+    PdfPageAnchor? edge,
   }) async {
     final totalPages = controller.pageCount;
     final safePage = pageNumber.clamp(1, totalPages);
+    final halfViewHeight =
+        controller.viewSize.height / 2 / controller.value.zoom;
+    double edgeCenterY(Rect rect) => edge == PdfPageAnchor.bottom
+        ? rect.bottom - halfViewHeight
+        : rect.top + halfViewHeight;
 
     if (_isBookViewModeActive()) {
       // Capture current spread BEFORE updating _lockedSpreadStartPage, because
@@ -2852,11 +2836,13 @@ class _PdfBookScreenState extends State<PdfBookScreen>
           newSpreadRect != null &&
           currentSpreadRect.height > 0 &&
           newSpreadRect.height > 0) {
-        final targetCenterY = spreadTargetCenterY(
-          currentSpreadRect: currentSpreadRect,
-          newSpreadRect: newSpreadRect,
-          visibleRect: controller.visibleRect,
-        );
+        final targetCenterY = edge != null
+            ? edgeCenterY(newSpreadRect)
+            : spreadTargetCenterY(
+                currentSpreadRect: currentSpreadRect,
+                newSpreadRect: newSpreadRect,
+                visibleRect: controller.visibleRect,
+              );
 
         final targetCenterX = _spreadTargetCenterX(
           controller,
@@ -2895,16 +2881,14 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     // (גם ריק) — אז נופלים ל-goToPage הבטוח, אחרת אינדוקס מחוץ-לטווח יקרוס.
     if (controller.layout.pageLayouts.length < safePage) {
       await controller
-          .goToPage(pageNumber: safePage, duration: duration)
+          .goToPage(pageNumber: safePage, anchor: edge, duration: duration)
           .timeout(const Duration(seconds: 3), onTimeout: () {});
     } else {
       final page = controller.layout.pageLayouts[safePage - 1];
-      final halfViewHeight =
-          controller.viewSize.height / 2 / controller.value.zoom;
       await controller
           .goTo(
             controller.calcMatrixFor(
-              page.topCenter.translate(0, halfViewHeight),
+              Offset(page.center.dx, edgeCenterY(page)),
             ),
             duration: duration,
           )
@@ -4993,7 +4977,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
           _ensureSearchTabIsActive();
           return KeyEventResult.handled;
         }
-        return KeyEventResult.ignored;
+        return _handleBookActionKey(event)
+            ? KeyEventResult.handled
+            : KeyEventResult.ignored;
       },
       child: content,
     );
@@ -5453,6 +5439,44 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     );
   }
 
+  /// פעולות על הספר לפי הקיצורים שבהגדרות, גם כשהמיקוד בחלוניות. ב-PDF
+  /// "קישור למקטע" מעתיק קישור לעמוד הנוכחי.
+  bool _handleBookActionKey(KeyEvent event) {
+    final actions = <String, VoidCallback>{
+      ShortcutValidator.printKey: () => _handlePrintPress(context),
+      ShortcutValidator.addBookmarkKey: () => _handleBookmarkPress(context),
+      ShortcutValidator.addNoteKey: () =>
+          unawaited(_handleAddNotePress(context)),
+      ShortcutValidator.copyBookLinkKey: () => _copyDirectLink(
+        (bookId) => buildPdfBookLink(bookId, source: widget.tab.book.source),
+      ),
+      ShortcutValidator.copySectionLinkKey: () => _copyDirectLink(
+        (bookId) => buildPdfPageLink(
+          bookId,
+          widget.tab.pdfViewerController.pageNumber ?? widget.tab.pageNumber,
+          source: widget.tab.book.source,
+        ),
+      ),
+    };
+    for (final MapEntry(:key, value: action) in actions.entries) {
+      final shortcut = ShortcutValidator.getShortcutValue(key) ?? '';
+      if (ShortcutHelper.matchesShortcut(event, shortcut)) {
+        action();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void _copyDirectLink(String Function(int bookId) build) {
+    final bookId = widget.tab.book.id;
+    if (bookId == null) {
+      UiSnack.showError(PdfMessages.directLinkUnavailableForBook);
+    } else {
+      copyLinkToClipboard(build(bookId));
+    }
+  }
+
   Map<ShortcutActivator, VoidCallback> _configurableBindings() =>
       pdfReadingShortcutBindings(
         zoomIn: _zoomIn,
@@ -5485,12 +5509,20 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     }
   }
 
-  Future<void> _jumpToPage(int pageNumber) {
+  /// Home ו-End: ראש העמוד הראשון או תחתית האחרון, גם כשדפדוף עוד בתור.
+  void _jumpToBookEdge(PdfPageAnchor edge) {
+    _pendingPageTurns.clear();
+    final page = edge == PdfPageAnchor.top ? 1 : pdfController.pageCount;
+    unawaited(_jumpToPage(page, edge: edge));
+  }
+
+  /// [edge] — קצה העמוד שיוצג, במקום המיקום הרגיל של דפדוף.
+  Future<void> _jumpToPage(int pageNumber, {PdfPageAnchor? edge}) {
     _rememberPdfLocation();
     if (pdfController.isReady) {
       _lastInitiatedTargetPage = pageNumber.clamp(1, pdfController.pageCount);
     }
-    return _goToPageWithSpreadLock(pageNumber);
+    return _goToPageWithSpreadLock(pageNumber, edge: edge);
   }
 
   /// מעבר מחלונית הניווט: חלונית שמכסה את הדף נסגרת, ודוחקת נשארת (DD-26).
@@ -5669,13 +5701,13 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       key == LogicalKeyboardKey.pageUp;
 
   // PageDown/PageUp עם צירוף שייכים לקיצורים (Alt+PageDown לכותרת הבאה).
-  static bool get _noModifiers {
-    final keyboard = HardwareKeyboard.instance;
-    return !keyboard.isShiftPressed &&
-        !keyboard.isControlPressed &&
-        !keyboard.isAltPressed &&
-        !keyboard.isMetaPressed;
-  }
+  static bool get _noModifiers => ShortcutHelper.hasNoModifiers;
+
+  static bool _isBookEdgeKey(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.home || key == LogicalKeyboardKey.end;
+
+  static bool _isVerticalArrow(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.arrowDown;
 
   static bool _isHorizontalArrow(LogicalKeyboardKey key) =>
       key == LogicalKeyboardKey.arrowLeft ||
@@ -5828,14 +5860,12 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       }
 
       if (!HardwareKeyboard.instance.logicalKeysPressed.contains(key) ||
-          (horizontal &&
-              (!_pdfViewFocusNode.hasFocus ||
-                  !_noModifiers ||
-                  _isBookViewModeActive()))) {
+          !_pdfViewFocusNode.hasFocus ||
+          !_noModifiers ||
+          (horizontal && _isBookViewModeActive())) {
         _stopContinuousScroll();
         return;
       }
-      if (!_pdfViewFocusNode.hasFocus) _pdfViewFocusNode.requestFocus();
 
       final nowMicros = clock.elapsedMicroseconds;
       // בזמן דפדוף אין נרמול לכפולה, וגלילה מתחת לשכבת הדפדוף לא תינעל.
@@ -5864,18 +5894,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   }
 
   void _stopContinuousScroll() {
-    final key = _continuousScrollKey;
     _scrollTimer?.cancel();
     _scrollTimer = null;
     _continuousScrollKey = null;
     _scrollAnchorPage = null;
-
-    if (key != null &&
-        !_isHorizontalArrow(key) &&
-        mounted &&
-        !_pdfViewFocusNode.hasFocus) {
-      _pdfViewFocusNode.requestFocus();
-    }
   }
 
   void _captureScrollAnchor() {

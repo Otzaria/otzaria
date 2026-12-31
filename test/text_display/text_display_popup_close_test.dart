@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/windowing/app_window_controller.dart';
+import 'package:otzaria/core/windowing/app_window_id.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/text_display/view/text_display_bar_button.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_header.dart';
@@ -161,4 +165,83 @@ void main() {
 
     expect(panel, findsNothing);
   });
+
+  testWidgets('Escape בחלון אחר אינו סוגר את החלונית', (tester) async {
+    final windowA = AppWindowKeys(id: const AppWindowId('a'));
+    final windowB = AppWindowKeys(id: const AppWindowId('b'));
+    AppWindowKeys.register(windowA);
+    AppWindowKeys.register(windowB);
+    addTearDown(AppWindowKeys.resetForTest);
+    final otherWindow = FocusNode();
+    addTearDown(otherWindow.dispose);
+    final window = _FakeWindow();
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.rtl,
+        child: Column(
+          children: [
+            Expanded(
+              child: AppWindowScope(
+                controller: window,
+                geometry: window,
+                keys: windowA,
+                child: MaterialApp(
+                  home: Scaffold(
+                    body: Builder(
+                      builder: (context) => TextButton(
+                        onPressed: () => showTextDisplayPopup(
+                          context,
+                          anchorContext: context,
+                          panelBuilder: (_) => TextDisplayPopupPanel(
+                            viewLabel: 'כרטיסיית מפרשים',
+                            sections: [
+                              TextDisplaySection(
+                                title: 'גוף הספר',
+                                profile: TextDisplayProfile.defaults,
+                                onChanged: (_) {},
+                              ),
+                            ],
+                            footer: 'הערה',
+                          ),
+                        ),
+                        child: const Text('פתח'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            AppWindowScope(
+              controller: window,
+              geometry: window,
+              keys: windowB,
+              child: Focus(
+                focusNode: otherWindow,
+                child: const SizedBox(width: 10, height: 10),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    AppWindowKeys.activateWindow(windowA.id);
+    await tester.tap(find.text('פתח'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextDisplayPopupPanel), findsOneWidget);
+
+    otherWindow.requestFocus();
+    await tester.pump();
+    AppWindowKeys.activateWindow(windowB.id);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextDisplayPopupPanel), findsOneWidget);
+
+    AppWindowKeys.activateWindow(windowA.id);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextDisplayPopupPanel), findsNothing);
+  });
 }
+
+class _FakeWindow extends Fake
+    implements AppWindowController, AppWindowGeometry {}

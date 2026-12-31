@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
+import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/tabs/models/commentators_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
@@ -170,4 +174,83 @@ void main() {
 
     expect(find.text('מפרשים על כתובות, דף ג'), findsOneWidget);
   });
+
+  testWidgets('Ctrl+B מוסיף סימניה למיקום המוצג בכרטיסיית המפרשים', (
+    tester,
+  ) async {
+    ShortcutHelper.isMacForTesting = false;
+    addTearDown(() => ShortcutHelper.isMacForTesting = null);
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final book = TextBook(title: 'כתובות');
+    final toc = [
+      TocEntry(text: 'דף ב', index: 0),
+      TocEntry(text: 'דף כ', index: 10),
+    ];
+    final sourceTab = TextBookTab(book: book, index: 10);
+    final tabBloc = _LoadingTextBookBloc(
+      TextBookInitial.named(book, 10, false, const []),
+      _loaded(book, toc, 10),
+    );
+    final tab = CommentatorsTab(
+      sourceTab: sourceTab,
+      startIndex: 10,
+      blocOverride: tabBloc,
+    );
+    final settings = SettingsBloc(repository: MockSettingsRepository());
+    final notes = StubPersonalNotesBloc();
+    final bookmarks = _BookmarkBloc();
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await settings.close();
+      await notes.close();
+      await bookmarks.close();
+      await tabBloc.close();
+      sourceTab.dispose();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider<SettingsBloc>.value(value: settings),
+            BlocProvider<PersonalNotesBloc>.value(value: notes),
+            BlocProvider<BookmarkBloc>.value(value: bookmarks),
+          ],
+          child: Scaffold(
+            body: CommentatorsTabScreen(tab: tab, openBookCallback: (_) {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    expect(bookmarks.addedIndexes, [10]);
+    await tester.pump(const Duration(seconds: 4));
+  });
+}
+
+class _BookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
+  _BookmarkBloc() : super(BookmarkState.initial());
+
+  final addedIndexes = <int>[];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #addBookmark) {
+      addedIndexes.add(invocation.namedArguments[#index] as int);
+      return true;
+    }
+    return super.noSuchMethod(invocation);
+  }
 }

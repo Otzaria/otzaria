@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/pdf_book/view/pdf_page_number_display.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -65,6 +66,47 @@ void main() {
     );
 
     expect(find.text('7/125'), findsOneWidget);
+  });
+
+  testWidgets('Escape סוגר את השדה בלי לעבור עמוד, והמיקוד חוזר למקומו', (
+    tester,
+  ) async {
+    final requested = <int>[];
+    final edit = ValueNotifier<int>(0);
+    addTearDown(edit.dispose);
+    final book = FocusNode();
+    addTearDown(book.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(
+            title: PageNumberDisplay(
+              controller: _StaleController(page: 3),
+              onNavigateToPage: (page) async => requested.add(page),
+              editRequests: edit,
+            ),
+          ),
+          body: Focus(
+            focusNode: book,
+            autofocus: true,
+            child: const SizedBox(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(book.hasPrimaryFocus, isTrue);
+
+    edit.value++;
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.enterText(find.byType(TextField), '40');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('3/125'), findsOneWidget);
+    expect(book.hasPrimaryFocus, isTrue);
+    expect(requested, isEmpty);
   });
 
   testWidgets('הזנת עמוד עוברת בניווט של המסך (שומר זום), מוגבלת לטווח', (

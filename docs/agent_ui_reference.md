@@ -168,6 +168,7 @@ showDialogUntilTornDown(
 Behaviour contract (Escape, Enter, focus, barrier): `DESIGN_SYSTEM.md` §3.1. Checklist for a new dialog: `DESIGN_SYSTEM.md` §8.2.
 
 - **Enter** belongs to the focused control: `DialogKeyboardNavigator` (`lib/widgets/misc/keyboard_dialog_navigation.dart`) confirms the dialog on Enter only when the focus is not on a multi-line field or on something that handles `ActivateIntent` (a button, a list item, a switch). So Enter on a focused "ביטול" cancels and does not submit. A custom dialog body that wants the same rule calls `DialogKeyboardNavigator.focusedControlOwnsEnter(primaryFocus!.context!)` instead of re-implementing it.
+- Shortcuts, key precedence, focus and platform rules, with a checklist for a new screen: `docs/agent_keyboard_reference.md`.
 - A new dialog gets a `testResponsive` scene (§14); `test/design_system/responsive/responsive_dialogs_test.dart` is the model.
 
 ## 5. Buttons
@@ -209,6 +210,8 @@ A first "delete" button in a list or card is `neutral` or an icon button; the ir
 | Expand arrow | `ExpandingChevron(isExpanded:, style: ExpandingChevronStyle.accordion/tree)` | `lib/widgets/misc/expanding_chevron.dart` |
 | Read-only tag or counter | `MetaChip(label:, tone: MetaChipTone.…, size: MetaChipSize.regular/small)` | `lib/widgets/layout/meta_chip.dart` |
 | Dense row in a side panel or a title bar menu | `CompactListRow` | `lib/widgets/lists/compact_list_row.dart` |
+| Search field above a list to pick from, in a dialog | `SearchSelectionList(items:, controller:, itemBuilder:, onActivate:)` (`showSelectionDialog` already uses it) | `lib/widgets/lists/search_selection_list.dart` |
+| Row that arrows mark while the focus stays in the search field | `MarkedListRow(isMarked:)` inside `MarkedListFocusGroup`; the menu key goes through `MarkedListRow.openMenu` | `lib/widgets/lists/marked_list_row.dart` |
 | Section heading | `AppSectionLabel('…')` | `lib/widgets/text/app_section_label.dart` |
 
 - An `AppCard` has radius 8, an `outlineVariant` border and no shadow. Do not rebuild it with `Container` + `BoxDecoration`. Raw `Card` fails UIL-012.

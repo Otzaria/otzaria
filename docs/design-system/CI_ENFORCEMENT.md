@@ -215,6 +215,7 @@ const _hebcalBlue = Color(0xFF1565C0);
 - `components_contract_test.dart`: `AppCard` (כולל `tone: inset`), `MetaChip`, `AppSectionLabel`, `BarButton`, מצבי המשוב, `SquareIconButton`, וצורת כפתור האייקון: פינות 8, שקוף ועם רקע משלו (DD-04).
 - `app_dialog_contract_test.dart`, `dialog_frames_contract_test.dart`, `golden_details_contract_test.dart`: משפחות הדיאלוג, הגדלים, הגובה עד 85%, ה־X והתג לפי הגודל, ומתחת ל־600.
 - `dialog_keyboard_contract_test.dart`: Enter לפי הפוקוס, Escape ו־`isDirty`.
+- `keyboard_navigation_contract_test.dart`: `SearchSelectionList`, ‏`MarkedListRow` ו־`PanelTabView` בכל מערכות ההפעלה (הדמיה).
 - `accessibility_contract_test.dart`: Semantics של נבחר ומורחב, tooltip והכרזת `UiSnack`.
 - `text_scale_contract_test.dart`: 14 רכיבים משותפים בהגדלה 1.0, ‏1.3 ו־2.0, בלי גלישה, והתווית שלמה.
 - מחוץ לתיקייה: `test/design_system/a11y_guidelines_test.dart` (‏`meetsGuideline`), ובדיקות לרכיבים החדשים: `test/widgets/controls/status_chip_test.dart`, ‏`test/widgets/lists/tree_section_header_test.dart`.

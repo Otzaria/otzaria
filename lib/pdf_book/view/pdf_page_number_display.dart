@@ -2,6 +2,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
@@ -36,7 +37,7 @@ class PageNumberDisplay extends StatefulWidget {
 class _PageNumberDisplayState extends State<PageNumberDisplay> {
   late TextEditingController _textController;
   bool _isEditing = false;
-  final FocusNode _focusNode = FocusNode();
+  late final FocusNode _focusNode = FocusNode(onKeyEvent: _handleFieldKey);
   int? _lastPage;
   int? _lastCount;
 
@@ -126,6 +127,17 @@ class _PageNumberDisplayState extends State<PageNumberDisplay> {
         extentOffset: _textController.text.length,
       );
     });
+  }
+
+  /// Escape סוגר את השדה בלי לעבור עמוד, והמיקוד חוזר לספר.
+  KeyEventResult _handleFieldKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape ||
+        !_isEditing) {
+      return KeyEventResult.ignored;
+    }
+    setState(() => _isEditing = false);
+    return KeyEventResult.handled;
   }
 
   void _handleSubmitted(String value) {

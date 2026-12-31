@@ -156,22 +156,11 @@ The Personal Notes System allows you to create, manage, and organize personal no
 
 ## Keyboard Shortcuts
 
-### General
-- `Ctrl+N`: Create new note (when text is selected)
-- `Ctrl+F`: Focus search box in sidebar
-- `Ctrl+E`: Edit selected note
-- `Ctrl+D`: Delete selected note
+- `Ctrl+N` (`Cmd+N` on Mac): Create a new note on the selected text
+- `Ctrl+Enter`: Save the note being edited
+- `Esc`: Cancel editing
 
-### Orphan Manager
-- `↑/↓`: Navigate between candidates
-- `Enter`: Accept selected candidate
-- `Esc`: Cancel and return to list
-
-### Sidebar
-- `Ctrl+1`: Sort by date (newest first)
-- `Ctrl+2`: Sort by date (oldest first)  
-- `Ctrl+3`: Sort by status
-- `Ctrl+4`: Sort by relevance
+All shortcuts can be viewed and changed in Settings > Shortcuts.
 
 ## Privacy and Data
 

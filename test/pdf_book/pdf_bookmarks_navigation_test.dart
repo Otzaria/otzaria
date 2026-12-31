@@ -14,6 +14,7 @@ import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/bookmarks/models/bookmark_group.dart';
 import 'package:otzaria/bookmarks/repository/bookmark_repository.dart';
 import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
+import 'package:otzaria/core/messages/notes_messages.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
@@ -30,6 +31,8 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
+import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
@@ -197,6 +200,84 @@ void main() {
     if (h.leadingTab == null) return h.tabs[index].label;
     return index == 0 ? h.leadingTab!.label : h.tabs[index - 1].label;
   }
+
+  testWidgets('Ctrl+B מוסיף סימניה ו-Ctrl+N בוחר מקום להערה, לפי ההגדרות', (
+    tester,
+  ) async {
+    ShortcutHelper.isMacForTesting = false;
+    addTearDown(() => ShortcutHelper.isMacForTesting = null);
+    final fixture = await open(tester);
+    Future<bool> pressCtrl(LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      final handled = await tester.sendKeyDownEvent(key);
+      await tester.sendKeyUpEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await settle(tester, 3);
+      return handled;
+    }
+
+    List<int> bookmarkedPages() => [
+      for (final bookmark in fixture.bookmarks.state.bookmarks)
+        if (bookmark.book.title == fixture.book.title) bookmark.index,
+    ];
+
+    await fixture.tab.pdfViewerController.goToPage(
+      pageNumber: 2,
+      duration: Duration.zero,
+    );
+    Focus.of(tester.element(find.byType(PdfViewer))).requestFocus();
+    await settle(tester, 5);
+
+    expect(await pressCtrl(LogicalKeyboardKey.keyB), isTrue);
+    expect(bookmarkedPages(), [2]);
+
+    expect(await pressCtrl(LogicalKeyboardKey.keyN), isTrue);
+    expect(find.text(NotesMessages.choosePdfNotePoint), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester, 3);
+    expect(find.text(NotesMessages.choosePdfNotePoint), findsNothing);
+
+    await Settings.setValue(ShortcutValidator.addBookmarkKey, '');
+    await Settings.setValue(ShortcutValidator.addNoteKey, 'ctrl+shift+n');
+    expect(await pressCtrl(LogicalKeyboardKey.keyB), isFalse);
+    expect(await pressCtrl(LogicalKeyboardKey.keyN), isFalse);
+    expect(bookmarkedPages(), [2]);
+    expect(find.text(NotesMessages.choosePdfNotePoint), findsNothing);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('קיצורי הסימניה וההערה פועלים גם כשהסמן בשדה של חלונית הניווט', (
+    tester,
+  ) async {
+    ShortcutHelper.isMacForTesting = false;
+    addTearDown(() => ShortcutHelper.isMacForTesting = null);
+    final fixture = await open(tester);
+    Future<void> pressCtrl(LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await settle(tester, 3);
+    }
+
+    await pressCtrl(LogicalKeyboardKey.keyF);
+    await settle(tester);
+    expect(ShortcutHelper.isEditingText, isTrue);
+
+    await pressCtrl(LogicalKeyboardKey.keyB);
+    expect(
+      fixture.bookmarks.state.bookmarks.where(
+        (bookmark) => bookmark.book.title == fixture.book.title,
+      ),
+      hasLength(1),
+    );
+
+    await pressCtrl(LogicalKeyboardKey.keyN);
+    expect(find.text(NotesMessages.choosePdfNotePoint), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester, 3);
+    expect(find.text(NotesMessages.choosePdfNotePoint), findsNothing);
+    await tester.pump(const Duration(seconds: 4));
+  });
 
   testWidgets('ספר PDF עם סימניות: לשונית הסימניות מציגה רק את סימניות הספר', (
     tester,

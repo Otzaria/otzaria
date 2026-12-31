@@ -898,9 +898,12 @@ testResponsive(
 ### 6.2 מקלדת ופוקוס [מחייב]
 - כל פעולה זמינה במקלדת. סדר ה־Tab הוא סדר הקריאה (RTL) בתוך כל `FocusTraversalGroup`.
 - ברשימה עם פריט נבחר, Tab נוחת עליו (`NavTreeFocusGroup` הוא הדפוס הקיים).
+- חיפוש ובחירה מרשימה: `SearchSelectionList`. רשימה אחרת שהחיצים מסמנים בה שורה בזמן שהפוקוס בשדה: `MarkedListRow` בתוך `MarkedListFocusGroup`.
+- פקד או תוכן שלא רואים, או שנראה מושבת, אינו תחנת Tab: `ExcludeFocus` באותו תנאי. לשוניות של חלונית נכנסות ל־`PanelTabView`.
 - טבעת פוקוס נראית. **אסור** `focusColor: Colors.transparent` בלי חלופה נראית.
 - Escape סוגר שכבה אחת (`EscapeLayers`) ולא יותר.
 - רכיב מותאם (`GestureDetector`/`Listener`) שמגיב ללחיצה חייב גם `Focus`, `Semantics(button: true)` ו־Enter/Space. בכרטיסיות זה `TabActivationRegion` (קיים).
+- הכללים המלאים (קדימות בין קיצורים, הגדרות, תצוגה מפוצלת, מערכות הפעלה ורשימת בדיקה): `docs/agent_keyboard_reference.md`.
 
 ### 6.3 Semantics, tooltip, טקסט וניגודיות [מחייב]
 - **שם נגיש:** לכל רכיב אינטראקטיבי. לכפתור אייקון זה ה־`tooltip`. לרכיב מותאם: `Semantics(label:)`.

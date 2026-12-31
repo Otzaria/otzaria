@@ -224,11 +224,11 @@ void main() {
           ),
         ).canRequestFocus,
     ];
-    expect(canFocus(), [false, false]);
-    tester.widget<RtlTextField>(find.byType(RtlTextField)).controller!.text =
-        '12';
-    await tester.pumpAndSettle();
-    expect(canFocus(), [true, true]);
+    for (final (text, copyable) in const [('12', true), ('', false)]) {
+      await tester.enterText(find.byType(RtlTextField), text);
+      await tester.pumpAndSettle();
+      expect(canFocus(), [copyable, copyable], reason: 'ערך: "$text"');
+    }
   });
 
   testWidgets('גודל תיבת ההקלדה נשמר גם במצב compactMenuMode', (tester) async {
