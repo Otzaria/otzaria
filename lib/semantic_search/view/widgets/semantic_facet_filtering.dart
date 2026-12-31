@@ -10,9 +10,8 @@ import 'package:otzaria/search/view/full_text_facet_filtering.dart';
 import 'package:otzaria/search/view/search_navigation_tree.dart';
 import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
 
-/// עץ הקטגוריות של החיפוש החכם — אותו עץ של החיפוש הרגיל. הספירות (מתוך
-/// התוצאות שמוצגות כעת) קובעות אילו שורות מוצגות, אבל המספר עצמו לא מוצג:
-/// לחיצה מריצה חיפוש חדש, והמספר נקרא בטעות כסך הכול (#7948).
+/// עץ הקטגוריות של החיפוש החכם: אותו עץ של החיפוש הרגיל, בלי מספרים (#7948).
+/// הספירות מתוך התוצאות המוצגות קובעות רק אילו שורות מוצגות.
 class SemanticFacetFiltering extends StatefulWidget {
   const SemanticFacetFiltering({
     super.key,
