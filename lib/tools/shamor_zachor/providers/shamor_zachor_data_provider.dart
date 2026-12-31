@@ -30,6 +30,7 @@ import '../services/mishnah_tracking_catalog.dart';
 import 'package:otzaria/utils/file/document_format.dart';
 
 part 'shamor_zachor_category_tree.dart';
+part 'shamor_zachor_toc_sections.dart';
 
 typedef ShamorZachorCategoryTreeLoader = Future<Map<String, dynamic>> Function({
   required String dbPath,
@@ -431,78 +432,6 @@ class ShamorZachorDataProvider with ChangeNotifier {
       _logger.warning('Failed to load TOC for book $bookId', e);
       return [];
     }
-  }
-
-  List<BookSection> _buildSectionsFromToc(
-    List<db_models.TocEntry> entries,
-    int totalLines,
-  ) {
-    // DB entries are a flat list; the tree is rebuilt by parentId.
-    final childMap = <int, List<db_models.TocEntry>>{};
-
-    for (var e in entries) {
-      if (e.parentId != null) {
-        childMap.putIfAbsent(e.parentId!, () => []);
-        childMap[e.parentId]!.add(e);
-      }
-    }
-
-    final roots = entries.where((e) => e.parentId == null).toList()
-      ..sort((a, b) => (a.lineIndex ?? 0).compareTo(b.lineIndex ?? 0));
-
-    final List<BookSection> result = [];
-    for (int i = 0; i < roots.length; i++) {
-      final current = roots[i];
-      final next = (i + 1 < roots.length) ? roots[i + 1] : null;
-      // nextStart is next sibling's startPage or book's totalLines
-      final nextStart = next?.lineIndex ?? totalLines;
-      final currentEnd =
-          (next != null && (next.lineIndex ?? 0) > (current.lineIndex ?? 0))
-          ? (next.lineIndex! - 1)
-          : nextStart;
-      result.add(
-        _convertToSection(
-          current,
-          childMap,
-          currentEnd > 0 ? currentEnd : totalLines,
-        ),
-      );
-    }
-    return result;
-  }
-
-  BookSection _convertToSection(
-    db_models.TocEntry entry,
-    Map<int, List<db_models.TocEntry>> childMap,
-    int parentEndPage,
-  ) {
-    final children = childMap[entry.id] ?? [];
-    children.sort((a, b) => (a.lineIndex ?? 0).compareTo(b.lineIndex ?? 0));
-
-    final List<BookSection> childSections = [];
-    final entryStart = entry.lineIndex ?? 0;
-
-    for (int i = 0; i < children.length; i++) {
-      final current = children[i];
-      final next = (i + 1 < children.length) ? children[i + 1] : null;
-
-      final nextStart = next?.lineIndex ?? parentEndPage;
-      final currentEnd =
-          (next != null && (next.lineIndex ?? 0) > (current.lineIndex ?? 0))
-          ? (next.lineIndex! - 1)
-          : nextStart;
-
-      childSections.add(_convertToSection(current, childMap, currentEnd));
-    }
-
-    return BookSection(
-      id: entry.id.toString(),
-      title: entry.text,
-      level: entry.level,
-      startPage: entryStart,
-      endPage: parentEndPage > entryStart ? parentEndPage : entryStart,
-      children: childSections,
-    );
   }
 
   BookCategory? getCategory(String categoryName) => _allBookData[categoryName];
