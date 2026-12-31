@@ -35,10 +35,12 @@ Future<void> main() async {
       Map<int, List<String>> alternatives, {
       SearchScope scope = SearchScope.wordDistance,
       bool anyOrder = false,
+      WordMatchMode match = WordMatchMode.all,
     }) async {
       final config = SearchConfiguration(
         proximityScope: scope,
         anyOrder: anyOrder,
+        wordMatchMode: match,
       );
       // הממשק מקבל את החלופה רק כשהמנוע מחפש אותה כביטוי
       final takes = SearchQueryBuilder.takesPhraseAlternatives(
@@ -57,6 +59,7 @@ Future<void> main() async {
               alternativeWords: alternatives,
               scope: scope,
               anyOrder: anyOrder,
+              wordMatchMode: match,
             ),
           );
       return [
@@ -72,6 +75,29 @@ Future<void> main() async {
         }),
         unorderedEquals(['פרק י"א שם', 'פרק אחד עשר שם']),
       );
+    });
+
+    // "צריך למצוא" נשמר בין חיפושים, וחלופה שמורה נוספת לבד למילה. המנוע
+    // אינו מקבל ביטוי בהתאמה חלקית, גם במילה אחת: החלופה נשמטת והחיפוש
+    // מוצא את המילה עצמה, ואינו נכשל.
+    test('מילה אחת בהתאמה חלקית: החלופה נשמטת והחיפוש לא נכשל', () async {
+      for (final match in [
+        WordMatchMode.anyWord,
+        WordMatchMode.mostWords,
+        WordMatchMode.atLeast,
+      ]) {
+        expect(
+          await found(
+            'י"א',
+            {
+              0: ['אחד עשר'],
+            },
+            match: match,
+          ),
+          ['לא מתקבלת', 'פרק י"א שם'],
+          reason: '$match',
+        );
+      }
     });
 
     test('כמה מילים לפי הסדר: הביטוי במקום המילה', () async {
