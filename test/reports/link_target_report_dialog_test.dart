@@ -340,6 +340,10 @@ class _Harness {
       reporting: pendingReports.last,
     );
     expect(find.byType(TabbedReportDialog), findsNothing);
+    // הודעת "הטיוטה נשמרה" (#8581) נשארת כמה שניות בתחתית החלון, והצעד
+    // הבא כאן פותח מיד טופס נוסף שכפתוריו באותו מקום.
+    UiSnack.hide();
+    await tester.pump();
   }
 
   Future<void> finishPreviewReads() async {
