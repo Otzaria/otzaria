@@ -190,6 +190,7 @@ class SmartTextWidget extends StatelessWidget {
   }
 
   /// רווח לפני הכותרת ואחריה, לפי רמתה (ראו [AppFonts.headingSpacing]).
+  /// קורא המסך מקבל את השורה ככותרת באותה רמה, לניווט בין כותרות.
   static Widget _withHeadingSpacing(
     String? headingTag,
     Widget child, {
@@ -197,12 +198,16 @@ class SmartTextWidget extends StatelessWidget {
   }) {
     if (headingTag == null) return child;
     final (top, bottom) = AppFonts.headingSpacing(headingTag);
-    return Padding(
-      padding: EdgeInsets.only(
-        top: belowSectionHeadings ? bottom : top,
-        bottom: bottom,
+    return Semantics(
+      header: true,
+      headingLevel: int.parse(headingTag.substring(1)),
+      child: Padding(
+        padding: EdgeInsets.only(
+          top: belowSectionHeadings ? bottom : top,
+          bottom: bottom,
+        ),
+        child: child,
       ),
-      child: child,
     );
   }
 
