@@ -230,14 +230,16 @@ class _ItemsListViewState extends State<ItemsListView> {
     final item = entry.value;
     final edit = widget.edit;
     if (edit != null && edit.key == widget.editKeyBuilder!(item)) {
-      return CompactRowEditor(
-        edit: edit,
-        label: widget.editLabelBuilder!(item),
-        onSubmit: (text) {
-          widget.onEditSubmitted!(item, text);
-          _finishEdit(entry.key);
-        },
-        onCancel: () => _finishEdit(entry.key),
+      return _inGutter(
+        CompactRowEditor(
+          edit: edit,
+          label: widget.editLabelBuilder!(item),
+          onSubmit: (text) {
+            widget.onEditSubmitted!(item, text);
+            _finishEdit(entry.key);
+          },
+          onCancel: () => _finishEdit(entry.key),
+        ),
       );
     }
     final titleSpan = widget.titleSpanBuilder?.call(item);
@@ -269,7 +271,7 @@ class _ItemsListViewState extends State<ItemsListView> {
             : () => onOpenInBackground(context, item, entry.key),
       ),
     );
-    if (actions.isEmpty && onReorder == null) return row;
+    if (actions.isEmpty && onReorder == null) return _inGutter(row);
     final index = entry.key;
     final withMenu = AppContextMenuRegion(
       menuBuilder: (_, _) => [
@@ -296,20 +298,10 @@ class _ItemsListViewState extends State<ItemsListView> {
           ),
         ],
       ],
-      child: onReorder == null || widget.items.length < 2
-          ? row
-          : ReorderHandleRow(
-              row: row,
-              width: AppTokens.spaceSMD,
-              handle: ReorderHandle<_ReorderDrag>(
-                data: _ReorderDrag(this, item),
-                feedback: _ReorderFeedback(title: title),
-                isSelected: isSelected,
-              ),
-            ),
+      child: row,
     );
-    if (onReorder == null) return withMenu;
-    return DragTarget<_ReorderDrag>(
+    if (onReorder == null) return _inGutter(withMenu);
+    final target = DragTarget<_ReorderDrag>(
       // רק שורה מהרשימה הזו; כרטיסייה או ספר שנגררים מעל השורה אינם שלנו.
       onWillAcceptWithDetails: (details) =>
           identical(details.data.list, this) &&
@@ -335,7 +327,31 @@ class _ItemsListViewState extends State<ItemsListView> {
         );
       },
     );
+    if (widget.items.length < 2) return _inGutter(target);
+    // הנקודות במרכז הרווח שלפני השורה, והלחיצה עליהן נכנסת לשורה עד האייקון.
+    return ReorderHandleRow(
+      gutter: _reorderGutter,
+      handleWidth: _reorderGutter + AppTokens.spaceSMD,
+      row: target,
+      handle: ReorderHandle<_ReorderDrag>(
+        data: _ReorderDrag(this, item),
+        feedback: _ReorderFeedback(title: title),
+        isSelected: isSelected,
+        dotsWidth: _reorderGutter,
+      ),
+    );
   }
+
+  /// ברשימה שאפשר לסדר, הריווח שבצד ההתחלה של הרשימה עובר לתוך השורות, כדי
+  /// שהידית תעמוד בו ותקבל בו לחיצות. המיקום של כל שורה לא משתנה.
+  static const _reorderGutter = AppTokens.spaceSM;
+
+  Widget _inGutter(Widget child) => widget.onReorder == null
+      ? child
+      : Padding(
+          padding: const EdgeInsetsDirectional.only(start: _reorderGutter),
+          child: child,
+        );
 
   /// סוף עריכה: השורה מסומנת והפוקוס חוזר לחיפוש, כך ש-Enter נוסף פותח אותה.
   void _finishEdit(int originalIndex) {
@@ -386,13 +402,20 @@ class _ItemsListViewState extends State<ItemsListView> {
         itemScrollController: _itemScrollController,
         itemPositionsListener: _itemPositionsListener,
         shrinkWrap: widget.shrinkWrap,
-        padding: const EdgeInsets.all(AppTokens.spaceSM),
+        padding: widget.onReorder == null
+            ? const EdgeInsets.all(AppTokens.spaceSM)
+            : const EdgeInsetsDirectional.fromSTEB(
+                0,
+                AppTokens.spaceSM,
+                AppTokens.spaceSM,
+                AppTokens.spaceSM,
+              ).resolve(Directionality.of(context)),
         itemCount: rows.length,
         itemBuilder: (context, index) {
           final row = rows[index];
           final entry = row.entry;
           return entry == null
-              ? CompactListHeader(title: row.headerTitle!)
+              ? _inGutter(CompactListHeader(title: row.headerTitle!))
               : _buildItemRow(context, entry);
         },
       ),

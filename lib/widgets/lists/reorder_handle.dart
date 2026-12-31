@@ -10,37 +10,55 @@ import 'package:otzaria/theme/theme_exports.dart';
 /// החזקה על הידית לפני שהגרירה מתחילה, בעכבר ובמגע.
 const reorderHandleHold = Duration(milliseconds: 50);
 
-/// שורה עם ידית סידור צמודה לקצה ההתחלה שלה, בתוך הריווח של השורה, כך
-/// שהאייקון והשם נשארים במקומם. לחיצה על הידית מגיעה גם לשורה (פתיחה,
-/// ריחוף, תפריט), והגרירה זוכה רק כשזזים.
+/// שורה שהידית שלה עומדת ברווח [gutter] שלפני השורה, בצד ההתחלה, מחוץ
+/// לרקע של השורה, כך שהאייקון, השם והרקע נשארים במקומם. אזור הלחיצה של
+/// הידית ([handleWidth]) מתחיל בקצה הרשימה ונכנס מעט לתוך השורה. לחיצה,
+/// ריחוף ותפריט על הידית מגיעים גם לשורה, והגרירה זוכה רק כשזזים.
 class ReorderHandleRow extends Stack {
   ReorderHandleRow({
     super.key,
     required Widget row,
     required Widget handle,
-    required double width,
+    required this.gutter,
+    required double handleWidth,
   }) : super(
          children: [
-           row,
+           Padding(
+             padding: EdgeInsetsDirectional.only(start: gutter),
+             child: row,
+           ),
            PositionedDirectional(
              start: 0,
              top: 0,
              bottom: 0,
-             width: width,
+             width: handleWidth,
              child: handle,
            ),
          ],
        );
 
+  final double gutter;
+
   @override
-  RenderStack createRenderObject(BuildContext context) =>
-      _RenderHandleRow(textDirection: Directionality.of(context));
+  RenderStack createRenderObject(BuildContext context) => _RenderHandleRow(
+    textDirection: Directionality.of(context),
+    gutter: gutter,
+  );
+
+  @override
+  void updateRenderObject(BuildContext context, RenderStack renderObject) {
+    super.updateRenderObject(context, renderObject);
+    (renderObject as _RenderHandleRow).gutter = gutter;
+  }
 }
 
 class _RenderHandleRow extends RenderStack {
-  _RenderHandleRow({super.textDirection});
+  _RenderHandleRow({super.textDirection, required this.gutter});
 
-  /// כל השכבות מקבלות את הלחיצה, ולא רק העליונה.
+  double gutter;
+
+  /// כל השכבות מקבלות את הלחיצה, ולא רק העליונה. לחיצה ברווח שלפני השורה
+  /// נמסרת לשורה בקצה שלה, כדי שגם שם היא תהיה בריחוף ותקבל לחיצות.
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
     var hit = false;
@@ -48,10 +66,13 @@ class _RenderHandleRow extends RenderStack {
     while (child != null) {
       final current = child;
       final parentData = current.parentData! as StackParentData;
+      final at = parentData.previousSibling == null
+          ? _intoRow(position)
+          : position;
       hit =
           result.addWithPaintOffset(
             offset: parentData.offset,
-            position: position,
+            position: at,
             hitTest: (result, transformed) =>
                 current.hitTest(result, position: transformed),
           ) ||
@@ -60,6 +81,18 @@ class _RenderHandleRow extends RenderStack {
     }
     return hit;
   }
+
+  Offset _intoRow(Offset position) => switch (textDirection!) {
+    TextDirection.rtl when position.dx >= size.width - gutter => Offset(
+      size.width - gutter - 1,
+      position.dy,
+    ),
+    TextDirection.ltr when position.dx < gutter => Offset(
+      gutter,
+      position.dy,
+    ),
+    _ => position,
+  };
 }
 
 /// שש נקודות לגרירת שורה למקום אחר. בהיר מהטקסט, ומתחזק בריחוף.
@@ -69,11 +102,15 @@ class ReorderHandle<T extends Object> extends StatefulWidget {
     required this.data,
     required this.feedback,
     required this.isSelected,
+    required this.dotsWidth,
   });
 
   final T data;
   final Widget feedback;
   final bool isSelected;
+
+  /// רוחב הרצועה בצד ההתחלה שבמרכזה עומדות הנקודות.
+  final double dotsWidth;
 
   @override
   State<ReorderHandle<T>> createState() => _ReorderHandleState<T>();
@@ -98,13 +135,17 @@ class _ReorderHandleState<T extends Object> extends State<ReorderHandle<T>> {
           hitTestBehavior: HitTestBehavior.opaque,
           onEnter: (_) => setState(() => _hovered = true),
           onExit: (_) => setState(() => _hovered = false),
-          child: Center(
-            child: OverflowBox(
-              maxWidth: AppTokens.iconSM,
-              child: Icon(
-                FluentIcons.re_order_dots_vertical_24_regular,
-                size: AppTokens.iconSM,
-                color: color,
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SizedBox(
+              width: widget.dotsWidth,
+              child: OverflowBox(
+                maxWidth: AppTokens.iconSM,
+                child: Icon(
+                  FluentIcons.re_order_dots_vertical_24_regular,
+                  size: AppTokens.iconSM,
+                  color: color,
+                ),
               ),
             ),
           ),
