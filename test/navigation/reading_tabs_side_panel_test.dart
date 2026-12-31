@@ -460,11 +460,12 @@ void main() {
       withTabs: [makePdf('סימן תרצד'), makePdf('סימן תרצה')],
     );
     expect(
-      find.text('סימן תרצד'),
-      findsOneWidget,
-      reason: 'בלי מקום לשם הספר מוצג רק המיקום',
+      find.text('שולחן ערוך אורח חיים'),
+      findsNWidgets(2),
+      reason: 'גם בלי מקום תחילת שם הספר נשארת (issue #8554)',
     );
-    expect(find.text('סימן תרצה'), findsOneWidget);
+    expect(find.text(', סימן תרצד'), findsOneWidget);
+    expect(find.text(', סימן תרצה'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -165,11 +165,66 @@ void main() {
             expect(alphas[direction == TextDirection.rtl ? 1 : 0], 255);
           }
           if (width <= 35) {
-            expect(find.text(location), findsOneWidget);
-            expect(find.text(bookTitle), findsNothing);
+            // תחילת שם הספר נשארת גם כשאין מקום למיקום (issue #8554).
+            expect(find.text(bookTitle), findsOneWidget);
+            expect(find.text(location), findsNothing);
           }
         }
       });
     }
   }
+
+  testWidgets('כרטיסיות תאומות צרות מציגות את תחילת שם הספר (issue #8554)', (
+    tester,
+  ) async {
+    const bookTitle = 'אבגדהוזחטי אבגדהוזחטי';
+    const titleBoxKey = ValueKey('title-box');
+    for (final width in [60.0, 80.0, 100.0, 140.0, 200.0]) {
+      for (final location in ['סימן יג', 'סימן יד']) {
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: DefaultTextStyle(
+              style: const TextStyle(fontSize: 10),
+              child: Center(
+                child: SizedBox(
+                  key: titleBoxKey,
+                  width: width,
+                  height: 30,
+                  child: Builder(
+                    builder: (context) => buildFadedTabTitle(
+                      context,
+                      '$bookTitle, $location',
+                      location: location,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final box = tester.getRect(find.byKey(titleBoxKey));
+        final bookFinder = find.text(bookTitle);
+        expect(bookFinder, findsOneWidget, reason: 'רוחב $width');
+        final bookClip = tester.getRect(
+          find.ancestor(of: bookFinder, matching: find.byType(ClipRect)).first,
+        );
+        expect(bookClip.right, closeTo(box.right, 0.01));
+        expect(bookClip.width, greaterThanOrEqualTo(24 - 0.01));
+        // המיקום בא אחרי שם הספר, ולא במקומו.
+        final suffix = find.textContaining(location);
+        expect(suffix, findsOneWidget, reason: 'רוחב $width');
+        final suffixClips = find.ancestor(
+          of: suffix,
+          matching: find.byType(ClipRect),
+        );
+        final suffixClip = tester.getRect(
+          suffixClips.evaluate().isEmpty ? suffix : suffixClips.first,
+        );
+        expect(suffixClip.right, lessThanOrEqualTo(bookClip.left + 0.01));
+        expect(suffixClip.left, greaterThanOrEqualTo(box.left - 0.01));
+      }
+    }
+  });
 }
