@@ -800,9 +800,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       _searchTabAutoSelected = false;
       _searchHost.activeTab = _leftPaneTabController!.index;
       if (_currentLeftPaneTabIndex != _leftPaneTabController!.index) {
-        setState(() {
-          _currentLeftPaneTabIndex = _leftPaneTabController!.index;
-        });
+        // רק תצוגת הדפים תלויה בלשונית, והיא מאזינה לבקר בעצמה.
+        _currentLeftPaneTabIndex = _leftPaneTabController!.index;
         if (widget.tab.showLeftPane.value) {
           _focusActiveLeftPaneSearchField();
         } else {
@@ -5363,16 +5362,19 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                   child: ValueListenableBuilder(
                     valueListenable: widget.tab.documentRef,
                     builder: (context, documentRef, child) => child!,
-                    child: ThumbnailsView(
-                      documentRef: widget.tab.documentRef.value,
-                      controller: widget.tab.pdfViewerController,
-                      onNavigateToPage: _jumpFromNavPane,
-                      shownPagesFor: _spreadPageRangeFor,
-                      thumbnailCache: _thumbnailCache,
-                      isPaneOpen:
-                          _isPdfVisible &&
-                          isVisible &&
-                          _currentLeftPaneTabIndex == _pagesTabIndex,
+                    child: ListenableBuilder(
+                      listenable: _leftPaneTabController!,
+                      builder: (context, _) => ThumbnailsView(
+                        documentRef: widget.tab.documentRef.value,
+                        controller: widget.tab.pdfViewerController,
+                        onNavigateToPage: _jumpFromNavPane,
+                        shownPagesFor: _spreadPageRangeFor,
+                        thumbnailCache: _thumbnailCache,
+                        isPaneOpen:
+                            _isPdfVisible &&
+                            isVisible &&
+                            _leftPaneTabController!.index == _pagesTabIndex,
+                      ),
                     ),
                   ),
                 ),
