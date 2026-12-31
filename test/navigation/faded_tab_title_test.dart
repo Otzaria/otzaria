@@ -227,4 +227,50 @@ void main() {
       }
     }
   });
+
+  testWidgets('תאומות צרות נבדלות: סוף המיקום נשאר גלוי (issue #8554)', (
+    tester,
+  ) async {
+    const bookTitle = 'שולחן ערוך אורח חיים';
+    var narrowCases = 0;
+    for (final direction in TextDirection.values) {
+      for (final width in [50.0, 60.0, 70.0, 80.0]) {
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: direction,
+            child: DefaultTextStyle(
+              style: const TextStyle(fontSize: 10),
+              child: Center(
+                child: SizedBox(
+                  width: width,
+                  height: 30,
+                  child: Builder(
+                    builder: (context) => buildFadedTabTitle(
+                      context,
+                      '$bookTitle, סימן יג',
+                      location: 'סימן יג',
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final suffix = find.textContaining('סימן יג');
+        expect(suffix, findsOneWidget);
+        final text = tester.getRect(suffix);
+        final clip = tester.getRect(
+          find.ancestor(of: suffix, matching: find.byType(ClipRect)).first,
+        );
+        if (text.width <= clip.width + 0.5) continue;
+        narrowCases++;
+        // מה שמבדיל בין תאומות הוא סוף המיקום ("יג"), ולכן הוא הנראה.
+        final end = direction == TextDirection.rtl ? text.left : text.right;
+        final clipEnd = direction == TextDirection.rtl ? clip.left : clip.right;
+        expect(end, closeTo(clipEnd, 0.5), reason: '$direction $width');
+      }
+    }
+    expect(narrowCases, greaterThan(0));
+  });
 }
