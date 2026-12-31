@@ -294,6 +294,32 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('SidebarNavItem.iconOnly: שם נגיש, נבחר, לחיץ ו-tooltip', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpInApp(
+      tester,
+      SizedBox(
+        width: SidebarNavItem.iconOnlyWidth,
+        child: SidebarNavItem(
+          icon: FluentIcons.settings_24_regular,
+          label: 'מראה',
+          isSelected: true,
+          iconOnly: true,
+          onTap: () {},
+        ),
+      ),
+    );
+    expect(find.text('מראה'), findsNothing);
+    expect(find.byTooltip('מראה'), findsOneWidget);
+    expect(
+      _node(tester, find.byType(InkWell)),
+      isSemantics(label: 'מראה', isSelected: true, hasTapAction: true),
+    );
+    handle.dispose();
+  });
+
   testWidgets('NavRailItem: התווית היא השם הנגיש, והנבחר מסומן', (
     tester,
   ) async {

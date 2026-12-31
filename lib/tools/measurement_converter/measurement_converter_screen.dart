@@ -96,8 +96,9 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
   final FocusNode _inputFocusNode = FocusNode();
   final FocusNode _screenFocusNode = FocusNode();
 
-  // sidebar state: wide=toggle, narrow=auto panel
-  bool _sidebarVisible = true;
+  // סרגל הקטגוריות מכווץ לאייקונים ואינו נעלם. בחלון צר הוא מכווץ כברירת
+  // מחדל, והרחבתו נפתחת מעל התוכן.
+  bool _sidebarExpanded = true;
   bool _narrowShowCategories = false;
   double _categoriesPaneWidth = 170.0;
 
@@ -532,7 +533,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
               builder: (context, barConstraints) {
                 final isWideBar = barConstraints.maxWidth >= _wideMinWidth;
                 final sidebarOpen = isWideBar
-                    ? _sidebarVisible
+                    ? _sidebarExpanded
                     : _narrowShowCategories;
                 return AppTopBar(
                   leadingItems: [
@@ -563,10 +564,12 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
                             size: AppTokens.iconLG,
                           ),
                         ),
-                        tooltip: sidebarOpen ? 'הסתר קטגוריות' : 'הצג קטגוריות',
+                        tooltip: sidebarOpen
+                            ? 'כווץ קטגוריות'
+                            : 'הרחב קטגוריות',
                         onPressed: () => setState(() {
                           if (isWideBar) {
-                            _sidebarVisible = !_sidebarVisible;
+                            _sidebarExpanded = !_sidebarExpanded;
                           } else {
                             _narrowShowCategories = !_narrowShowCategories;
                           }
@@ -638,29 +641,27 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
   //  אדפטיבי: AdaptiveSidePane
   // ════════════════════════════════════════════════════════════════════════════
 
+  /// רוחב הסרגל כשהוא מכווץ לאייקונים, עם אותם שוליים כמו במצב המורחב.
+  static const double _railWidth =
+      SidebarNavItem.iconOnlyWidth + AppTokens.spaceSM * 2;
+
   Widget _buildAdaptiveContent({required bool isWide}) {
+    final collapsed = isWide && !_sidebarExpanded;
     return AdaptiveSidePane(
-      isOpen: isWide ? _sidebarVisible : _narrowShowCategories,
+      isOpen: isWide || _narrowShowCategories,
       alignment:
           AlignmentDirectional.centerEnd, // ימין בעברית (RTL) - סרגל ניווט
-      paneWidth: _categoriesPaneWidth,
-      minMainContentWidth:
-          SidePaneSpecs.measurementConverter.minMainContentWidth,
+      paneWidth: collapsed ? _railWidth : _categoriesPaneWidth,
+      // בחלון צר עמודת האייקונים כבר לצד התוכן, ולכן ההרחבה תמיד מעליו.
+      minMainContentWidth: isWide
+          ? SidePaneSpecs.measurementConverter.minMainContentWidth
+          : double.infinity,
       onClose: () {
         setState(() {
           if (isWide) {
-            _sidebarVisible = false;
+            _sidebarExpanded = false;
           } else {
             _narrowShowCategories = false;
-          }
-        });
-      },
-      onOpen: () {
-        setState(() {
-          if (isWide) {
-            _sidebarVisible = true;
-          } else {
-            _narrowShowCategories = true;
           }
         });
       },
@@ -669,57 +670,93 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
       maxPaneWidth: SidePaneSpecs.measurementConverter.maxPaneWidth,
       onPaneWidthChanged: (nextWidth) {
         _categoriesPaneWidth = nextWidth;
+        // גרירת הידית של הסרגל המכווץ מרחיבה אותו.
+        if (collapsed) setState(() => _sidebarExpanded = true);
       },
       framelessInWideLayout: true,
-      mainContent: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppTokens.spaceMD),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildInputCard(),
-                const SizedBox(height: AppTokens.spaceMD),
-                _buildResultCard(),
-                const SizedBox(height: AppTokens.spaceMD),
-                _buildUnitColumns(),
-              ],
+      mainContent: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!isWide)
+            SizedBox(
+              width: SidebarNavItem.iconOnlyWidth + AppTokens.spaceSM,
+              child: _buildCategoriesPane(
+                closeOnSelect: true,
+                iconsOnly: true,
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppTokens.spaceSM,
+                  top: AppTokens.spaceSMD,
+                  bottom: AppTokens.spaceSMD,
+                ),
+              ),
+            ),
+          Expanded(
+            // המפתח שומר את התוכן ואת המיקוד בשדה כשהחלון עובר בין צר לרחב.
+            key: const ValueKey('measurement-content'),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppTokens.spaceMD),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildInputCard(),
+                      const SizedBox(height: AppTokens.spaceMD),
+                      _buildResultCard(),
+                      const SizedBox(height: AppTokens.spaceMD),
+                      _buildUnitColumns(),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
+        ],
       ),
-      paneContent: _buildCategoriesPane(closeOnSelect: !isWide),
+      paneContent: _buildCategoriesPane(
+        closeOnSelect: !isWide,
+        iconsOnly: collapsed,
+      ),
     );
   }
 
-  Widget _buildCategoriesPane({required bool closeOnSelect}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: AppTokens.spaceMD,
-        horizontal: AppTokens.spaceSM,
-      ),
-      child: Column(
-        children: _categories.map((cat) {
-          final isSelected = _selectedCategory == cat;
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceXS),
-            child: SidebarNavItem(
-              icon: _getCategoryIcon(cat),
-              iconFilled: _getCategoryIconFilled(cat),
-              label: cat,
-              isSelected: isSelected,
-              onTap: () {
-                _selectCategory(cat, closeOnSelect: closeOnSelect);
-                WidgetsBinding.instance.addPostFrameCallback(
-                  (_) => _screenFocusNode.requestFocus(),
-                );
-              },
-              verticalPadding: 0,
-            ),
-          );
-        }).toList(),
+  Widget _buildCategoriesPane({
+    required bool closeOnSelect,
+    required bool iconsOnly,
+    EdgeInsetsGeometry padding = const EdgeInsets.symmetric(
+      vertical: AppTokens.spaceMD,
+      horizontal: AppTokens.spaceSM,
+    ),
+  }) {
+    // בלי גובה מלא החלונית ממרכזת את הרשימה לגובה המסך.
+    return SizedBox(
+      height: double.infinity,
+      child: SingleChildScrollView(
+        padding: padding,
+        child: Column(
+          children: _categories.map((cat) {
+            final isSelected = _selectedCategory == cat;
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceXS),
+              child: SidebarNavItem(
+                icon: _getCategoryIcon(cat),
+                iconFilled: _getCategoryIconFilled(cat),
+                label: cat,
+                iconOnly: iconsOnly,
+                isSelected: isSelected,
+                onTap: () {
+                  _selectCategory(cat, closeOnSelect: closeOnSelect);
+                  WidgetsBinding.instance.addPostFrameCallback(
+                    (_) => _screenFocusNode.requestFocus(),
+                  );
+                },
+                verticalPadding: 0,
+              ),
+            );
+          }).toList(),
+        ),
       ),
     );
   }

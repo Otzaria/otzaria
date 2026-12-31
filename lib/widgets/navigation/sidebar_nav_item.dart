@@ -28,6 +28,12 @@ class SidebarNavItem extends StatelessWidget {
   /// ריפוד אנכי (ברירת מחדל: 2)
   final double verticalPadding;
 
+  /// סרגל מכווץ: רק האייקון מוצג, והתווית עוברת ל-tooltip ולקורא המסך.
+  final bool iconOnly;
+
+  /// רוחב הפריט במצב [iconOnly]: האייקון והריפוד שלו משני הצדדים.
+  static const double iconOnlyWidth = 20 + 14 * 2;
+
   const SidebarNavItem({
     super.key,
     this.icon,
@@ -37,6 +43,7 @@ class SidebarNavItem extends StatelessWidget {
     required this.isSelected,
     required this.onTap,
     this.verticalPadding = 2,
+    this.iconOnly = false,
   }) : assert(
          icon != null || imageAsset != null,
          'SidebarNavItem: חייב לספק icon או imageAsset',
@@ -69,48 +76,55 @@ class SidebarNavItem extends StatelessWidget {
             ),
           );
 
+    final item = Material(
+      color: isSelected ? AppSurfaces.selectedRow(cs) : Colors.transparent,
+      borderRadius: AppTokens.borderRadiusAll,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppTokens.borderRadiusAll,
+        hoverColor: AppSurfaces.hoverRow(cs),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: iconOnly
+              ? Semantics(
+                  label: label,
+                  child: Center(child: iconWidget),
+                )
+              : Row(
+                  children: [
+                    iconWidget,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: AnimatedDefaultTextStyle(
+                        duration: AppMotion.duration(
+                          context,
+                          AppTokens.animPanelOpacity,
+                        ),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                          color: isSelected
+                              ? AppSurfaces.onSelectedRow(cs)
+                              : cs.onSurfaceVariant,
+                        ),
+                        child: Text(label),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+
     return Padding(
       padding: EdgeInsets.symmetric(vertical: verticalPadding),
       child: Semantics(
         selected: isSelected,
-        child: Material(
-          color: isSelected ? AppSurfaces.selectedRow(cs) : Colors.transparent,
-          borderRadius: AppTokens.borderRadiusAll,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: AppTokens.borderRadiusAll,
-            hoverColor: AppSurfaces.hoverRow(cs),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                children: [
-                  iconWidget,
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AnimatedDefaultTextStyle(
-                      duration: AppMotion.duration(
-                        context,
-                        AppTokens.animPanelOpacity,
-                      ),
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: isSelected
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                        color: isSelected
-                            ? AppSurfaces.onSelectedRow(cs)
-                            : cs.onSurfaceVariant,
-                      ),
-                      child: Text(
-                        label,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+        child: iconOnly
+            ? Tooltip(message: label, excludeFromSemantics: true, child: item)
+            : item,
       ),
     );
   }
