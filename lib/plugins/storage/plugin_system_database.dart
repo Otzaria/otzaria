@@ -113,8 +113,14 @@ class PluginSystemDatabase {
         rethrow;
       }
       if (_storageMoveReleased != null) continue;
+      // פתיחה שהתחילה לפני resetForTests לא מחליפה את המסד של הבדיקה הבאה.
+      if (!identical(_opening, opening)) {
+        if (identical(_database, opened)) return opened;
+        opened.close();
+        continue;
+      }
       _database = opened;
-      if (identical(_opening, opening)) _opening = null;
+      _opening = null;
       return opened;
     }
   }
