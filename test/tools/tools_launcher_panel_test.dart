@@ -158,10 +158,11 @@ Widget _launcherHost({
   bool showDevTools = false,
   ToolsLauncherSection section = ToolsLauncherSection.tools,
   PluginUpdatesCubit? pluginUpdates,
+  TextDirection direction = TextDirection.rtl,
 }) => MaterialApp(
   theme: ThemeData(colorSchemeSeed: Colors.blue),
   home: Directionality(
-    textDirection: TextDirection.rtl,
+    textDirection: direction,
     child: Scaffold(
       body: SizedBox(
         width: width,
@@ -1526,6 +1527,7 @@ void main() {
       SettingsLanguage language = SettingsLanguage.hebrew,
       ToolsLauncherSection section = ToolsLauncherSection.tools,
       PluginUpdatesCubit? pluginUpdates,
+      TextDirection direction = TextDirection.rtl,
     }) async {
       settingsBloc = _RecordingSettingsBloc(
         settings ?? SettingsState.initial(),
@@ -1554,6 +1556,7 @@ void main() {
             showDevTools: showDevTools,
             section: section,
             pluginUpdates: pluginUpdates,
+            direction: direction,
           ),
         ),
       );
@@ -3110,42 +3113,50 @@ void main() {
       });
     });
 
-    testWidgets('שחרור בתא ריק בשורה האחרונה מעביר לסוף', (tester) async {
-      await _asDesktop(() async {
-        await pumpPanel(
-          tester,
-          settings: SettingsState.initial().copyWith(
-            hiddenBuiltInToolIds: {
-              for (final tool in kBuiltInToolsCatalog)
-                if (tool.toolId != 'builtin.calendar' &&
-                    tool.toolId != 'builtin.gematria')
-                  tool.toolId,
-            },
-          ),
-        );
-        final last = tester.getRect(find.byType(ToolTile).last);
-        final gesture = await tester.startGesture(
-          tester.getCenter(find.byType(ToolTile).first),
-          kind: PointerDeviceKind.mouse,
-        );
-        await gesture.moveBy(const Offset(0, 20));
-        await tester.pump();
-        await gesture.moveTo(last.centerLeft - Offset(last.width / 2, 0));
-        await tester.pump();
-        expect(find.byKey(kToolDropIndicatorKey), findsOneWidget);
-        await gesture.up();
-        await tester.pumpAndSettle();
+    for (final direction in TextDirection.values) {
+      testWidgets('שחרור בתא ריק בשורה האחרונה מעביר לסוף ($direction)', (
+        tester,
+      ) async {
+        await _asDesktop(() async {
+          await pumpPanel(
+            tester,
+            direction: direction,
+            settings: SettingsState.initial().copyWith(
+              hiddenBuiltInToolIds: {
+                for (final tool in kBuiltInToolsCatalog)
+                  if (tool.toolId != 'builtin.calendar' &&
+                      tool.toolId != 'builtin.gematria')
+                    tool.toolId,
+              },
+            ),
+          );
+          final last = tester.getRect(find.byType(ToolTile).last);
+          final gesture = await tester.startGesture(
+            tester.getCenter(find.byType(ToolTile).first),
+            kind: PointerDeviceKind.mouse,
+          );
+          await gesture.moveBy(const Offset(0, 20));
+          await tester.pump();
+          final emptyCell = direction == TextDirection.rtl
+              ? last.centerLeft - Offset(last.width / 2, 0)
+              : last.centerRight + Offset(last.width / 2, 0);
+          await gesture.moveTo(emptyCell);
+          await tester.pump();
+          expect(find.byKey(kToolDropIndicatorKey), findsOneWidget);
+          await gesture.up();
+          await tester.pumpAndSettle();
 
-        final order = settingsBloc.recorded
-            .whereType<UpdateBuiltInToolsOrder>()
-            .single
-            .builtInToolsOrder;
-        expect(
-          order.indexOf('builtin.calendar'),
-          greaterThan(order.indexOf('builtin.gematria')),
-        );
+          final order = settingsBloc.recorded
+              .whereType<UpdateBuiltInToolsOrder>()
+              .single
+              .builtInToolsOrder;
+          expect(
+            order.indexOf('builtin.calendar'),
+            greaterThan(order.indexOf('builtin.gematria')),
+          );
+        });
       });
-    });
+    }
 
     testWidgets('שחרור בשטח הריק כשהמקור כבר אחרון אינו משנה דבר', (
       tester,

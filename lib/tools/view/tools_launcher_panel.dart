@@ -1878,7 +1878,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
         sliver: SliverToBoxAdapter(
           child: Column(
             children: [
-              SizedBox(key: _gridEndKey, height: 0),
+              SizedBox(key: _gridEndKey, width: double.infinity, height: 0),
               if (footer != null) ...[
                 const SizedBox(height: AppTokens.spaceMD),
                 footer,
