@@ -286,7 +286,10 @@ void main() {
       for (final r in rows)
         if (!matchTokens ||
             altTocFlatMatches(
-              normalizeForFindRefMatch(r['reference'] as String).split(' '),
+              // כמו האינדקס ב-worker: עם מפתחות "פרשת X" (#8617).
+              withParashaKeys(
+                normalizeForFindRefMatch(r['reference'] as String).split(' '),
+              ),
               request.queryTokens,
               maxRefTokens: request.maxRefTokens,
             ))
