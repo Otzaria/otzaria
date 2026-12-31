@@ -31,6 +31,7 @@ void main() {
     late bool canRefresh;
     late int initialStatus;
     late int temporaryFailures;
+    late String? retryAfter;
 
     setUp(() async {
       temp = await Directory.systemTemp.createTemp('assistant-art-');
@@ -39,6 +40,7 @@ void main() {
       canRefresh = true;
       initialStatus = HttpStatus.found;
       temporaryFailures = 0;
+      retryAfter = null;
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => server.close(force: true));
       server.listen((request) async {
@@ -48,6 +50,9 @@ void main() {
         if (temporaryFailures > 0) {
           temporaryFailures--;
           response.statusCode = HttpStatus.serviceUnavailable;
+          if (retryAfter case final value?) {
+            response.headers.set(HttpHeaders.retryAfterHeader, value);
+          }
           await response.close();
           return;
         }
@@ -172,6 +177,16 @@ exec /usr/bin/curl -q --noproxy '*' "$@"
         releasePath,
         '/fresh',
       ]);
+    });
+
+    test('לא מנסים שוב כשהשרת מבקש להמתין מעבר למגבלת הניסיונות', () async {
+      temporaryFailures = 1;
+      retryAfter = '300';
+
+      final result = await fetch(pinnedHash: checksum);
+
+      expect(result.exitCode, 22, reason: '${result.stderr}');
+      expect(requests, [releasePath]);
     });
 
     test('הורדה שנקטעה באמצע נכשלת בקוד היציאה של curl', () async {
