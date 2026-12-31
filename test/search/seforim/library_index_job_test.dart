@@ -405,6 +405,27 @@ void main() {
     expect(lineIds(), linesOf(_order));
     expect(payload()['format'], indexSchemaVersion);
   });
+
+  test('a build sends the first and the last book, not every book', () async {
+    if (!engine) return markTestSkipped(searchEngineSkipReason);
+    final interval = LibraryIndexJob.progressInterval;
+    LibraryIndexJob.progressInterval = const Duration(hours: 1);
+    addTearDown(() => LibraryIndexJob.progressInterval = interval);
+    await needs();
+    final counted = <(int, int)>[];
+    await LibraryIndexJob.start(
+      dbPath: library.dbPath,
+      dir: library.libraryIndex,
+      options: SeforimBackend.indexOptions,
+      order: _order,
+      build: true,
+      onProgress: (p) {
+        if (p.total > 0) counted.add((p.done, p.total));
+      },
+    ).done;
+    expect(counted, [(0, _books), (_books - 1, _books)]);
+    expect(lineIds(), linesOf(_order));
+  });
 }
 
 class _Killed implements Exception {
