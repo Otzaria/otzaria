@@ -72,12 +72,14 @@ class _FakeRepo implements PluginRegistryRepository {
   Future<void> detachDevelopmentPlugin(
     String pluginId, {
     bool reloadPluginList = true,
+    bool recordTabClosure = false,
   }) async => plugins.remove(pluginId);
   @override
   Future<bool> saveEnabledChoice(
     String pluginId,
     bool enabled, {
     bool reloadPluginList = true,
+    bool recordTabClosure = false,
   }) async {
     final plugin = plugins[pluginId];
     if (plugin == null) return false;

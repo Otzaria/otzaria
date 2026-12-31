@@ -47,6 +47,7 @@ class _FakeRepo implements PluginRegistryRepository {
     String pluginId,
     bool enabled, {
     bool reloadPluginList = true,
+    bool recordTabClosure = false,
   }) async {
     choices.add((pluginId, enabled));
     return true;

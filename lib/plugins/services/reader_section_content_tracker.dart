@@ -4,8 +4,10 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 
-typedef ReaderSectionChangeDispatcher =
-    Future<void> Function(String topic, Map<String, dynamic> payload);
+typedef ReaderSectionChangeDispatcher = Future<void> Function(
+  String topic,
+  Map<String, dynamic> payload,
+);
 
 class ReaderSectionContentTracker {
   static ReaderSectionContentTracker _instance =

@@ -5,7 +5,9 @@ import 'package:otzaria/plugins/view/plugin_text_reader.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
+
 import '../services/plugin_text_reader_registry_test.dart' as fixture;
+
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/books.dart';
@@ -15,6 +17,7 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/utils/reading_segments.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
+
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/reading_toc.dart';
 

@@ -9,6 +9,7 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/services/plugin_divine_names_filter.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
     show HolyNameStyle, replaceHolyNames;
+
 import 'plugin_database_source.dart';
 import 'plugin_database_registry.dart';
 

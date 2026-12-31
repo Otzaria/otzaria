@@ -139,8 +139,11 @@ void main() {
       bookmarkBloc: BookmarkBloc(BookmarkRepository()),
       themePayloadBuilder: () => <String, dynamic>{},
       showConfirmDialog: ({required title, required content}) async => true,
-      showWarningDialog:
-          ({required title, required content, required subtitle}) async => true,
+      showWarningDialog: ({
+        required title,
+        required content,
+        required subtitle,
+      }) async => true,
     ),
     pluginRepository: PluginRegistryRepository(),
   );
@@ -239,9 +242,11 @@ void main() {
     final second = Workspace(name: 'ב', tabs: const []);
     await loadWorkspaces([first, second], activeId: second.id);
 
-    final data =
-        await buildAdapter().execute('workspace', 'getActive', {})
-            as Map<String, dynamic>;
+    final data = await buildAdapter().execute(
+      'workspace',
+      'getActive',
+      {},
+    ) as Map<String, dynamic>;
 
     expect(data['id'], second.id);
     expect(data['name'], 'ב');
@@ -251,11 +256,9 @@ void main() {
     test('יוצר שולחן ריק ומחזיר את המזהה שנוצר', () async {
       await loadWorkspaces([Workspace(name: 'א', tabs: const [])]);
 
-      final data =
-          await buildAdapter().execute('workspace', 'create', {
-                'name': 'חברותא — יוסי',
-              })
-              as Map<String, dynamic>;
+      final data = await buildAdapter().execute('workspace', 'create', {
+        'name': 'חברותא — יוסי',
+      }) as Map<String, dynamic>;
 
       expect(data['created'], isTrue);
       final created = workspaceBloc.state.workspaces.singleWhere(
@@ -272,12 +275,10 @@ void main() {
         existing,
       ], activeId: existing.id);
 
-      final data =
-          await buildAdapter().execute('workspace', 'create', {
-                'name': 'חברותא — יוסי',
-                'reuseExisting': true,
-              })
-              as Map<String, dynamic>;
+      final data = await buildAdapter().execute('workspace', 'create', {
+        'name': 'חברותא — יוסי',
+        'reuseExisting': true,
+      }) as Map<String, dynamic>;
 
       expect(data['id'], existing.id);
       expect(data['created'], isFalse);
@@ -287,11 +288,9 @@ void main() {
     test('בלי reuseExisting אותו שם יוצר שולחן נוסף', () async {
       await loadWorkspaces([Workspace(name: 'חברותא', tabs: const [])]);
 
-      final data =
-          await buildAdapter().execute('workspace', 'create', {
-                'name': 'חברותא',
-              })
-              as Map<String, dynamic>;
+      final data = await buildAdapter().execute('workspace', 'create', {
+        'name': 'חברותא',
+      }) as Map<String, dynamic>;
 
       expect(data['created'], isTrue);
       expect(workspaceBloc.state.workspaces, hasLength(2));
@@ -324,12 +323,10 @@ void main() {
         currentTabIndex: 0,
       );
 
-      final data =
-          await buildAdapter().execute('workspace', 'create', {
-                'name': 'חדש',
-                'switchTo': true,
-              })
-              as Map<String, dynamic>;
+      final data = await buildAdapter().execute('workspace', 'create', {
+        'name': 'חדש',
+        'switchTo': true,
+      }) as Map<String, dynamic>;
 
       expect(workspaceBloc.state.activeWorkspaceId, data['id']);
       final saved = workspaceBloc.state.workspaces.singleWhere(

@@ -10,21 +10,25 @@ import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/utils/navigation/otzar_utils.dart';
 
 typedef DeclarativeBookListLoader = Future<List<Book>> Function();
-typedef DeclarativeExternalBookListLoader =
-    Future<List<Book>> Function(String provider, Set<Object> externalIds);
-typedef DeclarativeBookOpen =
-    void Function(
-      Book book,
-      int index,
-      String searchQuery, {
-      required bool navigateToPositionIfReused,
-      required bool inSidePane,
-      ExternalBookMatches? externalMatches,
-    });
-typedef DeclarativeExternalBookOpen =
-    Future<bool> Function(ExternalLibraryBook book);
-typedef DeclarativeExternalPageOpen =
-    Future<bool> Function(ExternalLibraryBook book, int page);
+typedef DeclarativeExternalBookListLoader = Future<List<Book>> Function(
+  String provider,
+  Set<Object> externalIds,
+);
+typedef DeclarativeBookOpen = void Function(
+  Book book,
+  int index,
+  String searchQuery, {
+  required bool navigateToPositionIfReused,
+  required bool inSidePane,
+  ExternalBookMatches? externalMatches,
+});
+typedef DeclarativeExternalBookOpen = Future<bool> Function(
+  ExternalLibraryBook book,
+);
+typedef DeclarativeExternalPageOpen = Future<bool> Function(
+  ExternalLibraryBook book,
+  int page,
+);
 
 class DeclarativeLibraryBookAccess
     implements DeclarativeBookResolver, DeclarativeBookOpener {

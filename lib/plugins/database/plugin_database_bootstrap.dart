@@ -1,6 +1,7 @@
 import 'package:path/path.dart' as p;
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
+
 import 'plugin_database_registry.dart';
 import 'plugin_database_source.dart';
 

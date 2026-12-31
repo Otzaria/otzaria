@@ -142,13 +142,16 @@ void main() {
   late Directory tempDir;
 
   setUp(() async {
-    _closures = PluginTabClosures.memory();
     PluginSafeMode.resetForTesting();
     PluginNewTabPageService.instance.resetQueueForTesting();
     tempDir = await Directory.systemTemp.createTemp('plugin_partial_list_');
     await Settings.init(cacheProvider: MemoryCacheProvider());
     AppPaths.debugOverrideDataRootPath(tempDir.path);
     database.resetForTests();
+    // היומן נכתב במסד התוספים באותה טרנזקציה של ההשבתה (#7883); נקרא לפני
+    // ההחלטות, כמו בעלייה.
+    _closures = PluginTabClosures();
+    await _closures.ensureLoaded();
   });
 
   tearDown(() async {

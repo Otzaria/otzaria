@@ -104,8 +104,11 @@ void main() {
       bookOpenCoordinator: _MockBookOpenCoordinator(),
       themePayloadBuilder: () => <String, dynamic>{},
       showConfirmDialog: ({required title, required content}) async => true,
-      showWarningDialog:
-          ({required title, required content, required subtitle}) async => true,
+      showWarningDialog: ({
+        required title,
+        required content,
+        required subtitle,
+      }) async => true,
     ),
     pluginRepository: _MockPluginRegistryRepository(),
   );

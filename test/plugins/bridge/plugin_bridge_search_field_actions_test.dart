@@ -134,9 +134,11 @@ void main() {
           bookOpenCoordinator: _MockBookOpenCoordinator(),
           themePayloadBuilder: () => <String, dynamic>{},
           showConfirmDialog: ({required title, required content}) async => true,
-          showWarningDialog:
-              ({required title, required content, required subtitle}) async =>
-                  true,
+          showWarningDialog: ({
+            required title,
+            required content,
+            required subtitle,
+          }) async => true,
         ),
       ),
     );
@@ -146,11 +148,9 @@ void main() {
     PluginBridgeHandler handler,
     String method,
     Map<String, dynamic> payload,
-  ) async =>
-      await handler.handleRpcForTesting([
-            {'method': method, 'payload': payload},
-          ])
-          as Map<String, dynamic>;
+  ) async => await handler.handleRpcForTesting([
+    {'method': method, 'payload': payload},
+  ]) as Map<String, dynamic>;
 
   test('RPC אמיתי כותב לשדה; סשן של תוסף אחר מחזיר error.not_found', () async {
     final field = _Field();

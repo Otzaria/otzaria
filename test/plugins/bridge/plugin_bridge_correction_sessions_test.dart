@@ -733,18 +733,16 @@ void main() {
         adapter: adapter,
         registry: _Grants(declared ? const ['reader.open'] : permissions),
       );
-      final response =
-          await handler.handleRpcForTesting([
-                {
-                  'method': 'reader.beginCorrectionSession',
-                  'payload': {
-                    'tabId': PluginCorrectionSessionService.tabIdFor(
-                      readers.first,
-                    ),
-                  },
-                },
-              ])
-              as Map;
+      final response = await handler.handleRpcForTesting([
+        {
+          'method': 'reader.beginCorrectionSession',
+          'payload': {
+            'tabId': PluginCorrectionSessionService.tabIdFor(
+              readers.first,
+            ),
+          },
+        },
+      ]) as Map;
       expect(response['success'], isFalse);
       expect(response['error']['code'], 'permission_denied');
     }
@@ -753,18 +751,16 @@ void main() {
       adapter: adapter,
       registry: _Grants(permissions),
     );
-    final response =
-        await handler.handleRpcForTesting([
-              {
-                'method': 'reader.beginCorrectionSession',
-                'payload': {
-                  'tabId': PluginCorrectionSessionService.tabIdFor(
-                    readers.first,
-                  ),
-                },
-              },
-            ])
-            as Map;
+    final response = await handler.handleRpcForTesting([
+      {
+        'method': 'reader.beginCorrectionSession',
+        'payload': {
+          'tabId': PluginCorrectionSessionService.tabIdFor(
+            readers.first,
+          ),
+        },
+      },
+    ]) as Map;
     expect(response['success'], isTrue);
   });
 
@@ -1317,11 +1313,9 @@ void main() {
           adapter: adapter,
           registry: _Grants(permissions),
         );
-        final response =
-            await handler.handleRpcForTesting([
-                  {'method': method, 'payload': <String, dynamic>{}},
-                ])
-                as Map;
+        final response = await handler.handleRpcForTesting([
+          {'method': method, 'payload': <String, dynamic>{}},
+        ]) as Map;
         expect(response['success'], isFalse, reason: method);
         expect(response['error']['code'], 'permission_denied', reason: method);
       }

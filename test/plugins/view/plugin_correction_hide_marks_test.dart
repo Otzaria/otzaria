@@ -10,6 +10,7 @@ import 'package:otzaria/plugins/view/plugin_correction_paragraph.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
+
 import '../../test_helpers/activate_correction_paragraph.dart';
 
 const _patah = 'ַ';

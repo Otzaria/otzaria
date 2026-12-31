@@ -124,7 +124,7 @@ void main() {
     userState = UserStateDatabase.openAt('${tempDir.path}/state.db');
     UserStateDatabase.debugWriteInline = true;
     store = UserStateListStore(database: userState);
-    closures = PluginTabClosures(store: store);
+    closures = PluginTabClosures();
     await closures.ensureLoaded();
   });
 

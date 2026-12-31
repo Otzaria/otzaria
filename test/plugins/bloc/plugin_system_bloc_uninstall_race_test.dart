@@ -71,7 +71,11 @@ void main() {
   setUp(() async {
     repository = _Repository();
     alerts = FakeAlertsClient();
-    closures = PluginTabClosures.memory();
+    // היומן נכתב במסד התוספים באותה טרנזקציה של ההסרה (#7883).
+    (await db.database).execute('DELETE FROM plugin_tab_closure');
+    closures = PluginTabClosures();
+    // כמו בעלייה: היומן נקרא לפני ההחלטות של התהליך.
+    await closures.ensureLoaded();
     final dir = Directory(p.join(root.path, 'install-$_id'));
     await File(p.join(dir.path, 'index.html')).create(recursive: true);
     plugin = usagePlugin(_id, installPath: dir.path);

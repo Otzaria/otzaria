@@ -12,6 +12,7 @@ import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
+
 import '../../test_helpers/activate_correction_paragraph.dart';
 
 Future<PluginCorrectionSessionService> _begin(

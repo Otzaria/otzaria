@@ -144,12 +144,19 @@ class PluginRegistryRepository {
   }
 
   /// שומר את בחירת ההפעלה, גם במצב בטוח. מחזיר false אם התוסף כבר הוסר.
+  /// [recordTabClosure] — החלטה מפורשת של המשתמש: נרשמת ביומן הסגירות
+  /// (#7883) באותה טרנזקציה.
   Future<bool> saveEnabledChoice(
     String pluginId,
     bool enabled, {
     bool reloadPluginList = true,
+    bool recordTabClosure = false,
   }) async {
-    final saved = await _db.updatePluginEnabled(pluginId, enabled);
+    final saved = await _db.updatePluginEnabled(
+      pluginId,
+      enabled,
+      recordTabClosure: recordTabClosure,
+    );
     if (saved) notifyInventoryChanged(reloadPluginList: reloadPluginList);
     return saved;
   }
@@ -288,6 +295,7 @@ class PluginRegistryRepository {
   Future<void> detachDevelopmentPlugin(
     String pluginId, {
     bool reloadPluginList = true,
+    bool recordTabClosure = false,
   }) async {
     final plugin = await getPlugin(pluginId);
     if (plugin != null && !plugin.isDevelopment) {
@@ -295,7 +303,7 @@ class PluginRegistryRepository {
         'Cannot detach a packaged plugin. Use deletePlugin instead.',
       );
     }
-    await _db.deletePlugin(pluginId);
+    await _db.deletePlugin(pluginId, recordTabClosure: recordTabClosure);
     _pluginDeleted(pluginId, reloadPluginList: reloadPluginList);
   }
 

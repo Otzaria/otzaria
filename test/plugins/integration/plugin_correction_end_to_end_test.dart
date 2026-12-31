@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+
 import '../../test_helpers/activate_correction_paragraph.dart';
 
 import 'package:flutter/material.dart';
@@ -341,9 +342,11 @@ void main() {
         bookOpenCoordinator: _Coordinator(),
         themePayloadBuilder: () => {},
         showConfirmDialog: ({required title, required content}) async => true,
-        showWarningDialog:
-            ({required title, required content, required subtitle}) async =>
-                true,
+        showWarningDialog: ({
+          required title,
+          required content,
+          required subtitle,
+        }) async => true,
         // התוסף אינו צורך אירועים: הם נרשמים בלבד.
         dispatchEventToPlugin: (pluginId, topic, payload, {instanceId}) async =>
             events.add((

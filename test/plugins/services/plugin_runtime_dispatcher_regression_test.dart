@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/plugin_constants.dart';
@@ -163,8 +164,7 @@ void main() {
       expect(
         c.delivered.where((s) => s.contains('theme.changed')),
         hasLength(1),
-        reason:
-            'Theme should arrive after resume rather than being evaluated on a paused WebView',
+        reason: 'Theme should arrive after resume rather than being evaluated on a paused WebView',
       );
     },
   );

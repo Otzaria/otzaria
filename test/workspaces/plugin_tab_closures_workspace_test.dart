@@ -77,13 +77,35 @@ void main() {
   late PluginTabClosures closures;
   late _GatedRepository repository;
 
+  /// טבלת היומן במסד התוספים: כל מופע של היומן הוא חיבור נפרד אליה.
+  late List<PluginTabClosure> journal;
+  PluginTabClosures connection() =>
+      PluginTabClosures(read: () async => List.of(journal));
+
+  /// החלטה שנשמרה במסד; [via] — החיבור שרשם (ברירת מחדל: של החלון).
+  Future<PluginTabClosure> record(
+    String pluginId,
+    PluginTabClosureKind kind, [
+    PluginTabClosures? via,
+  ]) async {
+    final entry = PluginTabClosure(
+      seq: (journal.lastOrNull?.seq ?? 0) + 1,
+      pluginId: pluginId,
+      kind: kind,
+    );
+    journal.add(entry);
+    await (via ?? closures).refresh();
+    return entry;
+  }
+
   setUp(() async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
     dir = Directory.systemTemp.createTempSync('plugin_tab_closures_');
     database = UserStateDatabase.openAt('${dir.path}/state.db');
     UserStateDatabase.debugWriteInline = true;
     store = UserStateListStore(database: database);
-    closures = PluginTabClosures(store: store);
+    journal = [];
+    closures = connection();
     repository = _GatedRepository(
       store: store,
       sessions: WindowSessionStore(database: database),
@@ -119,7 +141,7 @@ void main() {
 
   /// המשתמש משבית את התוסף, והחלון סוגר את הכרטיסייה החיה שלו (המאזין).
   Future<void> disableAndCloseLive() async {
-    final entry = await closures.record(_plugin, PluginTabClosureKind.disable);
+    final entry = await record(_plugin, PluginTabClosureKind.disable);
     live = [
       for (final tab in live)
         if (!(tab is ToolTab && tab.toolId == _plugin)) tab,
@@ -191,13 +213,13 @@ void main() {
 
     final otherDatabase = UserStateDatabase.openAt('${dir.path}/state.db');
     final otherStore = UserStateListStore(database: otherDatabase);
-    final otherClosures = PluginTabClosures(store: otherStore);
+    final otherClosures = connection();
     addTearDown(() {
       otherClosures.dispose();
       otherStore.dispose();
       otherDatabase.close();
     });
-    await otherClosures.record(_plugin, PluginTabClosureKind.disable);
+    await record(_plugin, PluginTabClosureKind.disable, otherClosures);
 
     expect(await savedTitles('A'), ['keep']);
     expect(closures.latestSeq, 0);
@@ -209,7 +231,7 @@ void main() {
     expect(await storedTitles('A'), ['keep']);
     expect(closures.latestSeq, 0);
 
-    await otherClosures.record(_plugin, PluginTabClosureKind.disable);
+    await record(_plugin, PluginTabClosureKind.disable, otherClosures);
     final otherRepository = WorkspaceRepository(
       store: otherStore,
       sessions: WindowSessionStore(database: otherDatabase),
@@ -230,7 +252,7 @@ void main() {
     final bloc = await open([Workspace(id: 'A', name: 'A', tabs: const [])]);
     live = [_otherTab(), _pluginTab('old')];
     await disableAndCloseLive();
-    final enabled = await closures.record(_plugin, PluginTabClosureKind.enable);
+    final enabled = await record(_plugin, PluginTabClosureKind.enable);
     liveSeq = enabled.seq;
     live = [...live, _pluginTab('new')];
     final saved = Completer<bool>();
@@ -265,8 +287,8 @@ void main() {
           ).toJson(),
         ],
       );
-      await closures.record(_plugin, PluginTabClosureKind.disable);
-      await closures.record(_plugin, PluginTabClosureKind.enable);
+      await record(_plugin, PluginTabClosureKind.disable);
+      await record(_plugin, PluginTabClosureKind.enable);
       expect(await storedTitles('B'), ['plugin', 'b']);
 
       live = [];
@@ -314,7 +336,7 @@ void main() {
       ),
     );
     await gate.started;
-    await closures.record(_plugin, PluginTabClosureKind.disable);
+    await record(_plugin, PluginTabClosureKind.disable);
     gate.release.complete();
 
     expect(await done.future, isTrue);
@@ -323,7 +345,7 @@ void main() {
 
   test('שחזור מגיבוי אינו השבתה: השבתה ישנה אינה מוחקת כרטיסייה '
       'מהשולחנות המשוחזרים (סקירת 24.12, סעיף 5)', () async {
-    await closures.record(_plugin, PluginTabClosureKind.disable);
+    await record(_plugin, PluginTabClosureKind.disable);
     // מה שבקובץ הגיבוי: בלי סימן מים, או עם סימן ישן ממחשב אחר.
     final restored = [
       Workspace.fromJson(

@@ -45,49 +45,41 @@ class MockTabsBloc extends _i1.Mock implements _i3.TabsBloc {
   }
 
   @override
-  bool get isClosed =>
-      (super.noSuchMethod(
-            Invocation.getter(#isClosed),
-            returnValue: false,
-          )
-          as bool);
+  bool get isClosed => (super.noSuchMethod(
+    Invocation.getter(#isClosed),
+    returnValue: false,
+  ) as bool);
 
   @override
-  _i2.TabsState get state =>
-      (super.noSuchMethod(
-            Invocation.getter(#state),
-            returnValue: _FakeTabsState_0(
-              this,
-              Invocation.getter(#state),
-            ),
-          )
-          as _i2.TabsState);
+  _i2.TabsState get state => (super.noSuchMethod(
+    Invocation.getter(#state),
+    returnValue: _FakeTabsState_0(
+      this,
+      Invocation.getter(#state),
+    ),
+  ) as _i2.TabsState);
 
   @override
-  _i4.Stream<_i2.TabsState> get stream =>
-      (super.noSuchMethod(
-            Invocation.getter(#stream),
-            returnValue: _i4.Stream<_i2.TabsState>.empty(),
-          )
-          as _i4.Stream<_i2.TabsState>);
+  _i4.Stream<_i2.TabsState> get stream => (super.noSuchMethod(
+    Invocation.getter(#stream),
+    returnValue: _i4.Stream<_i2.TabsState>.empty(),
+  ) as _i4.Stream<_i2.TabsState>);
 
   @override
   _i4.Future<void> remapBookPathsAwaitable(
     String? from,
     String? to,
-  ) =>
-      (super.noSuchMethod(
-            Invocation.method(
-              #remapBookPathsAwaitable,
-              [
-                from,
-                to,
-              ],
-            ),
-            returnValue: _i4.Future<void>.value(),
-            returnValueForMissingStub: _i4.Future<void>.value(),
-          )
-          as _i4.Future<void>);
+  ) => (super.noSuchMethod(
+    Invocation.method(
+      #remapBookPathsAwaitable,
+      [
+        from,
+        to,
+      ],
+    ),
+    returnValue: _i4.Future<void>.value(),
+    returnValueForMissingStub: _i4.Future<void>.value(),
+  ) as _i4.Future<void>);
 
   @override
   void add(_i5.TabsEvent? event) => super.noSuchMethod(
@@ -157,16 +149,14 @@ class MockTabsBloc extends _i1.Mock implements _i3.TabsBloc {
   );
 
   @override
-  _i4.Future<void> close() =>
-      (super.noSuchMethod(
-            Invocation.method(
-              #close,
-              [],
-            ),
-            returnValue: _i4.Future<void>.value(),
-            returnValueForMissingStub: _i4.Future<void>.value(),
-          )
-          as _i4.Future<void>);
+  _i4.Future<void> close() => (super.noSuchMethod(
+    Invocation.method(
+      #close,
+      [],
+    ),
+    returnValue: _i4.Future<void>.value(),
+    returnValueForMissingStub: _i4.Future<void>.value(),
+  ) as _i4.Future<void>);
 
   @override
   void onChange(_i6.Change<_i2.TabsState>? change) => super.noSuchMethod(

@@ -221,8 +221,10 @@ final Set<String> _localServiceInFlight = {};
 
 /// האם התוסף רשאי לפנות ל-[uri]: אותה בדיקה של `network.fetchStream`
 /// (`network.enabled`, הרשאה מוענקת ו-allowlist).
-typedef DeclarativeNetworkGate =
-    Future<PluginNetworkDecision> Function(Uri uri, InstalledPlugin plugin);
+typedef DeclarativeNetworkGate = Future<PluginNetworkDecision> Function(
+  Uri uri,
+  InstalledPlugin plugin,
+);
 
 Future<PluginNetworkDecision> _defaultNetworkGate(
   Uri uri,

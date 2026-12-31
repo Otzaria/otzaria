@@ -23,9 +23,7 @@ class WorkspaceRepository {
     WindowSessionStore? sessions,
     int? Function()? slot,
     PluginTabClosures? closures,
-  }) : // מאגר על מסד אחר (בדיקות, כלים) קורא גם את היומן מאותו מסד.
-       _closures =
-           closures ?? (store == null ? null : PluginTabClosures(store: store)),
+  }) : _injectedClosures = closures,
        _list = UserStateListRepository<Workspace>(
          boxName: boxName,
          key: workspacesKey,
@@ -42,10 +40,11 @@ class WorkspaceRepository {
   final UserStateListRepository<Workspace> _list;
   final WindowSessionStore _sessions;
   final int? Function() _slot;
-  final PluginTabClosures? _closures;
+  final PluginTabClosures? _injectedClosures;
 
   /// יומן ההשבתות וההסרות של תוספים (#7883).
-  PluginTabClosures get closures => _closures ?? PluginTabClosures.instance;
+  PluginTabClosures get closures =>
+      _injectedClosures ?? PluginTabClosures.instance;
 
   List<PluginTabClosure>? _storedClosures;
 

@@ -74,6 +74,7 @@ class FakePluginRegistryRepository extends Mock
   Future<void> detachDevelopmentPlugin(
     String pluginId, {
     bool reloadPluginList = true,
+    bool recordTabClosure = false,
   }) async {}
 }
 

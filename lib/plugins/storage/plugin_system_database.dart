@@ -11,6 +11,7 @@ import 'package:otzaria/core/error_log_file.dart';
 import 'package:path/path.dart' as p;
 import 'package:otzaria/core/portable_path_rewrite.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/services/plugin_tab_closures.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
@@ -322,6 +323,15 @@ class PluginSystemDatabase {
         plugin_id TEXT PRIMARY KEY,
         install_path TEXT NOT NULL,
         delete_drafts INTEGER NOT NULL
+      )
+    ''');
+    // יומן הסגירות (#7883): נכתב באותה טרנזקציה של ההשבתה, ההסרה או ההפעלה.
+    // AUTOINCREMENT: ה-seq לא חוזר גם אחרי חיתוך הרשומות הישנות.
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS plugin_tab_closure (
+        seq INTEGER PRIMARY KEY AUTOINCREMENT,
+        plugin_id TEXT NOT NULL,
+        kind TEXT NOT NULL
       )
     ''');
     db.execute(
@@ -1142,7 +1152,24 @@ class PluginSystemDatabase {
   }
 
   /// המחיקות עוברות בתור הכתיבה, באותה טרנזקציה, ב-isolate (#5869).
-  Future<void> deletePlugin(String pluginId) => _enqueueTransaction([
+  /// [recordTabClosure] — ניתוק מפורש של תוסף פיתוח: נרשם ביומן הסגירות
+  /// באותה טרנזקציה, רק אם התוסף עוד היה מותקן.
+  Future<void> deletePlugin(
+    String pluginId, {
+    bool recordTabClosure = false,
+  }) => _enqueueTransaction([
+    if (recordTabClosure) ...[
+      (
+        'INSERT INTO plugin_tab_closure (plugin_id, kind) SELECT ?, ? '
+            'WHERE EXISTS (SELECT 1 FROM plugin_installation WHERE plugin_id = ?)',
+        [pluginId, PluginTabClosureKind.remove.name, pluginId],
+      ),
+      (
+        'DELETE FROM plugin_tab_closure WHERE seq <= '
+            '(SELECT MAX(seq) FROM plugin_tab_closure) - ?',
+        [maxTabClosures],
+      ),
+    ],
     ('DELETE FROM plugin_installation WHERE plugin_id = ?', [pluginId]),
     ..._pluginStateDeletes(pluginId),
     ..._pluginDataDeletes(pluginId),
@@ -1196,6 +1223,7 @@ class PluginSystemDatabase {
         '(plugin_id, install_path, delete_drafts) VALUES (?, ?, ?)',
         [id, approved.installPath, deleteCorrectionDrafts ? 1 : 0],
       );
+      _recordTabClosure(db, id, PluginTabClosureKind.remove);
       return true;
     });
     if (removed) _removed[id] = approved;
@@ -1287,14 +1315,71 @@ class PluginSystemDatabase {
   ];
 
   /// שינוי ההפעלה בלבד, ולא שמירה של רשומה שנקראה קודם: הסרה, עדכון או הצמדה
-  /// שהסתיימו בינתיים נשארים.
-  Future<bool> updatePluginEnabled(String pluginId, bool enabled) async {
+  /// שהסתיימו בינתיים נשארים. [recordTabClosure] — החלטה מפורשת של המשתמש:
+  /// נרשמת ביומן הסגירות באותה טרנזקציה, וכשל ברישום מבטל גם את השינוי.
+  Future<bool> updatePluginEnabled(
+    String pluginId,
+    bool enabled, {
+    bool recordTabClosure = false,
+  }) async {
     final db = await database;
+    return _inSavepoint(db, 'sp_plugin_enabled', () {
+      db.execute(
+        'UPDATE plugin_installation SET enabled = ? WHERE plugin_id = ?',
+        [enabled ? 1 : 0, pluginId],
+      );
+      if (db.updatedRows == 0) return false;
+      if (recordTabClosure) {
+        _recordTabClosure(
+          db,
+          pluginId,
+          enabled ? PluginTabClosureKind.enable : PluginTabClosureKind.disable,
+        );
+      }
+      return true;
+    });
+  }
+
+  /// רשומות היומן שנשמרות; ישנות מהן נמחקות בכל רישום.
+  static const int maxTabClosures = 500;
+
+  static void _recordTabClosure(
+    Database db,
+    String pluginId,
+    PluginTabClosureKind kind,
+  ) {
     db.execute(
-      'UPDATE plugin_installation SET enabled = ? WHERE plugin_id = ?',
-      [enabled ? 1 : 0, pluginId],
+      'INSERT INTO plugin_tab_closure (plugin_id, kind) VALUES (?, ?)',
+      [pluginId, kind.name],
     );
-    return db.updatedRows != 0;
+    db.execute('DELETE FROM plugin_tab_closure WHERE seq <= ?', [
+      db.lastInsertRowId - maxTabClosures,
+    ]);
+  }
+
+  /// יומן הסגירות, מהישנה לחדשה. קריאה סינכרונית: אפשר לקרוא אותה באותו צעד
+  /// עם כתיבה אחרת, בלי שהחלטה תיכנס באמצע.
+  List<PluginTabClosure> readTabClosuresSync() {
+    final db = _database;
+    if (db == null) return const [];
+    return [
+      for (final row in db.select(
+        'SELECT seq, plugin_id, kind FROM plugin_tab_closure ORDER BY seq',
+      ))
+        if (PluginTabClosureKind.values.asNameMap()[row['kind']]
+            case final kind?)
+          PluginTabClosure(
+            seq: row['seq'] as int,
+            pluginId: row['plugin_id'] as String,
+            kind: kind,
+          ),
+    ];
+  }
+
+  /// [readTabClosuresSync] אחרי שהמסד נפתח.
+  Future<List<PluginTabClosure>> readTabClosures() async {
+    await database;
+    return readTabClosuresSync();
   }
 
   // אין עדכון של updated_at בהעדפות התצוגה: הן אינן שינוי של ההתקנה.
@@ -2181,6 +2266,7 @@ class PluginSystemDatabase {
     _database?.close();
     _database = null;
     _installedPlugins = null;
+    _removed.clear();
     _reopenPath = null;
     _loggedReadFailures.clear();
     _opening = null;

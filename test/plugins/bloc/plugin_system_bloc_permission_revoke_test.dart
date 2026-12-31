@@ -50,11 +50,17 @@ class _FakeRepo implements PluginRegistryRepository {
   @override
   Future<List<InstalledPlugin>> getDevelopmentPlugins() async => [];
 
+  /// ניתוק שביקש רישום ביומן; במסד הרישום באותה טרנזקציה (#7883).
+  final detachedWithClosure = <String>[];
+
   @override
   Future<void> detachDevelopmentPlugin(
     String id, {
     bool reloadPluginList = true,
-  }) async {}
+    bool recordTabClosure = false,
+  }) async {
+    if (recordTabClosure) detachedWithClosure.add(id);
+  }
 
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
@@ -269,10 +275,8 @@ void main() {
       await beginFor('p1', 'tab-1');
       final closures = PluginTabClosures.memory();
       addTearDown(closures.dispose);
-      final bloc = PluginSystemBloc(
-        repository: _FakeRepo(),
-        tabClosures: closures,
-      );
+      final repo = _FakeRepo();
+      final bloc = PluginSystemBloc(repository: repo, tabClosures: closures);
       addTearDown(bloc.close);
 
       bloc.add(const DetachDevelopmentPluginRequested('p1'));
@@ -284,7 +288,7 @@ void main() {
         isFalse,
       );
       expect(events.single.$2['reason'], 'plugin_unavailable');
-      expect(closures.entries.single.kind, PluginTabClosureKind.remove);
+      expect(repo.detachedWithClosure, ['p1']);
     });
 
     test('שלילת הרשאה אחרת משאירה את הסשן', () async {

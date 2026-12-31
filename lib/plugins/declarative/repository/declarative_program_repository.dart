@@ -6,21 +6,19 @@ import 'package:otzaria/plugins/declarative/models/declarative_program.dart';
 import 'package:otzaria/plugins/declarative/services/declarative_program_executor.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 
-typedef DeclarativeProgramRun =
-    Future<DeclarativeProgramResult> Function({
-      required CompiledDeclarativeProgram program,
-      required InstalledPlugin plugin,
-      required Set<String> grantedPermissions,
-      required Map<String, dynamic> context,
-    });
+typedef DeclarativeProgramRun = Future<DeclarativeProgramResult> Function({
+  required CompiledDeclarativeProgram program,
+  required InstalledPlugin plugin,
+  required Set<String> grantedPermissions,
+  required Map<String, dynamic> context,
+});
 
-typedef DeclarativeProgramErrorHandler =
-    void Function(
-      String pluginId,
-      String programId,
-      Object error,
-      StackTrace stackTrace,
-    );
+typedef DeclarativeProgramErrorHandler = void Function(
+  String pluginId,
+  String programId,
+  Object error,
+  StackTrace stackTrace,
+);
 
 class DeclarativeProgramRepository extends ChangeNotifier {
   /// טריגרים שאינם תלויים בהקשר הקריאה. תכנית שכל הטריגרים שלה כאן שומרת

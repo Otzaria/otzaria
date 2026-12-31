@@ -2,15 +2,14 @@ import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
-import 'package:otzaria/core/user_state/user_state_list_store.dart';
-import 'package:otzaria/data/repository/user_state_list_repository.dart';
+import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 
 /// מה המשתמש עשה בתוסף. רק [disable] ו-[remove] סוגרים כרטיסיות; [enable]
 /// רק מודיע לחלונות האחרים לטעון את רשימת התוספים מחדש.
 enum PluginTabClosureKind { disable, remove, enable }
 
-/// רשומה ביומן [PluginTabClosures]: החלטה מפורשת של המשתמש על תוסף, אחרי
-/// שנשמרה במסד התוספים. [seq] עולה ממש ונקבע בכתיבה האטומית ליומן.
+/// רשומה ביומן [PluginTabClosures]: החלטה מפורשת של המשתמש על תוסף, שנשמרה
+/// במסד התוספים באותה טרנזקציה (`plugin_tab_closure`). [seq] עולה ממש.
 @immutable
 class PluginTabClosure {
   const PluginTabClosure({
@@ -46,9 +45,10 @@ class PluginTabClosure {
 ///
 /// רשימת התוספים משתנה גם בלי החלטת משתמש (סדר טעינה, רענון מאוחר בחלון
 /// אחר, שחזור מגיבוי, מצב בטוח), והשבתה והפעלה מהירות יכולות לא להופיע בה
-/// אף פעם בחלון אחר. לכן סגירת כרטיסיות נגזרת רק מרשומה כאן, שנכתבת מיד אחרי
-/// שהבחירה נשמרה במסד התוספים — ורק במסלולי ההשבתה וההסרה המפורשים. שחזור
-/// מגיבוי, מצב בטוח, עלייה ורענון אינם כותבים כאן דבר.
+/// אף פעם בחלון אחר. לכן סגירת כרטיסיות נגזרת רק מרשומה ביומן, שנכתבת במסד
+/// התוספים **באותה טרנזקציה** של ההחלטה — ורק במסלולי ההשבתה, ההסרה וההפעלה
+/// המפורשים. כשל ברישום מבטל גם את ההחלטה, ולכן אין תוסף מושבת בלי רשומה.
+/// שחזור מגיבוי, מצב בטוח, עלייה ורענון אינם כותבים כאן דבר.
 ///
 /// ## מי צורך את היומן
 ///
@@ -59,21 +59,13 @@ class PluginTabClosure {
 ///   (`Workspace.pluginClosureSeq`), בכל טעינה מוצלחת ובכל כתיבה. כך גם
 ///   צילום שהוקפא לפני ההשבתה ונכתב אחריה אינו מחזיר את הכרטיסייה.
 class PluginTabClosures extends ChangeNotifier {
-  PluginTabClosures({UserStateListStore? store})
-    : _list = UserStateListRepository<PluginTabClosure>(
-        boxName: boxName,
-        key: listKey,
-        fromJson: PluginTabClosure.fromJson,
-        toJson: (entry) => entry.toJson(),
-        store: store,
-      ) {
-    _changes = _list!.remoteChanges.listen((_) => unawaited(refresh()));
-  }
+  /// [read] — קריאת היומן; ברירת המחדל: `plugin_tab_closure` במסד התוספים.
+  PluginTabClosures({Future<List<PluginTabClosure>> Function()? read})
+    : _read = read ?? PluginSystemDatabase.instance.readTabClosures;
 
   /// יומן בזיכרון בלבד, בלי מסד — לבדיקות.
   @visibleForTesting
-  PluginTabClosures.memory() : _list = null {
-    _changes = null;
+  PluginTabClosures.memory() : _read = null {
     _loaded = true;
   }
 
@@ -86,16 +78,7 @@ class PluginTabClosures extends ChangeNotifier {
     _instance = value;
   }
 
-  static const String boxName = 'plugin_tab_closures';
-  static const String listKey = 'key-plugin-tab-closures';
-
-  /// הרשומות הישנות נמחקות מעבר לגודל הזה. שולחן שסימן המים שלו ישן מהרשומה
-  /// העתיקה שנשארה אינו נגזם עוד לפי מה שנמחק — מקרה של מאות השבתות בלי
-  /// שהשולחן נטען אפילו פעם אחת.
-  static const int maxEntries = 500;
-
-  final UserStateListRepository<PluginTabClosure>? _list;
-  late final StreamSubscription<void>? _changes;
+  final Future<List<PluginTabClosure>> Function()? _read;
 
   List<PluginTabClosure> _entries = const [];
   bool _loaded = false;
@@ -117,27 +100,28 @@ class PluginTabClosures extends ChangeNotifier {
   /// קורא את היומן פעם אחת, אם עוד לא נקרא.
   Future<void> ensureLoaded() => _loaded ? Future.value() : refresh();
 
-  /// קורא את היומן מהמסד ומודיע למאזינים כשנוספו רשומות.
-  Future<void> refresh() {
+  /// קורא את היומן מהמסד ומודיע למאזינים כשנוספו רשומות. [origin] — מי שרשם
+  /// את הרשומות החדשות שנמצאות כאן (המאגר של החלון היוזם, [originOf]).
+  Future<void> refresh({Object? origin}) {
     final pending = _loading;
     if (pending != null) {
       // קריאה שכבר רצה אולי התחילה לפני הכתיבה האחרונה: קוראים שוב אחריה.
-      return _loading = pending.then((_) => _read());
+      return _loading = pending.then((_) => _readAndApply(origin));
     }
-    return _loading = _read();
+    return _loading = _readAndApply(origin);
   }
 
   /// צילום מהמסד לצורך שמירת שולחנות, ללא הודעת סגירה לחלונות החיים.
   Future<List<PluginTabClosure>> readStoredEntries() async {
-    final list = _list;
-    if (list == null) return _entries;
-    return (await list.load())..sort((a, b) => a.seq.compareTo(b.seq));
+    final read = _read;
+    if (read == null) return _entries;
+    return (await read())..sort((a, b) => a.seq.compareTo(b.seq));
   }
 
-  Future<void> _read() async {
-    if (_list == null) return;
+  Future<void> _readAndApply(Object? origin) async {
+    if (_read == null) return;
     try {
-      _apply(await readStoredEntries());
+      _apply(await readStoredEntries(), origin: origin);
     } catch (error, stackTrace) {
       developer.log(
         'Failed to read plugin tab closures',
@@ -150,46 +134,39 @@ class PluginTabClosures extends ChangeNotifier {
     }
   }
 
-  void _apply(List<PluginTabClosure> loaded) {
+  void _apply(List<PluginTabClosure> loaded, {Object? origin}) {
     final incomingSeq = loaded.isEmpty ? 0 : loaded.last.seq;
     // רענון מאוחר עשוי להחזיר צילום שקדם לרישום שכבר הוחל.
     if (incomingSeq < latestSeq) return;
-    final grew = incomingSeq > latestSeq;
+    final previous = latestSeq;
+    final grew = incomingSeq > previous;
     if (!_loaded) _baselineSeq = incomingSeq;
+    if (origin != null && _loaded) {
+      for (final entry in loaded) {
+        if (entry.seq > previous) _origins[entry.seq] = origin;
+      }
+    }
     _entries = List.unmodifiable(loaded);
     _loaded = true;
     if (grew) notifyListeners();
   }
 
-  /// רושם החלטה של המשתמש. נקרא **אחרי** שהבחירה נשמרה במסד התוספים, ולפני
-  /// כל ניקוי שעלול להיכשל — כדי שכשל בניקוי לא יבלע את האירוע.
-  ///
-  /// [origin] — מי שרשם (מאגר התוספים של החלון היוזם), כדי שהחלון הזה לא
-  /// יטען את רשימת התוספים פעם נוספת ([originOf]).
+  /// רישום בזיכרון בלבד ([PluginTabClosures.memory]). במסד, ההחלטה עצמה
+  /// כותבת את הרשומה (`PluginSystemDatabase.updatePluginEnabled` ודומיו).
+  @visibleForTesting
   Future<PluginTabClosure> record(
     String pluginId,
     PluginTabClosureKind kind, {
     Object? origin,
   }) async {
-    // הקריאה הראשונה קודמת לרשומה, כדי שחלון שזה עתה עלה יראה בה רשומה חדשה
-    // ולא את קו הבסיס שלו.
-    await ensureLoaded();
-    late PluginTabClosure entry;
-    List<PluginTabClosure> append(List<PluginTabClosure> current) {
-      final last = current.fold<int>(0, (max, e) => e.seq > max ? e.seq : max);
-      entry = PluginTabClosure(seq: last + 1, pluginId: pluginId, kind: kind);
-      final next = [...current, entry]..sort((a, b) => a.seq.compareTo(b.seq));
-      return next.length > maxEntries
-          ? next.sublist(next.length - maxEntries)
-          : next;
-    }
-
-    final list = _list;
-    final saved = list == null
-        ? append(List.of(_entries))
-        : await list.mutate(append);
+    assert(_read == null, 'record() is for PluginTabClosures.memory()');
+    final entry = PluginTabClosure(
+      seq: latestSeq + 1,
+      pluginId: pluginId,
+      kind: kind,
+    );
     if (origin != null) _origins[entry.seq] = origin;
-    _apply(saved);
+    _apply([..._entries, entry]);
     return entry;
   }
 
@@ -197,10 +174,4 @@ class PluginTabClosures extends ChangeNotifier {
 
   /// מי שרשם את [seq] בתהליך הזה; null — חלון אחר או תהליך אחר.
   Object? originOf(int seq) => _origins[seq];
-
-  @override
-  void dispose() {
-    _changes?.cancel();
-    super.dispose();
-  }
 }
