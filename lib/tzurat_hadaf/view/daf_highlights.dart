@@ -84,6 +84,7 @@ class DafSourceMark extends Equatable {
     this.style = DafDecorationStyle.fill,
     this.aboveText = false,
     this.isNote = false,
+    this.noteId,
   });
 
   final int? line;
@@ -93,6 +94,9 @@ class DafSourceMark extends Equatable {
   final Color color;
   final DafDecorationStyle style;
   final bool aboveText, isNote;
+
+  /// מזהה ההערה האישית של סימון הערה, לחלונית הריחוף.
+  final String? noteId;
 
   List<DafTextRange> rangesIn(
     DafTextIndex index,
@@ -169,6 +173,7 @@ class DafSourceMark extends Equatable {
     style,
     aboveText,
     isNote,
+    noteId,
   ];
 }
 
@@ -905,6 +910,7 @@ DafHighlightSpec dafHighlightSpecFor({
             color: palette.note,
             style: DafDecorationStyle.underline,
             isNote: true,
+            noteId: note.id,
           ),
         );
       }
@@ -952,10 +958,19 @@ class DafHighlightController extends ChangeNotifier {
   /// לחיצה על טקסט של הערה אישית; מקבל את שורת ההערה.
   void Function(int line)? onNoteTap;
 
+  /// ריחוף עכבר על טקסט של הערות אישיות: מזהי ההערות שתחת הסמן, וריק כשהסמן
+  /// עזב אותן (#8605).
+  void Function(List<String> noteIds, Offset globalPosition)? onNoteHover;
+
+  /// האם יש בעמוד הערה אישית; בלעדיה תנועת העכבר אינה מחפשת הערות.
+  bool get hasNotes => _hasNotes;
+  bool _hasNotes = false;
+
   DafHighlightSpec? get spec => _spec;
   set spec(DafHighlightSpec? value) {
     if (value == _spec) return;
     _spec = value;
+    _hasNotes = value?.overlays.any((mark) => mark.isNote) ?? false;
     _cache = Expando();
     notifyListeners();
   }
@@ -1029,9 +1044,23 @@ class DafHighlightController extends ChangeNotifier {
 
   /// לחיצה בעמוד: פותחת הערה אישית שהטקסט שלה נלחץ. true כשנפתחה.
   bool tapped(DafPage data, DafHit hit) {
-    final spec = _spec;
     final open = onNoteTap;
-    if (spec == null || open == null) return false;
+    if (open == null) return false;
+    final mark = _notesAt(data, hit).firstOrNull;
+    if (mark == null) return false;
+    open(mark.line!);
+    return true;
+  }
+
+  /// מזהי ההערות האישיות שהטקסט שלהן ב-[hit], לפי סדר הסימון.
+  List<String> noteIdsAt(DafPage data, DafHit hit) => {
+    for (final mark in _notesAt(data, hit))
+      if (mark.noteId != null) mark.noteId!,
+  }.toList();
+
+  Iterable<DafSourceMark> _notesAt(DafPage data, DafHit hit) sync* {
+    final spec = _spec;
+    if (spec == null || !_hasNotes) return;
     final index = _index(data);
     final fallback = _fallback(data, spec);
     for (final mark in spec.overlays) {
@@ -1044,19 +1073,17 @@ class DafHighlightController extends ChangeNotifier {
                 r.start <= hit.offset &&
                 hit.offset < r.end,
           );
-      if (hitsNote) {
-        open(mark.line!);
-        return true;
-      }
+      if (hitsNote) yield mark;
     }
-    return false;
   }
 
   @override
   void dispose() {
     _spec = null;
+    _hasNotes = false;
     _cache = Expando();
     onNoteTap = null;
+    onNoteHover = null;
     coverageFor = null;
     super.dispose();
   }
