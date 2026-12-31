@@ -7,6 +7,11 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/services/safer_mode_guard.dart';
+import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/bloc/tabs_event.dart';
+import 'package:otzaria/tabs/models/combined_tab.dart';
+import 'package:otzaria/tabs/models/tool_tab.dart';
+import 'package:otzaria/tabs/utils/confirm_close_tabs.dart';
 import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
 import 'package:path/path.dart' as p;
 
@@ -106,13 +111,47 @@ void togglePluginPinnedToNavRail(BuildContext context, InstalledPlugin plugin) {
 }
 
 /// מחליף את מצב הפעילות של [plugin] (השבתה/הפעלה).
-void togglePluginEnabled(BuildContext context, InstalledPlugin plugin) {
+Future<void> togglePluginEnabled(
+  BuildContext context,
+  InstalledPlugin plugin,
+) async {
   final bloc = context.read<PluginSystemBloc>();
-  bloc.add(
-    plugin.savedEnabled
-        ? DisablePluginRequested(plugin.pluginId)
-        : EnablePluginRequested(plugin.pluginId),
-  );
+  if (!plugin.savedEnabled) {
+    bloc.add(EnablePluginRequested(plugin.pluginId));
+    return;
+  }
+  if (!await closePluginTabsInWindow(context, {plugin.pluginId})) return;
+  bloc.add(DisablePluginRequested(plugin.pluginId));
+}
+
+/// לפני השבתה או מחיקה: סוגר בחלון הזה את הכרטיסיות של [pluginIds]. אם יש
+/// בהן שינויים שלא נשמרו — קודם הדיאלוג הרגיל; ביטול מחזיר `false` ולא משנה
+/// דבר. חלונות אחרים ושולחנות שמורים נשארים כמו שהם (#7883).
+Future<bool> closePluginTabsInWindow(
+  BuildContext context,
+  Set<String> pluginIds,
+) async {
+  // בלי TabsBloc (מסך בלי כרטיסיות) אין מה לסגור.
+  final tabsBloc = context.read<TabsBloc?>();
+  if (tabsBloc == null) return true;
+  final panes = [
+    for (final pane in tabsBloc.state.tabs.expand(leafPanes))
+      if (pane is ToolTab && pane.isPlugin && pluginIds.contains(pane.toolId))
+        pane,
+  ];
+  if (panes.isEmpty) return true;
+  if (!await confirmCloseTabs(context, panes)) return false;
+  for (final tab in tabsBloc.state.tabs.toList()) {
+    final closing = leafPanes(tab).where(panes.contains).toList();
+    if (closing.length == leafPanes(tab).length) {
+      tabsBloc.add(RemoveTab(tab));
+    } else {
+      for (final pane in closing) {
+        tabsBloc.add(ClosePane(pane));
+      }
+    }
+  }
+  return true;
 }
 
 /// מחליף גישה לרשת עבור [plugin] (רק בהרשאות הרשת שהתוסף מצהיר עליהן).

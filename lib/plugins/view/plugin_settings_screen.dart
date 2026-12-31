@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/plugins/view/plugin_actions.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
@@ -70,7 +71,12 @@ Future<bool> showDeletePluginsDialog(
     ),
     confirmText: context.settingsText('מחק'),
   );
-  if (confirmed != true) return false;
+  if (confirmed != true || !context.mounted) return false;
+  if (!await closePluginTabsInWindow(context, {
+    for (final plugin in plugins) plugin.pluginId,
+  })) {
+    return false;
+  }
   bloc.add(
     UninstallPluginsRequested(
       plugins,
