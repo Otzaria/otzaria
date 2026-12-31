@@ -1074,6 +1074,10 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     if (_ready.pages.isEmpty) return;
     // רק עמודי דף (`ב-א`) באים בזוגות; במהדורה אחרת דף הוא עמוד אחד.
     final paired = TalmudDafPosition.fromStem(_ready.current.stem) != null;
+    // בתצוגת ספר עמוד אחד קדימה נשאר לפעמים באותה כפולה; כאן דף הוא כפולה.
+    if (!paired && _mode != DafBookLayout.single) {
+      return delta > 0 ? _next() : _previous();
+    }
     _go(
       (index + (paired ? delta : delta.sign)).clamp(0, _ready.pages.length - 1),
     );
