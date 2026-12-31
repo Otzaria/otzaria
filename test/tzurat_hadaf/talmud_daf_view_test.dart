@@ -772,6 +772,47 @@ void main() {
     await settle(tester);
   });
 
+  testWidgets(
+    'in book view a daf step in an edition without daf pages turns the spread',
+    (tester) async {
+      // issue #8632: בחומש (מקראות גדולות) העמודים ממוספרים אחד-אחד. בתצוגת
+      // ספר "הדף הבא" זז עמוד אחד, שלפעמים נמצא באותה כפולה, והמסך לא זז.
+      source = FakeDafSource({
+        'ברכות': ['1', '2', '3', '4', '5', '6', '7', '8'],
+      });
+      final commands = DafReaderCommands();
+      addTearDown(commands.dispose);
+      await tester.pumpWidget(app(commands: commands, initialStem: '1'));
+      await settle(tester);
+      Set<String> shown() => {
+        for (final view in tester.widgetList<DafPageView>(
+          find.byType(DafPageView),
+        ))
+          view.page.page.page,
+      };
+      Future<void> turned() async {
+        await settle(tester);
+        await tester.pump(const Duration(seconds: 2));
+        await settle(tester);
+      }
+
+      commands.setLayout(DafBookLayout.pairs);
+      await turned();
+      expect(shown(), {'1', '2'});
+      commands.nextDaf();
+      await turned();
+      expect(shown(), {'3', '4'});
+      commands.nextDaf();
+      await turned();
+      expect(shown(), {'5', '6'});
+      commands.previousDaf();
+      await turned();
+      expect(shown(), {'3', '4'});
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+    },
+  );
+
   testWidgets('continuous page budget follows the prepared pages memory', (
     tester,
   ) async {
