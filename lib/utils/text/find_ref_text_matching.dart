@@ -163,6 +163,49 @@ List<String> withBookHeadingUnitAlias(
 const _altTocChapterPrefix = '\u0000פרק';
 String _altTocChapterToken(int number) => '$_altTocChapterPrefix$number';
 
+/// מפתח מבנה הפרשות בספרייה; כותרות השורש בו הן שם הפרשה לבדו ("בשלח").
+const altTocParashaStructureKey = 'Parasha';
+
+const _parashaKeyPrefix = '\u0000פרשת';
+
+/// "פרשת X" כמפתח אחד, כדי ש"פרשת בשלח" ימצא את "בשלח" של מבנה הפרשות
+/// ([parashaRoot]: כותרת שורש בו, ששמה כתוב לבדו), ו"פרשת בראשית" לא יתאים
+/// לכל פרשה בספר "בראשית" (#8617).
+List<String> withParashaKeys(List<String> tokens, {bool parashaRoot = false}) {
+  final keys = [
+    if (parashaRoot && tokens.isNotEmpty && tokens.first != 'פרשת')
+      '$_parashaKeyPrefix${tokens.first}',
+    for (var i = 0; i + 1 < tokens.length; i++)
+      if (tokens[i] == 'פרשת') '$_parashaKeyPrefix${tokens[i + 1]}',
+  ];
+  return keys.isEmpty ? tokens : [...tokens, ...keys];
+}
+
+/// [withParashaKeys] לטוקני הנתיב של שורת AltToc; `parasha` = הנתיב מתחיל
+/// בכותרת שורש של מבנה הפרשות.
+List<String> withParashaKeysOf(Map<String, dynamic> row, List<String> tokens) =>
+    withParashaKeys(tokens, parashaRoot: row['parasha'] == true);
+
+/// "פרשת X" בשאילתה מחפש את המפתח של [withParashaKeys] במקום המילה "פרשת".
+List<String> altTocParashaQueryTokens(List<String> tokens) {
+  if (!tokens.contains('פרשת')) return tokens;
+  return [
+    for (var i = 0; i < tokens.length; i++)
+      tokens[i] == 'פרשת' && i + 1 < tokens.length
+          ? '$_parashaKeyPrefix${tokens[i + 1]}'
+          : tokens[i],
+  ];
+}
+
+/// מספר הטוקנים בלי המפתחות הפנימיים (פרק ממוספר, "פרשת X").
+int literalTokenCount(List<String> tokens) {
+  var count = 0;
+  for (final token in tokens) {
+    if (!token.startsWith('\u0000')) count++;
+  }
+  return count;
+}
+
 /// מפתח למספר פרק שנשמר לצד הכותרת בספרייה.
 List<String> withChapterNumber(List<String> tokens, int? number) =>
     number == null || number < 1

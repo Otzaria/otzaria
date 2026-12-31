@@ -3578,6 +3578,7 @@ class _CombinedViewState extends State<CombinedView> {
                                 ),
                                 state,
                                 notesForLine,
+                                belowSectionHeadings: sectionHeadings != null,
                               ),
                             );
                       // שומרים מקום לטקסט שטרם נטען בלי להסתיר תוכן נלווה.
@@ -4191,8 +4192,9 @@ class _CombinedViewState extends State<CombinedView> {
   Widget _lineTextWidget(
     ReaderLineSpec spec,
     TextBookLoaded state,
-    List<PersonalNote> notesForLine,
-  ) {
+    List<PersonalNote> notesForLine, {
+    bool belowSectionHeadings = false,
+  }) {
     final lineIndex = spec.lineIndex;
     final text = SmartTextWidget(
       text: spec.html,
@@ -4205,6 +4207,7 @@ class _CombinedViewState extends State<CombinedView> {
       highlightSourceText: spec.sourceText,
       widgetKey: ValueKey('html_${widget.tab.book.title}_$lineIndex'),
       settings: spec.settings,
+      belowSectionHeadings: belowSectionHeadings,
       onOpenBook: widget.openBookCallback,
       onNoteTap: notesForLine.isEmpty ? null : (line) => _onInlineNoteTap(line),
       onAnchorTap: _handleAnchorTap,
@@ -4219,6 +4222,7 @@ class _CombinedViewState extends State<CombinedView> {
       sourceText: spec.sourceText,
       settings: spec.settings,
       original: text,
+      belowSectionHeadings: belowSectionHeadings,
       sessionActive: _hasLocalCorrections,
     );
   }

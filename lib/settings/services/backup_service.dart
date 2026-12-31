@@ -1711,7 +1711,7 @@ class BackupService {
             return false;
           }
           await PluginInstallerService().resumeRemovalOf(pluginId);
-          // קבצים מגיבוי אינם ארכיון שהחנות חתמה עליו: אין סימון אמון.
+          // הגיבוי עצמו אינו מקנה סימון אמון; רק השוואה לארכיון החתום.
           await PluginTrustStore.instance.forget(pluginId);
           // כתיבת קבצי התוסף (דריסת התקנה קיימת אם יש).
           await _restoreDirFromBackup(

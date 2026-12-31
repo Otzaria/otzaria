@@ -833,4 +833,79 @@ void main() {
       }
     }
   });
+
+  group('קיצור בלי Ctrl/Alt לא פועל בהקלדה בשדה של תוסף (issue #8555)', () {
+    const field = <String, Map<String, Object>>{
+      'input': {'tagName': 'INPUT', 'type': 'text'},
+      'textarea': {'tagName': 'TEXTAREA'},
+      'contenteditable': {'tagName': 'DIV', 'isContentEditable': true},
+    };
+    const outside = <String, Object>{'tagName': 'DIV'};
+    // כל קיצור שמועבר לתוסף מוגדר כאן כמקש בודד (או Shift+מקש).
+    final settings = <String, String>{
+      for (final (i, key) in PluginHostShortcuts.forwardedSettingKeys.indexed)
+        key: i.isEven
+            ? String.fromCharCode(0x61 + i % 26)
+            : 'shift+${String.fromCharCode(0x61 + i % 26)}',
+    };
+    Map<String, Object> keyFor(int i) => {
+      'code': 'Key${String.fromCharCode(0x41 + i % 26)}',
+      'key': 'א',
+      'shiftKey': i.isOdd,
+    };
+    final keys = [
+      for (var i = 0; i < PluginHostShortcuts.forwardedSettingKeys.length; i++)
+        if (i < 26) i,
+    ];
+
+    for (final MapEntry(key: name, value: target) in field.entries) {
+      test('הקלדה ב-$name לא מפעילה אף קיצור', () async {
+        final out = await runFieldPathStub(
+          PluginHostShortcuts.build(settings),
+          [
+            for (final i in keys) {'target': target, 'key': keyFor(i)},
+          ],
+        );
+        expect(out, isNotNull, reason: 'node נדרש לבדיקת גשר המקלדת');
+        final fired = <String>[
+          for (final (n, r) in out!.indexed)
+            if ((r['calls'] as List).isNotEmpty)
+              '${PluginHostShortcuts.forwardedSettingKeys[keys[n]]}: '
+                  '${r['calls']}',
+        ];
+        expect(fired, isEmpty);
+        expect(out.map((r) => r['hostPrevented']), everyElement(isFalse));
+      });
+    }
+
+    test('מחוץ לשדה, מקש פונקציה ו-Ctrl עדיין מועברים', () async {
+      const searchId = 'key-shortcut-open-new-search';
+      final searchIndex = PluginHostShortcuts.forwardedSettingKeys.indexOf(
+        searchId,
+      );
+      final out = await runFieldPathStub(
+        PluginHostShortcuts.build({
+          ...settings,
+          'key-shortcut-close-tab': 'f4',
+        }),
+        [
+          {'target': outside, 'key': keyFor(searchIndex)},
+          {
+            'target': field['textarea']!,
+            'key': {'code': 'F4', 'key': 'F4'},
+          },
+          {
+            'target': field['input']!,
+            'key': {'code': 'Tab', 'key': 'Tab', 'ctrlKey': true},
+          },
+        ],
+      );
+      expect(out, isNotNull, reason: 'node נדרש לבדיקת גשר המקלדת');
+      expect(out!.map((r) => r['calls']), [
+        ['otzaria_host_shortcut:$searchId'],
+        ['otzaria_host_shortcut:key-shortcut-close-tab'],
+        ['otzaria_host_shortcut:fixed:ctrl+tab'],
+      ]);
+    });
+  });
 }

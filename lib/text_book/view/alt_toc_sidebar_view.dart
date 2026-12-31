@@ -8,7 +8,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
@@ -148,12 +150,17 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
   final ScrollController _sidebarScrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
   final Map<int, GlobalKey> _itemKeys = {};
+  // כותרת ראשית -> מיקומה ברשימה, מהבנייה האחרונה ([_buildRows]).
+  final Map<int, int> _rootRows = {};
   bool _isManuallyScrolling = false;
 
   // דפדוף בחיצים בין תוצאות החיפוש בלי לעזוב את שדה הטקסט (כמו ב"איתור").
   // הערך הוא מיקום ברשימת התוצאות; מתאפס בכל שינוי שאילתה.
   int? _highlightedMatchPos;
   final ItemScrollController _searchScrollController = ItemScrollController();
+  // הרשימה עצמה מגיעה לכותרת ראשית לפי מיקומה ([_rootRows]), גם כשהיא רחוקה.
+  final ItemScrollController _treeScrollController = ItemScrollController();
+  _TreeFocusRequest? _treeFocusRequest;
   final ItemPositionsListener _searchPositionsListener =
       ItemPositionsListener.create();
 
@@ -177,6 +184,8 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
   // Active entry and scroll state are scoped to a structure: a line may belong
   // to several alternative structures at once.
   final Map<int, int> _activeEntryIds = {};
+  // נקרא בכל שינוי של [_activeEntryIds], גם כשהרשימה אינה נבנית מחדש.
+  final ValueNotifier<int> _activeChanged = ValueNotifier(0);
   final Map<int, ({int entryId, int lineIndex})> _selectedEntries = {};
   int _navigationRequest = 0;
   final Map<int, int> _lastScrolledEntryIds = {};
@@ -248,6 +257,7 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
       ticks.dispose();
     }
     _sidebarScrollController.dispose();
+    _activeChanged.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -575,11 +585,8 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     final changed = matches
         .where((match) => _activeEntryIds[match.structureId] != match.entryId)
         .where(
-          (match) => !_keepsClickedEntry(
-            match.structureId,
-            match.entryId,
-            lineIndex,
-          ),
+          (match) =>
+              !_keepsClickedEntry(match.structureId, match.entryId, lineIndex),
         )
         .toList();
     if (changed.isEmpty) return;
@@ -616,6 +623,7 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
       for (final match in changed) {
         _activeEntryIds[match.structureId] = match.entryId;
       }
+      _activeChanged.value++;
 
       if (opensDatabaseMatch) {
         if (_usesStructureChips) {
@@ -675,9 +683,10 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     _selectionTicks[previous]?.value++;
     _selectionTicks[entryId]?.value++;
     _activeEntryIds[structureId] = entryId;
+    _activeChanged.value++;
   }
 
-  void _scrollToActiveItem(int structureId, int entryId) {
+  void _scrollToActiveItem(int structureId, int entryId, {int attempt = 0}) {
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _isManuallyScrolling) return;
 
@@ -687,10 +696,25 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
       try {
         final key = _itemKeys[entryId];
         final itemContext = key?.currentContext;
-        if (itemContext == null) return;
+        final itemBox = itemContext?.findRenderObject();
+        // ענף שנשמר בנוי מחוץ לחלון אינו פרוס, ואין לו מיקום אמין.
+        final laidOut =
+            itemBox is RenderBox &&
+            itemBox.hasSize &&
+            itemBox.localToGlobal(Offset.zero).dy.isFinite;
+        if (!laidOut) {
+          // הרשימה עצלה: שורה רחוקה עוד לא נבנתה. קופצים לכותרת הראשית שלה
+          // לפי מיקומה ברשימה (היא נבנית עם כל כותרות המשנה שלה), ובפריים
+          // הבא ממרכזים את השורה עצמה.
+          final row = _rootRows[_rootOf(structureId, entryId)];
+          if (attempt < 2 && row != null && _treeScrollController.isAttached) {
+            _treeScrollController.jumpTo(index: row);
+            _scrollToActiveItem(structureId, entryId, attempt: attempt + 1);
+          }
+          return;
+        }
 
-        final itemRenderObject = itemContext.findRenderObject();
-        if (itemRenderObject is! RenderBox) return;
+        final itemRenderObject = itemBox;
 
         final scrollableBox =
             _sidebarScrollController.position.context.storageContext
@@ -709,17 +733,232 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
             (viewportHeight / 2) +
             (itemHeight / 2);
 
-        AppMotion.scrollPosition(
-          _sidebarScrollController.position,
-          target.clamp(0.0, _sidebarScrollController.position.maxScrollExtent),
-          AppTokens.animPanelSlide,
+        final clamped = target.clamp(
+          0.0,
+          _sidebarScrollController.position.maxScrollExtent,
         );
+        // אחרי קפיצה רחוקה גובה השורות שבדרך עוד משוער, ואנימציה למיקום
+        // מוחלט נוחתת בענף אחר כשההערכה מתעדכנת באמצע.
+        if (attempt > 0) {
+          _sidebarScrollController.jumpTo(clamped);
+        } else {
+          AppMotion.scrollPosition(
+            _sidebarScrollController.position,
+            clamped,
+            AppTokens.animPanelSlide,
+          );
+        }
 
         _lastScrolledEntryIds[structureId] = entryId;
       } catch (e) {
         debugPrint('Error scrolling to active item: $e');
       }
     });
+    // השורה הרחוקה לא בנויה, ולכן אין לה מאזין שיבקש פריים כשהיא מסומנת.
+    SchedulerBinding.instance.ensureVisualUpdate();
+  }
+
+  /// חושף את הענף, ואז את השורה עצמה. מעבר מקלדת שמחכה לפריסה
+  /// רשאי להמשיך רק כל עוד השורה המקורית עדיין ממוקדת באותה רשימה.
+  Future<bool> _revealFocusedRow(
+    int? row,
+    FocusNode source, {
+    bool onlyRow = false,
+  }) async {
+    final list = _treeScrollController.listController;
+    if (row == null || list == null || !list.isAttached) return false;
+    final isSameTree = _treeIdentityCheck();
+
+    bool isCurrent() =>
+        isSameTree() &&
+        list.isAttached &&
+        source.hasPrimaryFocus &&
+        source.context?.mounted == true;
+
+    await _treeScrollController.jumpToAsync(index: row);
+    FocusManager.instance.applyFocusChangesIfNeeded();
+    if (!isCurrent()) return false;
+    if (onlyRow) {
+      final visible = list.visibleRange;
+      return visible != null && row >= visible.first && row <= visible.last;
+    }
+    if (!_isInView(source.context!.findRenderObject())) return false;
+    await Scrollable.ensureVisible(source.context!, alignment: 0.5);
+    await SchedulerBinding.instance.endOfFrame;
+    FocusManager.instance.applyFocusChangesIfNeeded();
+    return isCurrent();
+  }
+
+  int? get _displayedStructureId =>
+      _usesStructureChips ? _selectedStructureId : _structures.singleOrNull?.id;
+
+  /// אותו מזהה מבנה יכול להופיע בעץ שנבנה מחדש או בספר אחר.
+  bool Function() _treeIdentityCheck() {
+    final book = widget.book;
+    final structureId = _displayedStructureId;
+    final tree = _trees[structureId];
+    final list = _treeScrollController.listController;
+    return () =>
+        mounted &&
+        identical(widget.book, book) &&
+        identical(_treeScrollController.listController, list) &&
+        _displayedStructureId == structureId &&
+        identical(_trees[structureId], tree);
+  }
+
+  /// חזרה מהחיפוש יכולה לבנות את העץ בלי הענף הפעיל. חושפים אותו רק
+  /// כשהחץ מבקש להעביר מיקוד משדה החיפוש אל התוכן.
+  void _focusTreeFromSearch(
+    NavPanelSearchHost host,
+    TraversalDirection direction,
+  ) {
+    final focus = FocusManager.instance;
+    final source = focus.primaryFocus;
+    final pending = _treeFocusRequest;
+    if (pending != null && pending.source == source && pending.isCurrent) {
+      pending.moves.add((
+        apply: (node) => node.focusInDirection(direction),
+        forwardTab: false,
+      ));
+      return;
+    }
+    final structureId = _displayedStructureId;
+    final active = _activeEntryIds[structureId];
+    final row = structureId == null || active == null
+        ? null
+        : _rootRows[_rootOf(structureId, active)];
+    if (source == null ||
+        structureId == null ||
+        active == null ||
+        row == null ||
+        host.paneFocusScope.focusedChild != source ||
+        !_isRevealed(structureId, active) ||
+        _itemKeys[active]?.currentContext != null) {
+      host.focusPaneContent();
+      return;
+    }
+
+    final request = _TreeFocusRequest(source, _treeIdentityCheck());
+    _treeFocusRequest = request;
+    unawaited(
+      _replayTreeMoves(
+        request,
+        enter: () async {
+          if (!await _revealFocusedRow(row, source, onlyRow: true) ||
+              _treeFocusRequest != request ||
+              _activeEntryIds[structureId] != active ||
+              _itemKeys[active]?.currentContext == null) {
+            return false;
+          }
+          host.focusPaneContent();
+          focus.applyFocusChangesIfNeeded();
+          final target = focus.primaryFocus;
+          final context = target?.context;
+          if (target == null ||
+              context == null ||
+              !context.mounted ||
+              context
+                      .findAncestorWidgetOfExactType<NavTreeTile>()
+                      ?.isSelected !=
+                  true) {
+            return false;
+          }
+          request.source = target;
+          await Scrollable.ensureVisible(context, alignment: 0.5);
+          await SchedulerBinding.instance.endOfFrame;
+          focus.applyFocusChangesIfNeeded();
+          return true;
+        },
+      ),
+    );
+  }
+
+  KeyEventResult _handleTreeFocusKey(FocusNode _, KeyEvent event) {
+    final apply = event is KeyUpEvent ? null : _focusMove(event);
+    final source = FocusManager.instance.primaryFocus;
+    final context = source?.context;
+    if (apply == null || source == null || context == null) {
+      return KeyEventResult.ignored;
+    }
+    final move = (
+      apply: apply,
+      forwardTab:
+          event.logicalKey == LogicalKeyboardKey.tab &&
+          !HardwareKeyboard.instance.isShiftPressed,
+    );
+    final pending = _treeFocusRequest;
+    if (pending != null && pending.source == source && pending.isCurrent) {
+      pending.moves.add(move);
+      return KeyEventResult.handled;
+    }
+    if (_revealBeforeMove(context, move) == null) return KeyEventResult.ignored;
+    final request = _TreeFocusRequest(source, _treeIdentityCheck())
+      ..moves.add(move);
+    _treeFocusRequest = request;
+    unawaited(_replayTreeMoves(request));
+    return KeyEventResult.handled;
+  }
+
+  ({_KeptRoot root, bool toTop})? _revealBeforeMove(
+    BuildContext context,
+    _TreeFocusMove move,
+  ) {
+    final root = context.findAncestorWidgetOfExactType<_KeptRoot>();
+    if (root == null) return null;
+    // סדר -1 קודם לשאר הרשימה. השורות הראשונות עלולות לא להיות בנויות.
+    final order = FocusTraversalOrder.maybeOf(context);
+    final toTop =
+        move.forwardTab && order is NumericFocusOrder && order.order < 0;
+    return toTop || !_rowInViewport(context)
+        ? (root: root, toTop: toTop)
+        : null;
+  }
+
+  Future<void> _replayTreeMoves(
+    _TreeFocusRequest request, {
+    Future<bool> Function()? enter,
+  }) async {
+    final focus = FocusManager.instance;
+    bool isCurrent() =>
+        identical(_treeFocusRequest, request) && request.isCurrent;
+
+    try {
+      if (enter != null && !await enter()) return;
+      while (isCurrent() && request.moves.isNotEmpty) {
+        final source = request.source;
+        final context = source.context;
+        if (context == null || !context.mounted) return;
+        final move = request.moves.removeAt(0);
+        final reveal = _revealBeforeMove(context, move);
+        if (reveal != null &&
+            !await reveal.root.reveal(source, toTop: reveal.toTop)) {
+          return;
+        }
+        if (!isCurrent()) return;
+        move.apply(source);
+        focus.applyFocusChangesIfNeeded();
+        final next = focus.primaryFocus;
+        if (next == null) return;
+        request.source = next;
+        if (request.moves.isNotEmpty) {
+          await SchedulerBinding.instance.endOfFrame;
+          focus.applyFocusChangesIfNeeded();
+        }
+      }
+    } finally {
+      if (identical(_treeFocusRequest, request)) _treeFocusRequest = null;
+    }
+  }
+
+  /// הכותרת הראשית שבענף שלה נמצא [entryId].
+  int _rootOf(int structureId, int entryId) {
+    final tree = _trees[structureId];
+    var rootId = entryId;
+    for (int? parent = tree?.parentOf(rootId); parent != null;) {
+      rootId = parent;
+      parent = tree!.parentOf(rootId);
+    }
+    return rootId;
   }
 
   /// הערך כבר גלוי בעץ, ולכן ההרחבה שב-[_findAndHighlightEntry] לא תשנה דבר.
@@ -1005,6 +1244,10 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     }
 
     final isSearching = _searchController.text.isNotEmpty;
+    final searchHost = NavPanelSearchScope.hostOf(context);
+    VoidCallback? focusTree(TraversalDirection direction) => searchHost == null
+        ? null
+        : () => _focusTreeFromSearch(searchHost, direction);
 
     final delegate = NavPanelSearchDelegate(
       controller: _searchController,
@@ -1014,11 +1257,16 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
       onChanged: _onSearchChanged,
       onSubmitted: (_) => _openHighlightedMatch(),
       onClear: _clearSearch,
-      onArrowDown: isSearching ? () => _moveHighlightedMatch(1) : null,
-      onArrowUp: isSearching ? () => _moveHighlightedMatch(-1) : null,
+      onArrowDown: isSearching
+          ? () => _moveHighlightedMatch(1)
+          : focusTree(TraversalDirection.down),
+      onArrowUp: isSearching
+          ? () => _moveHighlightedMatch(-1)
+          : focusTree(TraversalDirection.up),
     );
 
     final collapseToggle = isSearching ? null : _buildCollapseToggle();
+    final rows = isSearching ? const <Widget Function()>[] : _buildRows();
 
     return NavPanelCollapsibleSearch(
       delegate: delegate,
@@ -1070,14 +1318,11 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
                 } else {
                   // Debounce to prevent rapid updates during fast scrolling
                   _debounceTimer?.cancel();
-                  _debounceTimer = Timer(
-                    const Duration(milliseconds: 300),
-                    () {
-                      if (mounted) {
-                        _findAndHighlightEntry(index);
-                      }
-                    },
-                  );
+                  _debounceTimer = Timer(const Duration(milliseconds: 300), () {
+                    if (mounted) {
+                      _findAndHighlightEntry(index);
+                    }
+                  });
                 }
               },
               child: NotificationListener<ScrollNotification>(
@@ -1091,38 +1336,39 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
                   return false;
                 },
                 child: NavTreeFocusGroup(
-                  child: ListView.builder(
-                    controller: _sidebarScrollController,
-                    padding: kNavTreeListPadding,
-                    // +1 עבור הכותרת הראשית, שנגללת עם הרשימה.
-                    itemCount: _usesStructureChips ? 2 : _structures.length + 1,
-                    itemBuilder: (context, index) {
-                      if (index == 0) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            NavTreeHeader(
-                              title: _displayTitle(widget.book.title),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  ?collapseToggle,
-                                  const NavPanelSearchToggle(),
-                                ],
+                  child: Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    includeSemantics: false,
+                    onKeyEvent: _handleTreeFocusKey,
+                    child: ScrollablePositionedList.builder(
+                      scrollController: _sidebarScrollController,
+                      itemScrollController: _treeScrollController,
+                      padding: kNavTreeListPadding,
+                      // +1 עבור הכותרת הראשית, שנגללת עם הרשימה.
+                      itemCount: rows.length + 1,
+                      itemBuilder: (context, index) {
+                        if (index == 0) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              NavTreeHeader(
+                                title: _displayTitle(widget.book.title),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ?collapseToggle,
+                                    const NavPanelSearchToggle(),
+                                  ],
+                                ),
                               ),
-                            ),
-                            if (_usesStructureChips) _buildStructureChips(),
-                          ],
-                        );
-                      }
-                      if (_usesStructureChips) {
-                        return _buildStructureEntries(_selectedStructureId);
-                      }
-                      final structure = _structures[index - 1];
-                      return _isUnnamedUserStructure(structure)
-                          ? _buildStructureEntries(structure.id)
-                          : _buildStructureItem(structure);
-                    },
+                              if (_usesStructureChips) _buildStructureChips(),
+                            ],
+                          );
+                        }
+                        return rows[index - 1]();
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -1212,22 +1458,68 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
       structure.isUserBook &&
       structure.key == UserImportParser.defaultHeadingStructure;
 
-  Widget _buildStructureEntries(int? structureId) {
-    final roots = _trees[structureId]?.roots ?? const <AltTocEntry>[];
-    if (roots.isEmpty && _trees.containsKey(structureId)) {
-      return const OtzariaEmptyState(
-        isCompact: true,
-        scrollable: false,
-        icon: OtzariaIcons.text_bullet_list_tree_24_regular,
-        title: 'אין כותרות במבנה זה',
-      );
+  /// שורות הרשימה אחרי הכותרת. כל כותרת ראשית היא פריט נפרד, כדי שגלילה
+  /// תבנה ותעדכן בעץ הנגישות רק את מה שבחלון (#5994).
+  List<Widget Function()> _buildRows() {
+    _rootRows.clear();
+    final rows = <Widget Function()>[];
+    void addEntries(int structureId) {
+      final roots = _trees[structureId]?.roots ?? const <AltTocEntry>[];
+      if (roots.isEmpty && _trees.containsKey(structureId)) {
+        rows.add(
+          () => const OtzariaEmptyState(
+            isCompact: true,
+            scrollable: false,
+            icon: OtzariaIcons.text_bullet_list_tree_24_regular,
+            title: 'אין כותרות במבנה זה',
+          ),
+        );
+        return;
+      }
+      for (final root in roots) {
+        _rootRows[root.id] = rows.length + 1;
+        rows.add(
+          () => _KeptRoot(
+            key: ValueKey((structureId, root.id)),
+            activeChanged: _activeChanged,
+            reveal: (source, {toTop = false}) => _revealFocusedRow(
+              toTop ? 0 : _rootRows[root.id],
+              source,
+              onlyRow: toTop,
+            ),
+            holdsActive: () {
+              final active = _activeEntryIds[structureId];
+              return active != null && _rootOf(structureId, active) == root.id;
+            },
+            child: _buildEntryItem(structureId, root, isGroupStart: true),
+          ),
+        );
+      }
     }
-    return Column(
-      children: [
-        for (final root in roots)
-          _buildEntryItem(structureId!, root, isGroupStart: true),
-      ],
-    );
+
+    if (_usesStructureChips) {
+      final structureId = _selectedStructureId;
+      if (structureId != null) addEntries(structureId);
+      return rows;
+    }
+    for (final structure in _structures) {
+      if (_isUnnamedUserStructure(structure)) {
+        addEntries(structure.id);
+        continue;
+      }
+      final row = rows.length + 1;
+      rows.add(
+        () => _KeptRoot(
+          key: ValueKey((structure.id, null)),
+          activeChanged: _activeChanged,
+          reveal: (source, {toTop = false}) =>
+              _revealFocusedRow(toTop ? 0 : row, source, onlyRow: toTop),
+          child: _buildStructureItem(structure),
+        ),
+      );
+      if (_structureExpanded[structure.id] ?? false) addEntries(structure.id);
+    }
+    return rows;
   }
 
   /// "הרחב הכל / כווץ הכל" של המבנה המוצג (#4607), או null כשאין בו ענפים.
@@ -1261,6 +1553,8 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     );
   }
 
+  /// כותרת המבנה — שורש העץ הזה, כרטיס עומד בפני עצמו. הכותרות שלו הן
+  /// שורות נפרדות ברשימה ([_buildRows]).
   Widget _buildStructureItem(AltTocStructure structure) {
     final isExpanded = _structureExpanded[structure.id] ?? false;
     final roots = _trees[structure.id]?.roots ?? const <AltTocEntry>[];
@@ -1270,27 +1564,17 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
         roots.isNotEmpty ||
         (structure.id == kDibburimStructureId && _hasDibburimEntries);
 
-    return Column(
-      children: [
-        // כותרת המבנה — שורש העץ הזה, כרטיס עומד בפני עצמו.
-        NavTreeGroupCard(
-          isGroupStart: true,
-          isGroupEnd: true,
-          child: NavTreeTile.category(
-            title: _structureTitle(structure),
-            level: 0,
-            isExpanded: isExpanded,
-            hasChildren: hasChildren,
-            onTap: () => _handleStructureTap(structure),
-            onToggleExpand: () => _toggleStructure(structure),
-          ),
-        ),
-        // כל כותרת ראשית עם כותרות המשנה שלה היא כרטיס נפרד, ולא רצף אחד.
-        if (isExpanded)
-          ...roots.map(
-            (root) => _buildEntryItem(structure.id, root, isGroupStart: true),
-          ),
-      ],
+    return NavTreeGroupCard(
+      isGroupStart: true,
+      isGroupEnd: true,
+      child: NavTreeTile.category(
+        title: _structureTitle(structure),
+        level: 0,
+        isExpanded: isExpanded,
+        hasChildren: hasChildren,
+        onTap: () => _handleStructureTap(structure),
+        onToggleExpand: () => _toggleStructure(structure),
+      ),
     );
   }
 
@@ -1347,4 +1631,139 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
       ],
     );
   }
+}
+
+typedef _TreeFocusMove = ({void Function(FocusNode) apply, bool forwardTab});
+
+class _TreeFocusRequest {
+  _TreeFocusRequest(this.source, this.isSameTree);
+
+  FocusNode source;
+  final bool Function() isSameTree;
+  final moves = <_TreeFocusMove>[];
+
+  bool get isCurrent => isSameTree() && source.hasPrimaryFocus;
+}
+
+/// כותרת ראשית ברשימה העצלה. הענף של הכותרת המסומנת ושל השורה שבפוקוס נשאר
+/// בנוי גם כשגוללים ממנו, כמו כשכל העץ היה פריט אחד: כניסה לרשימה בחיצים
+/// מגיעה לכותרת המסומנת, והפוקוס אינו אובד בגלילה (#3247). ענף שמחוץ לחלון
+/// אינו נכנס לעץ הנגישות.
+class _KeptRoot extends StatefulWidget {
+  const _KeptRoot({
+    super.key,
+    required this.activeChanged,
+    this.holdsActive,
+    required this.reveal,
+    required this.child,
+  });
+
+  final Listenable activeChanged;
+  final bool Function()? holdsActive;
+
+  /// מביא את השורה שבפוקוס לחלון, או את ראש הרשימה כש-[toTop] נדרש.
+  final Future<bool> Function(FocusNode source, {bool toTop}) reveal;
+  final Widget child;
+
+  @override
+  State<_KeptRoot> createState() => _KeptRootState();
+}
+
+class _KeptRootState extends State<_KeptRoot>
+    with AutomaticKeepAliveClientMixin {
+  bool _holdsFocus = false;
+
+  @override
+  bool get wantKeepAlive => _holdsFocus || widget.holdsActive?.call() == true;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.activeChanged.addListener(updateKeepAlive);
+  }
+
+  @override
+  void didUpdateWidget(_KeptRoot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.activeChanged, widget.activeChanged)) {
+      oldWidget.activeChanged.removeListener(updateKeepAlive);
+      widget.activeChanged.addListener(updateKeepAlive);
+    }
+    updateKeepAlive();
+  }
+
+  @override
+  void dispose() {
+    widget.activeChanged.removeListener(updateKeepAlive);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      includeSemantics: false,
+      onFocusChange: (focused) {
+        _holdsFocus = focused;
+        updateKeepAlive();
+        final source = FocusManager.instance.primaryFocus;
+        if (focused &&
+            source != null &&
+            !_isInView(context.findRenderObject())) {
+          unawaited(widget.reveal(source));
+        }
+      },
+      child: widget.child,
+    );
+  }
+}
+
+/// שורה ברשימה העצלה שנשמרה בנויה מחוץ לחלון אינה פרוסה: מיקומה ישן או NaN.
+bool _isInView(RenderObject? box) {
+  if (box is! RenderBox || !box.hasSize) return false;
+  for (RenderObject? node = box; node != null; node = node.parent) {
+    final data = node.parentData;
+    if (data is SliverMultiBoxAdaptorParentData) return !data.keptAlive;
+  }
+  return true;
+}
+
+/// השורה עצמה בחלון. ענף גבוה יכול להיות בחלון כשהשורה רחוקה ממנו, ואז
+/// השכנות שבענף הסמוך אינן בנויות.
+bool _rowInViewport(BuildContext? row) {
+  final box = row?.findRenderObject();
+  if (box is! RenderBox || !_isInView(box)) return false;
+  final view = Scrollable.maybeOf(row!)?.context.findRenderObject();
+  if (view is! RenderBox || !view.hasSize) return true;
+  return (box.localToGlobal(Offset.zero) & box.size).overlaps(
+    view.localToGlobal(Offset.zero) & view.size,
+  );
+}
+
+/// המעבר שמקש מבצע ב-dev (DirectionalFocusIntent / NextFocusIntent).
+void Function(FocusNode)? _focusMove(KeyEvent event) {
+  final keyboard = HardwareKeyboard.instance;
+  if (keyboard.isControlPressed ||
+      keyboard.isAltPressed ||
+      keyboard.isMetaPressed) {
+    return null;
+  }
+  final direction = switch (event.logicalKey) {
+    LogicalKeyboardKey.arrowDown => TraversalDirection.down,
+    LogicalKeyboardKey.arrowUp => TraversalDirection.up,
+    LogicalKeyboardKey.arrowLeft => TraversalDirection.left,
+    LogicalKeyboardKey.arrowRight => TraversalDirection.right,
+    _ => null,
+  };
+  if (direction != null) {
+    return keyboard.isShiftPressed
+        ? null
+        : (node) => node.focusInDirection(direction);
+  }
+  if (event.logicalKey != LogicalKeyboardKey.tab) return null;
+  return keyboard.isShiftPressed
+      ? (node) => node.previousFocus()
+      : (node) => node.nextFocus();
 }

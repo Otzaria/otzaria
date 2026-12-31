@@ -17,6 +17,7 @@ import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/migration/models/book.dart' as migration_models;
 import 'package:otzaria/migration/models/category.dart' as migration_models;
 import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/models/partial_books.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:path/path.dart' as path;
 
@@ -295,6 +296,51 @@ void main() {
     expect(BooksCache.instance.books.single.title, 'ויקרא');
     expect(reads.findRefReads(), 1);
   });
+
+  for (final viaFindRef in [false, true]) {
+    test(
+      'הספרים החלקיים נטענים (${viaFindRef ? 'FindRef' : 'קטלוג'})',
+      () async {
+        final partialId = await insertBook(repo: seforimRepo, title: 'ויקרא');
+        final fullId = await insertBook(
+          repo: seforimRepo,
+          title: 'שמות',
+          categoryTitle: 'נביאים',
+        );
+        final db = await seforimRepo.database.database;
+        db.execute(
+          'CREATE TABLE book_partial (bookId INTEGER PRIMARY KEY NOT NULL '
+          'REFERENCES book(id) ON DELETE CASCADE)',
+        );
+        db.execute('INSERT INTO book_partial VALUES ($partialId)');
+        if (viaFindRef) {
+          final realReader = officialCatalogReader;
+          officialCatalogReader = (_) =>
+              Future.error(const DbReadWorkerBusy('fallback queue capacity'));
+          addTearDown(() => officialCatalogReader = realReader);
+          addTearDown(() async {
+            (await FindRefDbIsolate.instance()).disposeForTesting();
+          });
+        }
+        final partial = BooksCache.instance.partialBooks;
+        var notifications = 0;
+        void count() => notifications++;
+        partial.addListener(count);
+        addTearDown(() => partial.removeListener(count));
+
+        await BooksCache.instance.warmUp();
+
+        expect(partial.value.contains(id: partialId, title: 'ויקרא'), isTrue);
+        expect(partial.value.contains(id: fullId, title: 'שמות'), isFalse);
+        expect(partial.value.contains(id: null, title: 'ויקרא'), isTrue);
+        expect(notifications, 1);
+
+        BooksCache.instance.clear();
+        expect(partial.value, PartialBooks.none);
+        expect(notifications, 2);
+      },
+    );
+  }
 
   test('clear במהלך הקריאה המשותפת פוסל את הזריעה מהקטלוג', () async {
     await insertBook(repo: seforimRepo, title: 'בראשית');

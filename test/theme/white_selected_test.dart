@@ -207,6 +207,46 @@ void main() {
     },
   );
 
+  testWidgets(
+    '"לבן" בבהיר: בשתי שורות צמודות הקו של הנבחר בעיגול של השורה שלו (PR #8506)',
+    (tester) async {
+      for (final current in [1, 4]) {
+        await _pump(
+          tester,
+          _white,
+          SizedBox(
+            width: 200,
+            child: AppSegmentedControl<int>(
+              options: const [
+                SegmentOption(value: 1, label: 'ספר זה'),
+                SegmentOption(value: 2, label: 'ספר זה בשולחן'),
+                SegmentOption(value: 3, label: 'קטגוריה'),
+                SegmentOption(value: 4, label: 'לשונית זו'),
+              ],
+              currentValue: current,
+              onChanged: (_) {},
+              expandToFillWidth: true,
+              maxLabelLines: 2,
+              twoRowsWhenClipped: true,
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byType(SegmentedButton<int>), findsNWidgets(2));
+        expect(_segmentFrame(), findsNWidgets(2));
+        final radii = [
+          for (final e in _segmentFrame().evaluate())
+            (e.widget as dynamic).radius as BorderRadius,
+        ];
+        const r = Radius.circular(8);
+        expect(radii, [
+          const BorderRadius.vertical(top: r),
+          const BorderRadius.vertical(bottom: r),
+        ], reason: 'current=$current');
+      }
+    },
+  );
+
   testWidgets('שאר הערכות: כרטיס נבחר במסגרת outlineVariant ובלי קו למקטע', (
     tester,
   ) async {

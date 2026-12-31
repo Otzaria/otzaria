@@ -993,7 +993,10 @@ class FindRefRepository {
       final list = <AltTocFlatEntry>[];
       for (final r in rows) {
         final reference = r['reference'] as String;
-        final refTokens = findRefHeadingTokens(reference, wholePath: true);
+        final refTokens = withParashaKeysOf(
+          r,
+          findRefHeadingTokens(reference, wholePath: true),
+        );
         list.add(
           AltTocFlatEntry(
             bookId: r['bookId'] as int,
@@ -1033,6 +1036,7 @@ class FindRefRepository {
     bool preferBavli = false,
     FindRefVisibility? visibility,
   }) async {
+    queryTokens = altTocParashaQueryTokens(queryTokens);
     try {
       final occupied = <AltTocResultKey>[];
       final replaceable = <AltTocResultKey>[];
@@ -1105,7 +1109,7 @@ class FindRefRepository {
             for (final entry in flat)
               if ((!citesChapter || entry.chapter != null) &&
                   (maxRefTokens == null ||
-                      entry.refTokens.length <= maxRefTokens) &&
+                      literalTokenCount(entry.refTokens) <= maxRefTokens) &&
                   altTocFlatMatches(
                     citesChapter
                         ? withChapterNumber(entry.refTokens, entry.chapter)
@@ -2447,7 +2451,12 @@ class FindRefRepository {
           remainingByHit[hit]!.isEmpty &&
           queryTokens.any((t) => _isTractateInitials(t, hit.titleTokens)),
     );
-    if (!perBookHasSpecificMatch && !namedWithTractateInitials) {
+    // "פרשת" לבדה מזהה רק ספרים שהמילה בכינוי שלהם ("העמק דבר פרשת שמות"),
+    // והפרשה המבוקשת נמצאת גם בשאר הספרים (#8617).
+    final parashaWordOnly =
+        detection.phraseTokenCount == 1 && queryTokens.first == 'פרשת';
+    if ((!perBookHasSpecificMatch || parashaWordOnly) &&
+        !namedWithTractateInitials) {
       final start = results.length;
       await _awaitCurrent(
         _addGlobalAltTocMatches(
@@ -2491,6 +2500,9 @@ class FindRefRepository {
     final pruned = suppressDeeperVariants(unique);
     final ranked = _rankResults(
       pruned,
+      namedParasha:
+          search.detection.phraseTokenCount == queryTokens.indexOf('פרשת') &&
+          search.detection.hits.any((hit) => hit.namesBookExactly),
       queryTokens,
       bookMatchRanks: search.bookMatchRanks,
       preferBavli: preferBavli,
@@ -3086,9 +3098,10 @@ class FindRefRepository {
           );
         });
 
+    final altTocTokens = altTocParashaQueryTokens(remainingTokens);
     final altTocNumeralTokens = toc.altToc.isEmpty
-        ? remainingTokens
-        : findRefOrdinalsAsNumerals(remainingTokens);
+        ? altTocTokens
+        : findRefOrdinalsAsNumerals(altTocTokens);
 
     // ה-reference של AltToc יחסי לספר ("פרשת לך לך עליה ו" בתוך "בראשית"),
     // ולכן שם הספר מצורף כדי שהתצוגה תזהה לאיזה ספר התוצאה שייכת.
@@ -3103,11 +3116,12 @@ class FindRefRepository {
       final ref = entry['reference'] as String;
       // כל טוקני הזנב בערך — אחרת ספר שהותאם ברפיון ("נחל שורק" מול "נח")
       // מחזיר את "הפטרת נח" עבור "נח עליה ב".
-      final refTokens = _collapseSmallSeif(
-        findRefHeadingTokens(ref, wholePath: true),
+      final refTokens = withParashaKeysOf(
+        entry,
+        _collapseSmallSeif(findRefHeadingTokens(ref, wholePath: true)),
       );
-      if (!matchesAll(remainingTokens, refTokens) &&
-          (identical(altTocNumeralTokens, remainingTokens) ||
+      if (!matchesAll(altTocTokens, refTokens) &&
+          (identical(altTocNumeralTokens, altTocTokens) ||
               !matchesAll(altTocNumeralTokens, refTokens)) &&
           (chapterTokens == null ||
               !matchesAll(
@@ -4972,6 +4986,7 @@ class FindRefRepository {
   List<DbReferenceResult> _rankResults(
     List<DbReferenceResult> results,
     List<String> queryTokens, {
+    bool namedParasha = false,
     Map<_BookKey, _BookMatchRank> bookMatchRanks = const {},
     bool preferBavli = false,
     DafCitation? amudCitation,
@@ -4985,6 +5000,11 @@ class FindRefRepository {
     final quotedWords = quotedWordsOf(rawQuery, _normalizeForMatch);
     final punctuationAgrees = <String, bool>{};
 
+    final parashaAt = queryTokens.indexOf('פרשת');
+    final parashaPhrase =
+        namedParasha && parashaAt > 0 && parashaAt + 1 < queryTokens.length
+        ? queryTokens.skip(parashaAt).join(' ')
+        : null;
     final query = FindRefRankQuery(queryTokens);
     final rawRef = rawQuery.trimRight();
     // נרמול הופך נקודה ונקודתיים לסימון א/ב; במקור הן מציינות דף במפורש.
@@ -5116,6 +5136,11 @@ class FindRefRepository {
                   ))),
           exactAliasMatch: bookMatch?.exactAlias ?? false,
           namesBook: !r.isPartialTocMatch && (bookMatch?.namesBook ?? false),
+          literalParasha:
+              parashaPhrase != null &&
+              ' ${normalizeForFindRefMatch(r.reference)} '.contains(
+                ' $parashaPhrase ',
+              ),
           startsWithMatch: match.startsWithMatch,
           punctuationAgrees:
               quotedWords.isEmpty ||
