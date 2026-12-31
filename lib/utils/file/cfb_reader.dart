@@ -197,10 +197,46 @@ class CfbFile {
       fail('אין סקטור ספריות');
     }
     final dirBytes = readChain(firstDirSector);
-    final dirView = ByteData.sublistView(dirBytes);
+    final slots = _readDirectorySlots(dirBytes);
 
-    // שלב 1: קריאת כל משבצות הספרייה *לפי מיקומן*. משבצת פנויה נשמרת כ-null
-    // ואינה מדולגת — מזהי האחים מפנים למיקום, ודילוג היה מזיז את כל המפתחות.
+    // שלב 2: הליכה על עץ הילדים הישירים של השורש בלבד.
+    //
+    // הספרייה היא עץ, לא רשימה. מסמך עם אובייקט OLE מוטמע מכיל `WordDocument`
+    // ו-`1Table` *פעמיים* — פעם ברמת השורש ופעם בתוך ה-storage של האובייקט.
+    // סריקה שטוחה הייתה מזווגת זרם ראשי עם טבלה של האובייקט המוטמע.
+    final rootSlot = slots.firstWhere(
+      (e) => e?.isRoot ?? false,
+      orElse: () => null,
+    );
+    if (rootSlot == null) fail('אין רשומת שורש');
+
+    final entries = _rootChildrenInOrder(slots, rootSlot);
+
+    // ── mini stream (זרם השורש) ──────────────────────────────────────────
+    final root = entries.firstWhere(
+      (e) => e.isRoot,
+      orElse: () => fail('אין רשומת שורש'),
+    );
+    final miniStream = root.size == 0
+        ? Uint8List(0)
+        : readChain(root.startSector, minLength: root.size);
+
+    return CfbFile._(
+      bytes: bytes,
+      sectorSize: sectorSize,
+      fat: fat,
+      miniFat: miniFat,
+      entries: entries,
+      miniStream: miniStream,
+      format: format,
+      path: path,
+    );
+  }
+
+  /// שלב 1: קריאת כל משבצות הספרייה *לפי מיקומן*. משבצת פנויה נשמרת כ-null
+  /// ואינה מדולגת — מזהי האחים מפנים למיקום, ודילוג היה מזיז את כל המפתחות.
+  static List<CfbEntry?> _readDirectorySlots(Uint8List dirBytes) {
+    final dirView = ByteData.sublistView(dirBytes);
     final slots = <CfbEntry?>[];
     for (
       var offset = 0;
@@ -235,21 +271,15 @@ class CfbFile {
         ),
       );
     }
+    return slots;
+  }
 
-    // שלב 2: הליכה על עץ הילדים הישירים של השורש בלבד.
-    //
-    // הספרייה היא עץ, לא רשימה. מסמך עם אובייקט OLE מוטמע מכיל `WordDocument`
-    // ו-`1Table` *פעמיים* — פעם ברמת השורש ופעם בתוך ה-storage של האובייקט.
-    // סריקה שטוחה הייתה מזווגת זרם ראשי עם טבלה של האובייקט המוטמע.
-    final rootSlot = slots.firstWhere(
-      (e) => e?.isRoot ?? false,
-      orElse: () => null,
-    );
-    if (rootSlot == null) fail('אין רשומת שורש');
-
-    //
-    // ההליכה איטרטיבית ולא רקורסיבית: עומק העץ שווה למספר המשבצות, ושרשרת
-    // `leftId` ליניארית בת עשרות אלפים (חוקית) הייתה מקריסה את המחסנית.
+  /// ההליכה איטרטיבית ולא רקורסיבית: עומק העץ שווה למספר המשבצות, ושרשרת
+  /// `leftId` ליניארית בת עשרות אלפים (חוקית) הייתה מקריסה את המחסנית.
+  static List<CfbEntry> _rootChildrenInOrder(
+    List<CfbEntry?> slots,
+    CfbEntry rootSlot,
+  ) {
     final entries = <CfbEntry>[rootSlot];
     final visited = <int>{};
     // `expanded` מסמן שתת-העץ השמאלי כבר טופל — כך נשמר סדר in-order.
@@ -268,26 +298,7 @@ class CfbFile {
       pending.add((id, true));
       pending.add((entry.leftId, false));
     }
-
-    // ── mini stream (זרם השורש) ──────────────────────────────────────────
-    final root = entries.firstWhere(
-      (e) => e.isRoot,
-      orElse: () => fail('אין רשומת שורש'),
-    );
-    final miniStream = root.size == 0
-        ? Uint8List(0)
-        : readChain(root.startSector, minLength: root.size);
-
-    return CfbFile._(
-      bytes: bytes,
-      sectorSize: sectorSize,
-      fat: fat,
-      miniFat: miniFat,
-      entries: entries,
-      miniStream: miniStream,
-      format: format,
-      path: path,
-    );
+    return entries;
   }
 
   Never _fail(String reason) => throw CorruptedDocumentException(
