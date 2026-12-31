@@ -648,6 +648,84 @@ void main() {
     );
   }
 
+  /// מחוות לוח מגע של [pans] מצטברים בזמני [atMs] והרמה ב-[endMs]. מחזירה
+  /// את מרחק הדף קדימה אחרי כל עדכון, ובסוף אחרי שההחלקה נעצרה.
+  Future<({List<double> during, double settled})> trackpadPan(
+    WidgetTester tester, {
+    required List<double> pans,
+    required List<int> atMs,
+    required int endMs,
+  }) async {
+    final controller = tab.pdfViewerController;
+    final top = controller.value.getTranslation().y;
+    double moved() => top - controller.value.getTranslation().y;
+    final center = tester.getCenter(find.byType(PdfViewer));
+    final gesture = await tester.createGesture(
+      kind: PointerDeviceKind.trackpad,
+    );
+    final during = <double>[];
+    var clock = 0;
+    await gesture.panZoomStart(center, timeStamp: Duration.zero);
+    for (var i = 0; i < pans.length; i++) {
+      await tester.pump(Duration(milliseconds: atMs[i] - clock));
+      clock = atMs[i];
+      await gesture.panZoomUpdate(
+        center,
+        pan: Offset(0, pans[i]),
+        timeStamp: Duration(milliseconds: atMs[i]),
+      );
+      during.add(moved());
+    }
+    await tester.pump(Duration(milliseconds: endMs - clock));
+    await gesture.panZoomEnd(timeStamp: Duration(milliseconds: endMs));
+    for (var frame = 0; frame < 120; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    return (during: during, settled: moved());
+  }
+
+  // הדוח של #8664: 1-3 עדכונים קצרים. הדף זז כמו האצבעות ועוד לכל היותר אותו מרחק.
+  for (final (pans, atMs, endMs) in [
+    ([-40.0], [16], 24),
+    ([-20.0, -60.0], [70, 150], 180),
+    ([-512.0], [120], 150),
+  ]) {
+    testWidgets('מחווה קצרה בלוח מגע לא זורקת את ה-PDF: $pans (#8664)', (
+      tester,
+    ) async {
+      await pumpScreen(tester);
+      final fingers = -pans.last;
+      final result = await trackpadPan(
+        tester,
+        pans: pans,
+        atMs: atMs,
+        endMs: endMs,
+      );
+
+      expect(result.settled, greaterThanOrEqualTo(fingers - 1));
+      expect(result.settled, lessThanOrEqualTo(2 * fingers + 1));
+      await finish(tester);
+    });
+  }
+
+  testWidgets('גרירה בלוח מגע מזיזה את ה-PDF עם האצבעות, בלי פיגור (#8664)', (
+    tester,
+  ) async {
+    await pumpScreen(tester);
+    final result = await trackpadPan(
+      tester,
+      pans: [for (var i = 1; i <= 30; i++) -6.0 * i],
+      atMs: [for (var i = 1; i <= 30; i++) 16 * i],
+      endMs: 30 * 16 + 200,
+    );
+
+    for (var i = 0; i < 30; i++) {
+      expect(result.during[i], closeTo(6.0 * (i + 1), 0.5), reason: 'עדכון $i');
+    }
+    expect(result.settled, closeTo(180, 0.5));
+    await finish(tester);
+  });
+
   // גלגלת בספר טקסט זזה 1:1 עם scrollDelta, ו-PDF זז באותו מרחק (issue #2960).
   testWidgets('גלגלת מזיזה את ה-PDF כמו ספר טקסט, 1:1 עם scrollDelta', (
     tester,
