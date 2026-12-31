@@ -13,7 +13,7 @@ import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/lists/list_search_match.dart';
-import 'package:otzaria/widgets/lists/reorder_draggable.dart';
+import 'package:otzaria/widgets/lists/reorder_handle.dart';
 import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
 
@@ -252,29 +252,11 @@ class _ItemsListViewState extends State<ItemsListView> {
     final isSelected = widget.isSelectedBuilder?.call(item) ?? false;
     final onOpenInBackground = widget.onItemOpenInBackground;
     final onReorder = _canReorder ? widget.onReorder : null;
-    final dragData = _ReorderDrag(this, item);
-    final feedback = _ReorderFeedback(title: title);
-    final leading = onReorder == null || widget.items.length < 2
-        ? icon
-        : Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _ReorderHandle(
-                data: dragData,
-                feedback: feedback,
-                isSelected: isSelected,
-              ),
-              if (icon != null) ...[
-                const SizedBox(width: AppTokens.spaceXS),
-                icon,
-              ],
-            ],
-          );
     final row = ValueListenableBuilder<int>(
       valueListenable: _focusedOriginalIndex,
       builder: (context, marked, _) => CompactListRow(
         title: title,
-        icon: leading,
+        icon: icon,
         subtitle: subtitle,
         subtitleTooltip: subtitleTooltip,
         trailingText: trailingText,
@@ -314,7 +296,17 @@ class _ItemsListViewState extends State<ItemsListView> {
           ),
         ],
       ],
-      child: row,
+      child: onReorder == null || widget.items.length < 2
+          ? row
+          : ReorderHandleRow(
+              row: row,
+              width: AppTokens.spaceSMD,
+              handle: ReorderHandle<_ReorderDrag>(
+                data: _ReorderDrag(this, item),
+                feedback: _ReorderFeedback(title: title),
+                isSelected: isSelected,
+              ),
+            ),
     );
     if (onReorder == null) return withMenu;
     return DragTarget<_ReorderDrag>(
@@ -339,12 +331,7 @@ class _ItemsListViewState extends State<ItemsListView> {
                       ? Border(bottom: edge)
                       : Border(top: edge),
                 ),
-          child: ReorderDraggable<_ReorderDrag>(
-            data: dragData,
-            feedback: feedback,
-            onMenu: (position) => openContextMenuWithin(context, position),
-            child: ContextMenuLongPressOwner(child: withMenu),
-          ),
+          child: withMenu,
         );
       },
     );
@@ -743,44 +730,6 @@ class _ReorderDrag {
   final Object item;
 
   const _ReorderDrag(this.list, this.item);
-}
-
-/// שש נקודות בצד השורה: גרירה מכאן מתחילה מיד, גם במגע (בלי לחיצה ארוכה).
-/// בצד ההתחלה של השורה, לפני האייקון, בגודל ובצבע של ידית הסידור בהגדרות.
-class _ReorderHandle extends StatelessWidget {
-  final _ReorderDrag data;
-  final Widget feedback;
-  final bool isSelected;
-
-  const _ReorderHandle({
-    required this.data,
-    required this.feedback,
-    required this.isSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Draggable<_ReorderDrag>(
-      data: data,
-      feedback: feedback,
-      dragAnchorStrategy: pointerDragAnchorStrategy,
-      maxSimultaneousDrags: 1,
-      child: Tooltip(
-        message: context.settingsText('גרור ושחרר לשינוי סדר'),
-        child: MouseRegion(
-          cursor: SystemMouseCursors.grab,
-          child: Icon(
-            FluentIcons.re_order_dots_vertical_24_regular,
-            size: AppTokens.iconLG,
-            color: isSelected
-                ? AppSurfaces.onSelectedRow(cs)
-                : cs.onSurfaceVariant,
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _ReorderFeedback extends StatelessWidget {
