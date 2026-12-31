@@ -67,21 +67,27 @@ Future<void> main() async {
       return completer.future;
     }
 
+    final theme = ValueNotifier(ThemeData.light());
+    addTearDown(theme.dispose);
     await tester.pumpWidget(
-      MaterialApp(
-        home: MultiBlocProvider(
-          providers: [
-            BlocProvider<TextBookBloc>.value(value: textBookBloc),
-            BlocProvider<SettingsBloc>.value(value: settingsBloc),
-          ],
-          child: Scaffold(
-            body: TextBookSearchView(
-              contentLoader: () async => List.filled(60, 'שולחן'),
-              lines: LineScrollController(),
-              focusNode: focusNode,
-              closeLeftPaneCallback: () {},
-              initialQuery: 'שולח',
-              simpleSearchRunner: runner,
+      ValueListenableBuilder<ThemeData>(
+        valueListenable: theme,
+        builder: (context, data, _) => MaterialApp(
+          theme: data,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TextBookBloc>.value(value: textBookBloc),
+              BlocProvider<SettingsBloc>.value(value: settingsBloc),
+            ],
+            child: Scaffold(
+              body: TextBookSearchView(
+                contentLoader: () async => List.filled(60, 'שולחן'),
+                lines: LineScrollController(),
+                focusNode: focusNode,
+                closeLeftPaneCallback: () {},
+                initialQuery: 'שולח',
+                simpleSearchRunner: runner,
+              ),
             ),
           ),
         ),
@@ -112,6 +118,16 @@ Future<void> main() async {
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(rowBuilds, 4, reason: 'תוצאות חדשות בונות כל שורה פעם אחת');
     await tester.pumpAndSettle();
+
+    // שינוי ערכת הנושא משנה את צבעי הקטע, ולכן השורות כן נבנות מחדש.
+    rowBuilds = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is NavTreeContentRow) rowBuilds++;
+    };
+    theme.value = ThemeData.dark();
+    await tester.pumpAndSettle();
+    debugOnRebuildDirtyWidget = null;
+    expect(rowBuilds, greaterThanOrEqualTo(4));
   });
 }
 
