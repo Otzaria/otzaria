@@ -30,15 +30,6 @@ import '../services/mishnah_tracking_catalog.dart';
 
 import 'package:otzaria/utils/file/document_format.dart';
 
-/// שמור וזכור נשען על מזהי seforim.db בלבד; ספר אישי/חיצוני מחזיק מזהה
-/// ממרחב אחר שעלול להתנגש עם ספר רשמי אקראי, ולכן אינו נתמך.
-bool isOfficialSeforimBook(Book book) =>
-    book.id != null &&
-    book.isOfficialLibraryBook &&
-    !DatabaseConstants.isTalmudBavliPdfExternalLibraryId(
-      book.externalLibraryId,
-    );
-
 typedef ShamorZachorCategoryTreeLoader = Future<Map<String, dynamic>> Function({
   required String dbPath,
   required List<int> trackedBookIds,
@@ -51,6 +42,15 @@ typedef ShamorZachorCatalogBookIdsLoader = Future<Set<int>> Function({
 typedef ShamorZachorPdfInfoLoader =
     Future<({int pageCount, List<PdfOutlineNode> outline})> Function(
       String path,
+    );
+
+/// שמור וזכור נשען על מזהי seforim.db בלבד; ספר אישי/חיצוני מחזיק מזהה
+/// ממרחב אחר שעלול להתנגש עם ספר רשמי אקראי, ולכן אינו נתמך.
+bool isOfficialSeforimBook(Book book) =>
+    book.id != null &&
+    book.isOfficialLibraryBook &&
+    !DatabaseConstants.isTalmudBavliPdfExternalLibraryId(
+      book.externalLibraryId,
     );
 
 /// Provider for managing book data in Shamor Zachor
