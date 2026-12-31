@@ -38,6 +38,10 @@ class AppMotion {
   /// [controller] או [duration], ולכן מתאפס בהפחתת אנימציות.
   static const Duration pageTurn = Duration(milliseconds: 500);
 
+  /// הפיכת כפולה ב"צורת הדף". ארוכה מ-[pageTurn] ואינה מעכבת: לחיצה באמצע
+  /// מסיימת אותה, ומקש מוחזק הופך במשך [pageTurn].
+  static const Duration bookPageTurn = Duration(milliseconds: 800);
+
   /// משך החלפת לשונית ל-`TabController.animationDuration`.
   static Duration get tabSwitch => controller(AppTokens.animPanelSlide);
 
