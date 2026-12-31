@@ -182,8 +182,8 @@ class AppSegmentedControl<T> extends StatelessWidget {
   /// [_Fit.full] כשהתוויות המלאות נכנסות עם האייקונים, [_Fit.narrow] כשרק
   /// הקצרות נכנסות בלי אייקונים, ואחרת [_Fit.clipped]. [tight]: בריווח
   /// הצר של [segmentPadding].
-  /// נמדד פעם אחת לכל תוויות, רוחב, סגנון והגדלה: בנייה חוזרת של בורר
-  /// שנכנס אינה מודדת שוב.
+  /// נמדד פעם אחת לכל תוויות, רוחב, סגנון, הגדלה והגדרות נגישות של הטקסט:
+  /// בנייה חוזרת של בורר שנכנס אינה מודדת שוב.
   _Fit _fitOf(BuildContext context, double segmentWidth, {bool tight = false}) {
     final key = (
       [
@@ -197,6 +197,13 @@ class AppSegmentedControl<T> extends StatelessWidget {
       MediaQuery.textScalerOf(context),
       _labelStyle(context),
       Directionality.of(context),
+      // מה ש-textOverflows לוקח מהסביבה מעבר לסגנון: הגדרות הנגישות של
+      // הטקסט והשפה.
+      MediaQuery.boldTextOf(context),
+      MediaQuery.maybeLetterSpacingOverrideOf(context),
+      MediaQuery.maybeWordSpacingOverrideOf(context),
+      MediaQuery.maybeLineHeightScaleFactorOverrideOf(context),
+      Localizations.maybeLocaleOf(context),
     );
     final cached = _fitCache.remove(key);
     final fit = cached ?? _measureFit(context, segmentWidth, tight: tight);
