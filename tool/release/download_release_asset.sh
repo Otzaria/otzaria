@@ -7,12 +7,6 @@ url=$1
 output=$2
 shift 2
 
-# curl 8.14.x can exit 0 when --retry is enabled but does not retry an error.
-case "$(curl --version | sed -n '1p')" in
-  'curl 8.14.0 '* | 'curl 8.14.1 '*) retry_in_shell=1 ;;
-  *) retry_in_shell=0 ;;
-esac
-
 retry_after() {
   case "$1" in
     '') return 1 ;;
@@ -25,13 +19,9 @@ retry_after() {
   esac
 }
 
+# Never curl's own --retry: some versions (8.14.1 on macOS 27, and the one on
+# ubuntu-26.04) then exit 0 on a failure they give up on.
 transfer() {
-  if [ "$retry_in_shell" = 0 ]; then
-    curl -fsSL --retry 6 --retry-max-time 180 --connect-timeout 30 --max-time 300 \
-      --write-out '%{http_code}' "$@"
-    return
-  fi
-
   started=$(date +%s)
   delay=1
   while :; do
