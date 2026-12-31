@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:otzaria/theme/windows_contrast_theme.dart';
 
 /// צבעי כפתור פעולה בשורת הכותרת, כמו כפתורי החלון של Windows 11.
 ///
@@ -12,11 +13,22 @@ class CaptionButtonColors {
   final Color background;
   final Color icon;
 
+  /// [scheme]: הסכמה של החלון. בערכת ניגודיות של Windows הכפתור בצבעי
+  /// המערכת: סמל בצבע הטקסט, ובריחוף ובלחיצה זוג הבחירה.
   static CaptionButtonColors of({
     required Brightness brightness,
     required bool hovering,
     required bool pressed,
+    ColorScheme? scheme,
   }) {
+    if (scheme != null && WindowsContrastTheme.isContrastScheme(scheme)) {
+      return hovering || pressed
+          ? CaptionButtonColors._(
+              scheme.secondaryContainer,
+              scheme.onSecondaryContainer,
+            )
+          : CaptionButtonColors._(Colors.transparent, scheme.onSurface);
+    }
     final isDark = brightness == Brightness.dark;
     var background = Colors.transparent;
     var icon = isDark ? Colors.white : Colors.black.withValues(alpha: 0.8956);

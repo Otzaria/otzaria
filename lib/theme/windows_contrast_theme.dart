@@ -98,8 +98,37 @@ class WindowsContrastTheme {
       surfaces: colors.toSurfaces(),
     );
     final button = colors.readableButtonText;
+    // פקד מושבת בטקסט המושבת של המערכת, לא ב-38% של צבע הטקסט (Material)
+    ButtonStyle grayWhenDisabled(ButtonStyle? style) {
+      WidgetStateProperty<Color?> gray(WidgetStateProperty<Color?>? base) =>
+          WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.disabled)
+                ? colors.grayText
+                : base?.resolve(s),
+          );
+      return (style ?? const ButtonStyle()).copyWith(
+        foregroundColor: gray(style?.foregroundColor),
+        iconColor: gray(style?.iconColor),
+      );
+    }
+
     return theme.copyWith(
       disabledColor: colors.grayText,
+      textButtonTheme: TextButtonThemeData(
+        style: grayWhenDisabled(theme.textButtonTheme.style),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: grayWhenDisabled(theme.filledButtonTheme.style),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: grayWhenDisabled(theme.elevatedButtonTheme.style),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: grayWhenDisabled(theme.iconButtonTheme.style),
+      ),
+      menuButtonTheme: MenuButtonThemeData(
+        style: grayWhenDisabled(theme.menuButtonTheme.style),
+      ),
       // מילוי פוקוס המקלדת (ListTile ועוד): כמו גוון שורה, שהטקסט והקישור
       // יישארו קריאים מעליו.
       focusColor: lineTint(cs),
@@ -117,7 +146,7 @@ class WindowsContrastTheme {
         labelColor: cs.onSecondaryContainer,
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: theme.outlinedButtonTheme.style?.copyWith(
+        style: grayWhenDisabled(theme.outlinedButtonTheme.style).copyWith(
           foregroundColor: WidgetStateProperty.resolveWith(
             (s) => s.contains(WidgetState.disabled) ? colors.grayText : button,
           ),

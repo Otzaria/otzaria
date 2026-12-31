@@ -235,6 +235,7 @@ class _AppCaptionIconButtonState extends State<AppCaptionIconButton> {
       brightness: widget.brightness,
       hovering: _isHovering,
       pressed: _isPressed,
+      scheme: Theme.of(context).colorScheme,
     );
 
     return Tooltip(
