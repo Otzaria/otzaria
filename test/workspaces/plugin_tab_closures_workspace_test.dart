@@ -434,4 +434,28 @@ void main() {
     final saved = await bloc.savedWorkspaces();
     expect(saved.map((w) => w.id), ['B']);
   });
+
+  test('an unreadable plugins database does not block the workspaces: they '
+      'load and restore as on dev, without pruning (the journal moved to the '
+      'plugins database)', () async {
+    final broken = PluginTabClosures(
+      read: () async => throw StateError('plugins database is locked'),
+      readSync: () => throw StateError('plugins database is locked'),
+    );
+    addTearDown(broken.dispose);
+    final other = WorkspaceRepository(
+      store: store,
+      sessions: WindowSessionStore(database: database),
+      closures: broken,
+    );
+
+    await other.replaceWorkspaces([
+      Workspace(id: 'A', name: 'A', tabs: [_otherTab(), _pluginTab()]),
+    ], 'A');
+    final (workspaces, activeId) = await other.loadWorkspaces();
+
+    expect(activeId, 'A');
+    expect(workspaces.single.tabs.map((t) => t.title), ['keep', 'plugin']);
+    expect(await savedTitles('A'), ['keep', 'plugin']);
+  });
 }
