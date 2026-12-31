@@ -103,7 +103,14 @@ class WindowsSystemCaret with WidgetsBindingObserver {
 
   void _sync() {
     if (!_installed) return;
-    final position = _focusedCaret();
+    final state = _focusedEditable();
+    // בזמן הרכבת IME ה-runner לא מזיז את הסמן, ובסיומה המנוע הורס אותו:
+    // לא שולחים ולא זוכרים, כדי שהמקום יישלח אחרי ה-commit גם אם לא זז.
+    final composing = state?.textEditingValue.composing;
+    if (composing != null && composing.isValid && !composing.isCollapsed) {
+      return;
+    }
+    final position = state == null ? null : _caretOf(state);
     if (position == _sent) return;
     final previous = _sent;
     _sent = position;
@@ -123,11 +130,15 @@ class WindowsSystemCaret with WidgetsBindingObserver {
     }
   }
 
-  SystemCaretPosition? _focusedCaret() {
+  EditableTextState? _focusedEditable() {
     final context = FocusManager.instance.primaryFocus?.context;
     if (context == null || !context.mounted) return null;
     final state = context.findAncestorStateOfType<EditableTextState>();
     if (state == null || !state.mounted || state.widget.readOnly) return null;
+    return state;
+  }
+
+  SystemCaretPosition? _caretOf(EditableTextState state) {
     final selection = state.textEditingValue.selection;
     if (!selection.isValid) return null;
     final editable = state.renderEditable;
