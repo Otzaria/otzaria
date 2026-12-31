@@ -19,6 +19,8 @@ import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_bloc.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_event.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_state.dart';
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
+import 'package:otzaria/tzurat_hadaf/view/daf_page_resizes.dart';
+import 'package:otzaria/tzurat_hadaf/view/daf_small_page_text.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
@@ -373,6 +375,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   final _transform = TransformationController();
   final _continuous = DafContinuousController();
   final _bookTurn = DafBookTurnController();
+  final _pageResizes = DafPageResizes();
   final _scrollRequests = <int>{};
   int _navigationRevision = 0;
   int? _scrollTarget;
@@ -864,6 +867,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     }
     _dafViewport.dispose();
     _transform.dispose();
+    _pageResizes.dispose();
     _focusNode.dispose();
     super.dispose();
   }
@@ -2307,27 +2311,32 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     return SizedBox(
       key: key,
       height: g.pageWidth * page.page.aspect * displayScale,
-      child: DafSelectablePage(
+      child: DafSmallPageText(
         page: page,
-        index: i,
-        semanticsLabel: _pageLabel(_ready.pages[i]),
-        selection: selection,
-        decorations: widget.highlights?.decorationsFor(page.page) ?? const [],
-        viewport: _viewports[i],
-        screenScale: _mode == DafBookLayout.single ? 1 : _scale,
-        onHandleDrag: (point, anchor) {
-          if (!_dragging) {
-            _dragging = true;
-            _edgeTimer?.cancel();
-            _edgeTimer = Timer.periodic(
-              const Duration(milliseconds: 100),
-              (_) => _edgeScroll(),
-            );
-            setState(() {});
-          }
-          _extend(point, moveAnchor: anchor);
-        },
-        onHandleEnd: _finish,
+        screenWidth: g.pageWidth * _scale,
+        resizes: _pageResizes,
+        builder: (page) => DafSelectablePage(
+          page: page,
+          index: i,
+          semanticsLabel: _pageLabel(_ready.pages[i]),
+          selection: selection,
+          decorations: widget.highlights?.decorationsFor(page.page) ?? const [],
+          viewport: _viewports[i],
+          screenScale: _mode == DafBookLayout.single ? 1 : _scale,
+          onHandleDrag: (point, anchor) {
+            if (!_dragging) {
+              _dragging = true;
+              _edgeTimer?.cancel();
+              _edgeTimer = Timer.periodic(
+                const Duration(milliseconds: 100),
+                (_) => _edgeScroll(),
+              );
+              setState(() {});
+            }
+            _extend(point, moveAnchor: anchor);
+          },
+          onHandleEnd: _finish,
+        ),
       ),
     );
   }
