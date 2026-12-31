@@ -110,7 +110,18 @@ class PluginTabClosures extends ChangeNotifier {
   /// הכתיבה עצמו, כך שהחלטה שנשמרה לפני הכתיבה כבר נכללת בו. בלי קריאה
   /// סינכרונית (או לפני שהמסד נפתח: [ensureLoaded]) — [latestSeq].
   int readLatestSeqSync() {
-    final stored = _readSync?.call() ?? const <PluginTabClosure>[];
+    final List<PluginTabClosure> stored;
+    try {
+      stored = _readSync?.call() ?? const [];
+    } catch (error, stackTrace) {
+      developer.log(
+        'Failed to read plugin tab closures',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'PluginTabClosures',
+      );
+      return latestSeq;
+    }
     final seq = stored.isEmpty ? 0 : stored.last.seq;
     return seq > latestSeq ? seq : latestSeq;
   }

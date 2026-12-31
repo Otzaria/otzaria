@@ -56,8 +56,21 @@ class WorkspaceRepository {
     return closures.entries;
   }
 
+  /// מסד תוספים שאינו נקרא אינו חוסם את השולחנות: הם נטענים בלי גיזום, כמו
+  /// לפני היומן, וכרטיסייה של תוסף מושבת מציגה "התוסף מושבת".
   Future<void> _readStoredClosures() async {
-    final stored = await closures.readStoredEntries();
+    final List<PluginTabClosure> stored;
+    try {
+      stored = await closures.readStoredEntries();
+    } catch (error, stackTrace) {
+      developer.log(
+        'Failed to read plugin tab closures',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'WorkspaceRepository',
+      );
+      return;
+    }
     if (_storedClosures == null ||
         (stored.lastOrNull?.seq ?? 0) >=
             (_storedClosures!.lastOrNull?.seq ?? 0)) {
