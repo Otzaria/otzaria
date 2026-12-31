@@ -12,9 +12,17 @@ import 'package:otzaria/core/error_log_file.dart';
 /// נכשלת ב-Windows (errno 32). לכן מחליפים זמן אמת קצר ו-pump עד שהכתיבה
 /// מדווחת כגמורה.
 Future<void> flushErrorLog(WidgetTester tester) async {
+  const timeout = Duration(seconds: 10);
+  final elapsed = Stopwatch()..start();
   var done = false;
-  unawaited(ErrorLogFile.flushPending().then((_) => done = true));
+  unawaited(
+    ErrorLogFile.flushPending(timeout: const Duration(seconds: 20))
+        .then((_) => done = true),
+  );
   while (!done) {
+    if (elapsed.elapsed >= timeout) {
+      throw TimeoutException('כתיבת הלוג ברקע לא הסתיימה', timeout);
+    }
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 1)),
     );
