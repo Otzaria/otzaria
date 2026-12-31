@@ -641,9 +641,9 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
   //  אדפטיבי: AdaptiveSidePane
   // ════════════════════════════════════════════════════════════════════════════
 
-  /// רוחב הסרגל כשהוא מכווץ לאייקונים, עם אותם שוליים כמו במצב המורחב.
+  /// רוחב עמודת האייקונים: שוליים רק בצד החיצוני, כדי שהתוכן יהיה קרוב.
   static const double _railWidth =
-      SidebarNavItem.iconOnlyWidth + AppTokens.spaceSM * 2;
+      SidebarNavItem.iconOnlyWidth + AppTokens.spaceSM;
 
   Widget _buildAdaptiveContent({required bool isWide}) {
     final collapsed = isWide && !_sidebarExpanded;
@@ -679,22 +679,28 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
         children: [
           if (!isWide)
             SizedBox(
-              width: SidebarNavItem.iconOnlyWidth + AppTokens.spaceSM,
+              width: _railWidth,
               child: _buildCategoriesPane(
                 closeOnSelect: true,
                 iconsOnly: true,
-                padding: const EdgeInsetsDirectional.only(
-                  start: AppTokens.spaceSM,
-                  top: AppTokens.spaceSMD,
-                  bottom: AppTokens.spaceSMD,
-                ),
+                verticalPadding: AppTokens.spaceSMD,
               ),
             ),
           Expanded(
             // המפתח שומר את התוכן ואת המיקוד בשדה כשהחלון עובר בין צר לרחב.
             key: const ValueKey('measurement-content'),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppTokens.spaceMD),
+              // ליד הסרגל המכווץ כבר יש רווח של ידית הגרירה.
+              padding: EdgeInsetsDirectional.fromSTEB(
+                collapsed
+                    ? AppTokens.spaceXS
+                    : isWide
+                    ? AppTokens.spaceMD
+                    : AppTokens.spaceSM,
+                AppTokens.spaceMD,
+                AppTokens.spaceMD,
+                AppTokens.spaceMD,
+              ),
               child: Align(
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
@@ -725,16 +731,18 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
   Widget _buildCategoriesPane({
     required bool closeOnSelect,
     required bool iconsOnly,
-    EdgeInsetsGeometry padding = const EdgeInsets.symmetric(
-      vertical: AppTokens.spaceMD,
-      horizontal: AppTokens.spaceSM,
-    ),
+    double verticalPadding = AppTokens.spaceMD,
   }) {
     // בלי גובה מלא החלונית ממרכזת את הרשימה לגובה המסך.
     return SizedBox(
       height: double.infinity,
       child: SingleChildScrollView(
-        padding: padding,
+        padding: EdgeInsetsDirectional.fromSTEB(
+          AppTokens.spaceSM,
+          verticalPadding,
+          iconsOnly ? 0 : AppTokens.spaceSM,
+          verticalPadding,
+        ),
         child: Column(
           children: _categories.map((cat) {
             final isSelected = _selectedCategory == cat;
@@ -943,6 +951,35 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
   }
 
   // ── תוצאה ─────────────────────────────────────────────────────────────────
+  /// מקטין את התוצאה כדי שהמספר והיחידה יישארו בשורה אחת. מתחת ל-
+  /// [_minResultScale] היא יורדת לשורה שנייה, כדי שתישאר קריאה.
+  static const double _minResultScale = 0.625;
+
+  TextScaler _singleLineScaler(
+    BuildContext context,
+    String text,
+    TextStyle style,
+    double maxWidth,
+  ) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    if (width <= maxWidth) return scaler;
+    // פיקסל אחד עודף: רוחב האותיות אינו קטן ביחס מדויק לגודל הגופן.
+    final fit = ((maxWidth - 1) / width).clamp(_minResultScale, 1.0);
+    final fontSize = style.fontSize!;
+    return TextScaler.linear(scaler.scale(fontSize) / fontSize * fit);
+  }
+
   Widget _buildResultCard() {
     final cs = Theme.of(context).colorScheme;
     final text = _resultController.text;
@@ -953,6 +990,16 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
         '${_inputController.text} $_selectedFromUnit = '
         '$text $_selectedToUnit';
     final onColor = cs.onPrimaryContainer;
+    final resultText = !hasResult
+        ? '—'
+        : isNumber
+        ? '$text $_selectedToUnit'
+        : text;
+    final resultStyle = TextStyle(
+      fontSize: isNumber || !hasResult ? 32 : AppTokens.fontXL,
+      fontWeight: FontWeight.w700,
+      color: hasResult ? onColor : onColor.withValues(alpha: 0.3),
+    );
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -977,20 +1024,20 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
                     ),
                   ),
                   const SizedBox(height: AppTokens.spaceXS),
-                  Text(
-                    !hasResult
-                        ? '—'
-                        : isNumber
-                        ? '$text $_selectedToUnit'
-                        : text,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: isNumber || !hasResult ? 32 : AppTokens.fontXL,
-                      fontWeight: FontWeight.w700,
-                      color: hasResult
-                          ? onColor
-                          : onColor.withValues(alpha: 0.3),
+                  LayoutBuilder(
+                    builder: (context, constraints) => Text(
+                      resultText,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textScaler: isNumber
+                          ? _singleLineScaler(
+                              context,
+                              resultText,
+                              resultStyle,
+                              constraints.maxWidth,
+                            )
+                          : null,
+                      style: resultStyle,
                     ),
                   ),
                 ],

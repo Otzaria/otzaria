@@ -135,6 +135,57 @@ void main() {
     expect(find.text('7'), findsOneWidget);
   });
 
+  testWidgets('עמודת האייקונים צמודה לתוכן, בלי שוליים כפולים', (tester) async {
+    double gap() {
+      final item = tester.getRect(
+        find
+            .ancestor(
+              of: find.byTooltip('אורך').hitTestable(),
+              matching: find.byType(SidebarNavItem),
+            )
+            .first,
+      );
+      final card = tester.getRect(
+        find.byWidgetPredicate(
+          (w) => w is ConstrainedBox && w.constraints.maxWidth == 760,
+        ),
+      );
+      return item.left - card.right;
+    }
+
+    await pumpScreen(tester, const Size(800, 900));
+    await tapTooltip(tester, 'כווץ קטגוריות');
+    expect(gap(), inInclusiveRange(4, 20));
+
+    tester.view.physicalSize = const Size(360, 800);
+    await tester.pumpAndSettle();
+    expect(gap(), inInclusiveRange(4, 20));
+  });
+
+  testWidgets('התוצאה קטנה כדי להישאר בשורה אחת, עד גודל מינימלי', (
+    tester,
+  ) async {
+    final result = find.byWidgetPredicate(
+      (w) => w is Text && w.maxLines == 2 && (w.data ?? '').endsWith(' אצבעות'),
+    );
+    double fontSize() =>
+        tester.widget<Text>(result).textScaler!.scale(32).roundToDouble();
+
+    await pumpScreen(tester, const Size(1000, 800));
+    expect(fontSize(), 32);
+    final lineHeight = tester.getSize(result).height;
+
+    tester.view.physicalSize = const Size(420, 800);
+    await tester.pumpAndSettle();
+    expect(fontSize(), inExclusiveRange(20, 32));
+    expect(tester.getSize(result).height, lessThan(lineHeight));
+
+    await tester.enterText(find.byType(RtlTextField), '123456789');
+    await tester.pumpAndSettle();
+    expect(fontSize(), 20);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('רוחב פריט האייקון הוא iconOnlyWidth', (tester) async {
     await pumpScreen(tester, const Size(360, 800));
     expect(
