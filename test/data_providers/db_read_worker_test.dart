@@ -2562,9 +2562,20 @@ void main() {
       expect(TextBookRepository.siblingDatabaseLink(segmentOnly), isNull);
 
       // תת-התפריט האמיתי: הפעולה נבנית רק לקישור מהמסד, עם השורה והסוג שלו.
-      for (final (line, expected) in [(1, real), (2, null)]) {
+      (int, int, int?, String, int?)? fields(Link? link) => link == null
+          ? null
+          : (
+              link.index1,
+              link.index2,
+              link.index2End,
+              link.connectionType,
+              link.targetBookId,
+            );
+      for (final (line, expected) in [(1, fields(real)), (2, null)]) {
+        // השורה נטענת מה-worker לפני הבנייה, כדי שתת-התפריט לא יחכה ל-I/O.
+        final loaded = await sibling(line);
         final controller = SiblingCommentariesController(
-          loadSiblings: (_) async => [await sibling(line)],
+          loadSiblings: (_) async => [loaded],
         );
         addTearDown(controller.dispose);
         final reported = <Link>[];
@@ -2586,7 +2597,7 @@ void main() {
         await pumpEventQueue();
         final children = entry.childrenBuilder!();
         expect(children, isNotEmpty);
-        expect(reported, [?expected], reason: 'שורת מקור $line');
+        expect(reported.map(fields), [?expected], reason: 'שורת מקור $line');
       }
     });
 
