@@ -42,11 +42,13 @@ void main() {
     void Function(dynamic item, int newIndex)? onReorder,
     TextDirection? direction,
     String? Function(dynamic)? groupKeyBuilder,
+    bool reorderEdgeLine = false,
   }) {
     Widget child = ItemsListView(
       items: testItems,
       onItemTap: onItemTap ?? (_, _, _) {},
       onReorder: onReorder,
+      reorderEdgeLine: reorderEdgeLine,
       groupKeyBuilder: groupKeyBuilder,
       groupTitleBuilder: groupKeyBuilder,
       hintText: 'חיפוש...',
@@ -965,6 +967,7 @@ void main() {
           void Function(dynamic item, int newIndex)? onReorder,
           List<dynamic> testItems = items,
           String? Function(dynamic)? groupKeyBuilder,
+          bool reorderEdgeLine = false,
         }) async {
           await tester.binding.setSurfaceSize(const Size(800, 600));
           addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -974,6 +977,7 @@ void main() {
               onReorder: onReorder,
               testItems: testItems,
               groupKeyBuilder: groupKeyBuilder,
+              reorderEdgeLine: reorderEdgeLine,
             ),
           );
           await tester.pump();
@@ -995,31 +999,44 @@ void main() {
             tester.getRect(find.byWidget(e.widget)),
         ];
 
-        testWidgets(
-          'מהקצה: 4 ריק, הנקודות, 5 ריק, ורק אז הרקע של השורה; בסוף 8',
-          (tester) async {
-            final list = await pumpList(tester, onReorder: (_, _) {});
-            expect(dots, findsNWidgets(3));
-            final rows = rowRects(tester);
-            for (var i = 0; i < 3; i++) {
-              final icon = tester.getRect(dots.at(i));
-              // תיבת האייקון (16) ממלאת את הרווח של 16 מהקצה ועד הרקע.
-              expect(tester.getSize(dots.at(i)).width, 16);
-              final iconStart = fromStart(
-                list,
-                direction == TextDirection.rtl ? icon.right : icon.left,
+        for (final line in [false, true]) {
+          // בלי קו: 1, תיבת הנקודות (16), 1, והרקע ב-18. מתחת לקו של
+          // החלונית (1) הכול זז פנימה ב-1.
+          final lineWidth = line ? 1.0 : 0.0;
+          testWidgets(
+            'מהקצה${line ? ' (מתחת לקו של החלונית)' : ''}: ריווח נקי, '
+            'הנקודות, אותו ריווח נקי, ורק אז הרקע של השורה; בסוף 8',
+            (tester) async {
+              final list = await pumpList(
+                tester,
+                onReorder: (_, _) {},
+                reorderEdgeLine: line,
               );
-              expect(iconStart, 0, reason: 'שורה $i');
-              // הדיו של שש הנקודות בתיבה: 4.67 עד 11.33.
-              expect(iconStart + 4.67, greaterThanOrEqualTo(4));
-              expect(16 - (iconStart + 11.33), greaterThanOrEqualTo(4.5));
-              final (start, end) = edgesOf(list, rows[i]);
-              expect(start, 16, reason: 'שורה $i');
-              expect(end, 8, reason: 'שורה $i');
-              expect(tester.getCenter(dots.at(i)).dy, rows[i].center.dy);
-            }
-          },
-        );
+              expect(dots, findsNWidgets(3));
+              final rows = rowRects(tester);
+              for (var i = 0; i < 3; i++) {
+                final icon = tester.getRect(dots.at(i));
+                expect(tester.getSize(dots.at(i)).width, 16);
+                final iconStart = fromStart(
+                  list,
+                  direction == TextDirection.rtl ? icon.right : icon.left,
+                );
+                expect(iconStart, lineWidth + 1, reason: 'שורה $i');
+                final (start, end) = edgesOf(list, rows[i]);
+                expect(start, lineWidth + 18, reason: 'שורה $i');
+                expect(end, 8, reason: 'שורה $i');
+                // הדיו של שש הנקודות בתיבה: 4.67 עד 11.33. הריווח הנקי מהקצה
+                // (או מהקו) לנקודות שווה לריווח הנקי מהנקודות לרקע, וגדול
+                // מ-3.67 שהיה מתחת לקו.
+                final outer = iconStart + 4.67 - lineWidth;
+                final inner = start - (iconStart + 11.33);
+                expect(outer, closeTo(inner, 0.01), reason: 'שורה $i');
+                expect(outer, greaterThan(5));
+                expect(tester.getCenter(dots.at(i)).dy, rows[i].center.dy);
+              }
+            },
+          );
+        }
 
         testWidgets('בחיפוש הידיות נעלמות והשורות לא זזות', (tester) async {
           final list = await pumpList(tester, onReorder: (_, _) {});
@@ -1072,7 +1089,7 @@ void main() {
           );
           expect(startOf(header), startOf(title));
           final (start, _) = edgesOf(list, rowRects(tester).first);
-          expect(start, 16);
+          expect(start, 18);
         });
 
         testWidgets('שורה אחת: אין ידית, והשורה 8 מהקצה כמו בלי סידור', (
@@ -1114,7 +1131,7 @@ void main() {
           expect(moves, [('הלכות שבת', 0)]);
         });
 
-        testWidgets('אזור הידית: מקצה הרשימה עד 12 פיקסלים לתוך השורה (28)', (
+        testWidgets('אזור הידית: מקצה הרשימה עד 12 פיקסלים לתוך השורה (30)', (
           tester,
         ) async {
           final list = await pumpList(tester, onReorder: (_, _) {});
@@ -1144,9 +1161,9 @@ void main() {
           }
 
           expect(onHandle(0.5), isTrue);
-          expect(onHandle(16 + 11.5), isTrue);
+          expect(onHandle(18 + 11.5), isTrue);
           // מכאן האייקון של השורה, והוא לא מכוסה.
-          expect(onHandle(16 + 12.5), isFalse);
+          expect(onHandle(18 + 12.5), isFalse);
         });
       });
     }

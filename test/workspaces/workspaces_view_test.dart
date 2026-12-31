@@ -11,6 +11,8 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_header.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -32,11 +34,28 @@ import 'package:otzaria/workspaces/workspace_delete_cleanup.dart';
 
 import '../helpers/memory_settings_cache.dart';
 
+/// כמו בחלונית של שורת הכותרת: [docked] null = בלי חלונית.
+Widget _inFlyout({
+  required bool? docked,
+  required SettingsLanguage? language,
+  required Widget child,
+}) {
+  Widget result = docked == null
+      ? child
+      : TitleBarFlyoutScope(isDocked: docked, canPin: true, child: child);
+  if (language != null) {
+    result = SettingsTextScope(language: language, child: result);
+  }
+  return result;
+}
+
 Future<_TestWorkspaceBloc> _pumpSwitcherAt(
   WidgetTester tester,
   Size window,
   List<String> names, {
   Widget? above,
+  bool? docked,
+  SettingsLanguage? language,
 }) async {
   final workspaces = [
     for (final name in names) Workspace(name: name, tabs: const []),
@@ -77,15 +96,19 @@ Future<_TestWorkspaceBloc> _pumpSwitcherAt(
           GlobalWidgetsLocalizations.delegate,
         ],
         supportedLocales: const [Locale('he', 'IL')],
-        home: Scaffold(
-          body: above == null
-              ? const WorkspacesView()
-              : Column(
-                  children: [
-                    above,
-                    const Expanded(child: WorkspacesView()),
-                  ],
-                ),
+        home: _inFlyout(
+          docked: docked,
+          language: language,
+          child: Scaffold(
+            body: above == null
+                ? const WorkspacesView()
+                : Column(
+                    children: [
+                      above,
+                      const Expanded(child: WorkspacesView()),
+                    ],
+                  ),
+          ),
         ),
       ),
     ),
@@ -1138,7 +1161,8 @@ void main() {
 
     group('ידית גרירה (שש נקודות)', () {
       testWidgets(
-        'ידית בכל שורה, ברווח של 16 בקצה הרשימה, והשורה מתחילה אחריו',
+        'ידית בכל שורה, ברווח של 19 מתחת לקו של החלונית הצפה, והשורה '
+        'מתחילה אחריו',
         (
           tester,
         ) async {
@@ -1149,19 +1173,22 @@ void main() {
           // שולחן אחד: אין מה לסדר, והשורה כמו ב-dev, 8 מהקצה.
           expect(listRect(tester).right - alone.right, AppTokens.spaceSM);
 
-          await _pumpSwitcherAt(tester, const Size(1200, 1600), [
-            'בית',
-            'אלף',
-            'גימל',
-          ]);
+          await _pumpSwitcherAt(
+            tester,
+            const Size(1200, 1600),
+            ['בית', 'אלף', 'גימל'],
+            docked: false,
+          );
           expect(handle, findsNWidgets(3));
           final list = listRect(tester);
-          // RTL: תיבת הנקודות (16) ממלאת את הרווח שבין קצה הרשימה לרקע.
+          // RTL: קו החלונית (1) ופיקסל ריק, תיבת הנקודות (16), פיקסל ריק,
+          // ואז הרקע של השורה.
           final handleRect = tester.getRect(handleOf('בית'));
-          expect(list.right - handleRect.right, 0);
+          expect(list.right - handleRect.right, 2);
           expect(handleRect.width, AppTokens.iconSM);
           final rowRect = tester.getRect(rowOf('בית'));
-          expect(list.right - rowRect.right, AppTokens.spaceMD);
+          expect(list.right - rowRect.right, 19);
+          expect(handleRect.left - rowRect.right, 1);
           expect(rowRect.left - list.left, AppTokens.spaceSM);
           // השם זז יחד עם השורה, באותו מרחק מהקצה שלה.
           expect(
@@ -1179,6 +1206,34 @@ void main() {
           );
         },
       );
+
+      for (final (docked, language, line) in [
+        (true, SettingsLanguage.hebrew, false),
+        (true, SettingsLanguage.english, true),
+        (null, null, false),
+      ]) {
+        testWidgets(
+          'הריווח לפי הקו של החלונית: נעוצה=$docked שפה=${language?.code}: '
+          '${line ? 19 : 18}',
+          (tester) async {
+            await _pumpSwitcherAt(
+              tester,
+              const Size(1200, 1600),
+              ['בית', 'אלף', 'גימל'],
+              docked: docked,
+              language: language,
+            );
+            final list = listRect(tester);
+            final handleRect = tester.getRect(handleOf('בית'));
+            final rowRect = tester.getRect(rowOf('בית'));
+            // בעמודה נעוצה בעברית הקו בצד השמאלי, והקו מימין שייך לסרגל
+            // הניווט, מחוץ לרשימה. באנגלית הקו של העמודה מימין, מעל הרשימה.
+            expect(list.right - handleRect.right, line ? 2 : 1);
+            expect(list.right - rowRect.right, line ? 19 : 18);
+            expect(handleRect.left - rowRect.right, 1);
+          },
+        );
+      }
 
       testWidgets(
         'הנקודות בצבע outline על רקע הלוח, ומתחזקות בריחוף; גם בפעיל',
@@ -1240,7 +1295,7 @@ void main() {
         await tester.pumpAndSettle();
         final editor = tester.getRect(find.byType(CompactRowEditor));
         expect(editor.right, rowRect.right);
-        expect(list.right - editor.right, AppTokens.spaceMD);
+        expect(list.right - editor.right, 18);
       });
 
       testWidgets('"שולחן עבודה חדש" בקו אחד עם האייקונים של השולחנות', (
