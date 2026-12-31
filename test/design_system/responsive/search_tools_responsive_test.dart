@@ -188,6 +188,7 @@ class _OpenLauncher extends StatelessWidget {
         isOpen: true,
         onClose: () {},
         alignment: AlignmentDirectional.centerStart,
+        fitContentHeight: section == ToolsLauncherSection.tools,
         child: ToolsLauncherPanel(
           showDevTools: false,
           section: section,

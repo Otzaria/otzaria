@@ -23,6 +23,7 @@ import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/tools/plugin_group_entries.dart';
 import 'package:otzaria/tools/tool_catalog_entry.dart';
 import 'package:otzaria/tools/view/tools_launcher_panel.dart';
+import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/layout/app_card.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 
@@ -401,11 +402,15 @@ void main() {
               body: SizedBox(
                 width: width,
                 height: height,
-                child: ToolsLauncherPanel(
-                  section: section,
-                  showDevTools: false,
-                  onToolSelected: opened.add,
-                  onClose: () => closed++,
+                // גובה רופף, כמו במארח: הפאנל קובע כמה ממנו לתפוס.
+                child: Align(
+                  alignment: AlignmentDirectional.topStart,
+                  child: ToolsLauncherPanel(
+                    section: section,
+                    showDevTools: false,
+                    onToolSelected: opened.add,
+                    onClose: () => closed++,
+                  ),
                 ),
               ),
             ),
@@ -1106,7 +1111,18 @@ void main() {
         expect(tile('עזרים'), findsOneWidget);
         expect(tile('לוח שנה'), findsNothing);
         expect(tile('הערות אישיות'), findsOneWidget);
+        bool canAddGroup() =>
+            tester
+                .widget<AppIconButton>(
+                  find.ancestor(
+                    of: find.byIcon(FluentIcons.folder_add_24_regular),
+                    matching: find.byType(AppIconButton),
+                  ),
+                )
+                .onPressed !=
+            null;
         expect(find.byTooltip('קבוצה חדשה בכלים'), findsOneWidget);
+        expect(canAddGroup(), isTrue);
         expect(find.byTooltip('קבוצה חדשה בתוספים'), findsNothing);
         expect(tile('כתיבה'), findsNothing);
 
@@ -1115,9 +1131,106 @@ void main() {
         expect(tile('לוח שנה'), findsOneWidget);
         expect(tile('גימטריה'), findsOneWidget);
         expect(tile('הערות אישיות'), findsNothing);
-        expect(find.byTooltip('קבוצה חדשה בכלים'), findsNothing);
+        expect(canAddGroup(), isFalse);
         await tester.tap(find.text('לוח שנה'));
         expect(opened.single.toolId, calendar);
+      });
+
+      testWidgets('the panel keeps its size in a folder and in search', (
+        tester,
+      ) async {
+        final panel = find.byType(ToolsLauncherPanel);
+        final all = [for (final tool in kBuiltInToolsCatalog) tool.toolId];
+        for (final (ids, tools) in [
+          ([calendar, gematria], all),
+          (all.skip(1).toList(), all),
+          (<String>[], all),
+          ([calendar], [calendar, gematria]),
+        ]) {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await pumpLauncher(
+            tester,
+            state: PluginSystemLoaded(
+              plugins,
+              groups: [
+                PluginGroup(
+                  id: 'helpers',
+                  name: 'עזרים',
+                  section: PluginGroupSection.tools,
+                  pluginIds: ids,
+                ),
+              ],
+              groupsLoaded: true,
+            ),
+            width: 440,
+            visibleBuiltIns: tools.toSet(),
+            section: ToolsLauncherSection.tools,
+          );
+          final size = tester.getSize(panel);
+          final tileSize = tester.getSize(find.byType(ToolTile).first);
+          expect(size.height, lessThan(600));
+
+          await tester.tap(find.text('עזרים'));
+          await tester.pumpAndSettle();
+          if (ids.isNotEmpty) {
+            expect(tester.getSize(panel), size, reason: '$ids');
+            // הרצועה לפס הגלילה מצרה מעט את הקוביות, אבל לא את גובהן.
+            expect(
+              tester.getSize(find.byType(ToolTile).first).height,
+              tileSize.height,
+            );
+          } else {
+            expect(find.text('הוספת פריטים').hitTestable(), findsOneWidget);
+          }
+
+          await tester.enterText(find.byType(TextField), 'ה');
+          await tester.pumpAndSettle();
+          expect(tester.getSize(panel), size, reason: 'חיפוש, $ids');
+          expect(tester.takeException(), isNull);
+        }
+      });
+
+      testWidgets('background tap leaves a tool folder, its title does not', (
+        tester,
+      ) async {
+        for (final ids in [
+          [calendar, gematria],
+          <String>[],
+        ]) {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await pumpLauncher(
+            tester,
+            state: PluginSystemLoaded(
+              plugins,
+              groups: [
+                PluginGroup(
+                  id: 'helpers',
+                  name: 'עזרים',
+                  section: PluginGroupSection.tools,
+                  pluginIds: ids,
+                ),
+              ],
+              groupsLoaded: true,
+            ),
+            width: 440,
+            visibleBuiltIns: {
+              for (final tool in kBuiltInToolsCatalog) tool.toolId,
+            },
+            section: ToolsLauncherSection.tools,
+          );
+          await tester.tap(find.text('עזרים'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('עזרים'));
+          await tester.pumpAndSettle();
+          expect(find.byTooltip('חזרה לכל הכלים'), findsOneWidget);
+
+          final panel = tester.getRect(find.byType(ToolsLauncherPanel));
+          await tester.tapAt(Offset(panel.center.dx, panel.bottom - 6));
+          await tester.pumpAndSettle();
+          expect(find.byTooltip('חזרה לכל הכלים'), findsNothing);
+          expect(opened, isEmpty);
+          expect(closed, 0);
+        }
       });
 
       testWidgets('hidden tools stay hidden inside a tool group', (

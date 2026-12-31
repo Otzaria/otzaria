@@ -2152,10 +2152,37 @@ void main() {
       );
     });
 
+    testWidgets('"כלים" ברוחב ברירת המחדל — לוח של 3×3 בלי קובייה בודדת', (
+      tester,
+    ) async {
+      await pumpPanel(tester, width: 440);
+      final delegate =
+          tester.widget<SliverGrid>(find.byType(SliverGrid)).gridDelegate
+              as SliverGridDelegateWithFixedCrossAxisCount;
+      expect(delegate.crossAxisCount, 3);
+      final tiles = [
+        for (var i = 0; i < kBuiltInToolsCatalog.length; i++)
+          tester.getRect(find.byType(ToolTile).at(i)),
+      ];
+      expect(tiles, hasLength(9));
+      // הקוביות ממורכזות: אותם שוליים משני הצדדים.
+      final panel = tester.getRect(find.byType(ToolsLauncherPanel));
+      expect(panel.right - tiles.first.right, AppTokens.spaceMD);
+      expect(tiles[2].left - panel.left, moreOrLessEquals(AppTokens.spaceMD));
+      final icon = tester.widget<Icon>(
+        find.byIcon(OtzariaIcons.calendar_24_regular),
+      );
+      expect(icon.size, ToolTileMetrics.maxIconSize);
+    });
+
     // ברוחב הפאנל שבברירת מחדל נכנסות ארבע קוביות בשורה, הקובייה נשארת
     // ריבוע, והאייקון נכנס בה בשלמותו יחד עם שתי שורות התווית.
     testWidgets('ברוחב הפאנל שבברירת מחדל — 4 קוביות בשורה', (tester) async {
-      await pumpPanel(tester, width: _kDefaultPanelContentWidth);
+      await pumpPanel(
+        tester,
+        section: ToolsLauncherSection.extensions,
+        width: _kDefaultPanelContentWidth,
+      );
       expect(tester.takeException(), isNull);
 
       for (final grid in tester.widgetList<SliverGrid>(
@@ -2173,7 +2200,7 @@ void main() {
       final icon = tester.widget<Icon>(
         find.descendant(
           of: find.byType(ToolTile).first,
-          matching: find.byIcon(OtzariaIcons.calendar_24_regular),
+          matching: find.byIcon(FluentIcons.puzzle_piece_24_regular),
         ),
       );
       expect(icon.size, ToolTileMetrics.maxIconSize);
@@ -3079,6 +3106,43 @@ void main() {
         expect(
           pluginSystemBloc.recorded.whereType<ReorderPluginsRequested>(),
           isEmpty,
+        );
+      });
+    });
+
+    testWidgets('שחרור בתא ריק בשורה האחרונה מעביר לסוף', (tester) async {
+      await _asDesktop(() async {
+        await pumpPanel(
+          tester,
+          settings: SettingsState.initial().copyWith(
+            hiddenBuiltInToolIds: {
+              for (final tool in kBuiltInToolsCatalog)
+                if (tool.toolId != 'builtin.calendar' &&
+                    tool.toolId != 'builtin.gematria')
+                  tool.toolId,
+            },
+          ),
+        );
+        final last = tester.getRect(find.byType(ToolTile).last);
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byType(ToolTile).first),
+          kind: PointerDeviceKind.mouse,
+        );
+        await gesture.moveBy(const Offset(0, 20));
+        await tester.pump();
+        await gesture.moveTo(last.centerLeft - Offset(last.width / 2, 0));
+        await tester.pump();
+        expect(find.byKey(kToolDropIndicatorKey), findsOneWidget);
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        final order = settingsBloc.recorded
+            .whereType<UpdateBuiltInToolsOrder>()
+            .single
+            .builtInToolsOrder;
+        expect(
+          order.indexOf('builtin.calendar'),
+          greaterThan(order.indexOf('builtin.gematria')),
         );
       });
     });

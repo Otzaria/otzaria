@@ -99,6 +99,15 @@ List<ToolCatalogEntry> _filterToolEntries(
   }).toList();
 }
 
+/// פריסת הרשת. `rowExtent` ריק = קוביות ריבועיות; `gutter` הוא הרצועה לפס
+/// הגלילה.
+typedef _GridLayout = ({
+  double gridWidth,
+  int columns,
+  double? rowExtent,
+  double gutter,
+});
+
 typedef ToolGroup = ({String label, List<ToolCatalogEntry> entries});
 
 /// מקבץ רשומות עוקבות לפי קבוצת התצוגה בלי לשנות את סדרן.
@@ -447,12 +456,12 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
 
   bool get _isExtensions => widget.section == ToolsLauncherSection.extensions;
 
-  /// המקום שמתחת לרשת: לסרגל התוספים הצף, או לצל הגלילה כשאין סרגל.
+  /// המקום שמתחת לרשת: לסרגל התוספים הצף, או השוליים כשאין סרגל.
   double get _gridBottomInset => _isExtensions
       ? AppDensity.of(context).fieldHeight +
             AppTokens.spaceSM +
             AppTokens.spaceMD
-      : AppShadows.scrollEdgeExtent;
+      : AppTokens.spaceMD;
 
   void _revealHighlightedTile(Duration _) {
     if (!mounted ||
@@ -724,15 +733,30 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
     return (last == null || last.toolId == source.toolId) ? null : last;
   }
 
-  /// האם הסמן מתחת לקובייה האחרונה — בשטח הריק של הרשת.
-  bool _isBelowGridTiles(Offset globalPointer) {
+  /// האם הסמן אחרי הקובייה האחרונה — מתחת לרשת או בתא ריק בשורה האחרונה.
+  bool _isAfterGridTiles(Offset globalPointer) {
     final box = _gridEndKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return false;
-    return globalPointer.dy >= box.localToGlobal(Offset.zero).dy;
+    final pointer = box.globalToLocal(globalPointer);
+    if (pointer.dy >= 0) return true;
+    final gridContext = _gridSectionKeys
+        .lastWhereOrNull((key) => key.currentContext != null)
+        ?.currentContext;
+    if (gridContext == null) return false;
+    final grid = gridContext.widget as SliverGrid;
+    final constraints =
+        (gridContext.findRenderObject() as RenderSliverGrid).constraints;
+    final lastTile = grid.gridDelegate
+        .getLayout(constraints)
+        .getGeometryForChildIndex(grid.delegate.estimatedChildCount! - 1);
+    if (pointer.dy < -lastTile.mainAxisExtent) return false;
+    return Directionality.of(context) == TextDirection.rtl
+        ? pointer.dx < lastTile.crossAxisOffset
+        : pointer.dx > lastTile.crossAxisOffset + lastTile.crossAxisExtent;
   }
 
   bool _acceptEndOfGridDrop(DragTargetDetails<ToolCatalogEntry> details) {
-    final target = _isReorderEnabled && _isBelowGridTiles(details.offset)
+    final target = _isReorderEnabled && _isAfterGridTiles(details.offset)
         ? _endOfGroupTarget(details.data)
         : null;
     _setEndDropIndicator(target?.toolId);
@@ -1188,75 +1212,70 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
           )
         : null;
 
+    final launcherContent = _isExtensions
+        ? _leaveGroupOnBackgroundTap(
+            inGroup: activeGroup != null,
+            child: _buildExtensionsContent(
+              entries,
+              openToolIds,
+              isOfflineMode: settingsState.isOfflineMode,
+              footer: pluginsFooter!,
+            ),
+          )
+        : _buildToolsContent(
+            entries,
+            openToolIds,
+            activeGroup: activeGroup,
+            mainList: collapsed.where((entry) => !entry.isPlugin).toList(),
+          );
+    // "כלים" מסתיימת אחרי הכלי האחרון; "הרחבות" ממלאת את הגובה.
+    final contentFit = _isExtensions ? FlexFit.tight : FlexFit.loose;
+
     final panel = Column(
+      mainAxisSize: _isExtensions ? MainAxisSize.max : MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildHeader(),
-        Expanded(
+        Flexible(
+          fit: contentFit,
           child: Padding(
-            padding: const EdgeInsets.all(AppTokens.spaceMD),
+            padding: EdgeInsets.fromLTRB(
+              AppTokens.spaceMD,
+              AppTokens.spaceMD,
+              AppTokens.spaceMD,
+              _isExtensions ? AppTokens.spaceMD : 0,
+            ),
             child: Column(
+              mainAxisSize: _isExtensions ? MainAxisSize.max : MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _buildSearchField(entries),
                 const SizedBox(height: AppTokens.spaceMD),
-                if (activeGroup != null) ...[
+                if (_isExtensions && activeGroup != null) ...[
                   _buildGroupNavigation(activeGroup, entries.length),
                   const SizedBox(height: AppTokens.spaceSM),
                 ],
-                Expanded(
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: _leaveGroupOnBackgroundTap(
-                          inGroup: activeGroup != null,
-                          child: entries.isEmpty && pluginsFooter != null
-                              // ההבהרה גוללת עם התוכן, כדי שבמסך נמוך לא תדחק
-                              // את החיפוש מחוץ לחלון.
-                              ? ScrollEdgeShadow(
-                                  child: SingleChildScrollView(
-                                    padding: EdgeInsets.only(
-                                      bottom: _gridBottomInset,
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        const _IndependentPluginsNotice(),
-                                        _buildEmptyState(
-                                          settingsState.isOfflineMode,
-                                          scrollable: false,
-                                        ),
-                                        pluginsFooter,
-                                      ],
-                                    ),
-                                  ),
-                                )
-                              : entries.isEmpty
-                              ? _buildEmptyState(settingsState.isOfflineMode)
-                              : _buildGrid(
-                                  entries,
-                                  openToolIds,
-                                  footer: pluginsFooter,
-                                  bottomInset: _gridBottomInset,
-                                ),
-                        ),
-                      ),
-                      if (_isExtensions)
-                        PositionedDirectional(
-                          bottom: AppTokens.spaceSM,
-                          start: kToolGridScrollbarGutter,
-                          child: _PluginsToolbar(
-                            showDevTools:
-                                widget.showDevTools ??
-                                PluginDevToolsMode.enabled,
-                            onInstall: _installPlugin,
-                            onLoadFolder: _loadDevPlugin,
-                            onLoadLocalhost: _loadLocalhostPlugin,
-                          ),
-                        ),
-                    ],
-                  ),
+                Flexible(
+                  fit: contentFit,
+                  child: _isExtensions
+                      ? Stack(
+                          children: [
+                            Positioned.fill(child: launcherContent),
+                            PositionedDirectional(
+                              bottom: AppTokens.spaceSM,
+                              start: kToolGridScrollbarGutter,
+                              child: _PluginsToolbar(
+                                showDevTools:
+                                    widget.showDevTools ??
+                                    PluginDevToolsMode.enabled,
+                                onInstall: _installPlugin,
+                                onLoadFolder: _loadDevPlugin,
+                                onLoadLocalhost: _loadLocalhostPlugin,
+                              ),
+                            ),
+                          ],
+                        )
+                      : launcherContent,
                 ),
               ],
             ),
@@ -1273,6 +1292,155 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
       child: _isExtensions ? PluginDropZone(child: panel) : panel,
     );
   }
+
+  Widget _buildExtensionsContent(
+    List<ToolCatalogEntry> entries,
+    Set<String> openToolIds, {
+    required bool isOfflineMode,
+    required Widget footer,
+  }) {
+    if (entries.isNotEmpty) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final gridWidth = constraints.maxWidth - kToolGridScrollbarGutter;
+          return _buildGrid(
+            entries,
+            openToolIds,
+            footer: footer,
+            layout: (
+              gridWidth: gridWidth,
+              columns: toolGridColumns(gridWidth),
+              rowExtent: null,
+              gutter: kToolGridScrollbarGutter,
+            ),
+          );
+        },
+      );
+    }
+    // ההבהרה גוללת עם התוכן, כדי שבמסך נמוך לא תדחק את החיפוש מחוץ לחלון.
+    return ScrollEdgeShadow(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.only(bottom: _gridBottomInset),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const _IndependentPluginsNotice(),
+            _buildEmptyState(isOfflineMode, scrollable: false),
+            footer,
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// הגובה והעמודות נקבעים לפי הרשימה הראשית [mainList], ולכן כניסה לתיקייה
+  /// וחיפוש אינם משנים את גודל החלונית; מה שלא נכנס נגלל בתוכה.
+  Widget _buildToolsContent(
+    List<ToolCatalogEntry> entries,
+    Set<String> openToolIds, {
+    required PluginGroup? activeGroup,
+    required List<ToolCatalogEntry> mainList,
+  }) => LayoutBuilder(
+    builder: (context, constraints) {
+      final columns = ToolTileMetrics.balancedColumnsFor(
+        constraints.maxWidth,
+        mainList.length,
+      );
+      // תיקייה פתוחה צריכה מקום לשורת הניווט שלה ולשורת כלים.
+      final minRows = mainList.any((entry) => entry is PluginGroupCatalogEntry)
+          ? 2
+          : 1;
+      final height = math.min(
+        _toolsGridHeight(
+          math.max(minRows, (mainList.length / columns).ceil()),
+          ToolTileMetrics.balancedRowExtentFor(constraints.maxWidth),
+        ),
+        constraints.maxHeight,
+      );
+      final content = entries.isEmpty
+          ? SingleChildScrollView(
+              padding: EdgeInsets.only(bottom: _gridBottomInset),
+              child: _buildEmptyState(false, scrollable: false),
+            )
+          : _buildToolsGrid(
+              entries,
+              openToolIds,
+              mainListLength: mainList.length,
+            );
+      final region = ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: height,
+          // הודעה על רשימה ריקה גבוהה משורת כלים אחת, ואסור שתיחתך.
+          maxHeight: entries.isEmpty ? constraints.maxHeight : height,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: activeGroup == null
+              ? MainAxisAlignment.center
+              : MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (activeGroup != null) ...[
+              // שורת הניווט אינה רקע: לחיצה על שם התיקייה לא יוצאת ממנה.
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                onTap: () {},
+                child: _buildGroupNavigation(activeGroup, entries.length),
+              ),
+              const SizedBox(height: AppTokens.spaceSM),
+            ],
+            Flexible(
+              fit: entries.isEmpty ? FlexFit.loose : FlexFit.tight,
+              child: content,
+            ),
+          ],
+        ),
+      );
+      return _leaveGroupOnBackgroundTap(
+        inGroup: activeGroup != null,
+        child: region,
+      );
+    },
+  );
+
+  double _toolsGridHeight(int rows, double rowExtent) =>
+      rows * rowExtent + (rows - 1) * AppTokens.spaceSM + _gridBottomInset;
+
+  Widget _buildToolsGrid(
+    List<ToolCatalogEntry> entries,
+    Set<String> openToolIds, {
+    required int mainListLength,
+  }) => LayoutBuilder(
+    builder: (context, constraints) {
+      _GridLayout layoutFor(double gutter) {
+        final gridWidth = constraints.maxWidth - gutter;
+        return (
+          gridWidth: gridWidth,
+          columns: ToolTileMetrics.balancedColumnsFor(
+            gridWidth,
+            mainListLength,
+          ),
+          rowExtent: ToolTileMetrics.balancedRowExtentFor(gridWidth),
+          gutter: gutter,
+        );
+      }
+
+      // רצועה לפס הגלילה רק כשיש מה לגלול; בלעדיה הקוביות ממורכזות.
+      final full = layoutFor(0);
+      final scrolls =
+          _toolsGridHeight(
+            (entries.length / full.columns).ceil(),
+            full.rowExtent!,
+          ) >
+          constraints.maxHeight;
+      return _buildGrid(
+        entries,
+        openToolIds,
+        layout: scrolls ? layoutFor(kToolGridScrollbarGutter) : full,
+      );
+    },
+  );
 
   Set<String> _openToolIds(TabsState state) => {
     for (final tab in state.tabs)
@@ -1338,6 +1506,20 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
                   if (mounted) _searchFocusNode.requestFocus();
                 },
         ),
+        if (!_isExtensions) ...[
+          const SizedBox(width: AppTokens.spaceXS),
+          AppIconButton(
+            size: AppIconButtonSize.medium,
+            icon: const Icon(FluentIcons.folder_add_24_regular),
+            tooltip: context.settingsText(
+              'קבוצה חדשה ב{section}',
+              args: {'section': context.settingsText(kBuiltInToolsGroupLabel)},
+            ),
+            onPressed: _activeGroupId == null && _normalizedQuery.isEmpty
+                ? _newGroupAction(PluginGroupSection.tools)
+                : null,
+          ),
+        ],
         if (_isExtensions &&
             (widget.showDevTools ?? PluginDevToolsMode.enabled)) ...[
           const SizedBox(width: AppTokens.spaceXS),
@@ -1351,6 +1533,12 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
       ],
     );
   }
+
+  VoidCallback? _newGroupAction(PluginGroupSection section) => _groupsLoaded
+      ? () => unawaited(
+          _runGuarded(() => showPluginGroupEditor(context, section: section)),
+        )
+      : null;
 
   void _applySortMode(ToolSortMode mode) {
     if (!mounted || mode == _sortMode) return;
@@ -1526,60 +1714,49 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
   Widget _buildGrid(
     List<ToolCatalogEntry> entries,
     Set<String> openToolIds, {
-    required double bottomInset,
+    required _GridLayout layout,
     Widget? footer,
   }) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final gridWidth = constraints.maxWidth - kToolGridScrollbarGutter;
-        final columns = toolGridColumns(gridWidth);
-        _keyboardColumns = columns;
-        final groups = groupToolEntries(entries);
-        final theme = Theme.of(context);
-        return Focus(
-          autofocus: false,
-          onKeyEvent: (_, event) => _handleKey(event, entries, columns),
-          // היעד מאחורי הרשת כולה: קולט שחרור בשטח הריק שמתחת לקוביות, ומזין
-          // את גלילת הקצה בכל מקום שאין בו קובייה קולטת.
-          child: DragTarget<ToolCatalogEntry>(
-            key: _gridAreaKey,
-            onWillAcceptWithDetails: _acceptEndOfGridDrop,
-            onMove: (details) => _updateDragAutoScroll(details.offset),
-            onLeave: (_) => _onDragEnded(),
-            onAcceptWithDetails: (details) => _dropAtEndOfGroup(details.data),
-            // הרשת שומרת לפס רצועה קבועה משלה (kToolGridScrollbarGutter).
-            builder: (context, _, _) => ScrollConfiguration(
-              behavior: const EdgeScrollbarBehavior.right(reserveGutter: false),
-              child: ScrollEdgeShadow(
-                child: CustomScrollView(
-                  controller: _gridScrollController,
-                  slivers: _buildGridSlivers(
-                    groups: groups,
-                    columns: columns,
-                    gridWidth: gridWidth,
-                    openToolIds: openToolIds,
-                    bottomInset: bottomInset,
-                    theme: theme,
-                    footer: footer,
-                  ),
-                ),
+    final columns = layout.columns;
+    _keyboardColumns = columns;
+    return Focus(
+      autofocus: false,
+      onKeyEvent: (_, event) => _handleKey(event, entries, columns),
+      // היעד מאחורי הרשת כולה: קולט שחרור בשטח הריק שמתחת לקוביות, ומזין
+      // את גלילת הקצה בכל מקום שאין בו קובייה קולטת.
+      child: DragTarget<ToolCatalogEntry>(
+        key: _gridAreaKey,
+        onWillAcceptWithDetails: _acceptEndOfGridDrop,
+        onMove: (details) => _updateDragAutoScroll(details.offset),
+        onLeave: (_) => _onDragEnded(),
+        onAcceptWithDetails: (details) => _dropAtEndOfGroup(details.data),
+        // הרשת שומרת לפס רצועה קבועה משלה (kToolGridScrollbarGutter).
+        builder: (context, _, _) => ScrollConfiguration(
+          behavior: const EdgeScrollbarBehavior.right(reserveGutter: false),
+          child: ScrollEdgeShadow(
+            child: CustomScrollView(
+              controller: _gridScrollController,
+              slivers: _buildGridSlivers(
+                groups: groupToolEntries(entries),
+                layout: layout,
+                openToolIds: openToolIds,
+                footer: footer,
               ),
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
   List<Widget> _buildGridSlivers({
     required List<ToolGroup> groups,
-    required int columns,
-    required double gridWidth,
+    required _GridLayout layout,
     required Set<String> openToolIds,
-    required double bottomInset,
-    required ThemeData theme,
     Widget? footer,
   }) {
+    final theme = Theme.of(context);
+    final rowExtent = layout.rowExtent;
     final slivers = <Widget>[
       if (_isExtensions)
         SliverPadding(
@@ -1606,7 +1783,8 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
           ),
         );
       }
-      if (isNewLabel) {
+      // ב"כלים" יש קבוצה אחת, ושמה כבר בכותרת החלונית.
+      if (isNewLabel && _isExtensions) {
         slivers.add(
           SliverPadding(
             // ui-lint: allow UIL-021 — המרווח בימין הפיזי בכוונה, מול פס הגלילה שמוצמד לימין (EdgeScrollbarBehavior.right, q10 Q16 A)
@@ -1634,23 +1812,10 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
                       tooltip: context.settingsText(
                         'קבוצה חדשה ב{section}',
                         args: {
-                          'section': _isExtensions
-                              ? context.settingsText(kPluginsGroupLabel)
-                              : context.settingsText(kBuiltInToolsGroupLabel),
+                          'section': context.settingsText(kPluginsGroupLabel),
                         },
                       ),
-                      onPressed: _groupsLoaded
-                          ? () => unawaited(
-                              _runGuarded(
-                                () => showPluginGroupEditor(
-                                  context,
-                                  section: _isExtensions
-                                      ? PluginGroupSection.plugins
-                                      : PluginGroupSection.tools,
-                                ),
-                              ),
-                            )
-                          : null,
+                      onPressed: _newGroupAction(PluginGroupSection.plugins),
                     ),
                 ],
               ),
@@ -1677,14 +1842,15 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
       slivers.add(
         SliverPadding(
           // ui-lint: allow UIL-021 — המרווח בימין הפיזי בכוונה, מול פס הגלילה שמוצמד לימין (EdgeScrollbarBehavior.right, q10 Q16 A)
-          padding: const EdgeInsets.only(right: kToolGridScrollbarGutter),
+          padding: EdgeInsets.only(right: layout.gutter),
           sliver: SliverGrid(
             key: _gridSectionKeys[i],
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns,
+              crossAxisCount: layout.columns,
               mainAxisSpacing: AppTokens.spaceSM,
               crossAxisSpacing: AppTokens.spaceSM,
               childAspectRatio: 1.0,
+              mainAxisExtent: rowExtent,
             ),
             delegate: SliverChildBuilderDelegate(
               (context, index) => _buildTile(
@@ -1693,7 +1859,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
                 reorderIndex: reorderIndices[group.entries[index].toolId] ?? -1,
                 indexInGroup: index,
                 flatIndex: groupStartIndex + index,
-                gridWidth: gridWidth,
+                layout: layout,
                 openToolIds: openToolIds,
               ),
               childCount: group.entries.length,
@@ -1706,15 +1872,17 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
       SliverPadding(
         // ui-lint: allow UIL-021 — המרווח בימין הפיזי בכוונה, מול פס הגלילה שמוצמד לימין (EdgeScrollbarBehavior.right, q10 Q16 A)
         padding: EdgeInsets.only(
-          right: kToolGridScrollbarGutter,
-          bottom: bottomInset,
+          right: layout.gutter,
+          bottom: _gridBottomInset,
         ),
         sliver: SliverToBoxAdapter(
           child: Column(
             children: [
               SizedBox(key: _gridEndKey, height: 0),
-              const SizedBox(height: AppTokens.spaceMD),
-              ?footer,
+              if (footer != null) ...[
+                const SizedBox(height: AppTokens.spaceMD),
+                footer,
+              ],
             ],
           ),
         ),
@@ -1729,7 +1897,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
     required int reorderIndex,
     required int indexInGroup,
     required int flatIndex,
-    required double gridWidth,
+    required _GridLayout layout,
     required Set<String> openToolIds,
   }) {
     final entry = group[indexInGroup];
@@ -1769,7 +1937,8 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
             ? entry.members.any((member) => openToolIds.contains(member.toolId))
             : openToolIds.contains(entry.toolId),
         isHighlighted: flatIndex == _highlightedIndex,
-        gridWidth: gridWidth,
+        gridWidth: layout.gridWidth,
+        tileExtent: layout.rowExtent,
         movePulse: entry.toolId == _movedToolId ? _moveNonce : 0,
         // בלי זה הפוקוס נשאר על מסלול התפריט שנסגר, ומקשי הפאנל (Escape,
         // חצים, Enter) מפסיקים לעבוד עד לחיצה על שדה החיפוש.
@@ -2341,6 +2510,9 @@ class ToolTile extends StatelessWidget {
   /// רוחב הרשת, שממנו נגזרות מידות האייקון והתווית. null = קובייה מחוץ לרשת.
   final double? gridWidth;
 
+  /// גובה הקובייה כשהרשת קובעת אותו בעצמה, ולא לפי [gridWidth].
+  final double? tileExtent;
+
   /// פעולות תפריט ⋯. ריק = הקובייה מוצגת בלי כפתור פעולות.
   final List<ToolTileAction> actions;
 
@@ -2357,6 +2529,7 @@ class ToolTile extends StatelessWidget {
     required this.isHighlighted,
     required this.onTap,
     this.gridWidth,
+    this.tileExtent,
     this.actions = const [],
     this.movePulse = 0,
     this.onMenuClosed,
@@ -2402,12 +2575,13 @@ class ToolTile extends StatelessWidget {
                                   constraints.maxHeight + AppTokens.spaceXS * 2;
                               final tileExtent = gridWidth == null
                                   ? ownExtent
-                                  : math.min(
-                                      ownExtent,
-                                      ToolTileMetrics.steadyTileExtentFor(
-                                        gridWidth,
-                                      ),
-                                    );
+                                  : this.tileExtent ??
+                                        math.min(
+                                          ownExtent,
+                                          ToolTileMetrics.steadyTileExtentFor(
+                                            gridWidth,
+                                          ),
+                                        );
                               final maxIconSize = gridWidth == null
                                   ? ToolTileMetrics.maxIconSize
                                   : ToolTileMetrics.maxIconSizeFor(gridWidth);
