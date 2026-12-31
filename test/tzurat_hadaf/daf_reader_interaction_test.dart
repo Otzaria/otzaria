@@ -253,6 +253,67 @@ void main() {
     await settle(t);
   });
 
+  testWidgets(
+    'מקום הקריאה בכפולה מוגדלת נשמר בפתיחה ובסגירה של החלונית (#8571)',
+    (t) async {
+      t.view.physicalSize = const Size(1200, 500);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final commands = DafReaderCommands();
+      final width = ValueNotifier<double>(1200);
+      addTearDown(width.dispose);
+      await t.pumpWidget(
+        app(focusKey: Object(), commands: commands, width: width),
+      );
+      await settle(t);
+      commands.setLayout(DafBookLayout.cover);
+      await settle(t);
+      commands.zoomIn();
+      commands.zoomIn();
+      commands.zoomIn();
+      await settle(t);
+      t.binding.handlePointerEvent(
+        const PointerScrollEvent(
+          position: Offset(600, 300),
+          scrollDelta: Offset(0, 160),
+        ),
+      );
+      await settle(t);
+
+      double verticalFraction() {
+        final page = find
+            .byType(DafPageView)
+            .first
+            .evaluate()
+            .single
+            .renderObject!;
+        final bounds = MatrixUtils.transformRect(
+          page.getTransformTo(null),
+          page.paintBounds,
+        );
+        final view = t.getRect(find.byType(TalmudDafPager));
+        return (view.top - bounds.top) / bounds.height;
+      }
+
+      final original = verticalFraction();
+      expect(original, greaterThan(.10), reason: 'the page was scrolled');
+      for (var i = 1; i <= 5; i++) {
+        width.value = 1200 - i * 50;
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      final resized = verticalFraction();
+      expect(commands.scale, closeTo(1.2 * 1.2 * 1.2, .001));
+      for (var i = 4; i >= 0; i--) {
+        width.value = 1200 - i * 50;
+        await t.pump(const Duration(milliseconds: 16));
+        expect(verticalFraction(), closeTo(original, .02));
+      }
+      await t.pumpWidget(const SizedBox());
+      await settle(t);
+      expect(resized, closeTo(original, .02));
+    },
+  );
+
   for (final layout in [DafBookLayout.single, DafBookLayout.cover]) {
     testWidgets(
       'עמוד שלם נשאר באותו גובה ובמרכז בכל פריים של שינוי הרוחב (#8571, ${layout.name})',

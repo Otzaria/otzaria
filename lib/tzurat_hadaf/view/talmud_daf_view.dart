@@ -1809,15 +1809,22 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     );
   }
 
-  void _applyFit() {
+  void _applyFit({DafReaderGeometry? beforeResize}) {
     final g = _geometry;
     if (g == null) return;
     _fitPending = false;
     if (_manualZoom) {
       final t = _transform.value.getTranslation();
-      final scale = _restoreScale ?? _scale;
+      final scale = (_restoreScale ?? _scale).clamp(_minimumScale(g), maxScale);
       _restoreScale = null;
-      _setTransform(scale.clamp(_minimumScale(g), maxScale), Offset(t.x, t.y));
+      var y = t.y;
+      if (beforeResize != null && _mode == DafBookLayout.cover) {
+        // Keep the same point on the page at the top of the viewport.
+        final pageY =
+            (-y / _scale - beforeResize.margin) / beforeResize.pageWidth;
+        y = -(pageY * g.pageWidth + g.margin) * scale;
+      }
+      _setTransform(scale, Offset(t.x, y));
       return;
     }
     final target = math.max(
@@ -1977,15 +1984,19 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       if (_viewport != constraints.biggest) {
+                        final beforeResize =
+                            _manualZoom && _mode == DafBookLayout.cover
+                            ? _geometry
+                            : null;
                         _viewport = constraints.biggest;
                         _fitModeToViewport();
                         if (widget.focusKey != null) {
-                          _applyFit();
+                          _applyFit(beforeResize: beforeResize);
                         } else {
                           // הסרגל הפנימי מאזין לזום, ואינו יכול להיבנות מחדש
                           // באמצע הפריסה.
                           WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (mounted) _applyFit();
+                            if (mounted) _applyFit(beforeResize: beforeResize);
                           });
                         }
                       }
