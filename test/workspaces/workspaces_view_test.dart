@@ -19,6 +19,7 @@ import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/widgets/lists/compact_list_row.dart';
 import 'package:otzaria/widgets/lists/compact_row_edit.dart';
+import 'package:otzaria/widgets/misc/app_context_menu.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
@@ -932,31 +933,56 @@ void main() {
   });
 
   group('סידור שולחנות בגרירה (#8467)', () {
+    final handle = find.byIcon(FluentIcons.re_order_dots_vertical_24_regular);
+
     Finder row(String name) => find.descendant(
       of: find.byType(CompactListRow),
       matching: find.text(name),
     );
 
-    Future<void> dragRow(
+    Finder rowOf(String name) =>
+        find.ancestor(of: row(name), matching: find.byType(CompactListRow));
+
+    // הידית יושבת מעל קצה השורה, ולכן היא אחות של השורה ולא צאצא שלה.
+    Finder handleOf(String name) => find.descendant(
+      of: find
+          .ancestor(
+            of: rowOf(name),
+            matching: find.byType(AppContextMenuRegion),
+          )
+          .first,
+      matching: handle,
+    );
+
+    List<(String, int)> movesOf(_TestWorkspaceBloc bloc) => [
+      for (final m in bloc.addedEvents.whereType<ReorderWorkspaces>())
+        (m.workspaceId, m.newIndex),
+    ];
+
+    /// לוחצים על [start], זזים [early] אחרי [moveAfter], ואחר כך אל [to].
+    Future<void> dragFrom(
       WidgetTester tester,
-      String from,
+      Offset start,
       String to, {
-      Offset offset = Offset.zero,
+      PointerDeviceKind kind = PointerDeviceKind.mouse,
+      Duration moveAfter = const Duration(milliseconds: 60),
+      Offset early = const Offset(0, 4),
     }) async {
-      final gesture = await tester.startGesture(
-        tester.getCenter(row(from)),
-        kind: PointerDeviceKind.mouse,
-      );
+      final gesture = await tester.startGesture(start, kind: kind);
+      await tester.pump(moveAfter);
+      await gesture.moveBy(early);
       await tester.pump();
-      await gesture.moveBy(const Offset(0, 4));
-      await tester.pump();
-      await gesture.moveTo(tester.getCenter(row(to)) + offset);
+      await tester.pump(const Duration(milliseconds: 60));
+      await gesture.moveTo(tester.getCenter(row(to)));
       await tester.pump();
       await gesture.up();
       await tester.pumpAndSettle();
     }
 
-    testWidgets('גרירת שולחן אל שורה אחרת שולחת ReorderWorkspaces', (
+    Future<void> dragRow(WidgetTester tester, String from, String to) =>
+        dragFrom(tester, tester.getCenter(handleOf(from)), to);
+
+    testWidgets('גרירת שולחן מהידית אל שורה אחרת שולחת ReorderWorkspaces', (
       tester,
     ) async {
       final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
@@ -969,18 +995,14 @@ void main() {
       await dragRow(tester, 'גימל', 'אלף');
       await dragRow(tester, 'אלף', 'בית');
 
-      final moves = bloc.addedEvents.whereType<ReorderWorkspaces>().toList();
-      expect(
-        [for (final m in moves) (m.workspaceId, m.newIndex)],
-        [(ids[2], 0), (ids[0], 1)],
-      );
+      expect(movesOf(bloc), [(ids[2], 0), (ids[0], 1)]);
       // אין שארית של הגרירה על המסך.
       for (final name in ['אלף', 'בית', 'גימל']) {
         expect(find.text(name), findsOneWidget, reason: name);
       }
       // גרירה ללא יעד אינה מזיזה.
       await dragRow(tester, 'בית', 'בית');
-      expect(bloc.addedEvents.whereType<ReorderWorkspaces>(), hasLength(2));
+      expect(movesOf(bloc), hasLength(2));
     });
 
     testWidgets('גרירה זרה (כרטיסייה) על שורה אינה מתקבלת ואינה זורקת', (
@@ -1014,55 +1036,49 @@ void main() {
       expect(bloc.addedEvents.whereType<ReorderWorkspaces>(), isEmpty);
     });
 
-    testWidgets(
-      'במגע: לחיצה ארוכה ותזוזה גוררת; לחיצה ארוכה בלי תזוזה פותחת תפריט',
-      (
+    testWidgets('השורה עצמה, מחוץ לידית, אינה נגררת בעכבר ולא במגע', (
+      tester,
+    ) async {
+      final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
+        'אלף',
+        'בית',
+        'גימל',
+      ]);
+
+      await dragFrom(tester, tester.getCenter(row('גימל')), 'אלף');
+      await dragFrom(
         tester,
-      ) async {
-        final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
-          'אלף',
-          'בית',
-          'גימל',
-        ]);
-        final ids = [for (final w in bloc.state.workspaces) w.id];
+        tester.getCenter(row('גימל')),
+        'אלף',
+        kind: PointerDeviceKind.touch,
+        moveAfter: kLongPressTimeout + const Duration(milliseconds: 100),
+        early: const Offset(0, -20),
+      );
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
 
-        var gesture = await tester.startGesture(
-          tester.getCenter(row('גימל')),
-          kind: PointerDeviceKind.touch,
-        );
-        await tester.pump(
-          kLongPressTimeout + const Duration(milliseconds: 100),
-        );
-        await gesture.moveBy(const Offset(0, -20));
-        await tester.pump();
-        await gesture.moveTo(tester.getCenter(row('אלף')));
-        await tester.pump();
-        await gesture.up();
-        await tester.pumpAndSettle();
+      expect(find.byType(Draggable<OpenedTab>), findsNothing);
+      expect(bloc.addedEvents.whereType<ReorderWorkspaces>(), isEmpty);
+    });
 
-        expect(find.text('הזז למעלה'), findsNothing);
-        expect(
-          [
-            for (final m in bloc.addedEvents.whereType<ReorderWorkspaces>())
-              (m.workspaceId, m.newIndex),
-          ],
-          [(ids[2], 0)],
-        );
+    testWidgets('במגע לחיצה ארוכה על השורה פותחת את התפריט, כמו לפני #8467', (
+      tester,
+    ) async {
+      final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
+        'אלף',
+        'בית',
+        'גימל',
+      ]);
 
-        gesture = await tester.startGesture(
-          tester.getCenter(row('בית')),
-          kind: PointerDeviceKind.touch,
-        );
-        await tester.pump(
-          kLongPressTimeout + const Duration(milliseconds: 100),
-        );
-        await gesture.up();
-        await tester.pumpAndSettle();
+      await tester.longPressAt(
+        tester.getCenter(row('בית')),
+        kind: PointerDeviceKind.touch,
+      );
+      await tester.pumpAndSettle();
 
-        expect(find.text('הזז למעלה'), findsOneWidget);
-        expect(bloc.addedEvents.whereType<ReorderWorkspaces>(), hasLength(1));
-      },
-    );
+      expect(find.text('הזז למעלה'), findsOneWidget);
+      expect(bloc.addedEvents.whereType<ReorderWorkspaces>(), isEmpty);
+    });
 
     testWidgets('"הזז למעלה" / "הזז למטה" בתפריט השורה', (tester) async {
       final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
@@ -1088,11 +1104,7 @@ void main() {
       await tester.tap(find.text('הזז למטה').last);
       await tester.pumpAndSettle();
 
-      final moves = bloc.addedEvents.whereType<ReorderWorkspaces>().toList();
-      expect(
-        [for (final m in moves) (m.workspaceId, m.newIndex)],
-        [(ids[1], 0), (ids[1], 2)],
-      );
+      expect(movesOf(bloc), [(ids[1], 0), (ids[1], 2)]);
     });
 
     testWidgets('בזמן חיפוש אין גרירה ואין "הזז"', (tester) async {
@@ -1104,7 +1116,8 @@ void main() {
       await tester.enterText(find.byType(OtzariaSearchField), 'אלף');
       await tester.pumpAndSettle();
 
-      await dragRow(tester, 'אלף בית', 'אלף');
+      final start = tester.getTopRight(rowOf('אלף בית')) + const Offset(-6, 20);
+      await dragFrom(tester, start, 'אלף');
       await tester.tapAt(
         tester.getCenter(row('אלף בית')),
         buttons: kSecondaryButton,
@@ -1117,38 +1130,30 @@ void main() {
     });
 
     group('ידית גרירה (שש נקודות)', () {
-      final handle = find.byIcon(FluentIcons.re_order_dots_vertical_24_regular);
-
-      Finder handleOf(String name) => find.descendant(
-        of: find.ancestor(
-          of: row(name),
-          matching: find.byType(CompactListRow),
-        ),
-        matching: handle,
-      );
-
-      testWidgets('ידית בכל שורה, בצד ההתחלה, בלי לכסות את השם', (
+      testWidgets('ידית בכל שורה, צמודה לקצה, והשם והאייקון לא זזים', (
         tester,
       ) async {
+        await _pumpSwitcherAt(tester, const Size(1200, 1600), ['בית']);
+        expect(handle, findsNothing);
+        final alone = tester.getRect(rowOf('בית'));
+        final titleAlone = tester.getRect(row('בית'));
+
         await _pumpSwitcherAt(tester, const Size(1200, 1600), [
           'אלף',
           'בית',
           'גימל',
         ]);
-
         expect(handle, findsNWidgets(3));
-        // RTL: הידית בקצה הימני של השורה, והשם משמאל לה.
-        final rowRect = tester.getRect(
-          find.ancestor(of: row('בית'), matching: find.byType(CompactListRow)),
-        );
-        final handleRect = tester.getRect(handleOf('בית'));
-        expect(handleRect.right, lessThanOrEqualTo(rowRect.right));
-        expect(handleRect.left, greaterThan(rowRect.center.dx));
+        final rowRect = tester.getRect(rowOf('בית'));
+        // RTL: הידית בתוך הריווח שבקצה הימני של השורה, לפני השם.
+        final handleCenter = tester.getCenter(handleOf('בית'));
+        expect(rowRect.right - handleCenter.dx, AppTokens.spaceSMD / 2);
+        expect(tester.getSize(handleOf('בית')).width, AppTokens.iconSM);
+        // השם במרחק זהה מהקצה כמו בשורה בלי ידית.
         expect(
-          tester.getRect(row('בית')).right,
-          lessThanOrEqualTo(handleRect.left),
+          rowRect.right - tester.getRect(row('בית')).right,
+          alone.right - titleAlone.right,
         );
-        expect(handleRect.width, AppTokens.iconLG);
         expect(
           find.ancestor(
             of: handleOf('בית'),
@@ -1158,6 +1163,43 @@ void main() {
           ),
           findsOneWidget,
         );
+      });
+
+      testWidgets('הידית בהירה מהטקסט, ומתחזקת בריחוף; גם בשורה הנבחרת', (
+        tester,
+      ) async {
+        await _pumpSwitcherAt(tester, const Size(1200, 1600), [
+          'אלף',
+          'בית',
+        ]);
+        final cs = Theme.of(tester.element(handle.first)).colorScheme;
+        Color? colorOf(String name) =>
+            tester.widget<Icon>(handleOf(name)).color;
+
+        expect(colorOf('בית'), cs.outlineVariant);
+        expect(colorOf('אלף'), cs.outline); // השולחן הפעיל
+        expect(cs.outlineVariant, isNot(cs.onSurfaceVariant));
+
+        final mouse = await tester.createGesture(
+          kind: PointerDeviceKind.mouse,
+        );
+        addTearDown(mouse.removePointer);
+        await mouse.addPointer(location: tester.getCenter(handleOf('בית')));
+        await tester.pump();
+        expect(colorOf('בית'), cs.outline);
+        // מעל הידית השורה נשארת בריחוף (הפעולות שלה מוצגות).
+        expect(
+          find.descendant(
+            of: rowOf('בית'),
+            matching: find.byIcon(FluentIcons.delete_24_regular),
+          ),
+          findsOneWidget,
+        );
+
+        await mouse.moveTo(tester.getCenter(handleOf('אלף')));
+        await tester.pump();
+        expect(colorOf('אלף'), AppSurfaces.onSelectedRow(cs));
+        expect(colorOf('בית'), cs.outlineVariant);
       });
 
       testWidgets('אין ידית בזמן חיפוש, והיא חוזרת כשהחיפוש מתנקה', (
@@ -1182,38 +1224,68 @@ void main() {
         expect(handle, findsNothing);
       });
 
-      testWidgets('גרירה בעכבר מהידית שולחת ReorderWorkspaces', (
-        tester,
-      ) async {
-        final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
+      for (final ms in [0, 20, 60]) {
+        testWidgets('עכבר: לחיצה ותזוזה אחרי $ms ms גוררת מהידית', (
+          tester,
+        ) async {
+          final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
+            'אלף',
+            'בית',
+            'גימל',
+          ]);
+          final ids = [for (final w in bloc.state.workspaces) w.id];
+
+          await dragFrom(
+            tester,
+            tester.getCenter(handleOf('גימל')),
+            'אלף',
+            moveAfter: Duration(milliseconds: ms),
+          );
+
+          expect(movesOf(bloc), [(ids[2], 0)]);
+        });
+      }
+
+      testWidgets('הגרירה מתחילה רק אחרי 50 ms של החזקה', (tester) async {
+        await _pumpSwitcherAt(tester, const Size(1200, 1600), [
           'אלף',
           'בית',
-          'גימל',
         ]);
-        final ids = [for (final w in bloc.state.workspaces) w.id];
-
         final gesture = await tester.startGesture(
-          tester.getCenter(handleOf('גימל')),
+          tester.getCenter(handleOf('בית')),
           kind: PointerDeviceKind.mouse,
         );
-        await tester.pump();
-        await gesture.moveBy(const Offset(0, -4));
-        await tester.pump();
-        await gesture.moveTo(tester.getCenter(row('אלף')));
-        await tester.pump();
+        await gesture.moveBy(const Offset(0, -10));
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(find.text('בית'), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 20));
+        // תמונת הגרירה עם השם מופיעה עכשיו, עם התזוזה שכבר הייתה.
+        expect(find.text('בית'), findsNWidgets(2));
         await gesture.up();
         await tester.pumpAndSettle();
-
-        expect(
-          [
-            for (final m in bloc.addedEvents.whereType<ReorderWorkspaces>())
-              (m.workspaceId, m.newIndex),
-          ],
-          [(ids[2], 0)],
-        );
       });
 
-      testWidgets('במגע גרירה מהידית מתחילה מיד, בלי לחיצה ארוכה', (
+      testWidgets('במגע: החזקה קצרה על הידית ואז תזוזה גוררת', (tester) async {
+        final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
+          'אלף',
+          'בית',
+          'גימל',
+        ]);
+        final ids = [for (final w in bloc.state.workspaces) w.id];
+
+        await dragFrom(
+          tester,
+          tester.getCenter(handleOf('אלף')),
+          'גימל',
+          kind: PointerDeviceKind.touch,
+          early: const Offset(0, 20),
+        );
+
+        expect(find.text('הזז למעלה'), findsNothing);
+        expect(movesOf(bloc), [(ids[0], 2)]);
+      });
+
+      testWidgets('לחיצה על הידית בלי תזוזה פותחת את השולחן, בעכבר ובמגע', (
         tester,
       ) async {
         final bloc = await _pumpSwitcherAt(tester, const Size(1200, 1600), [
@@ -1223,26 +1295,39 @@ void main() {
         ]);
         final ids = [for (final w in bloc.state.workspaces) w.id];
 
-        final gesture = await tester.startGesture(
-          tester.getCenter(handleOf('אלף')),
+        await tester.tapAt(
+          tester.getCenter(handleOf('בית')),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pumpAndSettle();
+        final switches = bloc.addedEvents.whereType<SwitchToWorkspace>();
+        expect([for (final s in switches) s.targetWorkspaceId], [ids[1]]);
+        switches.single.onCompleted?.call(null);
+
+        await tester.tapAt(
+          tester.getCenter(handleOf('גימל')),
           kind: PointerDeviceKind.touch,
         );
-        await tester.pump();
-        await gesture.moveBy(const Offset(0, 20));
-        await tester.pump();
-        await gesture.moveTo(tester.getCenter(row('גימל')));
-        await tester.pump();
-        await gesture.up();
         await tester.pumpAndSettle();
-
-        expect(find.text('הזז למעלה'), findsNothing);
         expect(
           [
-            for (final m in bloc.addedEvents.whereType<ReorderWorkspaces>())
-              (m.workspaceId, m.newIndex),
+            for (final s in bloc.addedEvents.whereType<SwitchToWorkspace>())
+              s.targetWorkspaceId,
           ],
-          [(ids[0], 2)],
+          [ids[1], ids[2]],
         );
+        expect(bloc.addedEvents.whereType<ReorderWorkspaces>(), isEmpty);
+      });
+
+      testWidgets('לחיצה ימנית על הידית פותחת את תפריט השורה', (tester) async {
+        await _pumpSwitcherAt(tester, const Size(1200, 1600), ['אלף', 'בית']);
+        await tester.tapAt(
+          tester.getCenter(handleOf('בית')),
+          buttons: kSecondaryButton,
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('הזז למעלה'), findsOneWidget);
       });
 
       testWidgets('במגע החלקה על השורה מחוץ לידית גוללת ואינה גוררת', (
