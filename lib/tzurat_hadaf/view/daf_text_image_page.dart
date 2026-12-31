@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/tzurat_hadaf/view/daf_page_wrapper.dart';
+import 'package:otzaria/tzurat_hadaf/view/daf_subpixels.dart';
 import 'package:otzaria/tzurat_hadaf/view/daf_text_canvas.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
@@ -12,14 +13,18 @@ bool dafNeedsSecondInk(DafStyle style) =>
 /// [source] שהטקסט שלו הוא תמונה ברוחב [pixelWidth] פיקסלים פיזיים, ובדיו מחוזק
 /// אם הוא כהה. הנייר, הקווים, התרשימים והסימונים מצוירים כמו ב-[source].
 class DafTextImagePage extends DafPageWrapper {
-  DafTextImagePage(super.source, this.pixelWidth);
+  DafTextImagePage(super.source, this.pixelWidth, {this.subpixels});
 
   final double pixelWidth;
+
+  /// null: החלקה בגווני אפור.
+  final DafSubpixels? subpixels;
 
   /// היסט קטן שמרחיק את הדגימה מגבול בין פיקסלים כשהעמוד מוצג בחצי פיקסל;
   /// בלעדיו שורת פיקסלים עלולה להיכפל או להיעלם.
   static const _tieBreak = 1 / 16;
 
+  /// הטקסט בצבע הדיו, או עם [subpixels] כמה דיו מכסה כל תת־פיקסל.
   ui.Image? _image;
 
   @visibleForTesting
@@ -50,19 +55,56 @@ class DafTextImagePage extends DafPageWrapper {
   }
 
   // FilterQuality.none: בקנה מידה 1:1 הזזה של שבר פיקסל מתעגלת לפיקסל שלם.
-  // ציור התמונה פעמיים מחזק את הדיו בלי לצייר את האותיות שוב.
-  late final List<Paint> _paints = [
-    Paint(),
-    if (dafNeedsSecondInk(style)) Paint(),
-  ];
+  late final List<Paint> _paints = () {
+    if (subpixels == null) {
+      // ציור התמונה פעמיים מחזק את הדיו בלי לצייר את האותיות שוב.
+      return [Paint(), if (dafNeedsSecondInk(style)) Paint()];
+    }
+    final ink = style.ink;
+    // לכל ערוץ כיסוי משלו: מחסירים ממנו את מה שמתחת, ומוסיפים את הדיו.
+    return [
+      Paint()
+        ..blendMode = BlendMode.modulate
+        ..colorFilter = _channels(-1, -1, -1, 255),
+      Paint()
+        ..blendMode = BlendMode.plus
+        ..colorFilter = _channels(ink.r, ink.g, ink.b, 0),
+    ];
+  }();
+
+  static ColorFilter _channels(double r, double g, double b, double add) =>
+      ColorFilter.matrix([
+        r, 0, 0, 0, add, //
+        0, g, 0, 0, add,
+        0, 0, b, 0, add,
+        0, 0, 0, 1, 0,
+      ]);
 
   ui.Image _render() {
     final scale = pixelWidth / source.layoutWidth;
     final size = source.size * scale;
-    return _toImage(size.width.ceil(), size.height.ceil(), (canvas) {
-      canvas.scale(scale);
+    final width = size.width.ceil(), height = size.height.ceil();
+    ui.Image text(int across) => _toImage(across * width, height, (canvas) {
+      canvas.scale(across * scale, scale);
       source.paintContent(DafTextOnlyCanvas(canvas));
     });
+    final subpixels = this.subpixels;
+    if (subpixels == null) return text(1);
+    final wide = text(3);
+    final shader = subpixels.program.fragmentShader()
+      ..setFloat(0, width.toDouble())
+      ..setFloat(1, height.toDouble())
+      ..setFloat(2, subpixels.bgr ? -1 : 1)
+      ..setFloat(3, dafNeedsSecondInk(style) ? 2 : 1)
+      ..setImageSampler(0, wide);
+    final image = _toImage(
+      width,
+      height,
+      (canvas) => canvas.drawPaint(Paint()..shader = shader),
+    );
+    shader.dispose();
+    wide.dispose();
+    return image;
   }
 
   static ui.Image _toImage(
