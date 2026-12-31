@@ -79,6 +79,40 @@ void main() {
     });
   }
 
+  testWidgets('שורת מתג עם פעולה נוספת שומרת על צמתים נפרדים', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      SettingsSwitchTile(
+        title: 'סדר אישי באיתור',
+        value: true,
+        onChanged: (_) {},
+        extraActions: [
+          IconButton(
+            tooltip: 'איפוס הסדר האישי',
+            icon: const Icon(Icons.refresh),
+            onPressed: () {},
+          ),
+        ],
+      ),
+    );
+
+    final row = _data(tester, 'סדר אישי באיתור');
+    expect(windowsRole(row), 'button');
+    expect(row.hasAction(SemanticsAction.tap), isTrue);
+    final toggle = tester.getSemantics(find.byType(Switch)).getSemanticsData();
+    expect(windowsRole(toggle), 'switch');
+    expect(toggle.hasAction(SemanticsAction.tap), isTrue);
+    final reset = tester
+        .getSemantics(find.byTooltip('איפוס הסדר האישי'))
+        .getSemanticsData();
+    expect(windowsRole(reset), 'button');
+    expect(reset.hasAction(SemanticsAction.tap), isTrue);
+    handle.dispose();
+  });
+
   testWidgets('SettingsActionTile.radioOption: radio עם מצב ושם', (
     tester,
   ) async {

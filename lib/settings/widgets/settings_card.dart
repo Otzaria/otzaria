@@ -834,7 +834,7 @@ class _SettingsSwitchTileState extends State<SettingsSwitchTile> {
           onTap: widget.enabled && widget.onChanged != null
               ? () => _toggle()
               : null,
-          tapIsButton: false,
+          tapIsButton: widget.extraActions.isNotEmpty,
           actions: [
             ...widget.extraActions,
             ExcludeFocus(
