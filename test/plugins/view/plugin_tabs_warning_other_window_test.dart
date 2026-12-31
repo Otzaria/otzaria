@@ -233,6 +233,33 @@ void main() {
     expect(find.textContaining(_warning), findsOneWidget);
   });
 
+  testWidgets('מחיקה: עריכה שהתחילה בחלון אחר בזמן הדיאלוג — אין מחיקה, '
+      'ונשאלים שוב איתה', (tester) async {
+    final tab = _pluginTab();
+    final key = (pluginId: tab.toolId, instanceId: tab.instanceId);
+    final registry = PluginUnsavedChangesRegistry.instance;
+    addTearDown(() => registry.removeInstance(key));
+    _openInOtherWindow([tab]);
+    final bloc = await _pumpAction(
+      tester,
+      (context) => showDeletePluginDialog(context, _plugin()),
+    );
+
+    await tester.tap(find.text('הפעל פעולה'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('טיוטה מחלון אחר'), findsNothing);
+
+    registry.set(key, hasChanges: true, message: 'טיוטה מחלון אחר');
+    await tester.tap(find.text('מחק'));
+    await tester.pumpAndSettle();
+    expect(bloc.recorded, isEmpty);
+    expect(find.textContaining('טיוטה מחלון אחר'), findsOneWidget);
+
+    await tester.tap(find.text('מחק'));
+    await tester.pumpAndSettle();
+    expect(bloc.recorded.single, isA<UninstallPluginsRequested>());
+  });
+
   group('הסרת התוסף הישן ששמו זהה אחרי התקנה', () {
     const installed = PluginSystemDuplicateNameDetected(
       installedPluginId: 'new.plugin',
@@ -275,6 +302,33 @@ void main() {
         },
       );
     }
+
+    testWidgets('עריכה שהתחילה בחלון אחר בזמן הדיאלוג — אין הסרה, ונשאלים '
+        'שוב איתה', (tester) async {
+      final tab = _pluginTab();
+      final key = (pluginId: tab.toolId, instanceId: tab.instanceId);
+      final registry = PluginUnsavedChangesRegistry.instance;
+      addTearDown(() => registry.removeInstance(key));
+      _openInOtherWindow([tab]);
+      final bloc = await _pumpAction(
+        tester,
+        (context) => showRemoveDuplicatePluginsDialog(context, duplicate),
+      );
+
+      await tester.tap(find.text('הפעל פעולה'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('טיוטה מחלון אחר'), findsNothing);
+
+      registry.set(key, hasChanges: true, message: 'טיוטה מחלון אחר');
+      await tester.tap(find.text('הסר את הישן'));
+      await tester.pumpAndSettle();
+      expect(bloc.recorded, isEmpty);
+      expect(find.textContaining('טיוטה מחלון אחר'), findsOneWidget);
+
+      await tester.tap(find.text('הסר את הישן'));
+      await tester.pumpAndSettle();
+      expect(bloc.recorded.single, isA<UninstallPluginsRequested>());
+    });
 
     testWidgets('אישור מסיר את הישן', (tester) async {
       final bloc = await _pumpAction(
