@@ -78,6 +78,7 @@ import 'package:otzaria/pdf_book/utils/trackpad_axis_lock.dart';
 import 'package:otzaria/pdf_book/utils/trackpad_fling.dart';
 import 'package:otzaria/pdf_book/utils/trackpad_pan_recognizer.dart';
 import 'package:otzaria/widgets/misc/app_cursors.dart';
+import 'package:otzaria/widgets/misc/hidden_content_ticker_mode.dart';
 import 'package:otzaria/pdf_book/view/widgets/open_url_confirmation.dart';
 import 'package:otzaria/pdf_book/view/page_turn_geometry.dart';
 import 'package:otzaria/pdf_book/view/pdf_page_number_display.dart';
@@ -4916,7 +4917,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                               final visible = showLeftPane || peeking;
                               return ExcludeFocus(
                                 excluding: !visible || !isActivePane,
-                                child: TickerMode(
+                                child: HiddenContentTickerMode(
                                   enabled: visible,
                                   child: _buildLeftPaneContent(visible),
                                 ),

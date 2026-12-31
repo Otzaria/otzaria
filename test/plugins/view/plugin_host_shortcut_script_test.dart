@@ -142,6 +142,13 @@ function runOne(run) {
     callHandler: function (name, arg) { calls.push(name + ':' + arg); }
   };
   var document = node();
+  document.fullscreenElement = run.pageFullscreen ? {} : null;
+  document.querySelector = function (selector) {
+    if (run.oldWebView) throw new SyntaxError(selector);
+    return (run.open || []).some(function (kind) {
+      return selector.indexOf(kind) === 0;
+    }) ? {} : null;
+  };
   var field = node();
   field.tagName = run.target.tagName;
   field.type = run.target.type;
@@ -317,7 +324,6 @@ void main() {
           'repeat': true,
         },
         {'code': 'Tab', 'key': 'Tab', 'ctrlKey': true},
-        {'code': 'Escape', 'key': 'Escape'},
       ]);
       if (out == null) {
         markTestSkipped('node אינו מותקן');
@@ -329,14 +335,12 @@ void main() {
       expect(calls.map((c) => '${c['name']}:${c['arg']}'), [
         'otzaria_host_shortcut:key-shortcut-open-library-browser',
         'otzaria_host_shortcut:fixed:ctrl+tab',
-        'otzaria_escape_pressed:null',
       ]);
       expect(results[0]['prevented'], isTrue);
       expect(results[0]['stopped'], isTrue);
       expect(results[1]['prevented'], isFalse);
       expect(results[2]['prevented'], isFalse);
       expect(results[3]['prevented'], isFalse);
-      expect(results[5]['prevented'], isFalse, reason: 'ESC נשאר גם לדף');
     },
   );
 
@@ -409,6 +413,88 @@ void main() {
       'key-shortcut-switch-workspace',
       'fixed:ctrl+tab',
     ]);
+  });
+
+  group('Escape במסך מלא: הדף קודם, והמארח מקבל רק מה שלא נוצל', () {
+    const plain = {'code': 'Escape', 'key': 'Escape'};
+    final cases = <(String, Map<String, Object>, bool)>[
+      ('הדף לא טיפל', {}, true),
+      ('הדף רק האזין', {'scenario': 'windowSeesKey'}, true),
+      ('WebView שאינו מכיר את הסלקטורים', {'oldWebView': true}, true),
+      ('preventDefault', {'scenario': 'fieldPrevents'}, false),
+      ('stopPropagation', {'scenario': 'fieldStops'}, false),
+      ('cancelBubble', {'scenario': 'fieldCancelBubble'}, false),
+      ('מאזין שנרשם באמצע ההקשה', {'scenario': 'nestedListeners'}, false),
+      (
+        'דיאלוג מודאלי פתוח',
+        {
+          'open': ['dialog:modal'],
+        },
+        false,
+      ),
+      (
+        'popover פתוח',
+        {
+          'open': [':popover-open'],
+        },
+        false,
+      ),
+      ('וידאו במסך מלא בתוך הדף', {'pageFullscreen': true}, false),
+      (
+        'החזקת המקש',
+        {
+          'key': {...plain, 'repeat': true},
+        },
+        false,
+      ),
+      for (final modifier in ['ctrlKey', 'shiftKey', 'altKey', 'metaKey'])
+        (
+          modifier,
+          {
+            'key': {...plain, modifier: true},
+          },
+          false,
+        ),
+      (
+        'הרכבת טקסט',
+        {
+          'key': {...plain, 'isComposing': true},
+        },
+        false,
+      ),
+      (
+        'keyCode 229',
+        {
+          'key': {...plain, 'keyCode': 229},
+        },
+        false,
+      ),
+      ('אירוע מלאכותי של הדף', {'scenario': 'untrusted'}, false),
+    ];
+
+    test('כל המצבים', () async {
+      final out = await runFieldPathStub(PluginHostShortcuts.build({}), [
+        for (final (_, run, _) in cases)
+          {
+            'key': plain,
+            'scenario': 'none',
+            'target': {'tagName': 'TEXTAREA'},
+            ...run,
+          },
+      ]);
+      if (out == null) {
+        markTestSkipped('node אינו מותקן');
+        return;
+      }
+      for (final (index, (name, _, forwarded)) in cases.indexed) {
+        expect(
+          (out[index]['calls'] as List).cast<String>(),
+          forwarded ? ['otzaria_escape_pressed:undefined'] : isEmpty,
+          reason: name,
+        );
+        expect(out[index]['hostPrevented'], isFalse, reason: name);
+      }
+    });
   });
 
   group('איתור משדה בתוסף (#6001)', () {

@@ -209,6 +209,25 @@ Future<void> main() async {
     expect(surface.controller.isOpen, isFalse);
   }, skip: !engineReady);
 
+  testWidgets('Enter עם מקש צירוף אינו שולח', (tester) async {
+    final surface = _Surface();
+    await surface.pump(tester);
+    await tester.enterText(_query, 'אור עולם');
+    for (final modifier in [
+      LogicalKeyboardKey.controlLeft,
+      LogicalKeyboardKey.shiftLeft,
+      LogicalKeyboardKey.altLeft,
+      LogicalKeyboardKey.metaLeft,
+    ]) {
+      await tester.sendKeyDownEvent(modifier);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(modifier);
+      await tester.pumpAndSettle();
+    }
+    expect(surface.events, isEmpty);
+    expect(surface.controller.isOpen, isTrue);
+  }, skip: !engineReady);
+
   testWidgets('חלונית סגורה אינה שולחת ואינה מחזירה אליה פוקוס', (
     tester,
   ) async {

@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/library_update/changes_notes/library_changes_dialog.dart';
@@ -311,5 +314,23 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('PageDown גולל את הרשימה גם מתוך שדה החיפוש', (tester) async {
+    await tester.pumpWidget(_app(const SizedBox()));
+    unawaited(
+      showLibraryChangesDialog(tester.element(find.byType(Scaffold)), [
+        _note('v35-1', _notes(35, 80)),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('ספרות/הלכה/ספר 0'), findsOneWidget);
+    await tester.tap(find.byType(EditableText));
+    await tester.pump();
+    for (var i = 0; i < 3; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('ספרות/הלכה/ספר 0'), findsNothing);
   });
 }

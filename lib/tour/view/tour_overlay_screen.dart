@@ -19,7 +19,9 @@ import 'package:otzaria/tour/widgets/live_tip_card.dart';
 import 'package:otzaria/tour/widgets/spotlight_overlay.dart';
 import 'package:otzaria/tour/widgets/tour_tooltip_card.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
+import 'package:otzaria/widgets/misc/escape_layers.dart';
 
 const Duration tourCardSwitchDuration = Duration(milliseconds: 260);
 const int _targetMonitorMaxFramesAfterMove = 45;
@@ -86,40 +88,40 @@ class _TourOverlayScreenState extends State<TourOverlayScreen> {
   @override
   void initState() {
     super.initState();
-    HardwareKeyboard.instance.addHandler(_handleEnterKey);
+    EscapeLayers.add(_onKeyEvent);
   }
 
   @override
   void dispose() {
-    HardwareKeyboard.instance.removeHandler(_handleEnterKey);
+    EscapeLayers.remove(_onKeyEvent);
     _cardFocusNode.dispose();
     super.dispose();
   }
 
-  /// Enter מתקדם לשלב הבא בלי לגעת בפוקוס של התוכנה: המאזין גלובלי, כך
-  /// שהוא פועל גם כשהפוקוס בדיאלוג של שלב, ובולע את Enter כדי שלא יפעיל אותו.
-  bool _handleEnterKey(KeyEvent event) {
-    if (event.logicalKey != LogicalKeyboardKey.enter &&
-        event.logicalKey != LogicalKeyboardKey.numpadEnter) {
-      return false;
+  /// Enter מתקדם לשלב הבא ו-Escape מדלג על הסיור, בלי לגעת בפוקוס של התוכנה:
+  /// גם כשהפוקוס בדיאלוג של שלב. המקש נבלע לפני שהוא מגיע לרכיב הממוקד.
+  KeyEventResult _onKeyEvent(KeyEvent event) {
+    final key = event.logicalKey;
+    final isEnter =
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter;
+    if (!isEnter && key != LogicalKeyboardKey.escape ||
+        !mounted ||
+        !AppWindowKeys.isActiveWindow(context) ||
+        !ShortcutHelper.hasNoModifiers) {
+      return KeyEventResult.ignored;
     }
-    if (!mounted || !AppWindowKeys.isActiveWindow(context)) return false;
-    final state = context.read<TourCubit>().state;
-    final step = state.currentStep;
-    if (!state.isActive || step == null || state.hasActiveLiveTip) {
-      return false;
+    final cubit = context.read<TourCubit>();
+    final step = cubit.state.currentStep;
+    if (!cubit.state.isActive ||
+        step == null ||
+        cubit.state.hasActiveLiveTip ||
+        // כפתור בכרטיס שקיבל פוקוס במקלדת (Tab) מפעיל את עצמו.
+        (isEnter && _cardFocusNode.hasFocus)) {
+      return KeyEventResult.ignored;
     }
-    // כפתור בכרטיס שקיבל פוקוס במקלדת (Tab) מפעיל את עצמו.
-    if (_cardFocusNode.hasFocus) return false;
-    final keyboard = HardwareKeyboard.instance;
-    if (keyboard.isControlPressed ||
-        keyboard.isAltPressed ||
-        keyboard.isMetaPressed ||
-        keyboard.isShiftPressed) {
-      return false;
-    }
-    if (event is KeyDownEvent) _advance(step);
-    return true;
+    if (event is KeyDownEvent) isEnter ? _advance(step) : cubit.skip();
+    return KeyEventResult.handled;
   }
 
   void _advance(TourStep step) {

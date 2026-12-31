@@ -6,11 +6,14 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria_context_menu/otzaria_context_menu.dart' as menu;
 import 'package:otzaria_context_menu/otzaria_context_menu.dart'
-    show AppMenuEntry;
+    show AppMenuEntry, holdMenuKeysUntilRelease;
 import 'package:otzaria/widgets/misc/app_menu_presentation.dart';
+import 'package:otzaria/widgets/misc/page_keys.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
@@ -194,13 +197,16 @@ class _AppPopupMenuButtonState<T> extends State<AppPopupMenuButton<T>> {
         opacity: widget.enabled ? 1.0 : 0.38,
         child: IgnorePointer(
           ignoring: !widget.enabled,
-          child: BarButton.icon(
-            tooltip: widget.tooltip ?? '',
-            icon: widget.iconData!,
-            iconWidget: widget.icon,
-            compact: isCompact,
-            selected: _isMenuOpen,
-            onPressed: _showAdaptiveMenu,
+          child: ExcludeFocus(
+            excluding: !widget.enabled,
+            child: BarButton.icon(
+              tooltip: widget.tooltip ?? '',
+              icon: widget.iconData!,
+              iconWidget: widget.icon,
+              compact: isCompact,
+              selected: _isMenuOpen,
+              onPressed: _showAdaptiveMenu,
+            ),
           ),
         ),
       );
@@ -250,19 +256,33 @@ class _AppPopupMenuButtonState<T> extends State<AppPopupMenuButton<T>> {
 
 final _anchoredMenusByOwner = <ModalRoute<dynamic>, Set<PopupRoute<dynamic>>>{};
 
+/// המקשים שסוגרים תפריט, ושהחזקתם הייתה פותחת אותו שוב או סוגרת שכבה נוספת.
+const _menuClosingKeys = [
+  LogicalKeyboardKey.enter,
+  LogicalKeyboardKey.numpadEnter,
+  LogicalKeyboardKey.space,
+  LogicalKeyboardKey.escape,
+];
+
 Future<T?> _pushAnchoredMenu<T>(
   NavigatorState navigator,
   ModalRoute<dynamic>? owner,
   PopupRoute<T> menu,
 ) async {
-  if (owner == null) return navigator.push(menu);
-  final menus = _anchoredMenusByOwner.putIfAbsent(owner, () => {});
-  menus.add(menu);
+  final menus = owner == null
+      ? null
+      : _anchoredMenusByOwner.putIfAbsent(owner, () => {});
+  menus?.add(menu);
   try {
     return await navigator.push(menu);
   } finally {
-    menus.remove(menu);
-    if (menus.isEmpty) _anchoredMenusByOwner.remove(owner);
+    holdMenuKeysUntilRelease(
+      _menuClosingKeys
+          .where(HardwareKeyboard.instance.isLogicalKeyPressed)
+          .toList(),
+    );
+    menus?.remove(menu);
+    if (menus?.isEmpty ?? false) _anchoredMenusByOwner.remove(owner);
   }
 }
 
@@ -649,9 +669,12 @@ class _AnchoredMenu<T> extends StatelessWidget {
                 namesRoute: true,
                 explicitChildNodes: true,
                 label: route.semanticLabel,
-                child: _withPinnedTraversal(
-                  pinnedCount > 0,
-                  Column(
+                child: _MenuKeyboardTraversal(
+                  hasPinned: pinnedCount > 0,
+                  selectedItem: selectedIndex < 0 || pinnedCount > 0
+                      ? null
+                      : route.itemKeys[selectedIndex],
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -690,27 +713,121 @@ class _AnchoredMenu<T> extends StatelessWidget {
   }
 }
 
-Widget _withPinnedTraversal(bool hasPinned, Widget menu) => !hasPinned
-    ? menu
-    : FocusTraversalGroup(
-        policy: _PinnedMenuTraversalPolicy(),
-        // מחזיק את הפוקוס בפתיחה, כדי שגם המקש הראשון יעבור דרך המדיניות.
-        child: Focus(autofocus: true, skipTraversal: true, child: menu),
-      );
+/// המקלדת בתפריט: המעבר הראשון (חץ או Tab) נוחת על הפריט הנבחר, ו-Home/End על
+/// הפריט הראשון והאחרון.
+class _MenuKeyboardTraversal extends StatefulWidget {
+  const _MenuKeyboardTraversal({
+    required this.hasPinned,
+    required this.selectedItem,
+    required this.child,
+  });
+
+  final bool hasPinned;
+  final GlobalKey? selectedItem;
+  final Widget child;
+
+  @override
+  State<_MenuKeyboardTraversal> createState() => _MenuKeyboardTraversalState();
+}
+
+class _MenuKeyboardTraversalState extends State<_MenuKeyboardTraversal> {
+  late final _policy = _MenuTraversalPolicy(
+    hasPinned: widget.hasPinned,
+    selectedItem: widget.selectedItem,
+  );
+
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    final key = event.logicalKey;
+    final toEnd = key == LogicalKeyboardKey.end;
+    if (event is KeyUpEvent ||
+        (!toEnd && key != LogicalKeyboardKey.home) ||
+        !ShortcutHelper.hasNoModifiers) {
+      return KeyEventResult.ignored;
+    }
+    _policy.focusEdge(node, last: toEnd);
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) => FocusTraversalGroup(
+    policy: _policy,
+    // מחזיק את הפוקוס בפתיחה, כדי שגם המקש הראשון יעבור דרך המדיניות.
+    child: Focus(
+      autofocus: true,
+      skipTraversal: true,
+      onKeyEvent: _onKeyEvent,
+      child: widget.child,
+    ),
+  );
+}
 
 /// חצים עוברים בין האזור הקבוע לחלק הגלוי של הרשימה, ולא לפריטים שנגללו
 /// אל מאחורי האזור; Tab ושאר המעברים לפי סדר הפריטים.
-class _PinnedMenuTraversalPolicy extends WidgetOrderTraversalPolicy {
+class _MenuTraversalPolicy extends WidgetOrderTraversalPolicy {
+  _MenuTraversalPolicy({required this.hasPinned, required this.selectedItem});
+
+  final bool hasPinned;
+  final GlobalKey? selectedItem;
+
+  void _focus(FocusNode target) => requestFocusCallback(
+    target,
+    alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
+    alignment: 0.5,
+  );
+
+  void focusEdge(FocusNode node, {required bool last}) {
+    final nodes = sortDescendants(
+      node.nearestScope!.traversalDescendants,
+      node,
+    ).toList();
+    if (nodes.isNotEmpty) _focus(last ? nodes.last : nodes.first);
+  }
+
+  /// הפריט הנבחר, כל עוד לא עברו לאף פריט.
+  FocusNode? _entryNode(Iterable<FocusNode> nodes, FocusNode? focused) {
+    final selected = selectedItem?.currentContext;
+    if (selected == null || nodes.contains(focused)) return null;
+    for (final node in nodes) {
+      var within = false;
+      node.context!.visitAncestorElements((element) {
+        within = identical(element, selected);
+        return !within;
+      });
+      if (within) return node;
+    }
+    return null;
+  }
+
+  bool _enterSelected(FocusNode currentNode) {
+    final scope = currentNode.nearestScope!;
+    final target = _entryNode(scope.traversalDescendants, scope.focusedChild);
+    if (target == null) return false;
+    _focus(target);
+    return true;
+  }
+
+  @override
+  bool next(FocusNode currentNode) =>
+      _enterSelected(currentNode) || super.next(currentNode);
+
   @override
   bool inDirection(FocusNode currentNode, TraversalDirection direction) {
     if (direction != TraversalDirection.up &&
         direction != TraversalDirection.down) {
       return super.inDirection(currentNode, direction);
     }
+    if (_enterSelected(currentNode)) return true;
     final down = direction == TraversalDirection.down;
     final scope = currentNode.nearestScope!;
     final focused = scope.focusedChild;
     final nodes = sortDescendants(scope.traversalDescendants, currentNode);
+    if (!hasPinned) {
+      if (nodes.isEmpty || nodes.contains(focused)) {
+        return super.inDirection(currentNode, direction);
+      }
+      _focus(down ? nodes.first : nodes.last);
+      return true;
+    }
     final pinned = nodes.where((n) => _viewportOf(n) == null).toList();
     final list = nodes.where((n) => _viewportOf(n) != null).toList();
     FocusNode? target;
@@ -996,6 +1113,7 @@ class _AnchoredSearchMenuContentState<T>
     extends State<_AnchoredSearchMenuContent<T>> {
   late final TextEditingController _searchController;
   late final FocusNode _searchFocus;
+  final FocusNode _entryFocus = FocusNode();
   ScrollController? _scrollController;
   late final int _initialIndex;
   String _query = '';
@@ -1026,8 +1144,42 @@ class _AnchoredSearchMenuContentState<T>
     _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
     _searchFocus.dispose();
+    _entryFocus.dispose();
     _scrollController?.dispose();
     super.dispose();
+  }
+
+  /// חץ למטה בשדה נכנס לרשימה: לפריט הנבחר, ואם אינו מוצג - לראשון.
+  KeyEventResult _onSearchKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent ||
+        event.logicalKey != LogicalKeyboardKey.arrowDown ||
+        !ShortcutHelper.hasNoModifiers) {
+      return handlePageKeys(context, event);
+    }
+    final index = _entryIndex(_filteredEntries);
+    if (index < 0) return KeyEventResult.handled;
+    // צומת שהשורה שלו נגללה או סוננה החוצה שומר context, אבל אין לו הורה.
+    if (_entryFocus.parent != null) {
+      _entryFocus.requestFocus();
+    } else if (_scrollController?.hasClients == true) {
+      _scrollController!.jumpTo(
+        ((index - 2) * widget.metrics.itemHeight).clamp(
+          0.0,
+          _scrollController!.position.maxScrollExtent,
+        ),
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _entryFocus.parent != null) _entryFocus.requestFocus();
+      });
+    }
+    return KeyEventResult.handled;
+  }
+
+  int _entryIndex(List<AppMenuEntry<T>> entries) {
+    final selected = widget.initialValue == null
+        ? -1
+        : entries.indexWhere((e) => e.value == widget.initialValue);
+    return selected >= 0 ? selected : entries.indexWhere((e) => e.enabled);
   }
 
   void _onSearchChanged() {
@@ -1057,6 +1209,7 @@ class _AnchoredSearchMenuContentState<T>
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final filtered = _filteredEntries;
+    final entryIndex = _entryIndex(filtered);
     final menuColor = Theme.of(context).popupMenuTheme.color ?? cs.surface;
 
     return Stack(
@@ -1078,34 +1231,39 @@ class _AnchoredSearchMenuContentState<T>
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-                    child: RtlTextField(
-                      controller: _searchController,
-                      focusNode: _searchFocus,
-                      style: TextStyle(
-                        fontSize: widget.metrics.fontSize,
-                        color: cs.onSurface,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: widget.searchHint,
-                        hintStyle: TextStyle(
-                          color: cs.onSurfaceVariant,
+                    child: Focus(
+                      canRequestFocus: false,
+                      skipTraversal: true,
+                      onKeyEvent: _onSearchKey,
+                      child: RtlTextField(
+                        controller: _searchController,
+                        focusNode: _searchFocus,
+                        style: TextStyle(
                           fontSize: widget.metrics.fontSize,
+                          color: cs.onSurface,
                         ),
-                        isDense: true,
-                        prefixIcon: Icon(
-                          OtzariaIcons.search_24_regular,
-                          size: widget.metrics.iconSize,
-                          color: cs.onSurfaceVariant,
-                        ),
-                        filled: true,
-                        fillColor: cs.onSurface.withValues(alpha: 0.06),
-                        border: OutlineInputBorder(
-                          borderRadius: AppTokens.borderRadiusAll,
-                          borderSide: BorderSide.none,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
+                        decoration: InputDecoration(
+                          hintText: widget.searchHint,
+                          hintStyle: TextStyle(
+                            color: cs.onSurfaceVariant,
+                            fontSize: widget.metrics.fontSize,
+                          ),
+                          isDense: true,
+                          prefixIcon: Icon(
+                            OtzariaIcons.search_24_regular,
+                            size: widget.metrics.iconSize,
+                            color: cs.onSurfaceVariant,
+                          ),
+                          filled: true,
+                          fillColor: cs.onSurface.withValues(alpha: 0.06),
+                          border: OutlineInputBorder(
+                            borderRadius: AppTokens.borderRadiusAll,
+                            borderSide: BorderSide.none,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
                         ),
                       ),
                     ),
@@ -1189,6 +1347,9 @@ class _AnchoredSearchMenuContentState<T>
                                     widget.initialValue != null &&
                                     entry.value == widget.initialValue;
                                 return InkWell(
+                                  focusNode: i == entryIndex
+                                      ? _entryFocus
+                                      : null,
                                   onTap: entry.enabled
                                       ? () => Navigator.of(
                                           context,

@@ -166,7 +166,9 @@ class _AppDialogState extends State<AppDialog> {
       trailing: widget.headerTrailing,
       size: widget.size,
       scrollable: widget.scrollable,
-      scrollBodyWithKeys: widget.scrollBodyWithKeys,
+      // הודעת טקסט היא תמיד גוף לקריאה בלבד.
+      scrollBodyWithKeys:
+          widget.scrollBodyWithKeys || widget.customContent == null,
       isDirty: widget.isDirty,
       confirmDiscard: confirmDiscardChanges,
       onClose: _cancel,
@@ -272,6 +274,7 @@ Future<bool?> showSingleActionDialog({
   IconData? icon,
   AppDialogSize size = AppDialogSize.small,
   bool scrollable = false,
+  bool scrollBodyWithKeys = false,
 }) => showDialogUntilTornDown<bool>(
   context: context,
   barrierDismissible: barrierDismissible,
@@ -286,6 +289,7 @@ Future<bool?> showSingleActionDialog({
       icon: icon,
       size: size,
       scrollable: scrollable,
+      scrollBodyWithKeys: scrollBodyWithKeys,
     ),
   ),
 );
@@ -303,6 +307,7 @@ Future<bool?> showTwoActionsDialog({
   IconData? icon,
   AppDialogSize size = AppDialogSize.small,
   bool scrollable = false,
+  bool scrollBodyWithKeys = false,
   bool Function()? onConfirm,
 }) => showDialogUntilTornDown<bool>(
   context: context,
@@ -320,6 +325,7 @@ Future<bool?> showTwoActionsDialog({
       icon: icon,
       size: size,
       scrollable: scrollable,
+      scrollBodyWithKeys: scrollBodyWithKeys,
       onConfirm: onConfirm,
     ),
   ),

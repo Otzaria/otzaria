@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/core/focus_repository.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
@@ -117,11 +118,12 @@ class _EmailFieldWithAutocompleteState extends State<EmailFieldWithAutocomplete>
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
-    if (_filteredDomains.isEmpty) return KeyEventResult.ignored;
-    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+    if (_overlay == null ||
+        event is KeyUpEvent ||
+        !ShortcutHelper.hasNoModifiers) {
       return KeyEventResult.ignored;
     }
-    if (event.logicalKey == LogicalKeyboardKey.escape && _overlay != null) {
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
       _hideOverlay();
       return KeyEventResult.handled;
     }

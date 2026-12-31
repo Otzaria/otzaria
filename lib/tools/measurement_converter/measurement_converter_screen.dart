@@ -12,6 +12,7 @@ import 'measurement_link.dart';
 
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
+import 'package:otzaria/widgets/misc/page_keys.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
 import 'package:otzaria/widgets/layout/side_pane_specs.dart';
@@ -981,13 +982,16 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
               duration: AppMotion.duration(context, AppTokens.animFast),
               child: IgnorePointer(
                 ignoring: !(hasResult && isNumber),
-                child: CopyFeedbackBuilder(
-                  copyIdentity: copyText,
-                  onCopy: () => CopyUtils.copyPlainTextToClipboard(copyText),
-                  builder: (context, icon, onPressed) => SecondaryIconButton(
-                    icon: icon,
-                    tooltip: 'העתק',
-                    onPressed: onPressed!,
+                child: ExcludeFocus(
+                  excluding: !(hasResult && isNumber),
+                  child: CopyFeedbackBuilder(
+                    copyIdentity: copyText,
+                    onCopy: () => CopyUtils.copyPlainTextToClipboard(copyText),
+                    builder: (context, icon, onPressed) => SecondaryIconButton(
+                      icon: icon,
+                      tooltip: 'העתק',
+                      onPressed: onPressed!,
+                    ),
                   ),
                 ),
               ),
@@ -998,14 +1002,17 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
               duration: AppMotion.duration(context, AppTokens.animFast),
               child: IgnorePointer(
                 ignoring: !(hasResult && isNumber),
-                child: SecondaryIconButton(
-                  icon: OtzariaIcons.link_24_regular,
-                  tooltip: 'העתק קישור לחישוב',
-                  onPressed: () {
-                    if (hasResult && isNumber) {
-                      copyLinkToClipboard(_currentLink().toUri());
-                    }
-                  },
+                child: ExcludeFocus(
+                  excluding: !(hasResult && isNumber),
+                  child: SecondaryIconButton(
+                    icon: OtzariaIcons.link_24_regular,
+                    tooltip: 'העתק קישור לחישוב',
+                    onPressed: () {
+                      if (hasResult && isNumber) {
+                        copyLinkToClipboard(_currentLink().toUri());
+                      }
+                    },
+                  ),
                 ),
               ),
             ),
@@ -1316,6 +1323,6 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
         }
       }
     }
-    return KeyEventResult.ignored;
+    return handleScreenScrollKeys(node, event);
   }
 }

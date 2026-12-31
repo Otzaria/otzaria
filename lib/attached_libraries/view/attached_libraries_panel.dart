@@ -718,24 +718,27 @@ class _AttachedLibraryTile extends StatelessWidget {
         if (placement != null)
           IgnorePointer(
             ignoring: !enabled,
-            child: AppSegmentedControl<AttachedLibraryPlacement>(
-              currentValue: library.placement,
-              onChanged: onPlacementChanged,
-              maxLabelLines: 2,
-              options: [
-                SegmentOption(
-                  value: AttachedLibraryPlacement.separateRoot,
-                  label: placement.separateLabel,
-                  shortLabel: context.settingsText('בנפרד'),
-                  icon: FluentIcons.folder_24_regular,
-                ),
-                SegmentOption(
-                  value: AttachedLibraryPlacement.mergeIntoLibrary,
-                  label: placement.mergeLabel,
-                  shortLabel: context.settingsText('ממוזג'),
-                  icon: FluentIcons.merge_24_regular,
-                ),
-              ],
+            child: ExcludeFocus(
+              excluding: !enabled,
+              child: AppSegmentedControl<AttachedLibraryPlacement>(
+                currentValue: library.placement,
+                onChanged: onPlacementChanged,
+                maxLabelLines: 2,
+                options: [
+                  SegmentOption(
+                    value: AttachedLibraryPlacement.separateRoot,
+                    label: placement.separateLabel,
+                    shortLabel: context.settingsText('בנפרד'),
+                    icon: FluentIcons.folder_24_regular,
+                  ),
+                  SegmentOption(
+                    value: AttachedLibraryPlacement.mergeIntoLibrary,
+                    label: placement.mergeLabel,
+                    shortLabel: context.settingsText('ממוזג'),
+                    icon: FluentIcons.merge_24_regular,
+                  ),
+                ],
+              ),
             ),
           ),
       ],

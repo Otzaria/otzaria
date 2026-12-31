@@ -518,21 +518,24 @@ class _CustomFoldersPanelState extends State<CustomFoldersPanel> {
             opacity: isSyncing ? 0.5 : 1.0,
             child: IgnorePointer(
               ignoring: isSyncing,
-              child: AppSegmentedControl<bool>(
-                currentValue: folder.addToDatabase,
-                onChanged: (value) => _setStorageMode(folder, value),
-                options: [
-                  SegmentOption(
-                    value: false,
-                    label: context.settingsText('הצגה', context: 'storage'),
-                    icon: FluentIcons.document_24_regular,
-                  ),
-                  SegmentOption(
-                    value: true,
-                    label: context.settingsText('הוספה'),
-                    icon: OtzariaIcons.library_folder_24_regular,
-                  ),
-                ],
+              child: ExcludeFocus(
+                excluding: isSyncing,
+                child: AppSegmentedControl<bool>(
+                  currentValue: folder.addToDatabase,
+                  onChanged: (value) => _setStorageMode(folder, value),
+                  options: [
+                    SegmentOption(
+                      value: false,
+                      label: context.settingsText('הצגה', context: 'storage'),
+                      icon: FluentIcons.document_24_regular,
+                    ),
+                    SegmentOption(
+                      value: true,
+                      label: context.settingsText('הוספה'),
+                      icon: OtzariaIcons.library_folder_24_regular,
+                    ),
+                  ],
+                ),
               ),
             ),
           )
@@ -571,6 +574,7 @@ class _CustomFoldersPanelState extends State<CustomFoldersPanel> {
       // חמש פסקאות הסבר: ברוחב small השורות נשברות כל כמה מילים.
       size: AppDialogSize.medium,
       scrollable: true,
+      scrollBodyWithKeys: true,
       confirmText: context.settingsText('סגור'),
       // כל מקטע ב-SettingsCard, כמו בדיאלוג "שינוי מיקום": כותרת, ומתחתיה
       // השורות בכרטיס על גוף הדיאלוג.

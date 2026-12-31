@@ -24,12 +24,17 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:kosher_dart/kosher_dart.dart';
+import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
+import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/dialogs/jump_to_date_dialog.dart';
 import 'package:otzaria/tools/calendar/widgets/calendar_date_picker_panel.dart';
 import 'package:otzaria/tools/calendar/widgets/calendar_side_panel.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
+import 'package:otzaria/widgets/misc/keyboard_dialog_navigation.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/core/messages/tools_messages.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
@@ -333,19 +338,23 @@ class _CalendarTopBarState extends State<CalendarTopBar>
     });
   }
 
+  /// Enter של רכיב ממוקד בפופאפ (יום, כפתור) שייך לו.
   KeyEventResult _handleDialogKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) {
+    if (event is KeyUpEvent || !ShortcutHelper.hasNoModifiers) {
       return KeyEventResult.ignored;
     }
-
-    if (event.logicalKey == LogicalKeyboardKey.escape ||
-        event.logicalKey == LogicalKeyboardKey.backspace) {
-      widget.onCloseJumpToDateSearch();
+    final focused = primaryFocus?.context;
+    if (DialogKeyboardNavigator.isConfirmKey(event) &&
+        focused != null &&
+        !DialogKeyboardNavigator.focusedControlOwnsEnter(focused)) {
+      _submitJumpDateSearch();
       return KeyEventResult.handled;
     }
-    if (event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.numpadEnter) {
-      _submitJumpDateSearch();
+    if (event is KeyDownEvent &&
+        (event.logicalKey == LogicalKeyboardKey.escape ||
+            node.hasPrimaryFocus &&
+                event.logicalKey == LogicalKeyboardKey.backspace)) {
+      widget.onCloseJumpToDateSearch();
       return KeyEventResult.handled;
     }
     // כמו רשת הלוח: ב-RTL התא השמאלי הוא היום הבא.
@@ -417,69 +426,60 @@ class _CalendarTopBarState extends State<CalendarTopBar>
             onTap: widget.onCloseJumpToDateSearch,
           ),
         ),
-        // הפופאפ — עטוף ב-Focus+CallbackShortcuts לקיצורי מקלדת
         PositionedDirectional(
           start: start,
           top: top,
           width: width,
-          child: CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.escape):
-                  widget.onCloseJumpToDateSearch,
-              const SingleActivator(LogicalKeyboardKey.enter):
-                  _submitJumpDateSearch,
-            },
-            child: Focus(
-              focusNode: _dialogFocusNode,
-              onKeyEvent: _handleDialogKeyEvent,
-              child: FloatingPanel(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppDialogHeader(
-                      compact: true,
-                      icon: FluentIcons.calendar_search_20_regular,
-                      title: 'מעבר לתאריך',
-                      onClose: widget.onCloseJumpToDateSearch,
+          child: Focus(
+            focusNode: _dialogFocusNode,
+            onKeyEvent: _handleDialogKeyEvent,
+            child: FloatingPanel(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppDialogHeader(
+                    compact: true,
+                    icon: FluentIcons.calendar_search_20_regular,
+                    title: 'מעבר לתאריך',
+                    onClose: widget.onCloseJumpToDateSearch,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(AppTokens.spaceSM),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AppSegmentedControl<bool>(
+                          expandToFillWidth: true,
+                          currentValue: _jumpShowHebrew,
+                          onChanged: (value) =>
+                              setState(() => _jumpShowHebrew = value),
+                          options: const [
+                            SegmentOption(value: true, label: 'לוח עברי'),
+                            SegmentOption(value: false, label: 'לוח לועזי'),
+                          ],
+                        ),
+                        const SizedBox(height: AppTokens.spaceSM),
+                        JumpToDatePanel(
+                          selectedDate: _pendingJumpDate,
+                          currentDate: widget.state.todayGregorianDate,
+                          showHebrew: _jumpShowHebrew,
+                          onDateChanged: (date) {
+                            setState(() {
+                              _pendingJumpDate = date;
+                              _jumpDateController.text = _formatInputDate(
+                                date,
+                              );
+                            });
+                          },
+                          onCancel: widget.onCloseJumpToDateSearch,
+                          onConfirm: _submitJumpDateSearch,
+                        ),
+                      ],
                     ),
-                    Padding(
-                      padding: const EdgeInsets.all(AppTokens.spaceSM),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          AppSegmentedControl<bool>(
-                            expandToFillWidth: true,
-                            currentValue: _jumpShowHebrew,
-                            onChanged: (value) =>
-                                setState(() => _jumpShowHebrew = value),
-                            options: const [
-                              SegmentOption(value: true, label: 'לוח עברי'),
-                              SegmentOption(value: false, label: 'לוח לועזי'),
-                            ],
-                          ),
-                          const SizedBox(height: AppTokens.spaceSM),
-                          JumpToDatePanel(
-                            selectedDate: _pendingJumpDate,
-                            currentDate: widget.state.todayGregorianDate,
-                            showHebrew: _jumpShowHebrew,
-                            onDateChanged: (date) {
-                              setState(() {
-                                _pendingJumpDate = date;
-                                _jumpDateController.text = _formatInputDate(
-                                  date,
-                                );
-                              });
-                            },
-                            onCancel: widget.onCloseJumpToDateSearch,
-                            onConfirm: _submitJumpDateSearch,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -498,16 +498,29 @@ class _CalendarTopBarState extends State<CalendarTopBar>
   }
 
   Widget _buildInlineSearchField(BuildContext context) {
+    const searchKey = ShortcutValidator.currentWindowSearchKey;
+    final searchShortcut = context.select(
+      (SettingsBloc bloc) =>
+          bloc.state.shortcuts[searchKey] ??
+          ShortcutValidator.defaultShortcuts[searchKey] ??
+          '',
+    );
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape):
             widget.onCloseJumpToDateSearch,
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
-            widget.onCloseJumpToDateSearch,
+        for (final activator in ShortcutHelper.activatorsFromShortcut(
+          searchShortcut,
+        ))
+          activator: widget.onCloseJumpToDateSearch,
       },
       child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
         onKeyEvent: (node, event) {
-          if (event is! KeyDownEvent) return KeyEventResult.ignored;
+          if (event is! KeyDownEvent || !ShortcutHelper.hasNoModifiers) {
+            return KeyEventResult.ignored;
+          }
           if (event.logicalKey == LogicalKeyboardKey.arrowDown ||
               event.logicalKey == LogicalKeyboardKey.arrowUp) {
             _focusDialog();

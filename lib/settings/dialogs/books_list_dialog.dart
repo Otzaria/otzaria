@@ -139,6 +139,7 @@ class _BooksListDialogState extends State<_BooksListDialog> {
       title: context.settingsText('רשימת הספרים'),
       trailing: ListDialogCounter('${_visibleRows.length} / ${_rows.length}'),
       size: AppDialogSize.large,
+      scrollBodyWithKeys: true,
       padding: AppTokens.dialogPadding.copyWith(top: 0),
       child: Column(
         mainAxisSize: MainAxisSize.min,

@@ -393,6 +393,11 @@ class _KbHighlightState extends State<_KbHighlight> {
   }
 }
 
+/// בולע את המשך הלחיצה על [keys] עד השחרור. לתפריט שנסגר במקש שעדיין לחוץ:
+/// בלי זה החזרה הבאה מפעילה את הרכיב שהפוקוס חוזר אליו.
+void holdMenuKeysUntilRelease(Iterable<LogicalKeyboardKey> keys) =>
+    _KeyboardMenuOpener.holdUntilRelease(keys);
+
 /// פתיחת תפריט ההקשר מהמקלדת: מקש התפריט או Shift+F10.
 abstract final class _KeyboardMenuOpener {
   static final _regions = <ContextMenuRegionState>{};

@@ -735,6 +735,7 @@ class _LibrarySetupDialogContentState
             size: AppDialogSize.medium,
             fitTitle: true,
             scrollable: true,
+            scrollBodyWithKeys: true,
             icon: FluentIcons.checkmark_circle_24_regular,
             title: context.settingsText('הספרייה הותקנה'),
             // ההתקנה כבר הצליחה: גם X ו-Escape מחזירים true.

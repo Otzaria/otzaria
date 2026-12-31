@@ -42,6 +42,7 @@ import 'package:otzaria/utils/ui/fullscreen_helper.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
+import 'package:otzaria/plugins/view/widgets/plugin_webview_focus_restorer.dart';
 import 'package:otzaria/widgets/misc/middle_click_autoscroll.dart';
 import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
 
@@ -135,8 +136,9 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     return _handleKeyEvent(event, context.read<SettingsBloc>().state.shortcuts);
   }
 
-  /// חץ בלי מקש צירוף, ומקש ששוחרר מאזור הקריאה, נבלעים בהעברת הפוקוס ובאזורי
-  /// הבחירה לפני ה-late handler, ולכן קיצור שהוקצה להם מופעל כאן.
+  /// חץ, ומקש ששוחרר מאזור הקריאה, נבלעים בהעברת הפוקוס, בגלילה ובאזורי
+  /// הבחירה לפני ה-late handler, ולכן קיצור שהוקצה להם מופעל כאן. כשיש טקסט
+  /// מסומן חץ עם מקש צירוף שייך לבחירה.
   KeyEventResult _handleScopedKeyEvent(FocusNode _, KeyEvent event) {
     if (event is KeyRepeatEvent && event.physicalKey == _arrowShortcutKey) {
       return KeyEventResult.handled;
@@ -162,9 +164,10 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
       );
     }
     if (ShortcutHelper.isEditingText ||
-        !(_focusArrows.any((arrow) => arrow.accepts(event, keyboard)) ||
-            (ShortcutValidator.isReleasedReaderKey(event) &&
-                !hasFocusedSelectableRegionSelection()))) {
+        !(_arrows.contains(event.logicalKey) && ShortcutHelper.hasNoModifiers ||
+            (_arrows.contains(event.logicalKey) ||
+                    ShortcutValidator.isReleasedReaderKey(event)) &&
+                !hasFocusedSelectableRegionSelection())) {
       return KeyEventResult.ignored;
     }
     final result = _handleKeyEvent(
@@ -177,13 +180,12 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     return result;
   }
 
-  /// החיצים ש-WidgetsApp ממפה להעברת פוקוס.
-  static const _focusArrows = [
-    SingleActivator(LogicalKeyboardKey.arrowLeft),
-    SingleActivator(LogicalKeyboardKey.arrowRight),
-    SingleActivator(LogicalKeyboardKey.arrowUp),
-    SingleActivator(LogicalKeyboardKey.arrowDown),
-  ];
+  static final _arrows = {
+    LogicalKeyboardKey.arrowLeft,
+    LogicalKeyboardKey.arrowRight,
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.arrowDown,
+  };
 
   /// בעריכת טקסט השדה קודם, והקיצור הדינמי נבדק רק ב-late handler.
   KeyEventResult _handleEarlyKeyEvent(KeyEvent event) {
@@ -808,8 +810,11 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
       return KeyEventResult.handled;
     }
 
-    // ESC - יציאה ממסך מלא
-    if (ShortcutHelper.matchesShortcut(event, 'escape')) {
+    // ESC - יציאה ממסך מלא. ב-Linux מקש שמגיע לדף תוסף מגיע גם לכאן; הדף קודם,
+    // והוא מחזיר מקש שלא השתמש בו.
+    if (ShortcutHelper.matchesShortcut(event, 'escape') &&
+        !(defaultTargetPlatform == TargetPlatform.linux &&
+            PluginWebViewFocusRestorer.pageHasFocus)) {
       if (context.read<WindowFullscreenCubit>().state) {
         FullscreenHelper.toggleFullscreen(context, false);
         return KeyEventResult.handled;

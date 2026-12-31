@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_header.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
+import 'package:otzaria/widgets/misc/keyboard_dialog_navigation.dart';
 
 /// פותח את [builder] בחלון צמוד ל-[anchor], ולא מכסה אותו כשיש מקום לצידו,
 /// מתחתיו או מעליו. נסגר ב-X, ב-Escape ובלחיצה בחוץ, שלא מגיעה למה שמתחתיו.
@@ -144,23 +145,25 @@ class _PopoverSurface extends StatelessWidget {
       shadowColor: AppShadows.color(Theme.of(context).colorScheme),
       shape: AppSurfaces.raisedShape(context),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppDialogHeader(
-            icon: icon,
-            title: title,
-            titleMaxLines: 1,
-            compact: true,
-          ),
-          Flexible(
-            child: Padding(
-              padding: const EdgeInsets.all(AppTokens.spaceMD),
-              child: builder(context),
+      child: DialogBodyKeyboardScroll(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppDialogHeader(
+              icon: icon,
+              title: title,
+              titleMaxLines: 1,
+              compact: true,
             ),
-          ),
-        ],
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.all(AppTokens.spaceMD),
+                child: builder(context),
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );

@@ -3027,8 +3027,7 @@ class _SearchDialogState extends State<SearchDialog> {
     if (event is! KeyDownEvent || _scopeMenuOpen) return KeyEventResult.ignored;
     // Enter מגיש חיפוש רק כשהפוקוס בשדה חד־שורתי או שאין רכיב שמגיב לו;
     // על כפתור ממוקד (נקה, היסטוריה, מתג) הוא מפעיל אותו (DD-08).
-    if (event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.numpadEnter) {
+    if (DialogKeyboardNavigator.isConfirmKey(event)) {
       // אם הפוקוס בתוך אפשרויות מתקדמות - תן לשדה לטפל
       if (_advancedControlsHasFocus.value) return KeyEventResult.ignored;
       final focused = FocusManager.instance.primaryFocus?.context;

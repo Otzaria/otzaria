@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/settings/widgets/settings_card.dart';
 import 'package:otzaria/tools/calendar/calendar_screen.dart';
 import 'package:otzaria/tools/calendar/dialogs/calendar_event_dialog.dart';
 import 'package:otzaria/tools/calendar/dialogs/jump_to_date_dialog.dart'
@@ -534,6 +535,142 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.text('צור'), findsNothing);
+    });
+
+    Future<void> openEventDialog(WidgetTester tester) async {
+      tester.view.devicePixelRatio = 1.0;
+      await tester.binding.setSurfaceSize(const Size(1200, 900));
+      addTearDown(() {
+        tester.view.resetDevicePixelRatio();
+        tester.binding.setSurfaceSize(null);
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => showCalendarEventDialog(
+                  context: context,
+                  state: CalendarState.initial(),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    void focusOn(WidgetTester tester, Finder finder) =>
+        Focus.of(tester.element(finder)).requestFocus();
+
+    for (final key in [
+      LogicalKeyboardKey.enter,
+      LogicalKeyboardKey.numpadEnter,
+    ]) {
+      testWidgets('${key.debugName} על צבע ממוקד בוחר אותו', (tester) async {
+        await openEventDialog(tester);
+        await tester.tap(find.text('בחר צבע'));
+        await tester.pumpAndSettle();
+        focusOn(
+          tester,
+          find.descendant(
+            of: find.byTooltip('ירוק'),
+            matching: find.byType(GestureDetector),
+          ),
+        );
+        await tester.pump();
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        expect(find.text('בחירת צבע'), findsNothing);
+        expect(find.text('ירוק'), findsOneWidget);
+        expect(find.text('צור'), findsOneWidget, reason: 'הטופס לא נשלח');
+      });
+    }
+
+    testWidgets('Enter על כפתור בתפריט התאריך מפעיל אותו בלבד', (
+      tester,
+    ) async {
+      await openEventDialog(tester);
+      await tester.tap(find.text('בחר'));
+      await tester.pumpAndSettle();
+      bool showHebrew() => tester
+          .widget<CalendarTypeToggleButton>(
+            find.byType(CalendarTypeToggleButton),
+          )
+          .showHebrew;
+      final before = showHebrew();
+      focusOn(
+        tester,
+        find.descendant(
+          of: find.byType(CalendarTypeToggleButton),
+          matching: find.byType(Icon),
+        ),
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(showHebrew(), !before);
+      expect(find.byType(CalendarDatePickerPanel), findsOneWidget);
+      expect(find.textContaining('סיום:'), findsNothing);
+    });
+
+    testWidgets('החזקת חץ בתא השעה והדקות ממשיכה לשנות את הערך', (
+      tester,
+    ) async {
+      await openEventDialog(tester);
+      await tester.tap(find.text('הוספת שעה'));
+      await tester.pumpAndSettle();
+      for (final cell in ['time-hour', 'time-minute']) {
+        await tester.tap(find.byKey(Key(cell)));
+        await tester.pump();
+        final focused = primaryFocus;
+        int value() => int.parse(
+          tester
+              .widget<Text>(
+                find.descendant(
+                  of: find.byKey(Key(cell)),
+                  matching: find.byType(Text),
+                ),
+              )
+              .data!,
+        );
+        final start = value();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pump();
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pump();
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowUp);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pump();
+        expect(value(), (start + 3) % (cell == 'time-hour' ? 24 : 60));
+        expect(primaryFocus, focused);
+
+        // צירוף מקשים אינו עריכה של התא.
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+        expect(value(), (start + 3) % (cell == 'time-hour' ? 24 : 60));
+      }
+    });
+
+    testWidgets('זמן התראה מותאם: Enter בשדה הכמות מאשר', (tester) async {
+      await openEventDialog(tester);
+      final alert = tester.widget<SettingsDropdownTile<int>>(
+        find.byType(SettingsDropdownTile<int>).last,
+      );
+      alert.onSelected(alert.entries.last.value);
+      await tester.pumpAndSettle();
+      expect(find.text('זמן התראה מותאם אישית'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextField, 'כמות'));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('זמן התראה מותאם אישית'), findsNothing);
+      expect(find.text('צור'), findsOneWidget);
     });
   });
 }

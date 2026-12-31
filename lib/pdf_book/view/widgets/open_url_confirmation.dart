@@ -12,6 +12,8 @@ Future<bool> showOpenUrlConfirmation(BuildContext context, Uri url) async {
     title: 'מעבר לכתובת חיצונית',
     confirmText: 'עבור',
     barrierDismissible: false,
+    scrollable: true,
+    scrollBodyWithKeys: true,
     customContent: AppSelectionArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,

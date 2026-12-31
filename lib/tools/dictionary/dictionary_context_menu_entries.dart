@@ -263,6 +263,7 @@ void _showMeaningDialog({
     icon: FluentIcons.book_open_24_regular,
     size: AppDialogSize.medium,
     customContent: content,
+    scrollBodyWithKeys: true,
     confirmText: 'סגור',
   );
 }

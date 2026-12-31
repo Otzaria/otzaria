@@ -861,6 +861,7 @@ class ErrorReportHelper {
       icon: FluentIcons.document_text_24_regular,
       size: AppDialogSize.medium,
       confirmText: reportText(context, 'סגור'),
+      scrollBodyWithKeys: true,
       customContent: reportDialogBuilder(
         context,
         (_) => _DirectReportDetails(report: report),

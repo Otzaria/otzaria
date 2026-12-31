@@ -61,6 +61,7 @@ import 'package:otzaria/pdf_book/view/pdf_commentators_tab_screen.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tour/tour_target_keys.dart';
 import 'package:otzaria/tabs/view/recent_books_empty_state.dart';
+import 'package:otzaria/widgets/misc/hidden_content_ticker_mode.dart';
 import 'package:otzaria/widgets/misc/keep_selection_focus_node.dart';
 import 'package:otzaria/widgets/selection/offscreen_selection_toolbar.dart';
 
@@ -681,12 +682,12 @@ class ReadingScreenState extends State<ReadingScreen>
                                 children: [
                                   for (var i = 0; i < state.tabs.length; i++)
                                     // מפתח על הילד הישיר שומר State כשהטאבים מחליפים מיקום.
-                                    // TickerMode מכבה את האנימציות של טאבי רקע.
+                                    // האנימציות של טאבי רקע כבויות.
                                     // ExcludeFocus: מעבר Tab שנחת בטאב רקע גלל אליו.
                                     ExcludeFocus(
                                       key: ObjectKey(state.tabs[i]),
                                       excluding: i != validIndex,
-                                      child: TickerMode(
+                                      child: HiddenContentTickerMode(
                                         enabled: i == validIndex,
                                         // המפתח מאפשר לצלם את הכרטיסיה הנגררת,
                                         // גם כשהיא אינה הפעילה.

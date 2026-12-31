@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show HitTestResult;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/models/links.dart';
@@ -11,6 +13,7 @@ import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/feedback/edge_scrollbar_behavior.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
+import 'package:otzaria/widgets/misc/escape_layers.dart';
 import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria/widgets/misc/overlay_scroll_anchor.dart';
 import 'package:otzaria/widgets/misc/scroll_pixel_snap.dart';
@@ -504,6 +507,7 @@ class _LinkPreviewPanelState extends State<_LinkPreviewPanel> {
   void initState() {
     super.initState();
     widget.slot.activePanel = this;
+    EscapeLayers.add(_onKeyEvent);
     if (!widget.scrollOnPinOnly) _startTrackingScroll();
     // מיקום דו-שלבי: בנייה סמויה למדידת הגודל, ואז הצמדה לנקודת הלחיצה.
     WidgetsBinding.instance.addPostFrameCallback((_) => _reposition());
@@ -511,12 +515,42 @@ class _LinkPreviewPanelState extends State<_LinkPreviewPanel> {
 
   @override
   void dispose() {
+    EscapeLayers.remove(_onKeyEvent);
     if (identical(widget.slot.activePanel, this)) {
       widget.slot.activePanel = null;
     }
     if (_tracksScroll) widget.scrollAnchor?.removeListener(_onScrollChanged);
     _hideTimer?.cancel();
     super.dispose();
+  }
+
+  KeyEventResult _onKeyEvent(KeyEvent event) {
+    if (!const SingleActivator(
+          LogicalKeyboardKey.escape,
+          includeRepeats: false,
+        ).accepts(event, HardwareKeyboard.instance) ||
+        !_visible ||
+        // תצוגת ריחוף שצמודה לפריט היא טפל לתפריט או לרשימה, והם הנסגרים.
+        (widget.hoverMode && !_pinned && widget.anchorRect != null) ||
+        !AppWindowKeys.isActiveWindow(context) ||
+        !_isTopmostOnScreen()) {
+      return KeyEventResult.ignored;
+    }
+    widget.onDismiss();
+    return KeyEventResult.handled;
+  }
+
+  /// חלונית שמתחת לדיאלוג אינה מקבלת פגיעה במרכזה.
+  bool _isTopmostOnScreen() {
+    final box = _panelKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return false;
+    final result = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(
+      result,
+      box.localToGlobal(box.size.center(Offset.zero)),
+      View.of(context).viewId,
+    );
+    return result.path.any((entry) => identical(entry.target, box));
   }
 
   /// הודעת גלילה מגיעה בזמן layout — העדכון נדחה לסוף הפריים, שם המיקומים

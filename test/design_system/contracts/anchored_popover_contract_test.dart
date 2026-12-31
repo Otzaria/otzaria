@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/widgets/dialogs/anchored_popover.dart';
 
@@ -112,5 +113,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('תוכן'), findsNothing);
     expect(tapsBelow, 0);
+  });
+
+  testWidgets('תוכן ארוך נגלל במקלדת, ו-Escape סוגר', (tester) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showAnchoredPopover(
+                context: context,
+                anchor: context,
+                title: 'אודות',
+                icon: Icons.info,
+                builder: (_) => SingleChildScrollView(
+                  controller: scroll,
+                  child: Text(List.filled(100, 'שורה').join('\n')),
+                ),
+              ),
+              child: const Text('פתח'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('פתח'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    await tester.pumpAndSettle();
+    expect(scroll.offset, greaterThan(0));
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pumpAndSettle();
+    expect(scroll.offset, scroll.position.maxScrollExtent);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('אודות'), findsNothing);
   });
 }

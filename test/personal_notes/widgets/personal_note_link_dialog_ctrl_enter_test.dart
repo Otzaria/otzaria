@@ -63,6 +63,27 @@ void main() {
 
   Finder field(String label) => find.widgetWithText(TextField, label);
 
+  group('Enter', () {
+    testWidgets('בשדה טקסט הקישור מוסיף', (tester) async {
+      await openDialog(tester);
+      await tester.enterText(field('כתובת הקישור'), 'https://example.com');
+      await tester.enterText(field('טקסט לקישור (אופציונלי)'), 'דוגמה');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect((result?.url, result?.label), ('https://example.com', 'דוגמה'));
+    });
+
+    testWidgets('בשדה מספר השורה מוסיף', (tester) async {
+      await openDialog(tester);
+      await tester.tap(find.text('קישור לספר'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('מספר שורה'), '12');
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpadEnter);
+      await tester.pumpAndSettle();
+      expect(result?.url, 'otzaria://book?bookId=%D7%A1%D7%A4%D7%A8&line=12');
+    });
+  });
+
   group('Ctrl+Enter', () {
     testWidgets('משדה הכתובת מוסיף את הקישור', (tester) async {
       await openDialog(tester);
@@ -150,18 +171,5 @@ void main() {
 
       expect(closed, isFalse);
     });
-  });
-
-  testWidgets('Enter רגיל בשדה טקסט הקישור לא סוגר (ללא שינוי)', (
-    tester,
-  ) async {
-    await openDialog(tester);
-    await tester.enterText(field('כתובת הקישור'), 'https://example.com');
-    await tester.tap(field('טקסט לקישור (אופציונלי)'));
-    await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-
-    expect(closed, isFalse);
   });
 }

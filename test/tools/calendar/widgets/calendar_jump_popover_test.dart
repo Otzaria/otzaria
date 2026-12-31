@@ -9,6 +9,8 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
+import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/widgets/calendar_date_picker_panel.dart';
 import 'package:otzaria/tools/calendar/widgets/calendar_side_panel.dart';
@@ -161,5 +163,80 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     expect(closes, 2);
+  });
+
+  testWidgets('Enter על כפתור ממוקד מפעיל אותו ולא קופץ לתאריך', (
+    tester,
+  ) async {
+    await openAndFocusPopup(tester);
+    Focus.of(tester.element(find.text('ביטול'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(jumped, isEmpty);
+    expect(closes, 1);
+  });
+
+  testWidgets('החזקת חץ ממשיכה להזיז את התאריך', (tester) async {
+    await openAndFocusPopup(tester);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(pickerDate(tester), start.add(const Duration(days: 14)));
+  });
+
+  testWidgets('Backspace על כפתור ממוקד אינו סוגר', (tester) async {
+    await openAndFocusPopup(tester);
+    Focus.of(tester.element(find.text('ביטול'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    expect(closes, 0);
+  });
+
+  group('קיצור החיפוש סוגר את השדה', () {
+    Future<void> press(
+      WidgetTester tester,
+      LogicalKeyboardKey modifier,
+      LogicalKeyboardKey key,
+    ) async {
+      await tester.sendKeyDownEvent(modifier);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(modifier);
+    }
+
+    for (final mac in [false, true]) {
+      testWidgets('הקיצור שהוגדר, ולא Ctrl+F הקבוע (mac=$mac)', (
+        tester,
+      ) async {
+        ShortcutHelper.isMacForTesting = mac;
+        addTearDown(() => ShortcutHelper.isMacForTesting = null);
+        final modifier = mac
+            ? LogicalKeyboardKey.metaLeft
+            : LogicalKeyboardKey.controlLeft;
+        await tester.runAsync(() async {
+          final updated = settingsBloc.stream.firstWhere(
+            (state) =>
+                state.shortcuts[ShortcutValidator.currentWindowSearchKey] ==
+                'ctrl+j',
+          );
+          await Settings.setValue<String>(
+            ShortcutValidator.currentWindowSearchKey,
+            'ctrl+j',
+          );
+          settingsBloc.add(LoadSettings());
+          await updated.timeout(const Duration(seconds: 5));
+        });
+        closes = 0;
+        await pumpBar(tester, open: false);
+        await pumpBar(tester, open: true);
+        await tester.pump(const Duration(milliseconds: 300));
+
+        await press(tester, modifier, LogicalKeyboardKey.keyF);
+        expect(closes, 0);
+        await press(tester, modifier, LogicalKeyboardKey.keyJ);
+        expect(closes, 1);
+      });
+    }
   });
 }

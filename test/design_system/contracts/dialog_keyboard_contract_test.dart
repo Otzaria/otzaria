@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/windowing/app_window_controller.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/lists/marked_list_row.dart';
 import 'package:otzaria/widgets/misc/keyboard_dialog_navigation.dart';
@@ -124,6 +126,87 @@ void main() {
     ) async {
       await open(tester, focus: () => inner);
       await tester.sendKeyEvent(LogicalKeyboardKey.numpadEnter);
+      expect(confirms, 1);
+    });
+
+    for (final modifier in [
+      LogicalKeyboardKey.controlLeft,
+      LogicalKeyboardKey.shiftLeft,
+      LogicalKeyboardKey.altLeft,
+      LogicalKeyboardKey.metaLeft,
+    ]) {
+      for (final inField in [true, false]) {
+        testWidgets(
+          '${modifier.debugName}+Enter אינו מאשר (${inField ? 'שדה' : 'רכיב'})',
+          (tester) async {
+            await open(tester, focus: () => inField ? singleLine : inner);
+            for (final key in [
+              LogicalKeyboardKey.enter,
+              LogicalKeyboardKey.numpadEnter,
+            ]) {
+              await tester.sendKeyDownEvent(modifier);
+              final handled = await tester.sendKeyEvent(key);
+              await tester.sendKeyUpEvent(modifier);
+              expect(confirms, 0);
+              // מקש שחוזר למערכת מגיע לשדה כ-onSubmitted ב-Windows ובלינוקס.
+              expect(handled, inField);
+            }
+          },
+        );
+      }
+    }
+
+    testWidgets('Ctrl+Enter שהוגדר סביב הדיאלוג פועל פעם אחת', (tester) async {
+      var sends = 0;
+      await showInApp<void>(
+        tester,
+        CallbackShortcuts(
+          bindings: {
+            const SingleActivator(
+              LogicalKeyboardKey.enter,
+              control: true,
+            ): () =>
+                sends++,
+          },
+          child: AppDialogFrame(
+            title: 'טופס',
+            icon: Icons.edit,
+            onConfirm: () => confirms++,
+            child: const TextField(autofocus: true),
+          ),
+        ),
+      );
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      expect((sends, confirms), (1, 0));
+    });
+
+    testWidgets('Enter באמצע הרכבת טקסט ב-IME עובר לשדה ואינו מאשר', (
+      tester,
+    ) async {
+      await open(tester, focus: () => singleLine);
+      final field = tester.widget<TextField>(find.byType(TextField).first);
+      final editable = tester.state<EditableTextState>(
+        find.descendant(
+          of: find.byWidget(field),
+          matching: find.byType(EditableText),
+        ),
+      );
+      const composing = TextEditingValue(
+        text: 'nihon',
+        selection: TextSelection.collapsed(offset: 5),
+        composing: TextRange(start: 0, end: 5),
+      );
+      editable.updateEditingValue(composing);
+      await tester.pump();
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.enter), isFalse);
+      expect(confirms, 0);
+      editable.updateEditingValue(
+        composing.copyWith(composing: TextRange.empty),
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       expect(confirms, 1);
     });
 
@@ -631,24 +714,6 @@ void main() {
       });
     }
 
-    testWidgets('בלי רכיב ממוקד בתוכן Enter לא מגיע ל-onConfirm', (
-      tester,
-    ) async {
-      var confirms = 0;
-      await showInApp<void>(
-        tester,
-        AppDialogFrame(
-          title: 'רשימה',
-          icon: Icons.list,
-          onConfirm: () => confirms++,
-          handleEnterKey: true,
-          child: const Text('גוף'),
-        ),
-      );
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      expect(confirms, 0);
-    });
-
     testWidgets('closeEnabled=false: Escape לא סוגר', (tester) async {
       final outcome = await showInApp<void>(
         tester,
@@ -663,6 +728,248 @@ void main() {
       await tester.pumpAndSettle();
       expect(outcome.closed, isFalse);
     });
+  });
+
+  group('דיאלוג שנפתח בלי רכיב ממוקד', () {
+    late int confirms;
+    setUp(() => confirms = 0);
+
+    Future<DialogOutcome<Object>> open(
+      WidgetTester tester, {
+      Widget child = const Text('גוף'),
+      bool barrierDismissible = false,
+    }) async {
+      final outcome = await openDialog<Object>(
+        tester,
+        (context) => showDialog<Object>(
+          context: context,
+          barrierDismissible: barrierDismissible,
+          builder: (_) => AppDialogFrame(
+            title: 'שאלה',
+            icon: Icons.list,
+            dismissResult: 'נסגר',
+            onConfirm: () => confirms++,
+            child: child,
+          ),
+        ),
+      );
+      return outcome;
+    }
+
+    for (final barrierDismissible in [false, true]) {
+      testWidgets('Escape סוגר (barrierDismissible=$barrierDismissible)', (
+        tester,
+      ) async {
+        final outcome = await open(
+          tester,
+          barrierDismissible: barrierDismissible,
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(outcome.closed, isTrue);
+        expect(outcome.value, 'נסגר');
+      });
+    }
+
+    for (final key in [
+      LogicalKeyboardKey.enter,
+      LogicalKeyboardKey.numpadEnter,
+    ]) {
+      testWidgets('${key.keyLabel} מאשר פעם אחת', (tester) async {
+        await open(tester);
+        await tester.sendKeyEvent(key);
+        expect(confirms, 1);
+      });
+    }
+
+    testWidgets('אחרי לחיצה שמוציאה את המיקוד מהשדה Escape סוגר', (
+      tester,
+    ) async {
+      final outcome = await open(
+        tester,
+        child: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [Text('גוף'), TextField(autofocus: true)],
+        ),
+      );
+      final field = tester.state<EditableTextState>(find.byType(EditableText));
+      field.widget.focusNode.unfocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(outcome.closed, isTrue);
+    });
+
+    testWidgets('שדה עם autofocus שנבנה מאוחר עדיין מקבל את המיקוד', (
+      tester,
+    ) async {
+      final loaded = ValueNotifier(false);
+      addTearDown(loaded.dispose);
+      await open(
+        tester,
+        child: ValueListenableBuilder<bool>(
+          valueListenable: loaded,
+          builder: (_, value, _) =>
+              value ? const TextField(autofocus: true) : const Text('טוען'),
+        ),
+      );
+      loaded.value = true;
+      await tester.pumpAndSettle();
+      final field = tester.state<EditableTextState>(find.byType(EditableText));
+      expect(field.widget.focusNode.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('דיאלוג מעליו: המקשים שייכים לעליון בלבד', (tester) async {
+      final lower = await open(tester);
+      var upperClosed = false;
+      unawaited(
+        showDialog<void>(
+          context: tester.element(find.text('גוף')),
+          barrierDismissible: false,
+          builder: (_) => const AppDialogFrame(
+            title: 'עליון',
+            icon: Icons.list,
+            child: Text('גוף עליון'),
+          ),
+        ).then((_) => upperClosed = true),
+      );
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(confirms, 0);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect((upperClosed, lower.closed), (true, false));
+    });
+
+    testWidgets('דיאלוג בחלון שאינו פעיל אינו מגיב', (tester) async {
+      final window = _FakeWindow();
+      final other = AppWindowKeys(id: const AppWindowId('window-view-9'));
+      final outcome = await showInApp<void>(
+        tester,
+        AppWindowScope(
+          controller: window,
+          geometry: window,
+          keys: other,
+          child: AppDialogFrame(
+            title: 'שאלה',
+            icon: Icons.list,
+            onConfirm: () => confirms++,
+            child: const Text('גוף'),
+          ),
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(confirms, 0);
+      expect(outcome.closed, isFalse);
+    });
+  });
+
+  group('החזקת מקש מהשכבה הקודמת', () {
+    for (final key in [
+      LogicalKeyboardKey.enter,
+      LogicalKeyboardKey.numpadEnter,
+      LogicalKeyboardKey.space,
+    ]) {
+      testWidgets('${key.debugName}: אינה לוחצת על הכפתור הממוקד', (
+        tester,
+      ) async {
+        final opener = FocusNode();
+        addTearDown(opener.dispose);
+        bool? answer;
+        await pumpInApp(
+          tester,
+          Builder(
+            builder: (context) => TextButton(
+              focusNode: opener,
+              onPressed: () async => answer = await showTwoActionsDialog(
+                context: context,
+                title: 'שאלה',
+                content: 'תוכן',
+              ),
+              child: const Text('פתח'),
+            ),
+          ),
+        );
+        opener.requestFocus();
+        await tester.pump();
+        await tester.sendKeyDownEvent(key);
+        await tester.pumpAndSettle();
+        expect(find.text('שאלה'), findsOneWidget);
+        await tester.sendKeyRepeatEvent(key);
+        await tester.pumpAndSettle();
+        expect(answer, isNull);
+        expect(find.text('שאלה'), findsOneWidget);
+        await tester.sendKeyUpEvent(key);
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        expect(answer, isTrue);
+      });
+    }
+
+    testWidgets('Escape: נסגרת שכבה אחת בלבד', (tester) async {
+      final lower = await showInApp<bool>(
+        tester,
+        const AppDialog.twoActions(title: 'תחתון', content: 'גוף תחתון'),
+      );
+      unawaited(
+        showTwoActionsDialog(
+          context: tester.element(find.text('גוף תחתון')),
+          title: 'עליון',
+          content: 'תוכן',
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('עליון'), findsNothing);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(lower.closed, isFalse);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(lower.closed, isTrue);
+    });
+
+    testWidgets('בשדה טקסט החזקת רווח ו-Enter מגיעה לשדה', (tester) async {
+      await showInApp<bool>(
+        tester,
+        const AppDialog.twoActions(
+          title: 'כותרת',
+          customContent: TextField(maxLines: 3),
+        ),
+      );
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      for (final key in [LogicalKeyboardKey.space, LogicalKeyboardKey.enter]) {
+        await tester.sendKeyDownEvent(key);
+        expect(await tester.sendKeyRepeatEvent(key), isFalse);
+        await tester.sendKeyUpEvent(key);
+      }
+    });
+  });
+
+  testWidgets('החזקת Enter לתוך דיאלוג קלט אינה מאשרת אותו', (tester) async {
+    final outcome = await openDialog<String>(
+      tester,
+      (context) => showInputDialog(
+        context: context,
+        title: 'שינוי שם',
+        labelText: 'שם',
+        initialValue: 'ישן',
+      ),
+    );
+    // מקש שחוזר למערכת מגיע לשדה כ-onSubmitted ב-Windows ובלינוקס.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    expect(
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter),
+      isTrue,
+    );
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(outcome.closed, isFalse);
   });
 
   group('SelectionDialog — מקלדת', () {
@@ -873,4 +1180,86 @@ void main() {
       expect(outcome.value, isNull);
     });
   });
+
+  group('גלילת גוף לקריאה בלבד', () {
+    ScrollPosition bodyOf(WidgetTester tester, Finder within) => tester
+        .stateList<ScrollableState>(
+          find.descendant(of: within, matching: find.byType(Scrollable)),
+        )
+        .firstWhere((s) => s.position.axis == Axis.vertical)
+        .position;
+
+    Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    final longText = List.filled(120, 'שורה ארוכה').join('\n');
+
+    testWidgets('הודעת טקסט ארוכה נגללת, ו-Enter נשאר של הכפתור הממוקד', (
+      tester,
+    ) async {
+      final outcome = await openDialog<bool>(
+        tester,
+        (context) => showWarningDialog(
+          context: context,
+          title: 'אזהרה',
+          content: longText,
+        ),
+      );
+      final body = bodyOf(tester, find.byType(AppDialogFrame));
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      final line = body.pixels;
+      expect(line, greaterThan(0));
+      await press(tester, LogicalKeyboardKey.pageDown);
+      expect(body.pixels, greaterThan(line * 2));
+      await press(tester, LogicalKeyboardKey.end);
+      expect(body.pixels, body.maxScrollExtent);
+      await press(tester, LogicalKeyboardKey.home);
+      expect(body.pixels, 0);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(outcome.value, isFalse);
+    });
+
+    testWidgets('הודעה קצרה: חיצים ממשיכים לעבור בין הכפתורים', (tester) async {
+      await showInApp<bool>(
+        tester,
+        const AppDialog.twoActions(title: 'כותרת', content: 'תוכן'),
+      );
+      expect(
+        await tester.sendKeyEvent(LogicalKeyboardKey.home),
+        isFalse,
+      );
+    });
+
+    testWidgets('שדה חיפוש מעל הגוף: Home ו-End נשארים לשדה', (tester) async {
+      await showInApp<void>(
+        tester,
+        AppDialogFrame(
+          title: 'רשימה',
+          icon: Icons.list,
+          scrollBodyWithKeys: true,
+          height: 400,
+          child: Column(
+            children: [
+              const TextField(autofocus: true),
+              Expanded(
+                child: ListView(
+                  children: [for (var i = 0; i < 80; i++) Text('שורה $i')],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      final body = bodyOf(tester, find.byType(ListView));
+      await press(tester, LogicalKeyboardKey.end);
+      expect(body.pixels, 0);
+      await press(tester, LogicalKeyboardKey.pageDown);
+      expect(body.pixels, greaterThan(0));
+    });
+  });
 }
+
+class _FakeWindow extends Fake
+    implements AppWindowController, AppWindowGeometry {}

@@ -18,6 +18,7 @@ import 'package:otzaria/settings/widgets/settings_card.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
+import 'package:otzaria/widgets/controls/segmented_control.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_header.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
@@ -410,6 +411,46 @@ void main() {
           AppIconButtonSize.small,
         );
       }
+    });
+
+    testWidgets('בזמן סריקה Tab אינו מגיע לבורר מצב האחסון', (tester) async {
+      final sync = Completer<FileSyncResult>();
+      final bloc = CustomFoldersBloc(
+        addLibraryEvent: (_) {},
+        loadFolders: () => [
+          CustomFolder(path: folderPath, addedAt: DateTime(2026, 5, 7)),
+        ],
+        saveFolders: (_) async {},
+        syncFolders: (_, {String? onlyFolderPath}) => sync.future,
+        deleteFolderFromDb: (_) async {},
+      )..add(const LoadCustomFolders());
+      addTearDown(bloc.close);
+      await pumpTile(tester, bloc);
+
+      Future<bool> tabReachesStorageMode() async {
+        for (var i = 0; i < 12; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          final focused = primaryFocus?.context;
+          if (focused
+                  ?.findAncestorWidgetOfExactType<
+                    AppSegmentedControl<bool>
+                  >() !=
+              null) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      expect(await tabReachesStorageMode(), isTrue);
+      await tester.tap(find.byTooltip('סרוק מחדש תיקיות אישיות'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(await tabReachesStorageMode(), isFalse);
+
+      sync.complete(const FileSyncResult());
+      await tester.pumpAndSettle();
     });
 
     testWidgets('בזמן סריקה הכפתור מושבת ומציג LoadingIndicator של הקטלוג', (

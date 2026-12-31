@@ -255,6 +255,7 @@ Future<bool> confirmAttachedUpdate(
         icon: FluentIcons.arrow_sync_24_regular,
         size: AppDialogSize.medium,
         scrollable: true,
+        scrollBodyWithKeys: true,
         // שם המסד ארוך ויכול להיות כל מחרוזת שהמשתמש בחר.
         titleMaxLines: 3,
         customContent: _ConfirmContent(offer: offer),
@@ -310,10 +311,7 @@ class _ConfirmContent extends StatelessWidget {
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 200),
-            child: SingleChildScrollView(child: Text(notes)),
-          ),
+          Text(notes),
         ],
         const SizedBox(height: 12),
         Text(

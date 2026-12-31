@@ -962,6 +962,7 @@ class _PersonalNotesManagerScreenState
                 Navigator.of(context).pop(NotesImportConflictStrategy.merge),
           ),
           ActionButton.neutral(
+            autofocus: true,
             text: 'דלג על כפולים',
             onPressed: () =>
                 Navigator.of(context).pop(NotesImportConflictStrategy.skip),

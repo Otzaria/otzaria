@@ -24,6 +24,7 @@ Future<void> showAndroidUpdateDialog(
       title: context.settingsText('עדכון אוצריא'),
       icon: FluentIcons.arrow_download_24_regular,
       confirmText: context.settingsText('סגור'),
+      scrollBodyWithKeys: true,
       customContent: SizedBox(
         width: 480,
         child: SingleChildScrollView(

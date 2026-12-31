@@ -11,6 +11,7 @@ Future<void> showCalendarAboutDialog(BuildContext context) async {
     icon: FluentIcons.info_24_regular,
     size: AppDialogSize.medium,
     confirmText: 'הבנתי',
+    scrollBodyWithKeys: true,
     customContent: const SizedBox(
       width: 520,
       child: AppSelectionArea(

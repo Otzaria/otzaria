@@ -71,6 +71,7 @@ class _OtzarBookDialogState extends State<OtzarBookDialog> {
           // שלוש פעולות לא נכנסות בשורה אחת ברוחב small.
           size: AppDialogSize.medium,
           scrollable: !loading,
+          scrollBodyWithKeys: true,
           actions: [
             ActionButton.neutral(
               onPressed: () => Navigator.of(context).pop(),

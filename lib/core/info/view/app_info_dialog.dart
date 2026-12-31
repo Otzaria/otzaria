@@ -31,6 +31,7 @@ Future<void> showAppInfoDialog(
   size: AppDialogSize.medium,
   confirmText: 'סגור',
   customContent: AppInfoDialogContent(report: report),
+  scrollBodyWithKeys: true,
 );
 
 /// תוכן פופאפ המידע: מקטע לכל נושא, ומתחתיו ה-JSON הגולמי להעתקה.

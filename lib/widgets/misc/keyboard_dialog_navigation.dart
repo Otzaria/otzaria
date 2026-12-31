@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
-import 'package:otzaria/theme/app_motion.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
+import 'package:otzaria/widgets/misc/escape_layers.dart';
+import 'package:otzaria/widgets/misc/page_keys.dart';
 
 /// חוזה המקלדת של דיאלוג (DESIGN_SYSTEM §3.1):
 /// - Escape סוגר דרך [Navigator.maybePop], ולכן עובר בשומר שינויים שלא נשמרו
@@ -12,8 +14,12 @@ import 'package:otzaria/theme/app_motion.dart';
 /// - Enter בשדה טקסט חד־שורתי מפעיל את [onConfirm]. על כפתור או פריט ממוקד
 ///   Enter מפעיל אותו, ובשדה רב־שורתי מוסיף שורה.
 /// - Enter כשאין רכיב ממוקד שמגיב לו מפעיל את [onConfirm], כמו כפתור ברירת מחדל.
-/// - חיצים לא נבלעים.
-class DialogKeyboardNavigator extends StatelessWidget {
+/// - Enter עם מקש צירוף, או באמצע הרכבת טקסט ב-IME, אינו מאשר.
+/// - Escape ו-Enter פועלים גם כשאין בדיאלוג שום רכיב ממוקד.
+/// - החזקת Enter, רווח או Escape מהשכבה הקודמת אינה מפעילה דבר בדיאלוג.
+/// - PageUp/PageDown ו-Home/End גוללים את הגוף ([handlePageKeys]), גם משדה
+///   חד־שורתי ובלי רכיב ממוקד. חיצים לא נבלעים.
+class DialogKeyboardNavigator extends StatefulWidget {
   final Widget child;
   final VoidCallback? onConfirm;
 
@@ -34,6 +40,22 @@ class DialogKeyboardNavigator extends StatelessWidget {
   static bool _isEnter(LogicalKeyboardKey key) =>
       key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter;
 
+  /// האם [event] הוא לחיצת Enter שמאשרת: בלי מקש צירוף ולא בזמן הרכבת טקסט
+  /// ב-IME, שבה Enter בוחר את ההצעה.
+  static bool isConfirmKey(KeyEvent event) =>
+      event is KeyDownEvent &&
+      _isEnter(event.logicalKey) &&
+      ShortcutHelper.hasNoModifiers &&
+      !_isComposing;
+
+  static EditableTextState? get _focusedField =>
+      primaryFocus?.context?.findAncestorStateOfType<EditableTextState>();
+
+  static bool get _isComposing {
+    final composing = _focusedField?.textEditingValue.composing;
+    return composing != null && composing.isValid && !composing.isCollapsed;
+  }
+
   /// האם Enter שייך לרכיב הממוקד ב-[focused]: שדה רב־שורתי (שורה חדשה) או רכיב
   /// שמגיב ל-[ActivateIntent] (כפתור, פריט, מתג). שדה חד־שורתי ומיקוד בלי רכיב
   /// כזה אינם בעלי Enter, והוא מאשר את הדיאלוג.
@@ -46,34 +68,118 @@ class DialogKeyboardNavigator extends StatelessWidget {
         false;
   }
 
-  KeyEventResult _handleEnter() {
-    final focused = primaryFocus?.context;
-    if (focused == null || focusedControlOwnsEnter(focused)) {
+  @override
+  State<DialogKeyboardNavigator> createState() =>
+      _DialogKeyboardNavigatorState();
+}
+
+class _DialogKeyboardNavigatorState extends State<DialogKeyboardNavigator> {
+  final FocusNode _node = FocusNode(
+    debugLabel: 'DialogKeyboardNavigator',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+  ModalRoute<dynamic>? _route;
+
+  @override
+  void initState() {
+    super.initState();
+    EscapeLayers.add(_onUnfocusedKeyEvent);
+    FocusManager.instance.addLateKeyEventHandler(_onUnhandledKeyEvent);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+  }
+
+  @override
+  void dispose() {
+    EscapeLayers.remove(_onUnfocusedKeyEvent);
+    FocusManager.instance.removeLateKeyEventHandler(_onUnhandledKeyEvent);
+    _node.dispose();
+    super.dispose();
+  }
+
+  /// ב-Windows ובלינוקס Enter עם מקש צירוף שלא נבלע מגיע לשדה חד־שורתי
+  /// כ-onSubmitted, ומאשר את הדיאלוג. כאן כבר ידוע שאיש לא השתמש בצירוף.
+  KeyEventResult _onUnhandledKeyEvent(KeyEvent event) =>
+      event is! KeyUpEvent &&
+          DialogKeyboardNavigator._isEnter(event.logicalKey) &&
+          _node.hasFocus &&
+          !ShortcutHelper.hasNoModifiers &&
+          !DialogKeyboardNavigator._isComposing &&
+          DialogKeyboardNavigator._focusedField?.widget.maxLines == 1
+      ? KeyEventResult.handled
+      : KeyEventResult.ignored;
+
+  /// בלי רכיב ממוקד, המיקוד על ה-scope של ה-route, מעל הדיאלוג, והמקשים אינם
+  /// עוברים דרכו. הטיפול כאן ולא בהזזת המיקוד, שהייתה מבטלת autofocus מאוחר.
+  KeyEventResult _onUnfocusedKeyEvent(KeyEvent event) {
+    if (event is KeyUpEvent ||
+        !mounted ||
+        !AppWindowKeys.isActiveWindow(context) ||
+        !(_route?.isCurrent ?? true)) {
       return KeyEventResult.ignored;
     }
-    if (!handleEnterKey || onConfirm == null) return KeyEventResult.ignored;
-    onConfirm!();
+    final scope = FocusScope.of(context, createDependency: false);
+    if (!scope.hasPrimaryFocus) return KeyEventResult.ignored;
+    if (const SingleActivator(
+      LogicalKeyboardKey.escape,
+    ).accepts(event, HardwareKeyboard.instance)) {
+      if (event is KeyDownEvent) _dismiss();
+      return KeyEventResult.handled;
+    }
+    return _onKeyEvent(scope, event);
+  }
+
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    final key = event.logicalKey;
+    if (event is KeyRepeatEvent) {
+      final isEnter = DialogKeyboardNavigator._isEnter(key);
+      final swallow =
+          key == LogicalKeyboardKey.escape ||
+          (ShortcutHelper.isEditingText
+              // בשדה חד־שורתי החזקת Enter מגיעה מהמערכת כ-onSubmitted.
+              ? isEnter &&
+                    !DialogKeyboardNavigator._isComposing &&
+                    DialogKeyboardNavigator._focusedField?.widget.maxLines == 1
+              : isEnter || key == LogicalKeyboardKey.space);
+      return swallow ? KeyEventResult.handled : handlePageKeys(context, event);
+    }
+    return DialogKeyboardNavigator.isConfirmKey(event)
+        ? _handleEnter()
+        : handlePageKeys(context, event);
+  }
+
+  KeyEventResult _handleEnter() {
+    final focused = primaryFocus?.context;
+    if (focused == null ||
+        DialogKeyboardNavigator.focusedControlOwnsEnter(focused)) {
+      return KeyEventResult.ignored;
+    }
+    if (!widget.handleEnterKey || widget.onConfirm == null) {
+      return KeyEventResult.ignored;
+    }
+    widget.onConfirm!();
     return KeyEventResult.handled;
   }
+
+  void _dismiss() => Navigator.of(context).maybePop(widget.dismissResult);
 
   @override
   Widget build(BuildContext context) {
     return Actions(
       actions: {
         DismissIntent: CallbackAction<DismissIntent>(
-          onInvoke: (_) => Navigator.of(context).maybePop(dismissResult),
+          onInvoke: (_) => _dismiss(),
         ),
       },
       child: Focus(
-        canRequestFocus: false,
-        skipTraversal: true,
-        onKeyEvent: (node, event) {
-          if (event is! KeyDownEvent || !_isEnter(event.logicalKey)) {
-            return KeyEventResult.ignored;
-          }
-          return _handleEnter();
-        },
-        child: child,
+        focusNode: _node,
+        onKeyEvent: _onKeyEvent,
+        child: widget.child,
       ),
     );
   }
@@ -82,8 +188,8 @@ class DialogKeyboardNavigator extends StatelessWidget {
 /// גוף לקריאה בלבד של דיאלוג (יומן שינויים, הודעה ארוכה): חץ למעלה/למטה,
 /// PageUp/PageDown ו-Home/End גוללים את הגוף, גם כשהמיקוד על כפתורי הדיאלוג
 /// וגם כשאין רכיב ממוקד (issue #7878). הגלילה כמו [ScrollAction] של Flutter.
-/// חיצים לצדדים, Tab, Enter ו-Escape לא משתנים. לא לדיאלוג עם שדות, רשימות או
-/// אפשרויות בגוף: שם החיצים שייכים להם.
+/// חיצים לצדדים, Tab, Enter ו-Escape לא משתנים. לא לדיאלוג עם טופס, רשימה לבחירה
+/// או אפשרויות בגוף: שם החיצים שייכים להם. שדה חיפוש מעל טקסט לקריאה מותר.
 class DialogBodyKeyboardScroll extends StatefulWidget {
   const DialogBodyKeyboardScroll({super.key, required this.child});
 
@@ -149,89 +255,20 @@ class _DialogBodyKeyboardScrollState extends State<DialogBodyKeyboardScroll> {
     super.dispose();
   }
 
-  /// הגלילה האנכית הראשונה בתוך הדיאלוג — הגוף.
-  ScrollableState? _bodyScrollable(BuildContext context) {
-    ScrollableState? found;
-    void visit(Element element) {
-      if (found != null) return;
-      if (element is StatefulElement &&
-          element.state is ScrollableState &&
-          axisDirectionToAxis(
-                (element.state as ScrollableState).axisDirection,
-              ) ==
-              Axis.vertical) {
-        found = element.state as ScrollableState;
-        return;
-      }
-      element.visitChildren(visit);
-    }
-
-    context.visitChildElements(visit);
-    return found;
-  }
-
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.ignored;
-    final keyboard = HardwareKeyboard.instance;
-    if (keyboard.isAltPressed ||
-        keyboard.isControlPressed ||
-        keyboard.isMetaPressed ||
-        keyboard.isShiftPressed) {
-      return KeyEventResult.ignored;
-    }
-    final key = event.logicalKey;
-    final intent = switch (key) {
-      LogicalKeyboardKey.arrowUp => const ScrollIntent(
-        direction: AxisDirection.up,
-      ),
-      LogicalKeyboardKey.arrowDown => const ScrollIntent(
-        direction: AxisDirection.down,
-      ),
-      LogicalKeyboardKey.pageUp => const ScrollIntent(
-        direction: AxisDirection.up,
-        type: ScrollIncrementType.page,
-      ),
-      LogicalKeyboardKey.pageDown => const ScrollIntent(
-        direction: AxisDirection.down,
-        type: ScrollIncrementType.page,
-      ),
-      _ => null,
-    };
-    final edge =
-        key == LogicalKeyboardKey.home || key == LogicalKeyboardKey.end;
-    if (intent == null && !edge) return KeyEventResult.ignored;
     final context = node.context;
-    final state = context == null ? null : _bodyScrollable(context);
-    if (state == null || !state.position.hasContentDimensions) {
+    if (context == null) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final isUp = key == LogicalKeyboardKey.arrowUp;
+    if (!isUp && key != LogicalKeyboardKey.arrowDown) {
+      return handlePageKeys(context, event);
+    }
+    if (event is KeyUpEvent || !ShortcutHelper.hasNoModifiers) {
       return KeyEventResult.ignored;
     }
-    final position = state.position;
-    if (position.maxScrollExtent <= position.minScrollExtent) {
-      return KeyEventResult.ignored;
-    }
-    final double target;
-    if (edge) {
-      final toStart = key == LogicalKeyboardKey.home;
-      final reversed = axisDirectionIsReversed(state.axisDirection);
-      target = toStart != reversed
-          ? position.minScrollExtent
-          : position.maxScrollExtent;
-    } else {
-      target =
-          (position.pixels +
-                  ScrollAction.getDirectionalIncrement(state, intent!))
-              .clamp(position.minScrollExtent, position.maxScrollExtent);
-    }
-    // משך אפס (הפחתת אנימציות) = moveTo קופץ.
-    position.moveTo(
-      target,
-      duration: AppMotion.duration(
-        state.context,
-        const Duration(milliseconds: 100),
-      ),
-      curve: Curves.easeInOut,
-    );
-    return KeyEventResult.handled;
+    return scrollByLine(context, up: isUp)
+        ? KeyEventResult.handled
+        : KeyEventResult.ignored;
   }
 
   @override

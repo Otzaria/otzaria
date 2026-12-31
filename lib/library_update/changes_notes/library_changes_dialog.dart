@@ -236,6 +236,7 @@ class _LibraryChangesDialogState extends State<LibraryChangesDialog> {
       icon: FluentIcons.sparkle_24_regular,
       size: AppDialogSize.large,
       confirmText: context.settingsText('סגור'),
+      scrollBodyWithKeys: true,
       customContent: SizedBox(
         width: size.width < _fullWidthBelow ? size.width * 0.9 : 640,
         height: size.height * 0.6,

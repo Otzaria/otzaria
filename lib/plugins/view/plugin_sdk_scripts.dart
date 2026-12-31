@@ -91,18 +91,15 @@ const String _hostShortcutsJs = r'''
   }
   window.addEventListener('keydown', function (e) {
     if (!window.flutter_inappwebview) return;
-    if (e.key === 'Escape') {
-      window.flutter_inappwebview.callHandler('otzaria_escape_pressed');
-    }
+    _forwardEscapeAfterPage(e);
     // מאזיני התוסף נרשמים אחרי ה-stub. ב-bubble הם צריכים לקבל קדימות,
     // ועדיין אפשר למנוע את פעולת ברירת המחדל לפני סיום האירוע.
     window.removeEventListener('keydown', _forwardHostShortcut);
     window.addEventListener('keydown', _forwardHostShortcut);
     _forwardFieldTabShortcutAfterPage(e);
   }, true);
-  // קיצורי הלשוניות בשדה עריכה (#3942): ההחלטה מתקבלת רק אחרי שהאירוע סיים
-  // לעבור בדף, כך שגם מאזין שהתוסף רשם באמצע ההקשה קודם למארח. האירוע לא
-  // נחסם — כמו בשאר הקיצורים שנשארים בשדה.
+  // קיצורי הלשוניות בשדה עריכה (#3942). האירוע לא נחסם — כמו בשאר הקיצורים
+  // שנשארים בשדה.
   var _fieldTabShortcutIds =
       /^key-shortcut-(close-tab|close-all-tabs|restore-closed-tab)$/;
   function _forwardFieldTabShortcutAfterPage(e) {
@@ -110,6 +107,36 @@ const String _hostShortcutsJs = r'''
     var match = window.__otzariaMatchHostShortcut(e, window.__otzariaHostShortcuts);
     if (!match || !_fieldTabShortcutIds.test(match.id) ||
         _typesInField(e, match)) return;
+    _afterPage(e, function () {
+      window.flutter_inappwebview.callHandler('otzaria_host_shortcut', match.id);
+    });
+  }
+  // Escape יוצא ממסך מלא רק כשהדף לא השתמש בו לסגירת שכבה משלו.
+  function _forwardEscapeAfterPage(e) {
+    if (e.key !== 'Escape' || !e.isTrusted || e.repeat ||
+        e.ctrlKey || e.shiftKey || e.altKey || e.metaKey ||
+        e.isComposing || e.keyCode === 229 || _browserClosesOnEscape()) return;
+    _afterPage(e, function () {
+      window.flutter_inappwebview.callHandler('otzaria_escape_pressed');
+    });
+  }
+  // שכבות שהדפדפן סוגר בעצמו ב-Escape, בלי סימן באירוע. WebView ישן זורק על
+  // סלקטור שאינו מכיר.
+  function _browserClosesOnEscape() {
+    if (typeof document === 'undefined') return false;
+    if (document.fullscreenElement) return true;
+    return ['dialog:modal:not([closedby="none"])',
+      ':popover-open:not([popover="manual"])'].some(function (selector) {
+      try {
+        return !!document.querySelector(selector);
+      } catch (_) {
+        return false;
+      }
+    });
+  }
+  // קורא ל-callback אחרי שהאירוע סיים לעבור בדף, ורק אם הדף לא טיפל בו:
+  // כך גם מאזין שהתוסף רשם באמצע ההקשה קודם למארח.
+  function _afterPage(e, callback) {
     var stopped = false;
     ['stopPropagation', 'stopImmediatePropagation'].forEach(function (name) {
       var stop = e[name];
@@ -133,7 +160,7 @@ const String _hostShortcutsJs = r'''
     setTimeout(function () {
       if (stopped || e.defaultPrevented ||
           !window.flutter_inappwebview) return;
-      window.flutter_inappwebview.callHandler('otzaria_host_shortcut', match.id);
+      callback();
     }, 0);
   }
   // שלב bubble: קיצור שהתוסף טיפל בו (preventDefault) נשאר שלו. בשדה עריכה

@@ -198,6 +198,39 @@ void main() {
     });
   });
 
+  testWidgets('כפתורי ההעתקה אינם תחנת Tab כשאין תוצאה להעתיק', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BlocProvider.value(
+          value: settingsBloc,
+          child: const Scaffold(body: MeasurementConverterScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    List<bool> canFocus() => [
+      for (final tooltip in const ['העתק', 'העתק קישור לחישוב'])
+        Focus.of(
+          tester.element(
+            find.descendant(
+              of: find.byTooltip(tooltip),
+              matching: find.byType(Icon),
+            ),
+          ),
+        ).canRequestFocus,
+    ];
+    expect(canFocus(), [false, false]);
+    tester.widget<RtlTextField>(find.byType(RtlTextField)).controller!.text =
+        '12';
+    await tester.pumpAndSettle();
+    expect(canFocus(), [true, true]);
+  });
+
   testWidgets('גודל תיבת ההקלדה נשמר גם במצב compactMenuMode', (tester) async {
     tester.view.physicalSize = const Size(1200, 800);
     tester.view.devicePixelRatio = 1.0;

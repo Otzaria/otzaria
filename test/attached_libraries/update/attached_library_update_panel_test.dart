@@ -141,51 +141,52 @@ AttachedLibrary _library(
   ),
 );
 
-AttachedUpdateOffer _offer() => AttachedUpdateOffer(
-  manifest: const AttachedUpdateManifest(
-    libraryId: 'lib-a',
-    dbVersion: 2,
-    releaseNotes: 'release notes text',
-    full: AttachedUpdateArtifact(
-      compression: AttachedUpdateCompression.zstd,
-      size: 3 * 1024 * 1024,
-      sha256: '',
-      parts: [
-        AttachedUpdatePart(
-          url: 'https://a.example.net/p1',
-          size: 1024 * 1024,
-          sha256: '',
-        ),
-        AttachedUpdatePart(
-          url: 'https://A.example.net/p2',
-          size: 1024 * 1024,
-          sha256: '',
-        ),
-      ],
-    ),
-    deltas: [
-      AttachedUpdateDelta(
-        fromDbVersion: 1,
-        fromSha256: '',
-        artifact: AttachedUpdateArtifact(
+AttachedUpdateOffer _offer({String notes = 'release notes text'}) =>
+    AttachedUpdateOffer(
+      manifest: AttachedUpdateManifest(
+        libraryId: 'lib-a',
+        dbVersion: 2,
+        releaseNotes: notes,
+        full: const AttachedUpdateArtifact(
           compression: AttachedUpdateCompression.zstd,
-          size: 1,
+          size: 3 * 1024 * 1024,
           sha256: '',
           parts: [
             AttachedUpdatePart(
-              url: 'https://cdn.example.com/d1',
-              size: 1,
+              url: 'https://a.example.net/p1',
+              size: 1024 * 1024,
+              sha256: '',
+            ),
+            AttachedUpdatePart(
+              url: 'https://A.example.net/p2',
+              size: 1024 * 1024,
               sha256: '',
             ),
           ],
         ),
+        deltas: const [
+          AttachedUpdateDelta(
+            fromDbVersion: 1,
+            fromSha256: '',
+            artifact: AttachedUpdateArtifact(
+              compression: AttachedUpdateCompression.zstd,
+              size: 1,
+              sha256: '',
+              parts: [
+                AttachedUpdatePart(
+                  url: 'https://cdn.example.com/d1',
+                  size: 1,
+                  sha256: '',
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
-    ],
-  ),
-  manifestBytes: Uint8List(0),
-  signature: Uint8List(0),
-  domain: 'updates.example.org',
-);
+      manifestBytes: Uint8List(0),
+      signature: Uint8List(0),
+      domain: 'updates.example.org',
+    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -432,6 +433,25 @@ void main() {
       expect(find.text('release notes text'), findsOneWidget);
       return updates;
     }
+
+    testWidgets('הערות שחרור ארוכות: PageDown ו-End גוללים את כל הגוף', (
+      tester,
+    ) async {
+      final library = _library('a', source: _source);
+      final notes = List.filled(200, 'note').join('\n');
+      await pumpPanel(
+        tester,
+        [library],
+        statuses: {library.path: AttachedUpdateAvailable(_offer(notes: notes))},
+      );
+      await tester.tap(find.widgetWithText(ActionButton, 'עדכן'));
+      await tester.pumpAndSettle();
+      final closing = find.textContaining('המסד יוחלף במקומו');
+      expect(closing.hitTestable(), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.pumpAndSettle();
+      expect(closing.hitTestable(), findsOneWidget);
+    });
 
     testWidgets('confirming installs', (tester) async {
       final updates = await openDialog(tester);

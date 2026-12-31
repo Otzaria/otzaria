@@ -58,6 +58,7 @@ Future<void> showOfflineDonationDialog(BuildContext context) =>
       icon: FluentIcons.heart_24_regular,
       size: AppDialogSize.medium,
       confirmText: context.settingsText('סגור'),
+      scrollBodyWithKeys: true,
       customContent: wrapWithSettingsScope(
         context,
         const _DonationInstructions(),

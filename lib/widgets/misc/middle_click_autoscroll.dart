@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/widgets/misc/escape_layers.dart';
 import 'package:otzaria/widgets/misc/inline_link_targets.dart';
 
 /// מזהה המצביע של אירועי הגלגלת הסינתטיים ש[MiddleClickAutoScroll] משגר.
@@ -104,7 +105,7 @@ class _MiddleClickAutoScrollState extends State<MiddleClickAutoScroll>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    HardwareKeyboard.instance.removeHandler(_onKey);
+    EscapeLayers.remove(_onKey);
     // Ticker.dispose זורק על טיקר שעדיין רץ, וגלילה נעולה משאירה אותו רץ.
     _ticker.stop();
     _ticker.dispose();
@@ -159,7 +160,7 @@ class _MiddleClickAutoScrollState extends State<MiddleClickAutoScroll>
     _viewId = viewId;
     _pointer = position;
     _lastTick = null;
-    HardwareKeyboard.instance.addHandler(_onKey);
+    EscapeLayers.add(_onKey);
     _ticker.start();
     setState(() {
       _anchor = position;
@@ -191,7 +192,7 @@ class _MiddleClickAutoScrollState extends State<MiddleClickAutoScroll>
   void _stop() {
     if (!_isActive) return;
     _ticker.stop();
-    HardwareKeyboard.instance.removeHandler(_onKey);
+    EscapeLayers.remove(_onKey);
     _hitTest = null;
     _liveness = null;
     _pointerId = null;
@@ -201,14 +202,16 @@ class _MiddleClickAutoScrollState extends State<MiddleClickAutoScroll>
     });
   }
 
-  bool _onKey(KeyEvent event) {
-    if (!_isActive) return false;
-    if (event is! KeyDownEvent) return false;
-    if (event.logicalKey != LogicalKeyboardKey.escape) return false;
-    // ESC מחלון אחר לא עוצר את הגלילה כאן ולא נבלע.
-    if (!AppWindowKeys.isActiveWindow(context)) return false;
+  KeyEventResult _onKey(KeyEvent event) {
+    if (!_isActive ||
+        event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape ||
+        // ESC מחלון אחר לא עוצר את הגלילה כאן ולא נבלע.
+        !AppWindowKeys.isActiveWindow(context)) {
+      return KeyEventResult.ignored;
+    }
     _stop();
-    return true;
+    return KeyEventResult.handled;
   }
 
   // ------------------------------------------------------------ זיהוי היעד
