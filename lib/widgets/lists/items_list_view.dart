@@ -251,11 +251,30 @@ class _ItemsListViewState extends State<ItemsListView> {
     final actions = widget.actionsBuilder?.call(context, item) ?? const [];
     final isSelected = widget.isSelectedBuilder?.call(item) ?? false;
     final onOpenInBackground = widget.onItemOpenInBackground;
+    final onReorder = _canReorder ? widget.onReorder : null;
+    final dragData = _ReorderDrag(this, item);
+    final feedback = _ReorderFeedback(title: title);
+    final leading = onReorder == null || widget.items.length < 2
+        ? icon
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _ReorderHandle(
+                data: dragData,
+                feedback: feedback,
+                isSelected: isSelected,
+              ),
+              if (icon != null) ...[
+                const SizedBox(width: AppTokens.spaceXS),
+                icon,
+              ],
+            ],
+          );
     final row = ValueListenableBuilder<int>(
       valueListenable: _focusedOriginalIndex,
       builder: (context, marked, _) => CompactListRow(
         title: title,
-        icon: icon,
+        icon: leading,
         subtitle: subtitle,
         subtitleTooltip: subtitleTooltip,
         trailingText: trailingText,
@@ -268,7 +287,6 @@ class _ItemsListViewState extends State<ItemsListView> {
             : () => onOpenInBackground(context, item, entry.key),
       ),
     );
-    final onReorder = _canReorder ? widget.onReorder : null;
     if (actions.isEmpty && onReorder == null) return row;
     final index = entry.key;
     final withMenu = AppContextMenuRegion(
@@ -322,8 +340,8 @@ class _ItemsListViewState extends State<ItemsListView> {
                       : Border(top: edge),
                 ),
           child: ReorderDraggable<_ReorderDrag>(
-            data: _ReorderDrag(this, item),
-            feedback: _ReorderFeedback(title: title),
+            data: dragData,
+            feedback: feedback,
             onMenu: (position) => openContextMenuWithin(context, position),
             child: ContextMenuLongPressOwner(child: withMenu),
           ),
@@ -725,6 +743,44 @@ class _ReorderDrag {
   final Object item;
 
   const _ReorderDrag(this.list, this.item);
+}
+
+/// שש נקודות בצד השורה: גרירה מכאן מתחילה מיד, גם במגע (בלי לחיצה ארוכה).
+/// בצד ההתחלה של השורה, לפני האייקון, בגודל ובצבע של ידית הסידור בהגדרות.
+class _ReorderHandle extends StatelessWidget {
+  final _ReorderDrag data;
+  final Widget feedback;
+  final bool isSelected;
+
+  const _ReorderHandle({
+    required this.data,
+    required this.feedback,
+    required this.isSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Draggable<_ReorderDrag>(
+      data: data,
+      feedback: feedback,
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      maxSimultaneousDrags: 1,
+      child: Tooltip(
+        message: context.settingsText('גרור ושחרר לשינוי סדר'),
+        child: MouseRegion(
+          cursor: SystemMouseCursors.grab,
+          child: Icon(
+            FluentIcons.re_order_dots_vertical_24_regular,
+            size: AppTokens.iconLG,
+            color: isSelected
+                ? AppSurfaces.onSelectedRow(cs)
+                : cs.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _ReorderFeedback extends StatelessWidget {
