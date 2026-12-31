@@ -735,6 +735,7 @@ void main() {
     addTearDown(commands.dispose);
     await tester.pumpWidget(app(commands: commands));
     await settle(tester);
+    expect(commands.hasDafPages, isTrue);
     expect(shownStem(tester), 'ב-ב');
     commands.nextDaf();
     await settle(tester);
@@ -761,6 +762,7 @@ void main() {
     addTearDown(commands.dispose);
     await tester.pumpWidget(app(commands: commands, initialStem: '1'));
     await settle(tester);
+    expect(commands.hasDafPages, isFalse);
     expect(shownStem(tester), '1');
     commands.nextDaf();
     await settle(tester);

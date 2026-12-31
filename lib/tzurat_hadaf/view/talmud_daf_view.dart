@@ -532,6 +532,9 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       last: () => _go(_ready.pages.length - 1),
       step: _stepBy,
       reportCurrentPage: _reportCurrentPage,
+      hasDafPages: _ready.pages.any(
+        (ref) => TalmudDafPosition.fromStem(ref.page) != null,
+      ),
     );
     _transform.addListener(_syncViewports);
     _continuous.addListener(_syncViewports);
