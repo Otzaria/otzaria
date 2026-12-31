@@ -83,6 +83,12 @@ const String _hostShortcutsJs = r'''
     return t.tagName === 'INPUT' &&
         _nonTextInputTypes.indexOf(String(t.type).toLowerCase()) === -1;
   };
+  // כמו בשדה Flutter (#6626): בשדה עריכה קיצור בלי Ctrl/Alt/Cmd הוא הקלדה,
+  // חוץ ממקשי F1-F12.
+  function _typesInField(e, match) {
+    return !(match.ctrl || match.meta || match.alt ||
+        /^F(?:[1-9]|1[0-2])$/.test(e.key));
+  }
   window.addEventListener('keydown', function (e) {
     if (!window.flutter_inappwebview) return;
     if (e.key === 'Escape') {
@@ -102,7 +108,8 @@ const String _hostShortcutsJs = r'''
   function _forwardFieldTabShortcutAfterPage(e) {
     if (!e.isTrusted || e.repeat || !window.__otzariaIsEditableTarget(e)) return;
     var match = window.__otzariaMatchHostShortcut(e, window.__otzariaHostShortcuts);
-    if (!match || !_fieldTabShortcutIds.test(match.id)) return;
+    if (!match || !_fieldTabShortcutIds.test(match.id) ||
+        _typesInField(e, match)) return;
     var stopped = false;
     ['stopPropagation', 'stopImmediatePropagation'].forEach(function (name) {
       var stop = e[name];
@@ -138,12 +145,12 @@ const String _hostShortcutsJs = r'''
     if (!match) return;
     var isFindRef = match.id === 'key-shortcut-open-find-ref';
     if (isFindRef && (!e.isTrusted || e.isComposing || e.keyCode === 229)) return;
-    if (match.id.indexOf('fixed:') !== 0 &&
-        match.id !== 'key-shortcut-open-new-search' &&
-        window.__otzariaIsEditableTarget(e)) {
+    if (window.__otzariaIsEditableTarget(e)) {
       // כמו בשדה Flutter, Shift לבדו ותווים מ-AltGr נשארים לעריכה.
-      if (!isFindRef || e.getModifierState?.('AltGraph') ||
-          !(match.ctrl || match.meta || match.alt || /^F(?:[1-9]|1[0-2])$/.test(e.key))) {
+      if (_typesInField(e, match)) return;
+      if (isFindRef ? e.getModifierState?.('AltGraph')
+          : match.id.indexOf('fixed:') !== 0 &&
+            match.id !== 'key-shortcut-open-new-search') {
         return;
       }
     }
