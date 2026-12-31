@@ -164,9 +164,13 @@ void main() {
     final progress = <(int, int)>[];
     final result = await index(progress: progress);
     expect(result.completed, isTrue);
-    expect(progress.take(_books), [
-      for (var i = 0; i < _books; i++) (i, _books),
-    ]);
+    // the first and the last book, and between them at most one per interval
+    final done = [
+      for (final (book, _) in progress.takeWhile((p) => p.$2 == _books)) book,
+    ];
+    expect(done.first, 0);
+    expect(done.last, _books - 1);
+    expect(done, [...done]..sort());
     expect(await found('שורה'), linesOf([1, 2, 3, 4]));
     expect(await repository.hasUnindexedBooks(library.library), isFalse);
 
