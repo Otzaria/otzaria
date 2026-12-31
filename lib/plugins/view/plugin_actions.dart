@@ -7,10 +7,13 @@ import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
+import 'package:otzaria/plugins/services/plugin_unsaved_changes_registry.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/services/safer_mode_guard.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:otzaria/tabs/utils/confirm_close_tabs.dart';
 import 'package:otzaria/tools/open_tool_tab.dart';
 import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
@@ -140,12 +143,7 @@ Future<PluginTabsToClose> pluginTabsToClose(
       unsaved: const <UnsavedTabEntry>[],
     );
   }
-  final live = pluginToolTabsOf([
-    ...InProcessTabDrops.current.openTabsOfOtherWindows(
-      AppWindowKeys.of(context).id,
-    ),
-    ...?context.read<TabsBloc?>()?.state.tabs,
-  ], ids);
+  final live = _livePluginTabs(context, ids);
   final unsaved = unsavedPluginTabs(live);
   if (live.isNotEmpty) {
     return (hasTabs: true, savedUnknown: false, unsaved: unsaved);
@@ -163,6 +161,35 @@ Future<PluginTabsToClose> pluginTabsToClose(
     // שמורה בלי שהמשתמש אישר.
     return (hasTabs: false, savedUnknown: true, unsaved: unsaved);
   }
+}
+
+/// הכרטיסיות של [ids] בכל חלונות התוכנה, בקריאה סינכרונית: כל החלונות הם
+/// views של אותו isolate.
+List<OpenedTab> _livePluginTabs(BuildContext context, Set<String> ids) =>
+    pluginToolTabsOf([
+      ...InProcessTabDrops.current.openTabsOfOtherWindows(
+        AppWindowKeys.of(context).id,
+      ),
+      ...?context.read<TabsBloc?>()?.state.tabs,
+    ], ids);
+
+/// האם יש עכשיו, בחלון כלשהו, עריכה בכרטיסייה של [plugins] שלא הוצגה
+/// באזהרה ([openPluginTabsNote]). נבדק מיד לפני שליחת ההשבתה או ההסרה, באותו
+/// צעד סינכרוני: עריכה כזו = אזהרה חדשה במקום השבתה.
+bool hasUnshownPluginEdits(
+  BuildContext context,
+  Iterable<InstalledPlugin> plugins,
+) {
+  final registry = PluginUnsavedChangesRegistry.instance;
+  return unsavedPluginTabs(
+    _livePluginTabs(context, plugins.map((p) => p.pluginId).toSet()),
+  ).any((entry) {
+    final pane = entry.tab as ToolTab;
+    return !registry.mayCloseForPluginClosure((
+      pluginId: pane.toolId,
+      instanceId: pane.instanceId,
+    ));
+  });
 }
 
 /// האם השבתת [plugins] או הסרתם תסגור כרטיסיות ([pluginTabsToClose]).
@@ -183,6 +210,12 @@ Future<String?> openPluginTabsNote(
 ) async {
   final found = await pluginTabsToClose(context, plugins);
   if (!context.mounted) return null;
+  // מה שמוצג כאן הוא מה שהמשתמש מאשר לסגור.
+  PluginUnsavedChangesRegistry.instance.markShownForClosing([
+    for (final entry in found.unsaved)
+      if (entry.tab case final ToolTab pane)
+        (pluginId: pane.toolId, instanceId: pane.instanceId),
+  ]);
   if (!found.hasTabs && !found.savedUnknown) return null;
   return [
     if (found.savedUnknown)
@@ -237,17 +270,21 @@ Future<bool> _confirmClosingPluginTabs(
   required String title,
   required String confirmText,
 }) async {
-  final note = await openPluginTabsNote(context, plugins);
-  if (!context.mounted) return false;
-  if (note == null) return true;
-  final confirmed = await showWarningDialog(
-    context: context,
-    title: title,
-    content: note,
-    cancelText: context.settingsText('ביטול'),
-    confirmText: confirmText,
-  );
-  return confirmed == true;
+  while (true) {
+    final note = await openPluginTabsNote(context, plugins);
+    if (!context.mounted) return false;
+    if (note == null) return true;
+    final confirmed = await showWarningDialog(
+      context: context,
+      title: title,
+      content: note,
+      cancelText: context.settingsText('ביטול'),
+      confirmText: confirmText,
+    );
+    if (confirmed != true || !context.mounted) return false;
+    // עריכה שהתחילה בזמן שהדיאלוג היה פתוח: שואלים שוב, איתה.
+    if (!hasUnshownPluginEdits(context, plugins)) return true;
+  }
 }
 
 /// מחליף את מצב הפעילות של [plugin] (השבתה/הפעלה). השבתה של תוסף עם כרטיסיות

@@ -26,6 +26,7 @@ import 'package:otzaria/tabs/models/reading_tab_search_state.dart';
 import 'package:otzaria/tabs/models/resolving_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/plugins/services/plugin_text_reader_registry.dart';
+import 'package:otzaria/plugins/services/plugin_unsaved_changes_registry.dart';
 import 'package:otzaria/plugins/services/plugin_search_completed_publisher.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
@@ -2312,10 +2313,17 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
   void _onPrunePluginTabs(PrunePluginTabs event, Emitter<TabsState> emit) {
     // באותו צעד סינכרוני שבו הכרטיסיות נגזמות — צילום שנלקח מעכשיו כבר נקי.
     if (event.seq case final seq?) markPluginClosuresSeen(seq);
+    // כרטיסייה עם עריכה שלא הוצגה באזהרה נשארת (עם "התוסף מושבת"), ונסגרת
+    // באזהרה משלה (סגירת #8446, סעיף 1).
+    final unsaved = PluginUnsavedChangesRegistry.instance;
     bool keep(OpenedTab pane) =>
         pane is! ToolTab ||
         !pane.isPlugin ||
-        !event.pluginIds.contains(pane.toolId);
+        !event.pluginIds.contains(pane.toolId) ||
+        !unsaved.mayCloseForPluginClosure((
+          pluginId: pane.toolId,
+          instanceId: pane.instanceId,
+        ));
 
     var historyChanged = false;
     for (var i = _recentlyClosedTabs.length - 1; i >= 0; i--) {

@@ -81,6 +81,14 @@ Future<bool> showDeletePluginsDialog(
     confirmText: context.settingsText('מחק'),
   );
   if (confirmed != true || !context.mounted || bloc.isClosed) return false;
+  // עריכה שהתחילה בזמן שהדיאלוג היה פתוח לא הוצגה: שואלים שוב, איתה.
+  if (hasUnshownPluginEdits(context, plugins)) {
+    return showDeletePluginsDialog(
+      context,
+      plugins,
+      onlyIfUnused: onlyIfUnused,
+    );
+  }
   bloc.add(
     UninstallPluginsRequested(
       plugins,
@@ -119,6 +127,9 @@ Future<void> showRemoveDuplicatePluginsDialog(
   );
   if (!context.mounted || bloc.isClosed) return;
   if (value == true) {
+    if (hasUnshownPluginEdits(context, state.duplicates)) {
+      return showRemoveDuplicatePluginsDialog(context, state);
+    }
     bloc.add(UninstallPluginsRequested(state.duplicates));
   } else {
     bloc.add(LoadPlugins());

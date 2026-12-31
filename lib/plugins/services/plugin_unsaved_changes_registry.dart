@@ -39,7 +39,27 @@ class PluginUnsavedChangesRegistry extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// השינויים שהוצגו למשתמש באזהרה של השבתה או הסרה (#7883): מופע → ההודעה
+  /// שראה. רק אותם ההשבתה סוגרת.
+  final Map<PluginInstanceKey, String?> _shownForClosing = {};
+
+  /// האזהרה הציגה את השינויים הנוכחיים של [keys].
+  void markShownForClosing(Iterable<PluginInstanceKey> keys) {
+    for (final key in keys) {
+      if (_entries.containsKey(key)) _shownForClosing[key] = _entries[key];
+    }
+  }
+
+  /// האם השבתה או הסרה של התוסף רשאית לסגור את [key]: אין בו שינויים, או
+  /// שהשינויים, באותה הודעה, הוצגו למשתמש באזהרה. עריכה שהתחילה אחרי
+  /// האזהרה (למשל בחלון אחר, כשהדיאלוג פתוח) לא אושרה.
+  bool mayCloseForPluginClosure(PluginInstanceKey key) =>
+      !_entries.containsKey(key) ||
+      (_shownForClosing.containsKey(key) &&
+          _shownForClosing[key] == _entries[key]);
+
   void removeInstance(PluginInstanceKey key) {
+    _shownForClosing.remove(key);
     // הערך עצמו יכול להיות null, ולכן הקיום נבדק לפני ההסרה.
     if (!_entries.containsKey(key)) return;
     _entries.remove(key);
