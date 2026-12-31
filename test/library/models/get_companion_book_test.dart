@@ -25,7 +25,13 @@ void main() {
     final source = TextBook(title: 'ברכות "א"');
     expect(library.getCompanionBooks(source, PdfBook), isEmpty);
 
-    final added = PdfBook(title: 'ברכות  א', path: 'b.pdf');
+    final added = PdfBook(
+      title: 'ברכות  א',
+      path: 'b.pdf',
+      externalLibraryId: DatabaseConstants.talmudBavliPdfExternalLibraryId(
+        'ברכות  א',
+      ),
+    );
     category.books.add(added);
     expect(library.getCompanionBooks(source, PdfBook), [added]);
     expect(library.getCompanionBook(source, PdfBook), added);
@@ -194,7 +200,9 @@ void main() {
       expect(library.getCompanionBook(sourceText, PdfBook), same(builtInPdf));
     });
 
-    test('אין מהדורה מובנית — ספר אישי בעל שם זהה כן מוחזר', () {
+    // #8565: PDF אישי בשם זהה אינו המהדורה של ספר הספרייה; הוא מתחבר אליו
+    // רק דרך גרסאות.csv (נקבע עד #8565 שהוא כן מוחזר, f3c51645d).
+    test('אין מהדורה מובנית — ספר אישי בעל שם זהה אינו מוחזר', () {
       final bavli = _category('תלמוד בבלי');
       final seder = _category('סדר זרעים', parent: bavli);
       final userRoot = _category('אישיים');
@@ -211,10 +219,15 @@ void main() {
 
       final library = Library(categories: [bavli, userRoot]);
 
-      expect(library.getCompanionBook(sourceText, PdfBook), same(userPdf));
+      expect(library.getCompanionBook(sourceText, PdfBook), isNull);
+      expect(library.getUnambiguousCompanionBook(sourceText, PdfBook), isNull);
+      // הכיוון ההפוך נשאר: ה-PDF האישי מקבל את הפרשנים של ספר הטקסט.
+      expect(library.getCompanionBook(userPdf, TextBook), same(sourceText));
     });
 
-    test('ספר מקור אישי — מעדיף מלווה אישי על המובנה בקטגוריה אחרת', () {
+    // #8565: גם לספר אישי אין PDF ממדף אחר — לא אישי ולא מסכת מצורפת, שהיא
+    // המהדורה של ספר הספרייה (עד #8565 נבחר ה-PDF האישי).
+    test('ספר מקור אישי — אין מלווה במדף אחר, לא אישי ולא מובנה', () {
       final bavli = _category('תלמוד בבלי');
       final userRoot = _category('אישיים');
       final userBavli = _category('תלמוד בבלי', parent: userRoot);
@@ -242,10 +255,13 @@ void main() {
       // המובנה ראשון בעץ — בלי העדפת המקור הוא היה נבחר.
       final library = Library(categories: [bavli, userRoot]);
 
-      expect(library.getCompanionBook(sourceText, PdfBook), same(userPdf));
+      expect(library.getCompanionBook(sourceText, PdfBook), isNull);
+      expect(library.getCompanionBook(userPdf, TextBook), same(sourceText));
     });
 
-    test('מועמד באותה קטגוריה קודם למועמד מאותו מקור בקטגוריה אחרת', () {
+    // #8565: גם באותו מדף (תיקייה אישית שמוזגה לספרייה) PDF אישי אינו
+    // המהדורה של ספר הספרייה, וגם PDF רגיל במדף אחר אינו.
+    test('PDF אישי באותה קטגוריה ו-PDF מובנה בקטגוריה אחרת — אין מלווה', () {
       final bavli = _category('תלמוד בבלי');
       final seder = _category('סדר זרעים', parent: bavli);
       final other = _category('אחר');
@@ -267,13 +283,15 @@ void main() {
 
       final library = Library(categories: [bavli, other]);
 
+      expect(library.getCompanionBook(sourceText, PdfBook), isNull);
+      expect(library.getUnambiguousCompanionBook(sourceText, PdfBook), isNull);
       expect(
-        library.getCompanionBook(sourceText, PdfBook),
-        same(userPdfSameCategory),
+        library.getCompanionBook(userPdfSameCategory, TextBook),
+        same(sourceText),
       );
     });
 
-    test('שני מועמדים אישיים באותה קטגוריה — מוותר ולא מנחש', () {
+    test('שני מועמדים אישיים באותה קטגוריה — אין מלווה', () {
       final bavli = _category('תלמוד בבלי');
       final seder = _category('סדר זרעים', parent: bavli);
 
@@ -483,11 +501,13 @@ void main() {
       second.books.add(b);
       final library = Library(categories: [shelf, first, second]);
 
-      expect(library.getCompanionBook(source, PdfBook), same(a));
+      expect(library.getCompanionBook(source, PdfBook), isNull);
       expect(library.getUnambiguousCompanionBook(source, PdfBook), isNull);
     });
 
-    test('PDF יחיד במדף אחר — מוחזר', () {
+    // #8565: PDF בשם זהה במדף אחר אינו המהדורה של ספר הטקסט (עד #8565
+    // הוא הוצע, 66c64b6b0).
+    test('PDF יחיד במדף אחר — אינו מוחזר', () {
       final shelf = _category('תנ"ך');
       final other = _category('סריקות');
       final source = TextBook(title: 'בראשית', category: shelf);
@@ -496,23 +516,34 @@ void main() {
       other.books.add(pdf);
       final library = Library(categories: [shelf, other]);
 
-      expect(library.getUnambiguousCompanionBook(source, PdfBook), same(pdf));
+      expect(library.getUnambiguousCompanionBook(source, PdfBook), isNull);
+      expect(library.getCompanionBook(source, PdfBook), isNull);
+      expect(library.getUnambiguousCompanionBook(pdf, TextBook), same(source));
     });
 
     test('מאותו מקור יחיד מכריע על מקור אחר', () {
-      final shelf = _category('תנ"ך');
+      final bavli = _category('תלמוד בבלי');
+      final seder = _category('סדר זרעים', parent: bavli);
       final other = _category('אישי');
-      final source = TextBook(title: 'בראשית', category: shelf);
-      shelf.books.add(source);
-      final official = PdfBook(title: 'בראשית', path: 'o.pdf', category: other);
+      final source = TextBook(title: 'ברכות', category: seder);
+      seder.books.add(source);
+      final official = PdfBook(
+        title: 'ברכות',
+        path: 'o.pdf',
+        category: bavli,
+        externalLibraryId: DatabaseConstants.talmudBavliPdfExternalLibraryId(
+          'ברכות',
+        ),
+      );
       final personal = PdfBook(
-        title: 'בראשית',
+        title: 'ברכות',
         path: 'p.pdf',
         category: other,
         source: BookSource.user,
       );
-      other.books.addAll([personal, official]);
-      final library = Library(categories: [shelf, other]);
+      other.books.add(personal);
+      bavli.books.add(official);
+      final library = Library(categories: [other, bavli]);
 
       expect(
         library.getUnambiguousCompanionBook(source, PdfBook),
@@ -609,9 +640,18 @@ void main() {
           library.getUnambiguousCompanionBook(source, PdfBook),
         );
       }
+      final exodusPdf = scans.books.last;
+      expect(
+        library.getUnambiguousCompanionBook(
+          exodusPdf,
+          TextBook,
+          byTitle: byTitle,
+        ),
+        same(exodus),
+      );
       expect(
         library.getUnambiguousCompanionBook(exodus, PdfBook, byTitle: byTitle),
-        isNotNull,
+        isNull,
       );
       expect(library.getCompanionBooks(berakhot, PdfBook), isEmpty);
     });
@@ -627,6 +667,165 @@ void main() {
       final library = Library(categories: [shelf, first, second]);
 
       expect(library.getUnambiguousCompanionBook(source, TextBook), isNull);
+    });
+  });
+
+  // #8565: ספר טקסט מציע PDF רק מאותו מדף ומאותו מקור, או מסכת בבלי מצורפת.
+  group('Library.getCompanionBook — רק המהדורה של הספר עצמו (#8565)', () {
+    test('מסכת PDF מצורפת (מזהה talmud-pdf) במדף אחר — מוצעת', () {
+      final bavli = _category('תלמוד בבלי');
+      final seder = _category('סדר מועד', parent: bavli);
+      final extra = _category('מסכתות נוספות', parent: bavli);
+      final sourceText = TextBook(title: 'שבת', category: seder);
+      final bundledPdf = PdfBook(
+        title: 'שבת',
+        path: r'C:\otzaria\תלמוד בבלי\שבת.pdf',
+        category: extra,
+        externalLibraryId: DatabaseConstants.talmudBavliPdfExternalLibraryId(
+          'שבת',
+        ),
+      );
+      seder.books.add(sourceText);
+      extra.books.add(bundledPdf);
+      final library = Library(categories: [bavli]);
+
+      expect(library.getCompanionBook(sourceText, PdfBook), same(bundledPdf));
+      expect(
+        library.getUnambiguousCompanionBook(sourceText, PdfBook),
+        same(bundledPdf),
+      );
+    });
+
+    test('קטלוג הקבצים: מסכת PDF במדף "תלמוד בבלי" שבשורש — מוצעת', () {
+      final bavli = _category('תלמוד בבלי');
+      final seder = _category('סדר מועד', parent: bavli);
+      final sourceText = TextBook(title: 'שבת', category: seder);
+      final bundledPdf = PdfBook(
+        title: 'שבת',
+        path: r'C:\otzaria\תלמוד בבלי\שבת.pdf',
+        categoryPath: 'תלמוד בבלי',
+      );
+      seder.books.add(sourceText);
+      bavli.books.add(bundledPdf);
+      final library = Library(categories: [bavli]);
+
+      expect(library.getCompanionBook(sourceText, PdfBook), same(bundledPdf));
+    });
+
+    test('PDF אישי בתיקייה בשם "תלמוד בבלי" — אינו מסכת מצורפת', () {
+      final bavli = _category('תלמוד בבלי');
+      final seder = _category('סדר מועד', parent: bavli);
+      final userRoot = _category('ספרים אישיים');
+      final userBavli = _category('תלמוד בבלי', parent: userRoot);
+      final sourceText = TextBook(title: 'שבת', category: seder);
+      final userPdf = PdfBook(
+        title: 'שבת',
+        path: r'C:\אישיים\תלמוד בבלי\שבת.pdf',
+        category: userBavli,
+        categoryPath: 'ספרים אישיים, תלמוד בבלי',
+      );
+      seder.books.add(sourceText);
+      userBavli.books.add(userPdf);
+      final library = Library(categories: [bavli, userRoot]);
+
+      expect(library.getCompanionBook(sourceText, PdfBook), isNull);
+    });
+
+    test('PDF מקטלוג חיצוני באותו מדף — אינו מוצע', () {
+      final torah = _category('תורה');
+      final sourceText = TextBook(title: 'בראשית', category: torah);
+      final externalPdf = PdfBook(
+        title: 'בראשית',
+        path: r'C:\external\בראשית.pdf',
+        category: torah,
+        externalLibraryId: 'hb:123',
+      );
+      torah.books.addAll([sourceText, externalPdf]);
+      final library = Library(categories: [torah]);
+
+      expect(library.getCompanionBook(sourceText, PdfBook), isNull);
+    });
+
+    // לשונית שמורה או קישור פותחים ספר בלי צומת הקטגוריה (TextBook.fromJson).
+    // המדף שלו נמצא לפי המופע שלו בעץ, כדי שה-PDF שבמדף ימשיך להיות מוצע.
+    test('ספר בלי צומת קטגוריה (לשונית שמורה) — ה-PDF שבמדף שלו מוצע', () {
+      final torah = _category('תורה');
+      final scans = _category('סריקות');
+      final catalogText = TextBook(
+        id: 7,
+        title: 'בראשית',
+        category: torah,
+        categoryId: 70,
+      );
+      final pdf = PdfBook(
+        title: 'בראשית',
+        path: r'C:\otzaria\בראשית.pdf',
+        category: torah,
+      );
+      torah.books.addAll([catalogText, pdf]);
+      scans.books.add(
+        PdfBook(title: 'בראשית', path: r'C:\scans\בראשית.pdf', category: scans),
+      );
+      final library = Library(categories: [scans, torah]);
+      final restored = TextBook.fromJson(catalogText.toJson());
+      expect(restored.category, isNull);
+
+      expect(library.getCompanionBook(restored, PdfBook), same(pdf));
+      expect(library.getUnambiguousCompanionBook(restored, PdfBook), same(pdf));
+      expect(
+        library.getUnambiguousCompanionBook(
+          restored,
+          PdfBook,
+          byTitle: library.booksByNormalizedTitle(),
+        ),
+        same(pdf),
+      );
+      // ספר אחר באותו שם (מזהה אחר) אינו מקבל את ה-PDF של המדף הזה.
+      expect(
+        library.getCompanionBook(
+          TextBook(id: 8, title: 'בראשית', categoryId: 80),
+          PdfBook,
+        ),
+        isNull,
+      );
+    });
+
+    test('מהדורת PDF של הספרייה באותו מדף — מוצעת כמו קודם', () {
+      final torah = _category('תורה');
+      final sourceText = TextBook(title: 'בראשית', category: torah);
+      final pdf = PdfBook(
+        title: 'בראשית',
+        path: r'C:\otzaria\בראשית.pdf',
+        category: torah,
+      );
+      torah.books.addAll([sourceText, pdf]);
+      final library = Library(categories: [torah]);
+
+      expect(library.getCompanionBook(sourceText, PdfBook), same(pdf));
+      expect(
+        library.getUnambiguousCompanionBook(sourceText, PdfBook),
+        same(pdf),
+      );
+      expect(library.getCompanionBook(pdf, TextBook), same(sourceText));
+    });
+
+    test('ספר אישי: טקסט ו-PDF אישיים באותו מדף — מלווים זה את זה', () {
+      final userRoot = _category('ספרים אישיים');
+      final userText = TextBook(
+        title: 'חידושים',
+        category: userRoot,
+        source: BookSource.user,
+      );
+      final userPdf = PdfBook(
+        title: 'חידושים',
+        path: r'C:\אישיים\חידושים.pdf',
+        category: userRoot,
+        source: BookSource.user,
+      );
+      userRoot.books.addAll([userText, userPdf]);
+      final library = Library(categories: [userRoot]);
+
+      expect(library.getCompanionBook(userText, PdfBook), same(userPdf));
     });
   });
 }
