@@ -31,6 +31,7 @@ class ReportsCard extends StatefulWidget {
 
 class _ReportsCardState extends State<ReportsCard> {
   ReportCounts? _counts;
+  late final _registry = SettingsSearchRegistry.of(context);
   bool _loading = false;
   bool _dirty = false;
 
@@ -41,7 +42,7 @@ class _ReportsCardState extends State<ReportsCard> {
   @override
   void initState() {
     super.initState();
-    SettingsSearchRegistry.instance.registerSectionOpener(
+    _registry.registerSectionOpener(
       ReportsCard.cardId,
       _openSection,
     );
@@ -54,7 +55,7 @@ class _ReportsCardState extends State<ReportsCard> {
     for (final subscription in _countChanges) {
       unawaited(subscription.cancel());
     }
-    SettingsSearchRegistry.instance.unregisterSectionOpener(
+    _registry.unregisterSectionOpener(
       ReportsCard.cardId,
       _openSection,
     );

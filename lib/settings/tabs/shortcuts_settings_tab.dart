@@ -589,10 +589,12 @@ class ShortcutsSettingsTab extends StatefulWidget {
 }
 
 class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
+  late final _registry = SettingsSearchRegistry.of(context);
+
   @override
   void initState() {
     super.initState();
-    SettingsSearchRegistry.instance.registerSectionOpener(
+    _registry.registerSectionOpener(
       ShortcutsSettingsTab.availableActionsCardId,
       _openSearchAction,
     );
@@ -600,7 +602,7 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
 
   @override
   void dispose() {
-    SettingsSearchRegistry.instance.unregisterSectionOpener(
+    _registry.unregisterSectionOpener(
       ShortcutsSettingsTab.availableActionsCardId,
       _openSearchAction,
     );
@@ -622,7 +624,7 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
       final entry = ShortcutsSettingsTab.searchEntries.firstWhere(
         (entry) => entry.expandSection == settingKey,
       );
-      await SettingsSearchRegistry.instance.scrollAndHighlight(
+      await _registry.scrollAndHighlight(
         entry.cardId!,
         isCurrent: isCurrent,
       );

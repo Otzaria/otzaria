@@ -383,6 +383,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
   /// מה שנטען אחרי הפתיחה בונה מחדש רק את הכרטיס שמציג אותו.
   final _versionsLoaded = ValueNotifier<int>(0);
   final _backupLoaded = ValueNotifier<int>(0);
+  late final _registry = SettingsSearchRegistry.of(context);
 
   void _setLoaded(ValueNotifier<int> card, VoidCallback update) {
     if (!mounted) return;
@@ -393,11 +394,11 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
   @override
   void initState() {
     super.initState();
-    SettingsSearchRegistry.instance.registerAnchor(
+    _registry.registerAnchor(
       'system.backup',
       _backupHeaderKey,
     );
-    SettingsSearchRegistry.instance.registerSectionOpener(
+    _registry.registerSectionOpener(
       'system.advanced',
       _openAdvancedSection,
     );
@@ -476,11 +477,11 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
 
   @override
   void dispose() {
-    SettingsSearchRegistry.instance.unregisterAnchor(
+    _registry.unregisterAnchor(
       'system.backup',
       _backupHeaderKey,
     );
-    SettingsSearchRegistry.instance.unregisterSectionOpener(
+    _registry.unregisterSectionOpener(
       'system.advanced',
       _openAdvancedSection,
     );
@@ -504,7 +505,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
       // The expanded rows must contribute to the scroll extent first.
       await Future<void>.delayed(AppTokens.animNormal);
       if (!mounted || isCurrent?.call() == false) return;
-      await SettingsSearchRegistry.instance.scrollAndHighlight(
+      await _registry.scrollAndHighlight(
         'system.$section',
         isCurrent: isCurrent,
       );
