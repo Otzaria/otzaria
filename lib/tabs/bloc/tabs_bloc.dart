@@ -361,7 +361,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
        _sessionGeneration = (session ?? WindowTabsSession.current)
            .beginRuntime(),
        super(TabsState.initial()) {
-    _repository.readPluginClosureSeq = () => _pluginClosureSeq;
+    _session.readPluginClosureSeq = () => _pluginClosureSeq;
     on<LoadTabs>(_onLoadTabs, transformer: sequential());
     on<RemapBookPaths>(_onRemapBookPaths, transformer: sequential());
     on<RefreshCatalogTitles>(
@@ -535,7 +535,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     );
     var tabs = restored.tabs;
     var currentIndex = restored.currentIndex;
-    final closed = _pluginsClosedSince(_repository.restoredPluginClosureSeq);
+    final closed = _pluginsClosedSince(_session.restoredPluginClosureSeq);
     if (closed.isNotEmpty) {
       bool keep(OpenedTab pane) =>
           pane is! ToolTab || !pane.isPlugin || !closed.contains(pane.toolId);

@@ -94,7 +94,8 @@ void main() {
     int slot = _slot,
     bool watchFirst = false,
   }) async {
-    final bloc = TabsBloc(repository: repositoryAt(slot));
+    final repository = repositoryAt(slot);
+    final bloc = TabsBloc(repository: repository, session: repository.window);
     final watcher = PluginTabClosureWatcher(
       tabs: bloc,
       plugins: _PluginStateBloc(),
