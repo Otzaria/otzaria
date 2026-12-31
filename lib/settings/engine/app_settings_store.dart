@@ -39,6 +39,13 @@ abstract class CacheProvider {
 
   Future<void> setObject<T>(String key, T? value);
 
+  /// כותב כמה מפתחות יחד; `null` מוחק. כל הכתיבות מתחילות לפני ההמתנה
+  /// הראשונה, ולכן מי שקורא בינתיים לא רואה רק חלק מהן.
+  Future<void> setAll(Map<String, Object?> values) => Future.wait([
+    for (final MapEntry(:key, :value) in values.entries)
+      value == null ? remove(key) : setObject<Object>(key, value),
+  ]);
+
   T? getValue<T>(String key, {T? defaultValue});
 }
 
@@ -88,6 +95,12 @@ class Settings {
       return;
     }
     await _cacheProvider?.setObject<T>(key, value);
+  }
+
+  /// שומר את כל [values] יחד; `null` מוחק את המפתח.
+  static Future<void> setAll(Map<String, Object?> values) async {
+    _assertInitialized();
+    await _cacheProvider?.setAll(values);
   }
 
   /// ממתין לסנכרון המאגר בנקודת מעבר המחייבת שמירת סדר כתיבה בדיסק.

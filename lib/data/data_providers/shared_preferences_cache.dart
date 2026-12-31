@@ -23,6 +23,7 @@
 // SOFTWARE.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -81,6 +82,8 @@ class SharePreferenceCache extends CacheProvider {
       await _preferences?.setBool(key, value as bool);
     } else if (T == String || value is String) {
       await _preferences?.setString(key, value as String);
+    } else if (value is Map) {
+      await _preferences?.setString(key, jsonEncode(value));
     } else {
       throw Exception('SharePreferenceCache cannot store type $T');
     }
@@ -115,6 +118,15 @@ class SharePreferenceCache extends CacheProvider {
     final value = _preferences?.get(key);
     if (value == null) return defaultValue;
     if (value is T) return value as T;
+    // מפה נשמרת כ-JSON, כי shared_preferences אינו מכיר מפות.
+    if (value is String && const <String, dynamic>{} is T) {
+      try {
+        final decoded = jsonDecode(value);
+        if (decoded is T) return decoded;
+      } on FormatException {
+        return defaultValue;
+      }
+    }
     return defaultValue;
   }
 }

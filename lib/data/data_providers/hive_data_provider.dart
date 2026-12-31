@@ -124,6 +124,21 @@ class HiveCache extends CacheProvider {
   }
 
   @override
+  Future<void> setAll(Map<String, Object?> values) async {
+    final preferences = _preferences;
+    if (preferences == null) return;
+    await Future.wait([
+      preferences.putAll({
+        for (final MapEntry(:key, :value) in values.entries) key: ?value,
+      }),
+      preferences.deleteAll([
+        for (final MapEntry(:key, :value) in values.entries)
+          if (value == null) key,
+      ]),
+    ]);
+  }
+
+  @override
   bool containsKey(String key) {
     return _preferences?.containsKey(key) ?? false;
   }
