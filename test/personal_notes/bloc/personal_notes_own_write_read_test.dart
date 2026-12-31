@@ -26,6 +26,23 @@ class _Files extends Fake implements FileSystemData {
 }
 
 /// סופר קריאות של כל הערות הספר מהמסד לצורך השוואה עם ה-state.
+/// כותבת את המחיקה ואז נכשלת, כמו קריאה שנכשלה אחרי שהכתיבה כבר נשמרה.
+class _FailingAfterWriteRepository extends PersonalNotesRepository {
+  _FailingAfterWriteRepository() : super(fileSystemData: _Files());
+
+  @override
+  Future<List<PersonalNote>> deleteNote({
+    required String bookId,
+    required String noteId,
+    int? categoryId,
+    bool requireOwner = false,
+    int? ownerBookDbId,
+  }) async {
+    await PersonalNotesDatabase.instance.deleteNote(noteId);
+    throw StateError('כשל אחרי הכתיבה');
+  }
+}
+
 class _CountingRepository extends PersonalNotesRepository {
   _CountingRepository() : super(fileSystemData: _Files());
 
@@ -38,19 +55,20 @@ class _CountingRepository extends PersonalNotesRepository {
   }
 }
 
-PersonalNote _note(String id, {int line = 1}) => PersonalNote(
-  id: id,
-  bookId: _bookId,
-  lineNumber: line,
-  displayTitle: 'שורה',
-  lastKnownLineNumber: null,
-  status: PersonalNoteStatus.located,
-  content: 'תוכן $id',
-  contentPlain: 'תוכן $id',
-  contentFormat: PersonalNoteContentFormat.plain,
-  createdAt: DateTime(2026, 1, 1),
-  updatedAt: DateTime(2026, 1, 1),
-);
+PersonalNote _note(String id, {int line = 1, String book = _bookId}) =>
+    PersonalNote(
+      id: id,
+      bookId: book,
+      lineNumber: line,
+      displayTitle: 'שורה',
+      lastKnownLineNumber: null,
+      status: PersonalNoteStatus.located,
+      content: 'תוכן $id',
+      contentPlain: 'תוכן $id',
+      contentFormat: PersonalNoteContentFormat.plain,
+      createdAt: DateTime(2026, 1, 1),
+      updatedAt: DateTime(2026, 1, 1),
+    );
 
 Future<void> _settle() async {
   for (var i = 0; i < 20; i++) {
@@ -142,5 +160,88 @@ void main() {
     await _settle();
 
     expect(ids(), unorderedEquals(['b', 'c']));
+  });
+  test('ייבוא בקבוצה שנכתב לפני המחיקה ומתפרסם אחריה מופיע', () async {
+    final deleted = database.batchNotifications((batch) async {
+      await batch.insertNote(_note('c', line: 3));
+      bloc.add(const DeletePersonalNote(bookId: _bookId, noteId: 'a'));
+      await _settle();
+      await batch.insertNote(_note('d', line: 3));
+    });
+    await deleted;
+    await _settle();
+
+    expect(ids(), unorderedEquals(['b', 'c', 'd']));
+  });
+
+  test('מחיקה בחלונית אחרת של אותו ספר מתעדכנת כאן', () async {
+    final other = PersonalNotesBloc(repository: _CountingRepository());
+    addTearDown(other.close);
+    other.add(const LoadPersonalNotes(_bookId));
+    await _settle();
+
+    other.add(const DeletePersonalNote(bookId: _bookId, noteId: 'a'));
+    await _settle();
+
+    expect(ids(), ['b']);
+    expect(other.state.locatedNotes.map((n) => n.id), ['b']);
+  });
+
+  test('עריכה בחלונית ואחריה כתיבה ממקום אחר: שתיהן מופיעות', () async {
+    bloc.add(
+      const UpdatePersonalNote(
+        bookId: _bookId,
+        noteId: 'a',
+        content: 'נערך',
+        contentPlain: 'נערך',
+        contentFormat: PersonalNoteContentFormat.plain,
+      ),
+    );
+    await _settle();
+    await database.insertNote(_note('c', line: 3));
+    await _settle();
+
+    expect(ids(), unorderedEquals(['a', 'b', 'c']));
+    expect(
+      bloc.state.locatedNotes.firstWhere((n) => n.id == 'a').contentPlain,
+      'נערך',
+    );
+  });
+
+  test('מחיקה שנכתבה ואז נכשלה: החלונית מציגה את המסד', () async {
+    final failing = PersonalNotesBloc(
+      repository: _FailingAfterWriteRepository(),
+    );
+    addTearDown(failing.close);
+    failing.add(const LoadPersonalNotes(_bookId));
+    await _settle();
+
+    failing.add(const DeletePersonalNote(bookId: _bookId, noteId: 'a'));
+    await _settle();
+
+    expect(
+      [
+        ...failing.state.locatedNotes,
+        ...failing.state.missingNotes,
+      ].map((n) => n.id),
+      ['b'],
+    );
+  });
+
+  test('מעבר לספר אחר בזמן מחיקה אינו מחזיר הערות של הספר הקודם', () async {
+    await database.insertNote(
+      _note('x', book: 'ספר אחר'),
+    );
+    await _settle();
+    bloc.add(const DeletePersonalNote(bookId: _bookId, noteId: 'a'));
+    bloc.add(const LoadPersonalNotes('ספר אחר'));
+    await _settle();
+
+    expect(bloc.state.bookId, 'ספר אחר');
+    expect(ids(), ['x']);
+    expect(
+      (await database.loadNotes(_bookId)).map((n) => n.id),
+      ['b'],
+    );
   });
 }
