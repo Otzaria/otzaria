@@ -25,7 +25,7 @@ List<TocEntry> filterTocEntriesForSearch(
             .toList()
       : const <String>[];
   final chain = parts.length > 1
-      ? _HeadingChain(parts, headingMatchIndices)
+      ? _HeadingChain(parts, query, headingMatchIndices)
       : null;
 
   List<_RetainedEntry> filter() => _filterEntries(
@@ -52,7 +52,6 @@ final Expando<String> _rankTextCache = Expando<String>();
 final Expando<String> _rankFullTextCache = Expando<String>();
 final Expando<int> _dafKeyCache = Expando<int>();
 final Expando<String> _wordsTextCache = Expando<String>();
-final Expando<String> _commaTextCache = Expando<String>();
 final _amudQueryPattern = RegExp(r'^(?:דף )?([א-ת]{1,4}) (?:ע|עמוד )?([אב])$');
 
 /// הטקסט שלפיו נקבעת ההתאמה.
@@ -64,9 +63,9 @@ bool _hasWords(TocEntry entry, String part) =>
     (_wordsTextCache[entry] ??= ' ${_matchText(entry)} ').contains(part);
 
 class _HeadingChain {
-  _HeadingChain(List<String> parts, this.matchIndices)
+  _HeadingChain(List<String> parts, String query, this.matchIndices)
     : parts = [for (final part in parts) ' $part '],
-      literal = ' ${parts.join(' , ')} ';
+      literal = ' $query';
 
   final List<String> parts;
   final String literal;
@@ -74,11 +73,8 @@ class _HeadingChain {
   bool allowGaps = false;
   bool hasMatch = false;
 
-  bool matchesLiteral(TocEntry entry) =>
-      entry.text.contains(',') &&
-      (_commaTextCache[entry] ??=
-              ' ${entry.text.split(',').map(normalizeFindText).join(' , ')} ')
-          .contains(literal);
+  /// כל השאילתה בכותרת אחת, ממילים שלמות; המילה האחרונה עוד בהקלדה.
+  bool matchesLiteral(TocEntry entry) => _hasWords(entry, literal);
 
   bool matchesEntry(TocEntry entry) {
     final matches = _hasWords(entry, parts.last);
