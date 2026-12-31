@@ -81,6 +81,7 @@ void main() {
             .whereType<File>()
             .where((f) => f.path.endsWith('.dart')),
       File('lib/text_book/view/page_shape/page_shape_settings_panel.dart'),
+      File('lib/text_book/view/page_shape/page_shape_commentator_picker.dart'),
     ];
     expect(files, hasLength(greaterThan(10)), reason: 'הסורק לא מצא קבצים');
     final offenders = [
