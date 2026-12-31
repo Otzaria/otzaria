@@ -224,8 +224,10 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
       1,
       (n, t) => n * (1 + t.alternatives.where(isPhrase).length),
     );
+    // the engine refuses phrases with a partial word match, even of one word
     o.alternativesAsPhrases =
         !o.sameSection &&
+        (o.wordMatch == null || o.wordMatch!.mode == 'all') &&
         (o.proximity?.gaps != null || positive.length == 1) &&
         variants <= 65;
     for (final t in o.terms) {
