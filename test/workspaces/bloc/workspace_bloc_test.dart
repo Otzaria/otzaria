@@ -54,6 +54,37 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  test('ReorderWorkspaces מזיז שולחן ושומר את הסדר (#8467)', () async {
+    final a = Workspace(name: 'א', tabs: const []);
+    final b = Workspace(name: 'ב', tabs: const []);
+    final c = Workspace(name: 'ג', tabs: const []);
+    final repository = _FakeWorkspaceRepository(
+      workspaces: [a, b, c],
+      activeWorkspaceId: b.id,
+    );
+    final bloc = WorkspaceBloc(repository: repository)..add(LoadWorkspaces());
+    addTearDown(bloc.close);
+
+    bloc
+      ..add(ReorderWorkspaces(workspaceId: c.id, newIndex: 0))
+      ..add(ReorderWorkspaces(workspaceId: a.id, newIndex: 2))
+      // מזהה שכבר נמחק בחלון אחר — בלי שינוי; מקום מעבר לסוף — לסוף.
+      ..add(const ReorderWorkspaces(workspaceId: 'gone', newIndex: 0))
+      ..add(ReorderWorkspaces(workspaceId: b.id, newIndex: 99));
+    await bloc.stream.firstWhere(
+      (state) => state.workspaces.map((w) => w.name).join() == 'גאב',
+    );
+    await pumpEventQueue();
+
+    expect((await repository.loadWorkspaces()).$1.map((w) => w.name), [
+      'ג',
+      'א',
+      'ב',
+    ]);
+    expect(bloc.state.workspaces.map((w) => w.name), ['ג', 'א', 'ב']);
+    expect(bloc.state.activeWorkspaceId, b.id);
+  });
+
   testWidgets('אזהרת שולחן נשארת בחלון המקור אחרי מעבר פוקוס', (tester) async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
     final a = AppWindowKeys(id: const AppWindowId('a'));
