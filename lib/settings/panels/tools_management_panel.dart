@@ -1912,12 +1912,15 @@ class _AnimatedPluginMoveWrapper extends StatefulWidget {
 
 class _AnimatedPluginMoveWrapperState extends State<_AnimatedPluginMoveWrapper>
     with SingleTickerProviderStateMixin {
+  static const _moveDuration = Duration(milliseconds: 450);
+
   late final AnimationController _ctrl;
   late final Animation<double> _progress;
   bool _movedUp = true;
 
   void playAnimation({required bool movedUp}) {
     _movedUp = movedUp;
+    _ctrl.duration = AppMotion.controller(_moveDuration);
     _ctrl.forward(from: 0);
   }
 
@@ -1925,7 +1928,7 @@ class _AnimatedPluginMoveWrapperState extends State<_AnimatedPluginMoveWrapper>
   void initState() {
     super.initState();
     _ctrl = AnimationController(
-      duration: AppMotion.controller(const Duration(milliseconds: 450)),
+      duration: AppMotion.controller(_moveDuration),
       vsync: this,
       value: 1.0,
     );

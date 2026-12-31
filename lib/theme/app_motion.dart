@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/system_motion.dart';
 
@@ -70,4 +70,25 @@ class AppMotion {
         position.animateTo(offset, duration: duration, curve: curve),
     jump: () => position.jumpTo(offset),
   );
+}
+
+/// בקר לשוניות שקורא את העדפת התנועה בכל מעבר, גם בחלון שכבר פתוח.
+class AppTabController extends TabController {
+  AppTabController({
+    required super.length,
+    required super.vsync,
+    super.initialIndex,
+  });
+
+  @override
+  Duration get animationDuration => AppMotion.tabSwitch;
+
+  @override
+  void animateTo(int value, {Duration? duration, Curve curve = Curves.ease}) {
+    super.animateTo(
+      value,
+      duration: duration ?? animationDuration,
+      curve: curve,
+    );
+  }
 }

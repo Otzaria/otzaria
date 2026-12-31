@@ -118,11 +118,10 @@ class _TabbedCommentaryPanelState extends State<TabbedCommentaryPanel>
       0,
       _kLastTabIndex,
     );
-    _tabController = TabController(
+    _tabController = AppTabController(
       length: kSidebarTabCount, // מפרשים, קישורים והערות אישיות
       vsync: this,
       initialIndex: validInitialIndex,
-      animationDuration: AppMotion.tabSwitch,
     );
 
     // מאזין לשינויים בטאב ושומר אותם

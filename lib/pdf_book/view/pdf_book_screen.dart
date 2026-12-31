@@ -771,11 +771,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       _currentLeftPaneTabIndex = _navTabIndex;
     }
 
-    _leftPaneTabController = TabController(
+    _leftPaneTabController = AppTabController(
       length: _leftPaneTabCount,
       vsync: this,
       initialIndex: _currentLeftPaneTabIndex,
-      animationDuration: AppMotion.tabSwitch,
     );
     // ה-listener נורה רק על שינוי, ובלי סימון מיידי סרגל החיפוש מושבת
     // (issue #1063). לשונית אוטומטית נסמכת ב-didChangeDependencies, שם ידוע הרוחב.
@@ -941,11 +940,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       _hasBookmarks = has;
       final index = wasShowing ? _navTabIndex : previous.index + (has ? 1 : -1);
       previous.removeListener(_leftPaneTabControllerListener);
-      _leftPaneTabController = TabController(
+      _leftPaneTabController = AppTabController(
         length: _leftPaneTabCount,
         vsync: this,
         initialIndex: index.clamp(0, _leftPaneTabCount - 1),
-        animationDuration: AppMotion.tabSwitch,
       )..addListener(_leftPaneTabControllerListener);
       _currentLeftPaneTabIndex = _leftPaneTabController!.index;
       previous.dispose();

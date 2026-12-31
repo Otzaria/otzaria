@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/settings/search/settings_anchor.dart';
+import 'package:otzaria/settings/search/settings_search_registry.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/system_motion.dart';
 
@@ -110,6 +112,110 @@ void main() {
       expect(key.currentState, same(state));
     },
   );
+
+  testWidgets('הבזק בהגדרות עוקב אחרי כיבוי והפעלה בזמן שהכרטיס פתוח', (
+    tester,
+  ) async {
+    await initWith(windows());
+    const cardId = 'system-motion-test';
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: SystemMotionScope(
+          child: SettingsAnchor(cardId: cardId, child: SizedBox()),
+        ),
+      ),
+    );
+    final scope = tester.element(find.byType(SystemMotionScope));
+    final effect = find.descendant(
+      of: find.byType(SettingsAnchor),
+      matching: find.byType(DecoratedBox),
+    );
+    Future<void> playFlash() async {
+      await SettingsSearchRegistry.instance.scrollAndHighlight(
+        cardId,
+        within: scope,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    await playFlash();
+    expect(effect, findsOneWidget);
+    await tester.pumpAndSettle();
+
+    await platformSends(windows(animations: false));
+    await tester.pump();
+    await playFlash();
+    expect(effect, findsNothing);
+
+    await platformSends(windows());
+    await tester.pump();
+    await playFlash();
+    expect(effect, findsOneWidget);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('מעבר לשונית עוקב אחרי כיבוי והפעלה בלי להחליף בקר', (
+    tester,
+  ) async {
+    await initWith(windows());
+    final controller = AppTabController(length: 3, vsync: tester);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SystemMotionScope(
+          child: Scaffold(
+            appBar: AppBar(
+              bottom: TabBar(
+                controller: controller,
+                tabs: const [
+                  Tab(text: 'א'),
+                  Tab(text: 'ב'),
+                  Tab(text: 'ג'),
+                ],
+              ),
+            ),
+            body: TabBarView(
+              controller: controller,
+              children: const [SizedBox(), SizedBox(), SizedBox()],
+            ),
+          ),
+        ),
+      ),
+    );
+    final pages = tester.widget<PageView>(find.byType(PageView)).controller!;
+
+    await tester.tap(find.text('ב'));
+    await tester.pump();
+    expect(controller.indexIsChanging, isTrue);
+    await tester.pumpAndSettle();
+    expect(pages.page, closeTo(1, 0.001));
+
+    await platformSends(windows(animations: false));
+    await tester.pump();
+    await tester.tap(find.text('ג'));
+    await tester.pump();
+    expect(controller.indexIsChanging, isFalse);
+    expect(pages.page, closeTo(2, 0.001));
+
+    await tester.tap(find.text('א'));
+    await tester.pump();
+    expect(controller.indexIsChanging, isFalse);
+    expect(pages.page, closeTo(0, 0.001));
+
+    await platformSends(windows());
+    await tester.pump();
+    await tester.tap(find.text('ב'));
+    await tester.pump();
+    expect(controller.indexIsChanging, isTrue);
+    await tester.pumpAndSettle();
+    expect(pages.page, closeTo(1, 0.001));
+
+    controller.animateTo(2, duration: Duration.zero);
+    expect(controller.indexIsChanging, isFalse);
+    await tester.pumpAndSettle();
+    expect(pages.page, closeTo(2, 0.001));
+  });
 
   testWidgets('הפחתה שהמערכת כבר ביקשה נשמרת', (tester) async {
     await initWith(windows());
