@@ -1524,9 +1524,9 @@ class SettingsRepository {
     await _settings.setValue(keyCalendarType, 'combined');
     await _settings.setValue(keyCalendarDayTransition, 'sunset');
     await _settings.setValue(keyCalendarTwelveHourClock, false);
-    await _settings.setValue(keySelectedCity, 'ירושלים');
-    await _settings.setValue(keyCalendarEvents, '[]');
-    await _settings.setValue(keyCalendarGoogleOutbox, '{}');
+    await _writeDefaultIfAbsent(keySelectedCity, 'ירושלים');
+    await _writeDefaultIfAbsent(keyCalendarEvents, '[]');
+    await _writeDefaultIfAbsent(keyCalendarGoogleOutbox, '{}');
     await _settings.setValue(keyCopyWithHeaders, 'none');
     await _settings.setValue(keyCopyHeaderFormat, 'same_line_after_brackets');
     await _settings.setValue(keyIsFullscreen, false);
@@ -1546,28 +1546,34 @@ class SettingsRepository {
     await _settings.setValue(keyCalendarNotificationSound, true);
 
     // Calendar per-time (zman) alerts
-    await _settings.setValue(keyCalendarZmanAlerts, '{}');
+    await _writeDefaultIfAbsent(keyCalendarZmanAlerts, '{}');
 
     // Internal tracking of scheduled calendar event notification IDs
-    await _settings.setValue(keyCalendarEventNotificationIds, '[]');
+    await _writeDefaultIfAbsent(keyCalendarEventNotificationIds, '[]');
 
     // Google Calendar integration defaults
-    await _settings.setValue(keyGoogleCalendarEnabled, false);
-    await _settings.setValue(keyGoogleCalendarSelectedIds, 'primary');
-    await _settings.setValue(keyGoogleCalendarCredentialsJson, '');
-    await _settings.setValue(keyGoogleCalendarSyncPastDays, 60);
-    await _settings.setValue(keyGoogleCalendarSyncFutureDays, 365);
-    await _settings.setValue(keyGoogleCalendarLastSync, 0);
+    await _writeDefaultIfAbsent(keyGoogleCalendarEnabled, false);
+    await _writeDefaultIfAbsent(keyGoogleCalendarSelectedIds, 'primary');
+    await _writeDefaultIfAbsent(keyGoogleCalendarCredentialsJson, '');
+    await _writeDefaultIfAbsent(keyGoogleCalendarSyncPastDays, 60);
+    await _writeDefaultIfAbsent(keyGoogleCalendarSyncFutureDays, 365);
+    await _writeDefaultIfAbsent(keyGoogleCalendarLastSync, 0);
 
     // מנויים ליומנים חיצוניים (ICS)
-    await _settings.setValue(keyCalendarIcsSubscriptions, '[]');
+    await _writeDefaultIfAbsent(keyCalendarIcsSubscriptions, '[]');
 
     // Protected Mode defaults
     await _settings.setValue(keyProtectedModeEnabled, false);
 
     // מיזוג תיקיות מותאמות אישית לעץ הספרייה — ברירת מחדל כבוי
-    await _settings.setValue(keyMergeUserBooksIntoLibrary, false);
+    await _writeDefaultIfAbsent(keyMergeUserBooksIntoLibrary, false);
 
     await _settings.setValue('settings_initialized', true);
+  }
+
+  /// ברירת מחדל למפתח ש"איפוס הגדרות" משאיר (`SettingsReset.keptKeys`).
+  Future<void> _writeDefaultIfAbsent(String key, Object value) async {
+    if (_settings.getValue<Object?>(key, defaultValue: null) != null) return;
+    await _settings.setValue(key, value);
   }
 }
