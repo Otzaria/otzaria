@@ -16,6 +16,7 @@ import 'package:otzaria/pdf_book/view/pdf_commentary_panel.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_bloc.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_event.dart' as pdf_events;
 import 'package:otzaria/pdf_book/view/pdf_search_screen.dart';
+import 'package:otzaria/pdf_book/view/pdf_thumbnails_screen.dart';
 import 'package:otzaria/pdf_book/utils/centered_text_search_session.dart';
 import 'package:otzaria/pdf_book/utils/pdf_font_fallback.dart';
 import 'package:otzaria/pdf_book/view/pdf_outlines_screen.dart';
@@ -510,6 +511,33 @@ void main() {
     await tester.pump();
     panel.onTabChanged!(2);
     await tester.pump();
+    debugOnRebuildDirtyWidget = null;
+    expect(screenBuilds, 0);
+  });
+
+  testWidgets('switching a tab of the left pane does not rebuild the screen', (
+    tester,
+  ) async {
+    await openRestored(tester, '', initiallyOpen: true);
+    final controller = tester
+        .widget<NavPanelTabHeader>(find.byType(NavPanelTabHeader))
+        .controller;
+    // דף שלא על המסך לא נבנה, ואז אין מה לבדוק בו.
+    bool thumbnailsOpen() => tester
+        .widgetList<ThumbnailsView>(find.byType(ThumbnailsView))
+        .any((view) => view.isPaneOpen);
+    expect(thumbnailsOpen(), isFalse);
+    var screenBuilds = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is PdfBookScreen) screenBuilds++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    for (final index in [2, 1, 0]) {
+      controller.index = index;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(thumbnailsOpen(), index == 2, reason: 'tab $index');
+    }
     debugOnRebuildDirtyWidget = null;
     expect(screenBuilds, 0);
   });
