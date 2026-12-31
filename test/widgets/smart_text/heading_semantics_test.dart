@@ -69,5 +69,49 @@ void main() {
       expect(data.headingLevel, 0);
       handle.dispose();
     });
+
+    testWidgets('only the heading line is a heading in a list ($path)', (
+      tester,
+    ) async {
+      SmartTextWidget.debugForceHtmlWidget = forceHtmlWidget;
+      addTearDown(() => SmartTextWidget.debugForceHtmlWidget = false);
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: ListView(
+                children: [
+                  for (final line in const [
+                    'שורה לפני',
+                    '<h2>פרק שני</h2>',
+                    'שורה <b>אחרי</b>',
+                  ])
+                    SmartTextWidget(
+                      text: line,
+                      settings: const RenderSettings(fontSize: 20),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final headers = <String>[];
+      void visit(SemanticsNode node) {
+        final data = node.getSemanticsData();
+        if (data.flagsCollection.isHeader) headers.add(data.label);
+        node.visitChildren((child) {
+          visit(child);
+          return true;
+        });
+      }
+
+      visit(tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!);
+      expect(headers, ['פרק שני']);
+      handle.dispose();
+    });
   }
 }
