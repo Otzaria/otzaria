@@ -99,6 +99,8 @@ class ToolsManagementPanel extends StatefulWidget {
       keywords: [
         'תוסף',
         'תוספים',
+        'הרחבה',
+        'הרחבות',
         'מחק',
         'מחיקה',
         'השבת',
@@ -113,15 +115,15 @@ class ToolsManagementPanel extends StatefulWidget {
     ),
     SettingsSearchEntry(
       id: 'tools.management.unused_notice',
-      title: 'הודעה על תוספים והרחבות שאינם בשימוש',
-      subtitle:
-          'המלצה להסיר תוספים והרחבות שלא היו בשימוש במשך 30 ימי שימוש באוצריא',
+      title: 'הודעה על תוספים שאינם בשימוש',
+      subtitle: 'המלצה להסיר תוספים שלא היו בשימוש במשך 30 ימי שימוש באוצריא',
       tab: SettingsTab.tools,
       cardId: 'tools.plugins',
       isShown: _pluginsCardShown,
       keywords: [
         'תוסף',
         'הרחבה',
+        'הרחבות',
         'לא בשימוש',
         'הסרה',
         'התראה',
@@ -134,7 +136,7 @@ class ToolsManagementPanel extends StatefulWidget {
   /// היעד של ההודעה על מה שאינו בשימוש: כרטיס התוספים, מסונן אליו בלבד.
   static const SettingsSearchEntry unusedPluginsTarget = SettingsSearchEntry(
     id: 'tools.plugins.unused',
-    title: 'תוספים והרחבות שאינם בשימוש',
+    title: 'תוספים שאינם בשימוש',
     subtitle: '',
     tab: SettingsTab.tools,
     cardId: _pluginsCardId,
@@ -215,7 +217,7 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
   final TextEditingController _search = TextEditingController();
   String _query = '';
 
-  /// מציג רק תוספים והרחבות שלא היו בשימוש לאורך זמן.
+  /// מציג רק תוספים שלא היו בשימוש לאורך זמן.
   bool _unusedOnly = false;
   Set<String> _unused = const {};
   late final StreamSubscription<void> _usageChanges;
@@ -502,7 +504,7 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
                                             ),
                                           ),
                                           tooltip: context.settingsText(
-                                            'הצג רק תוספים והרחבות שלא היו בשימוש במשך 30 ימי שימוש באוצריא',
+                                            'הצג רק תוספים שלא היו בשימוש במשך 30 ימי שימוש באוצריא',
                                           ),
                                           selected: _unusedOnly,
                                           onSelected: (value) => setState(
@@ -539,7 +541,7 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
                               icon: OtzariaIcons.search_24_regular,
                               title: context.settingsText(
                                 unused.isEmpty && _unusedOnly
-                                    ? 'אין תוספים והרחבות שאינם בשימוש'
+                                    ? 'אין תוספים שאינם בשימוש'
                                     : 'לא נמצאו תוספים',
                               ),
                             ),
@@ -552,10 +554,10 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
                           SettingsSwitchTile(
                             icon: FluentIcons.alert_24_regular,
                             title: context.settingsText(
-                              'הודעה על תוספים והרחבות שאינם בשימוש',
+                              'הודעה על תוספים שאינם בשימוש',
                             ),
                             subtitle: context.settingsText(
-                              'המלצה להסיר תוספים והרחבות שלא היו בשימוש במשך 30 ימי שימוש באוצריא',
+                              'המלצה להסיר תוספים שלא היו בשימוש במשך 30 ימי שימוש באוצריא',
                             ),
                             value: settingsState.unusedPluginsNotice,
                             onChanged: (value) => context
@@ -938,7 +940,7 @@ class _ActionBar extends StatelessWidget {
   Iterable<InstalledPlugin> get _selectedPagePlugins =>
       _selectedPlugins.where((p) => p.hasToolPage);
 
-  /// האם כל התוספים שנבחרו כבר מוסתרים ממסך הכלים?
+  /// האם כל התוספים שנבחרו כבר מוסתרים מחלונית ההרחבות?
   bool get _allSelectedHiddenFromTools {
     final selected = _selectedPagePlugins;
     return selected.isNotEmpty && selected.every((p) => !p.showInTools);

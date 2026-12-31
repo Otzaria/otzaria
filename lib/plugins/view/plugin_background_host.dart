@@ -62,7 +62,7 @@ String? pickOnDemandEvictionCandidate({
 /// או אירוע שהתוסף הצהיר עליו ב-`contributes.startup` באמת קרו.
 ///
 /// ה-instance הזה רשום אצל ה-Dispatcher תחת `instanceId: 'background'`,
-/// כך שהוא חי במקביל ל-PluginTabPage רגיל אם המשתמש נכנס למסך "כלים".
+/// כך שהוא חי במקביל ל-PluginTabPage רגיל אם המשתמש פותח את התוסף.
 class PluginBackgroundHost extends StatefulWidget {
   const PluginBackgroundHost({super.key});
 

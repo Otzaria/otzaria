@@ -24,7 +24,7 @@ class PluginManifest {
   final String? icon;
 
   /// תוסף ללא ממשק: [entrypoint] הוא קובץ JS שרץ רק במנוע הרקע, ואין לו
-  /// כרטיסייה, כניסה בפאנל הכלים או הצמדה לסרגל הניווט.
+  /// כרטיסייה, כניסה בחלונית ההרחבות או הצמדה לסרגל הניווט.
   final bool headless;
   final String minAppVersion;
   final String? maxAppVersion;
@@ -51,7 +51,7 @@ class PluginManifest {
   /// חולקים אחסון (`plugin.storage`, `localStorage`).
   final bool allowMultipleInstances;
 
-  /// שם אייקון 24px עבור לשונית הכלים, למשל `'book_24_regular'`.
+  /// שם אייקון 24px עבור כרטיסיית התוסף, למשל `'book_24_regular'`.
   ///
   /// נפתר ל-`IconData` קבוע באמצעות `pluginIconFromName` — קודם בספריית
   /// האייקונים של אוצריא ואז ב-FluentUI. אם השם לא נמצא באף אחת מהן, יוצג
