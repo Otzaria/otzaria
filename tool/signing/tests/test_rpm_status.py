@@ -65,6 +65,8 @@ class RpmStatusTest(unittest.TestCase):
             package.write_bytes(b"fixture")
             env = {
                 **os.environ,
+                # Homebrew's bash 5.3 crashes now and then when a forked child switches to LC_ALL=C.
+                "LC_ALL": "C",
                 "LINUX_RPM_SIGNING_KEY": "fixture secret subkey",
                 "LINUX_RPM_SIGNING_PASSPHRASE": "",
                 "RPM_TEST_PACKAGE": shell_path(package),

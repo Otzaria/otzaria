@@ -67,6 +67,8 @@ class RpmVerificationStatusTest(unittest.TestCase):
             (root / package).write_bytes(b"deterministic RPM verification fixture")
             env = {
                 **os.environ,
+                # Homebrew's bash 5.3 crashes now and then when a forked child switches to LC_ALL=C.
+                "LC_ALL": "C",
                 "TEST_PRIMARY": PRIMARY,
                 "TEST_SECRET_LIST": secret_listing(),
                 "LINUX_RPM_SIGNING_KEY": "test fixture, not a real private key",
