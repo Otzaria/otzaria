@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,6 +56,23 @@ void main() {
         handle.dispose();
       });
     }
+
+    // ה-Narrator מקריא header של Flutter כ"כרזה, ציון דרך" ולא ככותרת.
+    testWidgets('on Windows a heading line stays plain text ($path)', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final handle = tester.ensureSemantics();
+      final node = await _nodeOf(
+        tester,
+        '<h2>סימן א</h2>',
+        label: 'סימן א',
+        forceHtmlWidget: forceHtmlWidget,
+      );
+      debugDefaultTargetPlatformOverride = null;
+      expect(node.getSemanticsData().flagsCollection.isHeader, isFalse);
+      handle.dispose();
+    });
 
     testWidgets('a plain line is not a heading ($path)', (tester) async {
       final handle = tester.ensureSemantics();

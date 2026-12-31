@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
@@ -198,16 +198,20 @@ class SmartTextWidget extends StatelessWidget {
   }) {
     if (headingTag == null) return child;
     final (top, bottom) = AppFonts.headingSpacing(headingTag);
+    final padded = Padding(
+      padding: EdgeInsets.only(
+        top: belowSectionHeadings ? bottom : top,
+        bottom: bottom,
+      ),
+      child: child,
+    );
+    // המנוע של Windows מעביר header כ"ציון דרך" בלי רמה: ה-Narrator מוסיף
+    // "כרזה, ציון דרך" לכל כותרת, ודילוג לפי כותרות לא עובד.
+    if (defaultTargetPlatform == TargetPlatform.windows) return padded;
     return Semantics(
       header: true,
       headingLevel: int.parse(headingTag.substring(1)),
-      child: Padding(
-        padding: EdgeInsets.only(
-          top: belowSectionHeadings ? bottom : top,
-          bottom: bottom,
-        ),
-        child: child,
-      ),
+      child: padded,
     );
   }
 
