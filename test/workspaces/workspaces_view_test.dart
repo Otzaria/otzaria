@@ -1090,9 +1090,13 @@ void main() {
       },
     );
 
-    for (final docked in [false, true]) {
+    for (final (docked, kind) in [
+      (false, PointerDeviceKind.mouse),
+      (true, PointerDeviceKind.mouse),
+      (false, PointerDeviceKind.touch),
+    ]) {
       testWidgets(
-        '60 שולחנות, ${docked ? 'עמודה נעוצה' : 'חלונית צפה'}: גרירה ליד הקצה גוללת ומשחררת על השורה שמתחת לסמן',
+        '60 שולחנות, ${docked ? 'עמודה נעוצה' : 'חלונית צפה'}, ${kind.name}: גרירה ליד הקצה גוללת ומשחררת על השורה שמתחת לסמן',
         (tester) async {
           final names = [for (var i = 0; i < 60; i++) 'שולחן $i'];
           final bloc = await _pumpSwitcherAt(
@@ -1105,10 +1109,13 @@ void main() {
           final first = tester.getTopLeft(row('שולחן 5')).dy;
           final gesture = await tester.startGesture(
             tester.getCenter(handleOf('שולחן 0')),
-            kind: PointerDeviceKind.mouse,
+            kind: kind,
           );
           await tester.pump(const Duration(milliseconds: 60));
-          await gesture.moveBy(const Offset(0, 4));
+          // במגע הגרירה מתחילה אחרי סף התזוזה של מגע (18).
+          await gesture.moveBy(
+            Offset(0, kind == PointerDeviceKind.touch ? 20 : 4),
+          );
           await tester.pump();
           final y = list.bottom - 6;
           await gesture.moveTo(Offset(list.center.dx, y));
