@@ -22,6 +22,7 @@ import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/search/view/search_scope_menu.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/widgets/back_to_reading_item.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
@@ -190,7 +191,7 @@ void main() {
     tester,
   ) async {
     await pumpWindow(tester);
-    final back = find.widgetWithText(SidebarNavItem, 'חזרה לקריאה');
+    final back = find.widgetWithText(BackToReadingItem, 'חזרה לקריאה');
     expect(back.hitTestable(), findsNothing);
     expect(
       tester

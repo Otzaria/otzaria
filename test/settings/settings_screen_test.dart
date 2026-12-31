@@ -24,6 +24,7 @@ import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/settings/search/settings_search_field.dart';
 import 'package:otzaria/settings/search/settings_search_results_view.dart';
 import 'package:otzaria/settings/view/settings_screen.dart';
+import 'package:otzaria/settings/widgets/back_to_reading_item.dart';
 import 'package:otzaria/settings/widgets/settings_tab_scroll_view.dart';
 import 'package:otzaria/widgets/navigation/sidebar_nav_item.dart';
 
@@ -290,6 +291,23 @@ void main() {
         await tester.pumpWidget(buildScreen());
         await tester.pumpAndSettle();
         expect(find.text('הגדרות'), findsNothing);
+
+        // על קו אחד עם כותרת העמוד, והחץ והמילים מעל הטורים של הלשוניות.
+        final back = find.byType(BackToReadingItem);
+        final tab = find.widgetWithText(SidebarNavItem, 'מראה');
+        Rect part(Finder parent, Type type) => tester.getRect(
+          find.descendant(of: parent, matching: find.byType(type)),
+        );
+        final title = find.byWidgetPredicate(
+          (w) => w is Text && w.data == 'מראה' && (w.style?.fontSize ?? 0) > 20,
+        );
+        expect(
+          tester.getCenter(back).dy,
+          moreOrLessEquals(tester.getCenter(title).dy, epsilon: 1),
+        );
+        expect(part(back, Text).right, part(tab, Text).right);
+        expect(part(back, Icon).center.dx, part(tab, Icon).center.dx);
+
         await tester.tap(find.text('חזרה לקריאה'));
         verify(
           () => navigationBloc.add(const NavigateToScreen(Screen.reading)),

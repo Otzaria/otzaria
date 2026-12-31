@@ -569,9 +569,6 @@
         {"scope":"_MemorialCard.build","fp":"06da8626","n":1},
         {"scope":"_MemorialCard.build","fp":"3bee9d82","n":1}
       ],
-      "lib/settings/view/settings_screen.dart": [
-        {"scope":"_SettingsContentPaneState.build","fp":"6cb1f15f","n":1}
-      ],
       "lib/text_book/view/error_report_dialog.dart": [
         {"scope":"_RegularReportTabState._buildDictaSelfEditBanner","fp":"2797d389","n":1}
       ],
