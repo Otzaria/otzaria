@@ -518,7 +518,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
 
     return CallbackShortcuts(
       bindings: {
-        currentWindowSearchActivator(context): () {
+        ?currentWindowSearchActivator(context): () {
           _inputFocusNode.requestFocus();
         },
       },

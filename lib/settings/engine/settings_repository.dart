@@ -1288,45 +1288,21 @@ class SettingsRepository {
   Future<Map<String, String>> getShortcuts() async => readShortcuts();
 
   Map<String, String> readShortcuts() {
-    // Start with the default shortcuts
-    final shortcuts = Map<String, String>.from(
-      ShortcutValidator.defaultShortcuts,
-    );
-
-    // Load the central 'shortcuts' map which contains overrides
-    final savedShortcutsRaw = _settings.getValue<Map<dynamic, dynamic>>(
-      'shortcuts',
+    final central = _settings.getValue<Map<dynamic, dynamic>>(
+      ShortcutValidator.centralShortcutsKey,
       defaultValue: <dynamic, dynamic>{},
     );
-    final savedShortcutsMap = Map<String, dynamic>.from(savedShortcutsRaw);
-    shortcuts.addAll(savedShortcutsMap.cast<String, String>());
-
-    // Load individual shortcut keys, which take the highest precedence
-    // This is important for custom shortcuts set via the dialog
+    final shortcuts = <String, String>{
+      ...ShortcutValidator.defaultShortcuts,
+      ...central.cast<String, String>(),
+    };
     for (final key in ShortcutValidator.shortcutKeys) {
-      final value = _settings.getValue<String?>(key, defaultValue: null);
-      if (value != null) {
-        shortcuts[key] = value;
-      }
-    }
-
-    for (final entry in ShortcutValidator.legacyShortcutAliases.entries) {
-      final canonicalKey = entry.key;
-      final hasCanonicalOverride =
-          shortcuts[canonicalKey] !=
-          ShortcutValidator.defaultShortcuts[canonicalKey];
-      if (hasCanonicalOverride) continue;
-
-      for (final legacyKey in entry.value) {
-        final legacyValue = _settings.getValue<String?>(
-          legacyKey,
-          defaultValue: savedShortcutsMap[legacyKey] as String?,
-        );
-        if (legacyValue != null && legacyValue.isNotEmpty) {
-          shortcuts[canonicalKey] = legacyValue;
-          break;
-        }
-      }
+      final stored = ShortcutValidator.resolveStoredShortcut(
+        key,
+        direct: (key) => _settings.getValue<String?>(key, defaultValue: null),
+        central: () => central,
+      );
+      if (stored != null) shortcuts[key] = stored;
     }
 
     return Map<String, String>.unmodifiable(shortcuts);
@@ -1337,7 +1313,7 @@ class SettingsRepository {
   /// לפני שההקלטה נורמלה), וב-Mac גם מקש שתפריט המערכת בולע.
   Future<void> removeUnrecognizedShortcuts() async {
     final storedRaw = _settings.getValue<Map<dynamic, dynamic>>(
-      'shortcuts',
+      ShortcutValidator.centralShortcutsKey,
       defaultValue: <dynamic, dynamic>{},
     );
     final stored = Map<String, dynamic>.from(storedRaw).cast<String, String>();
@@ -1358,7 +1334,7 @@ class SettingsRepository {
     final cleaned = Map<String, String>.from(stored)
       ..removeWhere((_, value) => !_isUsableShortcut(value));
     if (cleaned.length != stored.length) {
-      await _settings.setValue('shortcuts', cleaned);
+      await _settings.setValue(ShortcutValidator.centralShortcutsKey, cleaned);
     }
   }
 

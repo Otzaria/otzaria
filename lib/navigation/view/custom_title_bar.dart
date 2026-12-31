@@ -25,7 +25,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
-import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
@@ -463,12 +462,8 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     );
   }
 
-  /// ברירת המחדל תלויה בפלטפורמה, ולכן נלקחת מ-[ShortcutValidator] ולא
-  /// משוכפלת כאן.
   static String _shortcutOf(String key) =>
-      Settings.getValue<String>(key) ??
-      ShortcutValidator.defaultShortcuts[key] ??
-      '';
+      ShortcutValidator.getShortcutValue(key) ?? '';
 
   Widget _buildActionButtons(BuildContext context) {
     final historyShortcut = _shortcutOf('key-shortcut-open-history');
@@ -837,7 +832,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     tabTooltipOf(tab),
     tab.isPinned,
     tab is ToolTab ? context.read<PluginSystemBloc>().state : null,
-    Settings.getValue<String>('key-shortcut-close-tab'),
+    _shortcutOf('key-shortcut-close-tab'),
     _dependencyGeneration,
   );
 
@@ -1316,11 +1311,10 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     }
 
     final isSelected = index == state.currentTabIndex;
-    final closeTabShortcut =
-        Settings.getValue<String>('key-shortcut-close-tab') ?? 'ctrl+w';
+    final closeTabShortcut = _shortcutOf('key-shortcut-close-tab');
     final closeTabLabel = context.settingsText('סגור כרטיסייה');
     // קיצור הסגירה פועל רק על הכרטיסיה הפעילה.
-    final closeTabTooltip = isSelected
+    final closeTabTooltip = isSelected && closeTabShortcut.isNotEmpty
         ? '$closeTabLabel '
               '(${ShortcutHelper.formatShortcutForDisplay(closeTabShortcut)})'
         : closeTabLabel;
