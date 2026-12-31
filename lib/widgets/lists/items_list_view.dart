@@ -357,9 +357,12 @@ class _ItemsListViewState extends State<ItemsListView> {
         dotsStart:
             (widget.reorderEdgeLine ? ItemsListView._edgeLine : 0) +
             ItemsListView._dotsGap,
+        autoScroll: _autoScroll,
       ),
     );
   }
+
+  final _autoScroll = ReorderAutoScroll();
 
   /// ברשימה שאפשר לסדר, הריווח שבצד ההתחלה של הרשימה עובר לתוך השורות.
   /// משתי שורות ומעלה הוא 18 (19 מתחת לקו), והידית עומדת בו כולה, מחוץ לרקע
@@ -622,6 +625,7 @@ class _ItemsListViewState extends State<ItemsListView> {
     _internalSearchFocusNode.dispose();
     _listFocusNode.dispose();
     _focusedOriginalIndex.dispose();
+    _autoScroll.stop();
     super.dispose();
   }
 

@@ -4,6 +4,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 
@@ -106,11 +107,15 @@ class ReorderHandle<T extends Object> extends StatefulWidget {
     required this.data,
     required this.feedback,
     this.dotsStart = 0,
+    this.autoScroll,
   });
 
   final T data;
   final Widget feedback;
   final double dotsStart;
+
+  /// גלילת הרשימה כשהגרירה מגיעה לקצה שלה. משותף לכל הידיות של הרשימה.
+  final ReorderAutoScroll? autoScroll;
 
   @override
   State<ReorderHandle<T>> createState() => _ReorderHandleState<T>();
@@ -125,6 +130,8 @@ class _ReorderHandleState<T extends Object> extends State<ReorderHandle<T>> {
     return _HeldDraggable<T>(
       data: widget.data,
       feedback: widget.feedback,
+      autoScroll: widget.autoScroll,
+      onDragStarted: () => widget.autoScroll?._start(context),
       child: Tooltip(
         message: context.settingsText('גרור ושחרר לשינוי סדר'),
         child: MouseRegion(
@@ -157,16 +164,161 @@ class _HeldDraggable<T extends Object> extends Draggable<T> {
     required super.data,
     required super.feedback,
     required super.child,
+    required this.autoScroll,
+    super.onDragStarted,
   }) : super(
          dragAnchorStrategy: pointerDragAnchorStrategy,
          maxSimultaneousDrags: 1,
          hitTestBehavior: HitTestBehavior.opaque,
        );
 
+  final ReorderAutoScroll? autoScroll;
+
   @override
   MultiDragGestureRecognizer createRecognizer(
     GestureMultiDragStartCallback onStart,
-  ) => _HeldDragRecognizer()..onStart = onStart;
+  ) => _HeldDragRecognizer()
+    ..onStart = autoScroll == null
+        ? onStart
+        : (position) => autoScroll!._wrap(onStart(position));
+}
+
+/// גלילה של הרשימה כשהסמן נגרר אל הקצה העליון או התחתון שלה, בתוך שורה
+/// אחת מהקצה: מהירה יותר ככל שהסמן קרוב יותר לקצה, עד 1000 פיקסלים בשנייה.
+/// נעצרת מיד כשהסמן יוצא מהאזור, בסוף הגרירה ובקצות הרשימה. חי ברשימה ולא
+/// בשורה: השורה שממנה התחילה הגרירה יכולה לצאת מהמסך בגלילה ולהיהרס.
+///
+/// לא EdgeDraggingAutoScroller: הוא גולל ב-animateTo, ובזמן כזה ה-Scrollable
+/// מתעלם מלחיצות בתוכן, כך שאי אפשר למצוא את השורה שמתחת לסמן והקו נעלם.
+/// כאן כל פריים הוא jumpTo.
+class ReorderAutoScroll {
+  static const double _maxSpeed = 1000;
+
+  ScrollableState? _scrollable;
+  _RetargetingDrag? _drag;
+  double _zone = 0;
+  Offset? _pointer;
+  bool _ticking = false;
+  bool _retargetPending = false;
+  Duration? _lastTick;
+
+  void _start(BuildContext context) {
+    stop();
+    final scrollable = Scrollable.maybeOf(context);
+    if (scrollable == null) return;
+    _zone = context.size?.height ?? 0;
+    _scrollable = scrollable..position.addListener(_retarget);
+  }
+
+  Drag? _wrap(Drag? drag) => drag == null || _scrollable == null
+      ? drag
+      : _drag = _RetargetingDrag(drag, this);
+
+  void _update(Offset pointer) {
+    _pointer = pointer;
+    if (_ticking || _speed() == 0) return;
+    _ticking = true;
+    _lastTick = null;
+    SchedulerBinding.instance.scheduleFrameCallback(_tick);
+  }
+
+  /// פיקסלים לשנייה: שלילי למעלה, חיובי למטה, 0 מחוץ לאזור או בקצה הרשימה.
+  double _speed() {
+    final scrollable = _scrollable;
+    final pointer = _pointer;
+    final box = scrollable?.context.findRenderObject();
+    if (scrollable == null ||
+        pointer == null ||
+        box is! RenderBox ||
+        !box.hasSize ||
+        _zone <= 0) {
+      return 0;
+    }
+    final position = scrollable.position;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final bottom = top + box.size.height;
+    final up = (top + _zone - pointer.dy).clamp(0.0, _zone);
+    final down = (pointer.dy - (bottom - _zone)).clamp(0.0, _zone);
+    if (up > 0 && position.pixels > position.minScrollExtent) {
+      return -_maxSpeed * up / _zone;
+    }
+    if (down > 0 && position.pixels < position.maxScrollExtent) {
+      return _maxSpeed * down / _zone;
+    }
+    return 0;
+  }
+
+  void _tick(Duration now) {
+    _ticking = false;
+    final speed = _speed();
+    if (speed == 0) return;
+    final last = _lastTick;
+    _lastTick = now;
+    if (last != null) {
+      final position = _scrollable!.position;
+      final seconds =
+          (now - last).inMicroseconds / Duration.microsecondsPerSecond;
+      position.jumpTo(
+        (position.pixels + speed * seconds).clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        ),
+      );
+    }
+    _ticking = true;
+    SchedulerBinding.instance.scheduleFrameCallback(_tick);
+  }
+
+  /// גלילה (אוטומטית או בגלגלת) מזיזה שורה אחרת אל מתחת לסמן שעומד במקום,
+  /// ויעד הגרירה נבדק מחדש רק בתזוזה. לכן התזוזה האחרונה נשלחת שוב, אחרי
+  /// שהשורות קיבלו את מקומן החדש בפריים.
+  void _retarget() {
+    if (_retargetPending) return;
+    _retargetPending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _retargetPending = false;
+      final pointer = _pointer;
+      if (pointer != null) {
+        _drag?._inner.update(DragUpdateDetails(globalPosition: pointer));
+      }
+    });
+  }
+
+  void stop() {
+    _scrollable?.position.removeListener(_retarget);
+    _scrollable = null;
+    _drag = null;
+    _pointer = null;
+  }
+}
+
+class _RetargetingDrag implements Drag {
+  _RetargetingDrag(this._inner, this._owner);
+
+  final Drag _inner;
+  final ReorderAutoScroll _owner;
+
+  @override
+  void update(DragUpdateDetails details) {
+    _inner.update(details);
+    if (identical(_owner._drag, this)) _owner._update(details.globalPosition);
+  }
+
+  @override
+  void end(DragEndDetails details) {
+    _stop();
+    _inner.end(details);
+  }
+
+  @override
+  void cancel() {
+    _stop();
+    _inner.cancel();
+  }
+
+  void _stop() {
+    if (identical(_owner._drag, this)) _owner.stop();
+  }
 }
 
 class _HeldDragRecognizer extends MultiDragGestureRecognizer {
