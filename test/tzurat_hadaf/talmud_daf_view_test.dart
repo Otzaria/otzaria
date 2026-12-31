@@ -798,18 +798,20 @@ void main() {
         await settle(tester);
       }
 
-      commands.setLayout(DafBookLayout.pairs);
+      // כפולות עם שער: {1}, {2,3}, {4,5}... (#8577 מסיר את "כפולות מהעמוד
+      // הראשון", ולכן הבדיקה לא נשענת עליו).
+      commands.setLayout(DafBookLayout.cover);
       await turned();
-      expect(shown(), {'1', '2'});
+      expect(shown(), {'1'});
       commands.nextDaf();
       await turned();
-      expect(shown(), {'3', '4'});
+      expect(shown(), {'2', '3'});
       commands.nextDaf();
       await turned();
-      expect(shown(), {'5', '6'});
+      expect(shown(), {'4', '5'});
       commands.previousDaf();
       await turned();
-      expect(shown(), {'3', '4'});
+      expect(shown(), {'2', '3'});
       await tester.pumpWidget(const SizedBox());
       await settle(tester);
     },
