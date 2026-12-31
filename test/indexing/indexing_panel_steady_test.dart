@@ -141,4 +141,110 @@ void main() {
       }
     });
   }
+  Future<WorkStatusCubit> pumpPanel(WidgetTester tester, Size window) async {
+    tester.view.physicalSize = window;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final cubit = WorkStatusCubit();
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.windows),
+        builder: (context, child) =>
+            Directionality(textDirection: TextDirection.rtl, child: child!),
+        home: BlocProvider.value(
+          value: cubit,
+          child: const Scaffold(body: WorkStatusOverlay()),
+        ),
+      ),
+    );
+    return cubit;
+  }
+
+  // הכרטיס עצמו: ה-DecoratedBox העליון של החלונית.
+  Rect card(WidgetTester tester) => tester.getRect(
+    find
+        .descendant(
+          of: find.byType(WorkStatusOverlay),
+          matching: find.byType(DecoratedBox),
+        )
+        .first,
+  );
+
+  WorkStatusItem indexing(IndexingInProgress state) => indexingWorkStatusItem(
+    state,
+    onTogglePause: () {},
+    onToggleEconomy: () {},
+  );
+
+  testWidgets('כיווץ הפירוט של שורת האינדוקס מקטין את החלונית בחזרה', (
+    tester,
+  ) async {
+    final cubit = await pumpPanel(tester, const Size(1280, 800));
+    cubit.upsert(
+      const WorkStatusItem(
+        id: 'download',
+        title: 'הורדת ספרים',
+        message: 'מוריד 3 ספרים',
+        progress: 0.4,
+      ),
+    );
+    cubit.upsert(indexing(run[4]));
+    await tester.pump();
+    await tester.pump();
+    final collapsed = card(tester).height;
+    Finder toggle(String tooltip) => find.descendant(
+      of: find
+          .ancestor(
+            of: find.text('אינדוקס ספרים'),
+            matching: find.byType(Column),
+          )
+          .first,
+      matching: find.byTooltip(tooltip),
+    );
+    await tester.tap(toggle('הרחב'));
+    await tester.pump();
+    await tester.pump();
+    expect(card(tester).height, greaterThan(collapsed));
+    // עדכוני התקדמות ממשיכים להגיע בזמן שהפירוט פתוח.
+    cubit.upsert(indexing(run[5]));
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(toggle('כווץ'));
+    await tester.pump();
+    await tester.pump();
+    // וגם אחרי הכיווץ.
+    cubit.upsert(indexing(run[4]));
+    await tester.pump();
+    await tester.pump();
+    expect(card(tester).height, collapsed);
+  });
+
+  testWidgets('חלון שהוצר והורחב בחזרה לא משאיר מקום ריק בחלונית', (
+    tester,
+  ) async {
+    final cubit = await pumpPanel(tester, const Size(1280, 800));
+    cubit.upsert(indexing(run[5]));
+    await tester.pump();
+    await tester.pump();
+    final wide = card(tester);
+
+    tester.view.physicalSize = const Size(300, 800);
+    await tester.pump();
+    await tester.pump();
+    cubit.upsert(indexing(run[4]));
+    await tester.pump();
+    await tester.pump();
+    final narrow = card(tester);
+    expect(narrow.height, greaterThan(wide.height), reason: '$narrow');
+
+    tester.view.physicalSize = const Size(1280, 800);
+    await tester.pump();
+    await tester.pump();
+    cubit.upsert(indexing(run[5]));
+    await tester.pump();
+    await tester.pump();
+    expect(card(tester).size, wide.size);
+  });
 }
