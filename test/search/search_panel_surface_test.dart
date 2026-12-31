@@ -21,6 +21,7 @@ import 'package:otzaria/search/active_lexical_searches.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_scope_preferences.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
+import 'package:otzaria/search/view/search_panel_rows.dart';
 import 'package:otzaria/search/view/search_scope_menu.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
@@ -383,4 +384,110 @@ Future<void> main() async {
     expect(tab.searchOptions['עולם_1']?['קידומות דקדוקיות'], isTrue);
     expect(tab.searchOptions['אור_0']?['קידומות דקדוקיות'] ?? false, isFalse);
   }, skip: !engineReady);
+
+  group('חלופה של כמה מילים (#6351)', () {
+    final alternativeField = find.byKey(
+      const ValueKey('search-alternative-field'),
+    );
+    const settingsMessage =
+        'חלופה של כמה מילים נמצאת רק כשכל המילים נדרשות, לפי הסדר שהוקלד ובמרווח מוגדר';
+
+    Future<void> addAlternative(
+      WidgetTester tester,
+      int word,
+      String text,
+    ) async {
+      final target = find.byKey(ValueKey('search-word-target-$word'));
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(alternativeField);
+      await tester.enterText(alternativeField, text);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapRow(WidgetTester tester, String key) async {
+      final row = find.byKey(ValueKey(key));
+      await tester.ensureVisible(row);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> setOrdered(WidgetTester tester, bool ordered) async {
+      final row = find.byKey(const ValueKey('search-word-order'));
+      await tester.ensureVisible(row);
+      if (tester.widget<SearchSwitchRow>(row).value != ordered) {
+        await tapRow(tester, 'search-word-order');
+      }
+      expect(tester.widget<SearchSwitchRow>(row).value, ordered);
+    }
+
+    String fieldText(WidgetTester tester) => tester
+        .widget<TextField>(
+          find.descendant(
+            of: alternativeField,
+            matching: find.byType(TextField),
+          ),
+        )
+        .controller!
+        .text;
+
+    testWidgets('"אחד עשר" במקום י"א נוסף ונשלח עם החיפוש', (tester) async {
+      final surface = _Surface();
+      await surface.pump(
+        tester,
+        request: const SearchPanelRequest(
+          initialSearchMode: SearchMode.advanced,
+        ),
+      );
+      await tester.enterText(_query, 'י"א');
+      await tester.pumpAndSettle();
+
+      await addAlternative(tester, 0, 'אחד עשר');
+      expect(find.text(settingsMessage), findsNothing);
+      expect(find.widgetWithText(InputChip, 'אחד עשר'), findsOneWidget);
+      expect(fieldText(tester), isEmpty);
+
+      await tester.tap(_submit);
+      await tester.pumpAndSettle();
+      final tab = surface.events.whereType<AddTab>().single.tab as SearchingTab;
+      expect(tab.alternativeWords, {
+        0: ['אחד עשר'],
+      });
+    }, skip: !engineReady);
+
+    testWidgets('בכמה מילים: רק לפי הסדר ובמרווח מוגדר, ואחרת הודעה', (
+      tester,
+    ) async {
+      final surface = _Surface();
+      await surface.pump(
+        tester,
+        request: const SearchPanelRequest(
+          initialSearchMode: SearchMode.advanced,
+        ),
+      );
+      await tester.enterText(_query, 'פרק י"א');
+      await tester.pumpAndSettle();
+
+      // בכל סדר המנוע אינו מציב ביטוי במקום המילה.
+      await setOrdered(tester, false);
+      await addAlternative(tester, 1, 'אחד עשר');
+      expect(find.text(settingsMessage), findsOneWidget);
+      expect(find.widgetWithText(InputChip, 'אחד עשר'), findsNothing);
+      expect(fieldText(tester), 'אחד עשר');
+
+      await setOrdered(tester, true);
+      await addAlternative(tester, 1, 'אחד עשר');
+      expect(find.text(settingsMessage), findsNothing);
+      expect(find.widgetWithText(InputChip, 'אחד עשר'), findsOneWidget);
+
+      // הטווח משתנה אחרי שהחלופה נוספה: היא לא תימצא, ונאמר על כך.
+      await tapRow(tester, 'search-proximity-scope');
+      await tester.tap(find.text('תחת אותה כותרת').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(alternativeField);
+      expect(find.text(settingsMessage), findsOneWidget);
+    }, skip: !engineReady);
+  });
 }
