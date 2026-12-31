@@ -326,4 +326,45 @@ void main() {
       });
     }
   });
+
+  group('בחירת טקסט בערכת ניגודיות (rev8583 2)', () {
+    for (final MapEntry(key: name, value: colors) in _themes.entries) {
+      test('$name: טקסט וקישור קריאים על הבחירה', () {
+        final theme = WindowsContrastTheme.build(
+          colors,
+          compactMenuMode: false,
+        );
+        final selection = theme.textSelectionTheme.selectionColor!;
+        final background = Color.alphaBlend(selection, colors.window);
+        expect(
+          _contrast(colors.windowText, background),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(
+          _contrast(colors.hotlight, background),
+          greaterThanOrEqualTo(4.5),
+        );
+        // הבחירה נראית: לא שקופה לגמרי כשיש גוון שמחזיק את שני הזוגות
+        expect(selection, WindowsContrastTheme.lineTint(theme.colorScheme));
+      });
+    }
+
+    test('בלי ערכת ניגודיות הבחירה לא השתנתה', () {
+      for (final brightness in Brightness.values) {
+        final cs = AppThemeData.createColorScheme(
+          const Color(0xFF6750A4),
+          brightness,
+        );
+        final theme = brightness == Brightness.light
+            ? AppThemeData.light(cs, compactMenuMode: false)
+            : AppThemeData.dark(cs, compactMenuMode: false);
+        expect(
+          theme.textSelectionTheme.selectionColor,
+          cs.primary.withValues(
+            alpha: brightness == Brightness.dark ? 0.28 : 0.38,
+          ),
+        );
+      }
+    });
+  });
 }
