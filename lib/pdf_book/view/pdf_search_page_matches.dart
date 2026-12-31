@@ -1,7 +1,92 @@
 part of 'pdf_search_screen.dart';
 
-/// מעבר להתאמה בעמוד אחרי שנסרק, והדגשת המילים שהמנוע מצא בעמודים.
+/// מעבר להתאמה בעמוד: תוצאת מנוע או עמוד שנסרק, והדגשת המילים שהמנוע מצא בעמודים.
 extension _PdfSearchPageMatches on PdfBookSearchViewState {
+  /// תוצאת מנוע: ההתאמה בעמוד שהטקסט שלה הוא הרצף של התוצאה.
+  Future<bool?> _goToEngineResultMatch(SearchResult result, int pageNumber) {
+    _schedulePdfHighlight(_lastAdvancedHighlightPattern);
+    return _goToMatchOnPage(
+      pageNumber,
+      (pageMatches) => _engineResultMatchIndex(result, pageNumber, pageMatches),
+      beforeNavigate: () => widget.onNavigationStarted?.call(pageNumber),
+      revealPageIfPending: () => _revealResultPage(pageNumber),
+    );
+  }
+
+  Future<bool> _revealResultPage(int pageNumber) async {
+    final controller = widget.textSearcher.controller;
+    if (controller == null ||
+        !controller.isReady ||
+        controller.layout.pageLayouts.isEmpty) {
+      return false;
+    }
+    final layout = controller.layout;
+    final page =
+        layout.pageLayouts[pageNumber.clamp(1, layout.pageLayouts.length) - 1];
+    final halfViewHeight =
+        controller.viewSize.height / 2 / controller.value.zoom;
+    widget.onNavigationStarted?.call(pageNumber);
+    await controller.goTo(
+      controller.calcMatrixFor(page.topCenter.translate(0, halfViewHeight)),
+    );
+    return true;
+  }
+
+  /// לפי הרצף של התוצאה, ובתוצאות עם אותו רצף — לפי הסדר ביניהן. בלי רצף
+  /// תואם: לפי מקום התוצאה בין תוצאות העמוד.
+  int _engineResultMatchIndex(
+    SearchResult result,
+    int pageNumber,
+    List<PdfTextSearchResult> pageMatches,
+  ) {
+    final pattern = _lastAdvancedHighlightPattern;
+    var cached = _engineOrdinals[_searchResults];
+    if (cached == null ||
+        !identical(cached.pattern, pattern) ||
+        cached.length != _searchResults.length) {
+      cached = (
+        pattern: pattern,
+        length: _searchResults.length,
+        index: PdfEngineResultOrdinals<SearchResult>(
+          _searchResults,
+          pageOf: _getPdfPageNumber,
+          spanOf: (result) => pattern is ProximityHighlightPattern
+              ? _resultSpanKey(pattern, result)
+              : null,
+        ),
+      );
+      _engineOrdinals[_searchResults] = cached;
+    }
+    final position = cached.index.positionOf(result, pageNumber);
+    final key = position.span;
+    if (key != null) {
+      var seen = 0;
+      for (var i = 0; i < pageMatches.length; i++) {
+        final match = pageMatches[i];
+        final span = _pdfMatchSpans[match] ??= _normalizedSpan(match.text);
+        if (span == key && seen++ == position.spanOffset) return i;
+      }
+    }
+    return position.offset;
+  }
+
+  static String? _resultSpanKey(
+    ProximityHighlightPattern pattern,
+    SearchResult result,
+  ) {
+    final plain = SnippetBuilder.htmlToPlainText(result.text);
+    final spans = pattern.spans(plain);
+    return spans.isEmpty
+        ? null
+        : _normalizedSpan(plain.substring(spans.first[0], spans.first[1]));
+  }
+
+  static final RegExp _nonWord = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+
+  /// אותיות וספרות בלבד: הפיסוק והרווחים בקטע ובשכבת הטקסט אינם זהים.
+  static String _normalizedSpan(String text) =>
+      utils.removeVolwels(text).replaceAll(_nonWord, ' ').trim();
+
   /// ממרכז את ההתאמה ש-[pick] בוחר בעמוד אחרי שנסרק. false — אין בו התאמה;
   /// null — מעבר או חיפוש חדש החליפו את המעבר הזה.
   Future<bool?> _goToMatchOnPage(
