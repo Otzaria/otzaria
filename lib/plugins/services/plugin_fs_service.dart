@@ -245,35 +245,16 @@ class PluginFsService {
         },
       );
 
-      var sourceDeleted = false;
-      if (sourceParent != null) {
-        try {
-          final allowed = await canDeleteSourceFrom?.call(sourceParent) ?? true;
-          if (allowed &&
-              p.equals(
-                await requestedSource.parent.resolveSymbolicLinks(),
-                sourceParent,
-              )) {
-            // מאשרים את רשומת המקור בנפרד מיעד הקישור שממנו קראנו.
-            final selectedSource = File(
-              p.join(sourceParent, p.basename(requestedSource.path)),
-            );
-            final resolved = await selectedSource.resolveSymbolicLinks();
-            final current = await selectedSource.stat();
-            checkAccess?.call();
-            if (p.equals(resolved, source.path) &&
-                current.type == FileSystemEntityType.file &&
-                current.size == sourceStat.size &&
-                current.modified == sourceStat.modified &&
-                current.changed == sourceStat.changed) {
-              await selectedSource.delete();
-              sourceDeleted = true;
-            }
-          }
-        } on FileSystemException {
-          // כשל בניקוי אינו מבטל פרסום שהושלם.
-        }
-      }
+      final sourceDeleted =
+          sourceParent != null &&
+          await _deleteSourceIfUnchanged(
+            requestedSource,
+            sourceParent,
+            source: source,
+            sourceStat: sourceStat,
+            checkAccess: checkAccess,
+            canDeleteSourceFrom: canDeleteSourceFrom,
+          );
       checkAccess?.call();
       return <String, dynamic>{
         'path': destination.path,
@@ -287,6 +268,45 @@ class PluginFsService {
       onError: (Object _, StackTrace _) {},
     );
     return result;
+  }
+
+  /// מוחק את מקור החילוץ רק אם [canDeleteSourceFrom] מרשה, והרשומה שבתיקייה
+  /// היא עדיין אותו קובץ שקראנו ממנו (נתיב, גודל וזמנים). מחזיר אם נמחק.
+  Future<bool> _deleteSourceIfUnchanged(
+    File requestedSource,
+    String sourceParent, {
+    required File source,
+    required FileStat sourceStat,
+    required void Function()? checkAccess,
+    required Future<bool> Function(String path)? canDeleteSourceFrom,
+  }) async {
+    try {
+      final allowed = await canDeleteSourceFrom?.call(sourceParent) ?? true;
+      if (allowed &&
+          p.equals(
+            await requestedSource.parent.resolveSymbolicLinks(),
+            sourceParent,
+          )) {
+        // מאשרים את רשומת המקור בנפרד מיעד הקישור שממנו קראנו.
+        final selectedSource = File(
+          p.join(sourceParent, p.basename(requestedSource.path)),
+        );
+        final resolved = await selectedSource.resolveSymbolicLinks();
+        final current = await selectedSource.stat();
+        checkAccess?.call();
+        if (p.equals(resolved, source.path) &&
+            current.type == FileSystemEntityType.file &&
+            current.size == sourceStat.size &&
+            current.modified == sourceStat.modified &&
+            current.changed == sourceStat.changed) {
+          await selectedSource.delete();
+          return true;
+        }
+      }
+    } on FileSystemException {
+      // כשל בניקוי אינו מבטל פרסום שהושלם.
+    }
+    return false;
   }
 
   /// מחלצת את ארכיון ה-ZIP שב-[zipPath] אל [destFolder].
