@@ -92,6 +92,7 @@ import 'package:otzaria/text_book/view/alt_toc_sidebar_view.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
 import 'package:otzaria/utils/file/page_converter.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
+import 'package:otzaria/book_common/view/partial_book_builder.dart';
 import 'package:otzaria/book_common/view/reader_book_title.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
     show replaceHolyNames;
@@ -1463,19 +1464,23 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     // בכרטיסייה של נוסח חלופי הכותרת זהה לזו של הנוסח הראשי; שם המהדורה הוא מה
     // שמבחין ביניהן, ולכן הוא מוצג במקום שם המחבר.
     final versionTitle = state.book.versionDisplayTitle;
-    return ReaderBookTitle(
-      title: hideHolyNames(fullTitle),
-      bookTitle: hideHolyNames(state.book.title),
-      fillWidth: true,
-      subtitle: versionTitle == null
-          ? state.book.author
-          : 'נוסח: $versionTitle',
-      headings: displayHeadings == null
-          ? null
-          : [
-              if (fullTitle != displayReference) state.book.title,
-              ...displayHeadings,
-            ].map(hideHolyNames).toList(),
+    return PartialBookBuilder.reader(
+      state.book,
+      builder: (context, isPartial) => ReaderBookTitle(
+        isPartial: isPartial,
+        title: hideHolyNames(fullTitle),
+        bookTitle: hideHolyNames(state.book.title),
+        fillWidth: true,
+        subtitle: versionTitle == null
+            ? state.book.author
+            : 'נוסח: $versionTitle',
+        headings: displayHeadings == null
+            ? null
+            : [
+                if (fullTitle != displayReference) state.book.title,
+                ...displayHeadings,
+              ].map(hideHolyNames).toList(),
+      ),
     );
   }
 
