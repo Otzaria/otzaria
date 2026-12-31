@@ -63,4 +63,42 @@ void main() {
     );
     handle.dispose();
   });
+
+  testWidgets('a line inside a region with its own menu opens its own menu', (
+    tester,
+  ) async {
+    // כמו בקורא: אזור עוטף (AppSelectionArea) ובתוכו אזור לכל שורה.
+    final handle = tester.ensureSemantics();
+    final opened = <String>[];
+    Widget region(String name, Widget child) => AppContextMenuRegion(
+      menuBuilder: (_, _) {
+        opened.add(name);
+        return const [];
+      },
+      child: child,
+    );
+    await tester.pumpWidget(
+      _app(
+        region(
+          'outer',
+          ListView(
+            children: [
+              region('א', const Text('שורה א')),
+              region('ב', const Text('שורה ב')),
+            ],
+          ),
+        ),
+      ),
+    );
+    for (final name in ['א', 'ב']) {
+      tester.binding.pipelineOwner.semanticsOwner!.performAction(
+        tester.getSemantics(find.text('שורה $name')).id,
+        SemanticsAction.customAction,
+        CustomSemanticsAction.getIdentifier(_menuAction),
+      );
+      await tester.pumpAndSettle();
+      expect(opened.last, name);
+    }
+    handle.dispose();
+  });
 }
