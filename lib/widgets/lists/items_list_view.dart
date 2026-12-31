@@ -3,11 +3,13 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/utils/ui/editable_focus.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/widgets/lists/compact_list_row.dart';
 import 'package:otzaria/widgets/lists/compact_row_edit.dart';
+import 'package:otzaria/widgets/lists/marked_list_row.dart';
 import 'package:otzaria/widgets/misc/app_context_menu.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
@@ -288,6 +290,9 @@ class _ItemsListViewState extends State<ItemsListView> {
         actions: actions,
         isSelected: isSelected,
         isMarked: marked == entry.key,
+        onFocusChange: (focused) {
+          if (focused) _markRow(entry.key);
+        },
         onTap: () => _openItem(context, entry),
         onOpenInBackground: onOpenInBackground == null
             ? null
@@ -391,6 +396,14 @@ class _ItemsListViewState extends State<ItemsListView> {
           child: child,
         );
 
+  /// הסימון עובר לשורה שהפוקוס הגיע אליה ב-Tab, והחיצים ממשיכים ממנה.
+  void _markRow(int originalIndex) {
+    _focusedRowIndex = _displayRows.indexWhere(
+      (row) => row.entry?.key == originalIndex,
+    );
+    _focusedOriginalIndex.value = originalIndex;
+  }
+
   /// סוף עריכה: השורה מסומנת והפוקוס חוזר לחיפוש, כך ש-Enter נוסף פותח אותה.
   void _finishEdit(int originalIndex) {
     widget.edit!.stop();
@@ -436,26 +449,35 @@ class _ItemsListViewState extends State<ItemsListView> {
     return ScrollablePositionedListScrollbar(
       scrollController: _itemScrollController,
       itemCount: rows.length,
-      child: ScrollablePositionedList.builder(
-        itemScrollController: _itemScrollController,
-        itemPositionsListener: _itemPositionsListener,
-        shrinkWrap: widget.shrinkWrap,
-        padding: widget.onReorder == null
-            ? const EdgeInsets.all(AppTokens.spaceSM)
-            : const EdgeInsetsDirectional.fromSTEB(
-                0,
-                AppTokens.spaceSM,
-                AppTokens.spaceSM,
-                AppTokens.spaceSM,
-              ).resolve(Directionality.of(context)),
-        itemCount: rows.length,
-        itemBuilder: (context, index) {
-          final row = rows[index];
-          final entry = row.entry;
-          return entry == null
-              ? _inGutter(CompactListHeader(title: row.headerTitle!))
-              : _buildItemRow(context, entry);
-        },
+      child: MarkedListFocusGroup(
+        child: ScrollablePositionedList.builder(
+          itemScrollController: _itemScrollController,
+          itemPositionsListener: _itemPositionsListener,
+          shrinkWrap: widget.shrinkWrap,
+          padding: widget.onReorder == null
+              ? const EdgeInsets.all(AppTokens.spaceSM)
+              : const EdgeInsetsDirectional.fromSTEB(
+                  0,
+                  AppTokens.spaceSM,
+                  AppTokens.spaceSM,
+                  AppTokens.spaceSM,
+                ).resolve(Directionality.of(context)),
+          itemCount: rows.length,
+          itemBuilder: (context, index) {
+            final row = rows[index];
+            final entry = row.entry;
+            return entry == null
+                ? _inGutter(CompactListHeader(title: row.headerTitle!))
+                : ValueListenableBuilder<int>(
+                    valueListenable: _focusedOriginalIndex,
+                    builder: (context, marked, child) => MarkedListRow(
+                      isMarked: marked == entry.key,
+                      child: child!,
+                    ),
+                    child: _buildItemRow(context, entry),
+                  );
+          },
+        ),
       ),
     );
   }
@@ -559,6 +581,23 @@ class _ItemsListViewState extends State<ItemsListView> {
     }
   }
 
+  /// PageUp/PageDown: כמספר השורות הגלויות, ונעצר בקצה הרשימה.
+  void _moveFocusByPage({required bool forward}) {
+    final page = _itemPositionsListener.itemPositions.value.length.clamp(1, 20);
+    final last = _displayRows.length - 1;
+    if (last < 0 || !forward && _focusedRowIndex < 0) return;
+    final target = (_focusedRowIndex + (forward ? page : -page)).clamp(0, last);
+    // כותרת ביעד: השורה שאחריה, ובסוף הרשימה זו שלפניה.
+    var index = _displayRows.indexWhere((row) => row.entry != null, target);
+    if (index < 0) {
+      index = _displayRows.lastIndexWhere((row) => row.entry != null, target);
+    }
+    if (index < 0) return;
+    _focusedRowIndex = index;
+    _focusedOriginalIndex.value = _displayRows[index].entry!.key;
+    _ensureVisible(() => _focusedRowIndex);
+  }
+
   /// פותח את השורה המסומנת, ובלי סימון — את התוצאה הראשונה של החיפוש.
   bool _activateMarked(BuildContext context) {
     final entry = _focusedRowIndex >= 0
@@ -580,22 +619,30 @@ class _ItemsListViewState extends State<ItemsListView> {
     if (!searching && isEditableTextFocusTarget()) {
       return KeyEventResult.ignored;
     }
-    final step = switch (event.logicalKey) {
-      LogicalKeyboardKey.arrowDown => 1,
-      LogicalKeyboardKey.arrowUp => -1,
-      _ => 0,
+    final VoidCallback? move = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowDown => () => _moveFocus(1),
+      LogicalKeyboardKey.arrowUp => () => _moveFocus(-1),
+      LogicalKeyboardKey.pageDown => () => _moveFocusByPage(forward: true),
+      LogicalKeyboardKey.pageUp => () => _moveFocusByPage(forward: false),
+      _ => null,
     };
-    if (step != 0) {
+    if (move != null) {
+      if (!ShortcutHelper.hasNoModifiers) return KeyEventResult.ignored;
       if (!searching) _focusList();
-      _moveFocus(step);
+      move();
       return KeyEventResult.handled;
     }
-    // על שורה או כפתור בפוקוס Enter שייך להם.
-    if (event.logicalKey == LogicalKeyboardKey.enter &&
-        (searching || _listFocusNode.hasPrimaryFocus) &&
-        _activateMarked(context)) {
+    // על שורה או כפתור בפוקוס Enter ומקש התפריט שייכים להם.
+    if (!searching && !_listFocusNode.hasPrimaryFocus) {
+      return KeyEventResult.ignored;
+    }
+    final isEnter =
+        event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.numpadEnter;
+    if (isEnter && (event is KeyRepeatEvent || _activateMarked(context))) {
       return KeyEventResult.handled;
     }
+    if (MarkedListRow.openMenu(context, event)) return KeyEventResult.handled;
     return KeyEventResult.ignored;
   }
 

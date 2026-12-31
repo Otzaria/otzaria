@@ -350,6 +350,11 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
   bool get wantKeepAlive => true;
 
   final ItemScrollController _resultsScrollController = ItemScrollController();
+  final ItemPositionsListener _resultsPositions =
+      ItemPositionsListener.create();
+
+  /// ההתאמה הנוכחית שהרשימה כבר נגללה אליה.
+  SearchResult? _revealedMatch;
 
   bool _isSearching = false;
   List<SearchResult> _searchResults = [];
@@ -1008,6 +1013,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
           _updateSimpleResults();
           _isSearching = widget.textSearcher.isSearching;
         });
+        _revealCurrentMatch();
         // עצירה או השהיה אינן סיום סריקה, ושאילתה ישנה אינה מגלילה תוצאות.
         final pendingQuery = _pendingSimpleSearchScrollFor;
         if (pendingQuery != null &&
@@ -1033,6 +1039,49 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
         }
       }
     }
+  }
+
+  /// התוצאה שהניווט עומד עליה; רק בחיפוש הפשוט כל תוצאה היא התאמה.
+  SearchResult? get _currentMatchResult {
+    if (!_isSimpleSearch || !identical(_searchResults, _simpleResults)) {
+      return null;
+    }
+    final index = widget.textSearcher.currentIndex;
+    return index == null || index >= _simpleResults.length
+        ? null
+        : _simpleResults[index];
+  }
+
+  void _revealCurrentMatch() {
+    final match = _currentMatchResult;
+    if (identical(match, _revealedMatch)) return;
+    _revealedMatch = match;
+    if (match == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !_resultsScrollController.isAttached ||
+          !identical(match, _currentMatchResult)) {
+        return;
+      }
+      final pageHeader = _simpleResults.visualIndexForPage(
+        _getPdfPageNumber(match),
+      );
+      final items = _simpleResults.groupedItems;
+      var row = pageHeader + 1;
+      while (row < items.length && !identical(items[row], match)) {
+        row++;
+      }
+      if (row >= items.length ||
+          _resultsPositions.itemPositions.value.any(
+            (position) =>
+                position.index == row &&
+                position.itemLeadingEdge >= 0 &&
+                position.itemTrailingEdge <= 1,
+          )) {
+        return;
+      }
+      _resultsScrollController.jumpTo(index: row, alignment: 0.4);
+    });
   }
 
   /// בסריקה מלאה וריקה מנסים סדר מילים הפוך רק אם יש שכבת טקסט.
@@ -1511,6 +1560,8 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
       items = _groupedItems;
     }
 
+    final currentMatch = _currentMatchResult;
+    final browsesMatches = _isSimpleSearch && _searchResults.isNotEmpty;
     return SearchPaneBase(
       searchController: widget.searchController,
       searchFieldExtraActions: PluginSearchFieldExtraActions(
@@ -1524,6 +1575,12 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
       ),
       focusNode: widget.focusNode,
       onSubmitted: _submitSearch,
+      onArrowDown: browsesMatches
+          ? () => navigateSearchMatch(forward: true)
+          : null,
+      onArrowUp: browsesMatches
+          ? () => navigateSearchMatch(forward: false)
+          : null,
       progressWidget: _isSearching
           ? LinearProgressIndicator(
               minHeight: 4,
@@ -1538,6 +1595,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
       resultsWidget: NavTreeFocusGroup(
         child: ScrollablePositionedList.builder(
           itemScrollController: _resultsScrollController,
+          itemPositionsListener: _resultsPositions,
           padding: kNavTreeListPadding,
           itemCount: items.length,
           itemBuilder: (context, index) {
@@ -1574,6 +1632,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
                   '${result.segment}_${result.id}_${result.text.hashCode}',
                 ),
                 result: result,
+                isSelected: identical(result, currentMatch),
                 onTap: () async {
                   final request = _beginResultNavigation();
                   final generation = _searchGeneration;
@@ -1693,10 +1752,14 @@ class SearchResultTile extends StatelessWidget {
     required this.query,
     required this.isSimpleSearch,
     required this.wholeWord,
+    this.isSelected = false,
     super.key,
   });
 
   final SearchResult result;
+
+  /// ההתאמה שהמציג עומד עליה.
+  final bool isSelected;
   final void Function() onTap;
   final String query;
   final bool isSimpleSearch;
@@ -1714,7 +1777,11 @@ class SearchResultTile extends StatelessWidget {
           context,
         );
 
-        return NavTreeContentRow(onTap: onTap, child: text);
+        return NavTreeContentRow(
+          isSelected: isSelected,
+          onTap: onTap,
+          child: text,
+        );
       },
     );
   }

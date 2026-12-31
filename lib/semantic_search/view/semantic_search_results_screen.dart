@@ -9,6 +9,7 @@ import 'package:otzaria/theme/app_fonts.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -49,6 +50,7 @@ import 'package:otzaria/semantic_search/view/widgets/semantic_result_card.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
@@ -60,6 +62,9 @@ import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
 import 'package:otzaria/widgets/layout/side_pane_specs.dart';
+import 'package:otzaria/widgets/lists/reveal_list_item.dart';
+import 'package:otzaria/widgets/misc/progressive_scrolling.dart'
+    show animatePageScroll;
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
     show MergedSibling, SemanticLexicalMode, TextStatus;
@@ -126,7 +131,14 @@ class _SemanticSearchResultsScreenState
   int _narrowRequestId = 0;
 
   /// התוצאה שבתצוגה המקדימה; קובע אם להדגיש מילים בספר.
-  ({int index, SemanticResultItem item})? _previewSelection;
+  ({int index, SemanticResultItem item, MergedSibling? sibling})?
+  _previewSelection;
+
+  /// מפתחות לתוכן הכרטיסים, למיקוד הכרטיס שהחיצים עברו אליו.
+  final Map<int, GlobalKey> _cardKeys = {};
+
+  /// התוצאה שהמקלדת עמדה עליה, כשהפוקוס חזר לרשימה עצמה.
+  int? _currentIndex;
 
   /// התוצאה שנבחרה נשארת במקומה כשהתצוגה המקדימה נפתחת או נסגרת.
   late final SelectedResultAnchor _anchor;
@@ -214,10 +226,141 @@ class _SemanticSearchResultsScreenState
         _scrollController.position.extentAfter > _loadMoreThreshold) {
       return;
     }
+    _maybeLoadMore();
+  }
+
+  void _maybeLoadMore() {
     final state = _bloc.state;
     if (state.hasMore && !state.isLoadingMore && state.message == null) {
       _bloc.add(const SemanticMoreResultsRequested());
     }
+  }
+
+  bool get _isPreviewing =>
+      _previewSelection != null &&
+      widget.tab.previewTarget.value != null &&
+      searchPreviewAvailable(context) &&
+      context.read<SettingsBloc>().state.searchShowPreview;
+
+  static bool _isEnter(KeyEvent event) =>
+      event.logicalKey == LogicalKeyboardKey.enter ||
+      event.logicalKey == LogicalKeyboardKey.numpadEnter;
+
+  /// כמו בחיפוש הרגיל: Enter מציג את התוצאה, וכשהיא מוצגת (או כשאין תצוגה
+  /// מקדימה) פותח את הספר. Enter על פקד בכרטיס מפעיל את הפקד.
+  KeyEventResult _handleCardKey(
+    FocusNode node,
+    KeyEvent event,
+    int index,
+    SemanticResultItem item, {
+    required bool showsPreview,
+  }) {
+    _currentIndex = index;
+    if (event is KeyUpEvent ||
+        !_isEnter(event) ||
+        !ShortcutHelper.hasNoModifiers ||
+        !node.children.any((child) => child.hasPrimaryFocus)) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyDownEvent) {
+      if (showsPreview) {
+        _togglePreviewOf(index, item);
+      } else {
+        _openItem(index, SearchFeedbackOpenVia.keyboard);
+      }
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// ניווט ברשימה: כשהתצוגה המקדימה פתוחה המקשים מחליפים את התוצאה שבה,
+  /// ובלעדיה הם מעבירים את הפוקוס בין הכרטיסים.
+  KeyEventResult _handleResultsKey(FocusNode node, KeyEvent event) {
+    final items = _bloc.state.items;
+    if (event is KeyUpEvent ||
+        !ShortcutHelper.hasNoModifiers ||
+        items.isEmpty ||
+        !_scrollController.hasClients ||
+        !_listController.isAttached) {
+      return KeyEventResult.ignored;
+    }
+    final previewed = _isPreviewing ? _previewSelection : null;
+    if (_isEnter(event)) {
+      if (previewed == null || !node.hasPrimaryFocus) {
+        return KeyEventResult.ignored;
+      }
+      if (event is KeyDownEvent) {
+        _openItem(
+          previewed.index,
+          SearchFeedbackOpenVia.keyboard,
+          sibling: previewed.sibling,
+        );
+      }
+      return KeyEventResult.handled;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.pageDown ||
+        key == LogicalKeyboardKey.pageUp) {
+      _anchor.clear();
+      animatePageScroll(
+        _scrollController.position,
+        forward: key == LogicalKeyboardKey.pageDown,
+      );
+      return KeyEventResult.handled;
+    }
+    final current = previewed?.index ?? _currentIndex;
+    final int? next = switch (key) {
+      LogicalKeyboardKey.arrowDown =>
+        current == null ? _listController.visibleRange?.first : current + 1,
+      LogicalKeyboardKey.arrowUp => current == null ? null : current - 1,
+      LogicalKeyboardKey.home => 0,
+      LogicalKeyboardKey.end => items.length - 1,
+      _ => null,
+    };
+    // בלי תצוגה מקדימה חץ מעלה מהתוצאה הראשונה יוצא מהרשימה.
+    if (next == null || next < 0 && previewed == null) {
+      return KeyEventResult.ignored;
+    }
+    if (next >= items.length) {
+      _maybeLoadMore();
+    } else if (next >= 0) {
+      if (previewed != null && next != previewed.index) {
+        _togglePreviewOf(next, items[next]);
+      }
+      _showCard(next, focus: previewed == null);
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// גלילה מינימלית שמציגה את הכרטיס כולו, וראשו גם כשהוא גבוה מהחלון.
+  void _showCard(int index, {required bool focus, bool retry = true}) {
+    if (!mounted ||
+        !_scrollController.hasClients ||
+        !_listController.isAttached ||
+        index >= _bloc.state.items.length) {
+      return;
+    }
+    _currentIndex = index;
+    final cardContext = _cardKeys[index]?.currentContext;
+    if (cardContext == null) {
+      if (!retry) return;
+      // הכרטיס טרם נבנה: קפיצה אליו בונה אותו.
+      final before = index < (_listController.visibleRange?.first ?? 0);
+      _listController.jumpToItem(
+        index: index,
+        scrollController: _scrollController,
+        alignment: before ? 0 : 1,
+      );
+      WidgetsBinding.instance
+        ..addPostFrameCallback(
+          (_) => _showCard(index, focus: focus, retry: false),
+        )
+        ..ensureVisualUpdate();
+      return;
+    }
+    if (focus) {
+      Focus.of(cardContext, createDependency: false).requestFocus();
+    }
+    revealListItem(_listController, _scrollController, index);
   }
 
   /// מריץ שוב את החיפוש האחרון (כולל צמצום פעיל).
@@ -560,6 +703,7 @@ class _SemanticSearchResultsScreenState
       _closePreview();
       return;
     }
+    final focusBefore = FocusManager.instance.primaryFocus;
     final resolution = await widget.tab.searchBloc.resolveBookForIndexedPath(
       filePath,
       indexedTitle: title,
@@ -588,8 +732,16 @@ class _SemanticSearchResultsScreenState
     if (widget.tab.previewTarget.value == null) {
       _anchorResult(index, item, target);
     }
-    _previewSelection = (index: index, item: item);
+    _previewSelection = (index: index, item: item, sibling: recordSibling);
+    _currentIndex = index;
     widget.tab.previewTarget.value = target;
+    // מהכרטיס או מפקד שבו הפוקוס עובר לרשימה, שמנווטת לפי התצוגה המקדימה. לא
+    // אם המשתמש עבר בינתיים למקום אחר.
+    if (_isTabDisplayed &&
+        !isContentCovered(context) &&
+        identical(FocusManager.instance.primaryFocus, focusBefore)) {
+      _resultsFocusNode.requestFocus();
+    }
     unawaited(
       bloc.recordOpen(
         index,
@@ -681,6 +833,7 @@ class _SemanticSearchResultsScreenState
           listener: (context, state) {
             if (state.status == SemanticResultsStatus.loading) {
               _freshnessResultCount = 0;
+              _currentIndex = null;
               _clearPreview();
               if (_scrollController.hasClients) _scrollController.jumpTo(0);
             }
@@ -726,6 +879,7 @@ class _SemanticSearchResultsScreenState
                     },
                     child: Focus(
                       focusNode: _resultsFocusNode,
+                      onKeyEvent: _handleResultsKey,
                       child: _buildBody(),
                     ),
                   );
@@ -890,6 +1044,12 @@ class _SemanticSearchResultsScreenState
     );
   }
 
+  void _onPointerScroll() {
+    _anchor.clear();
+    // החץ הבא מתחיל ממה שהעכבר הביא לתצוגה.
+    _currentIndex = null;
+  }
+
   Widget _buildList(SemanticResultsState state) {
     final itemCount = state.items.length + (state.hasMore ? 1 : 0);
     return BlocBuilder<SettingsBloc, SettingsState>(
@@ -902,9 +1062,9 @@ class _SemanticSearchResultsScreenState
             builder: (context, listConstraints) {
               _anchor.onWidth(listConstraints.maxWidth);
               return Listener(
-                onPointerDown: (_) => _anchor.clear(),
-                onPointerSignal: (_) => _anchor.clear(),
-                onPointerPanZoomStart: (_) => _anchor.clear(),
+                onPointerDown: (_) => _onPointerScroll(),
+                onPointerSignal: (_) => _onPointerScroll(),
+                onPointerPanZoomStart: (_) => _onPointerScroll(),
                 child: SuperListView.builder(
                   controller: _scrollController,
                   listController: _listController,
@@ -1044,7 +1204,14 @@ class _SemanticSearchResultsScreenState
       onDoubleTap: previewEnabled
           ? () => _openItem(index, SearchFeedbackOpenVia.click)
           : null,
-      onKeyboardOpen: () => _openItem(index, SearchFeedbackOpenVia.keyboard),
+      contentKey: _cardKeys.putIfAbsent(index, GlobalKey.new),
+      onKeyEvent: (node, event) => _handleCardKey(
+        node,
+        event,
+        index,
+        item,
+        showsPreview: previewEnabled && !isPreviewed,
+      ),
       onOpenInBackground: () => _openItem(
         index,
         SearchFeedbackOpenVia.background,

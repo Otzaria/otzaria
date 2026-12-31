@@ -722,6 +722,39 @@ void main() {
       expect(tapped, 1);
     });
 
+    testWidgets('PageDown ו-PageUp משדה החיפוש מזיזים את הסימון במסך', (
+      tester,
+    ) async {
+      int? tapped;
+      await tester.pumpWidget(
+        buildSearchable(
+          [for (var i = 0; i < 100; i++) _Item('ספר $i')],
+          onTap: (index) => tapped = index,
+        ),
+      );
+      await tester.pump();
+      await search(tester, 'ספר');
+      Future<int?> openAfter(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        return tapped;
+      }
+
+      final first = (await openAfter(LogicalKeyboardKey.pageDown))!;
+      expect(first, greaterThan(3));
+      final second = (await openAfter(LogicalKeyboardKey.pageDown))!;
+      expect(second, greaterThan(first + 3));
+      expect(find.text('ספר $second'), findsOneWidget);
+      expect(await openAfter(LogicalKeyboardKey.pageUp), lessThan(second));
+      for (var i = 0; i < 40; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+        await tester.pumpAndSettle();
+      }
+      expect(await openAfter(LogicalKeyboardKey.pageDown), 99);
+    });
+
     testWidgets('הבחירה נשמרת כשהסינון משנה את סדר הקבוצות', (
       tester,
     ) async {
@@ -1504,6 +1537,157 @@ void main() {
           expect(onHandle(18 + 12.5), isFalse);
         });
       });
+    }
+  });
+
+  group('ItemsListView — מקלדת על השורה המסומנת', () {
+    final many = [for (var i = 0; i < 40; i++) _Item('פריט $i')];
+    final log = <String>[];
+
+    Widget list({FocusNode? searchFocus}) {
+      log.clear();
+      return MaterialApp(
+        home: Scaffold(
+          body: ItemsListView(
+            items: many,
+            onItemTap: (_, item, _) => log.add('פתח ${item.ref}'),
+            searchFocusNode: searchFocus,
+            hintText: 'חיפוש...',
+            emptyText: 'ריק',
+            notFoundText: 'לא נמצא',
+            actionsBuilder: (_, item) => [
+              CompactRowAction(
+                icon: Icons.delete,
+                tooltip: 'מחק',
+                onPressed: () => log.add('מחק ${item.ref}'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    String? markedRef(WidgetTester tester) => tester
+        .widgetList<CompactListRow>(find.byType(CompactListRow))
+        .where((row) => row.isMarked)
+        .map((row) => (row.title as Text).data)
+        .singleOrNull;
+
+    String? focusedRef() {
+      final row = FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<CompactListRow>();
+      return (row?.title as Text?)?.data;
+    }
+
+    Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('לוח הספרות: Enter ברשימה הממוקדת פותח את המסומן פעם אחת', (
+      tester,
+    ) async {
+      await tester.pumpWidget(list());
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.numpadEnter);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.numpadEnter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.numpadEnter);
+      expect(log, ['פתח פריט 1']);
+    }, variant: TargetPlatformVariant.mobile());
+
+    testWidgets('חיצים עם מקש צירוף אינם מזיזים את הסימון', (tester) async {
+      final node = FocusNode();
+      addTearDown(node.dispose);
+      await tester.pumpWidget(list(searchFocus: node));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'פריט');
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(markedRef(tester), 'פריט 0');
+      for (final modifier in [
+        LogicalKeyboardKey.shiftLeft,
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.altLeft,
+        LogicalKeyboardKey.metaLeft,
+      ]) {
+        await tester.sendKeyDownEvent(modifier);
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        await tester.sendKeyUpEvent(modifier);
+        expect(markedRef(tester), 'פריט 0', reason: modifier.keyLabel);
+      }
+      expect(node.hasFocus, isTrue);
+    }, variant: desktop);
+
+    testWidgets('Tab מהשדה נוחת על השורה המסומנת וממנה לפעולות שלה', (
+      tester,
+    ) async {
+      await tester.pumpWidget(list());
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 30; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      }
+      await tester.pumpAndSettle();
+      expect(markedRef(tester), 'פריט 29');
+
+      await press(tester, LogicalKeyboardKey.tab);
+      expect(focusedRef(), 'פריט 29');
+      await press(tester, LogicalKeyboardKey.tab);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(log, ['מחק פריט 29']);
+      await press(tester, LogicalKeyboardKey.tab);
+      expect(focusedRef(), 'פריט 30');
+    }, variant: desktop);
+
+    testWidgets('חץ משורה שהפוקוס הגיע אליה ב-Tab ממשיך ממנה', (tester) async {
+      await tester.pumpWidget(list());
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 20 && focusedRef() != 'פריט 4'; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      expect(markedRef(tester), 'פריט 4');
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(markedRef(tester), 'פריט 5');
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(log, ['פתח פריט 5']);
+    }, variant: desktop);
+
+    for (final shiftF10 in [false, true]) {
+      testWidgets(
+        '${shiftF10 ? 'Shift+F10' : 'מקש התפריט'} בשדה פותח את תפריט המסומן',
+        (tester) async {
+          await tester.pumpWidget(list());
+          await tester.pumpAndSettle();
+          Future<void> menuKey() async {
+            if (shiftF10) {
+              await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+            }
+            await tester.sendKeyEvent(
+              shiftF10
+                  ? LogicalKeyboardKey.f10
+                  : LogicalKeyboardKey.contextMenu,
+            );
+            if (shiftF10) {
+              await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+            }
+            await tester.pumpAndSettle();
+          }
+
+          await menuKey();
+          expect(find.text('מחק'), findsNothing, reason: 'אין שורה מסומנת');
+          await press(tester, LogicalKeyboardKey.arrowDown);
+          await press(tester, LogicalKeyboardKey.arrowDown);
+          await menuKey();
+          expect(find.text('מחק'), findsOneWidget);
+          await press(tester, LogicalKeyboardKey.arrowDown);
+          await press(tester, LogicalKeyboardKey.enter);
+          expect(log, ['מחק פריט 1']);
+          expect(markedRef(tester), 'פריט 1');
+        },
+        variant: desktop,
+      );
     }
   });
 }

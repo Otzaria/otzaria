@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:otzaria/pdf_book/utils/bounded_image_cache.dart';
 import 'package:otzaria/pdf_book/utils/pdf_image_budget.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/widgets/lists/marked_list_row.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:otzaria/theme/app_motion.dart';
 
@@ -186,60 +187,68 @@ class _ThumbnailsViewState extends State<ThumbnailsView>
           }
           return false;
         },
-        child: ListView.builder(
-          key: const PageStorageKey('pdfThumbnails'),
-          controller: _scrollController,
-          itemExtent: _itemExtent,
-          itemCount: document?.pages.length ?? 0,
-          itemBuilder: (context, index) {
-            final currentPage = _currentPage;
-            final shown = currentPage == null
-                ? null
-                : widget.shownPagesFor?.call(currentPage) ??
-                      (
-                        startPage: currentPage,
-                        endPageExclusive: currentPage + 1,
-                      );
-            final isSelected =
-                shown != null &&
-                index + 1 >= shown.startPage &&
-                index + 1 < shown.endPageExclusive;
-            return Container(
-              margin: const EdgeInsets.all(8),
-              height: 250,
-              decoration: isSelected
-                  ? BoxDecoration(
-                      color: Theme.of(context).colorScheme.secondaryContainer,
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.outlineVariant,
-                      ),
-                      borderRadius: AppTokens.borderRadiusAll,
-                    )
-                  : null,
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: 220,
-                    child: InkWell(
-                      onTap: () =>
-                          widget.onNavigateToPage?.call(index + 1) ??
-                          widget.controller?.goToPage(
-                            pageNumber: index + 1,
-                            anchor: PdfPageAnchor.top,
+        // כניסה ב-Tab נוחתת על העמוד המוצג.
+        child: MarkedListFocusGroup(
+          child: ListView.builder(
+            key: const PageStorageKey('pdfThumbnails'),
+            controller: _scrollController,
+            itemExtent: _itemExtent,
+            itemCount: document?.pages.length ?? 0,
+            itemBuilder: (context, index) {
+              final currentPage = _currentPage;
+              final shown = currentPage == null
+                  ? null
+                  : widget.shownPagesFor?.call(currentPage) ??
+                        (
+                          startPage: currentPage,
+                          endPageExclusive: currentPage + 1,
+                        );
+              final isSelected =
+                  shown != null &&
+                  index + 1 >= shown.startPage &&
+                  index + 1 < shown.endPageExclusive;
+              return MarkedListRow(
+                isMarked: isSelected,
+                child: Container(
+                  margin: const EdgeInsets.all(8),
+                  height: 250,
+                  decoration: isSelected
+                      ? BoxDecoration(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .secondaryContainer,
+                          border: Border.all(
+                            color: Theme.of(context).colorScheme.outlineVariant,
                           ),
-                      child: document == null || !widget.isPaneOpen
-                          ? const SizedBox()
-                          : _PageThumbnail(
-                              page: document.pages[index],
-                              cache: _thumbnailCache,
-                            ),
-                    ),
+                          borderRadius: AppTokens.borderRadiusAll,
+                        )
+                      : null,
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        height: 220,
+                        child: InkWell(
+                          onTap: () =>
+                              widget.onNavigateToPage?.call(index + 1) ??
+                              widget.controller?.goToPage(
+                                pageNumber: index + 1,
+                                anchor: PdfPageAnchor.top,
+                              ),
+                          child: document == null || !widget.isPaneOpen
+                              ? const SizedBox()
+                              : _PageThumbnail(
+                                  page: document.pages[index],
+                                  cache: _thumbnailCache,
+                                ),
+                        ),
+                      ),
+                      Text('${index + 1}'),
+                    ],
                   ),
-                  Text('${index + 1}'),
-                ],
-              ),
-            );
-          },
+                ),
+              );
+            },
+          ),
         ),
       );
 }

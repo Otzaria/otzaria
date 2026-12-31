@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/tools/aramaic_dictionary/widgets/aramaic_result_card.dart';
 
@@ -16,6 +17,7 @@ void main() {
     WidgetTester tester, {
     required bool queryIsAramaic,
     double width = 1100,
+    bool hover = true,
   }) async {
     searches.clear();
     tester.view.physicalSize = Size(width, 800);
@@ -42,12 +44,41 @@ void main() {
         ),
       ),
     );
+    if (!hover) return;
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
     await mouse.addPointer(location: Offset.zero);
     await mouse.moveTo(tester.getCenter(find.byType(AramaicResultCard)));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('מעבר Tab לכפתורי הכרטיס מציג אותם, ויציאה מסתירה', (
+    tester,
+  ) async {
+    await pumpCard(tester, queryIsAramaic: true, hover: false);
+    double opacity() => tester
+        .widget<AnimatedOpacity>(
+          find.ancestor(
+            of: find.byTooltip(copyEntry),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        )
+        .opacity;
+    expect(opacity(), 0);
+
+    IconButton? focusedButton() => FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<IconButton>();
+    for (var i = 0; i < 5 && focusedButton() == null; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+    }
+    expect(focusedButton(), isNotNull);
+    expect(opacity(), 1);
+
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pumpAndSettle();
+    expect(opacity(), 0);
+  }, variant: TargetPlatformVariant.desktop());
 
   for (final width in [1100.0, 360.0]) {
     testWidgets(

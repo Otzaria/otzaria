@@ -367,6 +367,8 @@ class _LinksListViewState extends State<LinksListView> {
   // ExpansionTile קורא initiallyExpanded רק בבנייה; מפתח חדש בונה אותו מחדש פתוח.
   final Map<String, int> _forcedOpen = {};
   final FocusNode _searchFocusNode = FocusNode();
+  // שומר על הפוקוס ועל מצב הרשימה כשעטיפת קיצורי התוצאות מתווספת או מוסרת.
+  final GlobalKey _panelKey = GlobalKey();
   String? _savedSelectedText; // טקסט נבחר לתפריט הקשר
   bool _anchorHandledTap = false;
   Link? _savedSelectedLink; // ה-link שממנו נבחר הטקסט
@@ -493,7 +495,8 @@ class _LinksListViewState extends State<LinksListView> {
     final linksList = _buildLinksList(links, effectiveTypes, openBookTitle);
     final density = AppDensity.of(context);
     final isCompact = density.isCompact;
-    return Column(
+    final panel = Column(
+      key: _panelKey,
       children: [
         // שדה חיפוש
         Padding(
@@ -503,11 +506,7 @@ class _LinksListViewState extends State<LinksListView> {
               Row(
                 children: [
                   Expanded(
-                    child: FindResultShortcuts(
-                      onNext: () => _goToResult(_currentResult + 1),
-                      onPrevious: () => _goToResult(_currentResult - 1),
-                      child: _buildSearchField(),
-                    ),
+                    child: _buildSearchField(),
                   ),
                   if (chipKeys.length > 1)
                     AppIconButton(
@@ -598,6 +597,13 @@ class _LinksListViewState extends State<LinksListView> {
           ),
         ),
       ],
+    );
+    // בלי שאילתה כאן המקש עולה לקורא, שמנווט בחיפוש של הספר.
+    if (_searchQuery.isEmpty) return panel;
+    return FindResultShortcuts(
+      onNext: () => _goToResult(_currentResult + 1),
+      onPrevious: () => _goToResult(_currentResult - 1),
+      child: panel,
     );
   }
 

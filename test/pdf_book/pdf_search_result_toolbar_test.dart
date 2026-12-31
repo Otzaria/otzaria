@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ import 'package:otzaria/pdf_book/view/pdf_search_screen.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../support/search_engine_test_init.dart';
@@ -61,6 +63,15 @@ class _ControlledSearcher extends PdfTextSearchSession {
   int? index;
   final actions = <String>[];
 
+  /// ניווט מזיז את [index] ומודיע, כמו ב-searcher האמיתי.
+  bool movesOnNavigation = false;
+
+  void _move(int step) {
+    if (!movesOnNavigation) return;
+    index = (index ?? 0) + step;
+    notifyListeners();
+  }
+
   @override
   List<PdfTextSearchResult> get matches => current;
 
@@ -94,12 +105,14 @@ class _ControlledSearcher extends PdfTextSearchSession {
   @override
   Future<int> goToNextMatch() async {
     actions.add('next');
+    _move(1);
     return 0;
   }
 
   @override
   Future<int> goToPrevMatch() async {
     actions.add('prev');
+    _move(-1);
     return 0;
   }
 
@@ -348,6 +361,71 @@ Future<void> main() async {
       await tester.tap(find.byTooltip('התוצאה הבאה'));
       expect(targets, [3]);
       expect(searcher.actions, ['next']);
+    });
+
+    testWidgets('ההתאמה הנוכחית מסומנת ונגללת, והחיצים בשדה מזיזים אותה', (
+      tester,
+    ) async {
+      final searcher = await _pump(tester);
+      searcher
+        ..movesOnNavigation = true
+        ..current = [
+          for (var i = 0; i < 60; i++)
+            _CountedMatch(i ~/ 2 + 1, 'שלום $i', start: (i % 2) * 20),
+        ]
+        ..index = 0;
+      await _notify(tester, searcher);
+      String? selected() => tester
+          .widgetList<SearchResultTile>(
+            find.ancestor(
+              of: find.byWidgetPredicate(
+                (row) => row is NavTreeContentRow && row.isSelected,
+              ),
+              matching: find.byType(SearchResultTile),
+            ),
+          )
+          .map((tile) => tile.result.segment.toString())
+          .singleOrNull;
+      expect(selected(), '0');
+
+      await tester.tap(find.byType(EditableText));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(searcher.index, 2);
+      expect(selected(), '1');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(searcher.index, 1);
+      expect(selected(), '0');
+
+      // קפיצה רחוקה (F3, או לחצן בסרגל) מביאה את השורה לתצוגה.
+      searcher.index = 51;
+      await _notify(tester, searcher);
+      await tester.pumpAndSettle();
+      expect(selected(), '25');
+      final editable = tester.widget<EditableText>(find.byType(EditableText));
+      expect(editable.focusNode.hasFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      for (
+        var i = 0;
+        i < 8 &&
+            FocusManager.instance.primaryFocus?.context
+                    ?.findAncestorWidgetOfExactType<SearchResultTile>() ==
+                null;
+        i++
+      ) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      }
+      expect(
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<NavTreeContentRow>()
+            ?.isSelected,
+        isTrue,
+        reason: 'Tab נוחת על ההתאמה הנוכחית',
+      );
     });
 
     testWidgets('בזמן סריקה — כפתור עצירה שעוצר את ה-searcher', (tester) async {

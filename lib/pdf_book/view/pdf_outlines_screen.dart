@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:otzaria/book_common/utils/toc_open_menu.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/widgets/misc/app_context_menu.dart';
@@ -427,7 +429,10 @@ class _OutlineViewState extends State<OutlineView>
       icon: OtzariaIcons.search_in_bookmarks_24_regular,
       focusNode: widget.focusNode,
       onChanged: (value) => setState(() {}),
-      onSubmitted: (_) => widget.focusNode.requestFocus(),
+      onSubmitted: (_) {
+        _openFirstMatch(outline);
+        widget.focusNode.requestFocus();
+      },
       onClear: () => setState(() {}),
     );
 
@@ -582,30 +587,41 @@ class _OutlineViewState extends State<OutlineView>
     });
   }
 
+  Future<void> _navigateToEntry(PdfOutlineNode node) async {
+    _entryFocusNode.unfocus();
+    _isManuallyScrolling = false;
+    _lastScrolledPage = null;
+    final targetPage = node.dest?.pageNumber;
+    if (targetPage == null) {
+      return;
+    }
+
+    final onNavigateToPage = widget.onNavigateToPage;
+    if (onNavigateToPage != null) {
+      await onNavigateToPage(targetPage);
+      return;
+    }
+
+    await widget.controller.goToPage(pageNumber: targetPage);
+  }
+
+  /// Enter בשדה פותח את ההתאמה הראשונה, כמו בתוכן העניינים של ספר טקסט.
+  void _openFirstMatch(List<PdfOutlineNode> outline) {
+    final query = searchController.text;
+    if (query.isEmpty) return;
+    final match = _visibleRows(
+      outline,
+      query,
+    ).where((row) => row.node.dest?.pageNumber != null).firstOrNull;
+    if (match != null) unawaited(_navigateToEntry(match.node));
+  }
+
   Widget _buildOutlineRow(
     _OutlineRow row, {
     required bool isGroupStart,
     required bool isGroupEnd,
   }) {
     final node = row.node;
-    Future<void> navigateToEntry() async {
-      _entryFocusNode.unfocus();
-      _isManuallyScrolling = false;
-      _lastScrolledPage = null;
-      final targetPage = node.dest?.pageNumber;
-      if (targetPage == null) {
-        return;
-      }
-
-      final onNavigateToPage = widget.onNavigateToPage;
-      if (onNavigateToPage != null) {
-        await onNavigateToPage(targetPage);
-        return;
-      }
-
-      await widget.controller.goToPage(pageNumber: targetPage);
-    }
-
     final selected = _selected.putIfAbsent(
       node,
       () => ValueNotifier(identical(node, _activeNode)),
@@ -629,7 +645,7 @@ class _OutlineViewState extends State<OutlineView>
           isSelected: isSelected,
           isExpanded: isExpanded,
           hasChildren: hasChildren,
-          onTap: navigateToEntry,
+          onTap: () => _navigateToEntry(node),
           onToggleExpand: hasChildren
               ? () {
                   _entryFocusNode.unfocus();

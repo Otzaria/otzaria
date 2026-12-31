@@ -24,6 +24,7 @@ import 'package:otzaria_context_menu/otzaria_context_menu.dart'
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
+import 'package:otzaria/widgets/lists/marked_list_row.dart';
 import 'package:otzaria/widgets/text/app_section_label.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
@@ -247,6 +248,7 @@ class _TabSearchPanelState extends State<TabSearchPanel> {
         keyboard.isShiftPressed) {
       return KeyEventResult.ignored;
     }
+    final page = _itemPositionsListener.itemPositions.value.length.clamp(1, 20);
     final int target;
     switch (event.logicalKey) {
       case LogicalKeyboardKey.arrowDown:
@@ -254,6 +256,10 @@ class _TabSearchPanelState extends State<TabSearchPanel> {
         target = min(_highlighted + 1, _entryActions.length - 1);
       case LogicalKeyboardKey.arrowUp when _highlighted >= 0:
         target = _highlighted - 1;
+      case LogicalKeyboardKey.pageDown:
+        target = min(_highlighted + page, _entryActions.length - 1);
+      case LogicalKeyboardKey.pageUp:
+        target = _highlighted < 0 ? -1 : max(_highlighted - page, 0);
       case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter
           when _highlighted >= 0:
         _activateHighlighted();
@@ -383,15 +389,17 @@ class _TabSearchPanelState extends State<TabSearchPanel> {
                         icon: FluentIcons.tab_desktop_multiple_24_regular,
                         title: context.settingsText('אין כרטיסיות תואמות'),
                       )
-                    : ScrollablePositionedList.builder(
-                        padding: const EdgeInsets.only(
-                          bottom: AppTokens.spaceSM,
+                    : MarkedListFocusGroup(
+                        child: ScrollablePositionedList.builder(
+                          padding: const EdgeInsets.only(
+                            bottom: AppTokens.spaceSM,
+                          ),
+                          itemCount: rows.length,
+                          itemBuilder: (context, index) => rows[index],
+                          itemScrollController: _itemScrollController,
+                          itemPositionsListener: _itemPositionsListener,
+                          estimateExtent: (_, _) => _rowExtent(context),
                         ),
-                        itemCount: rows.length,
-                        itemBuilder: (context, index) => rows[index],
-                        itemScrollController: _itemScrollController,
-                        itemPositionsListener: _itemPositionsListener,
-                        estimateExtent: (_, _) => _rowExtent(context),
                       ),
               ),
               Divider(
@@ -504,7 +512,7 @@ class _TabRow extends StatelessWidget {
         buildTabTypeIcon(context, tab, color: cs.onSurfaceVariant) ??
         buildTabFallbackIcon(context, color: cs.onSurfaceVariant);
 
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppTokens.spaceXS,
         vertical: AppTokens.space2XS,
@@ -557,5 +565,6 @@ class _TabRow extends StatelessWidget {
         ),
       ),
     );
+    return MarkedListRow(isMarked: isHighlighted, child: row);
   }
 }

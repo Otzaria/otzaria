@@ -6,8 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
+import 'package:otzaria/widgets/lists/marked_list_row.dart';
 import 'package:otzaria/widgets/misc/keyboard_dialog_navigation.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
+import 'package:positioned_sliver_list/positioned_sliver_list.dart'
+    show SuperListView;
 
 import 'contract_harness.dart';
 
@@ -687,6 +690,159 @@ void main() {
       await tester.pumpAndSettle();
       expect(outcome.closed, isFalse);
     });
+
+    final many = [
+      for (var i = 0; i < 100; i++) SelectionItem(label: 'פריט $i', value: i),
+    ];
+
+    String? markedLabel(WidgetTester tester) {
+      final marked = find.byWidgetPredicate(
+        (widget) => widget is MarkedListRow && widget.isMarked,
+      );
+      if (marked.evaluate().isEmpty) return null;
+      return tester
+          .widget<Text>(
+            find.descendant(of: marked, matching: find.byType(Text)).first,
+          )
+          .data;
+    }
+
+    void expectInView(WidgetTester tester, String label) {
+      final list = tester.getRect(find.byType(SuperListView));
+      final row = tester.getRect(find.widgetWithText(ListTile, label));
+      expect(row.top, greaterThanOrEqualTo(list.top - 0.1), reason: label);
+      expect(row.bottom, lessThanOrEqualTo(list.bottom + 0.1), reason: label);
+    }
+
+    Future<void> press(
+      WidgetTester tester,
+      LogicalKeyboardKey key, [
+      int times = 1,
+    ]) async {
+      for (var i = 0; i < times; i++) {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+      }
+    }
+
+    testWidgets('חיצים מהשדה מסמנים שורה גלויה, ו-Enter בוחר אותה', (
+      tester,
+    ) async {
+      final outcome = await showInApp<int>(
+        tester,
+        SelectionDialog<int>(title: 'בחירה', items: many),
+      );
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(markedLabel(tester), 'פריט 0');
+      await press(tester, LogicalKeyboardKey.arrowDown, 24);
+      expect(markedLabel(tester), 'פריט 24');
+      expectInView(tester, 'פריט 24');
+      await press(tester, LogicalKeyboardKey.arrowUp, 23);
+      expect(markedLabel(tester), 'פריט 1');
+      expectInView(tester, 'פריט 1');
+      await press(tester, LogicalKeyboardKey.pageDown);
+      final afterPage = markedLabel(tester)!;
+      expect(int.parse(afterPage.split(' ').last), greaterThan(2));
+      expectInView(tester, afterPage);
+
+      await press(tester, LogicalKeyboardKey.numpadEnter);
+      expect(outcome.closed, isTrue);
+      expect('פריט ${outcome.value}', afterPage);
+    });
+
+    testWidgets('Enter בלי סימון בוחר רק התאמה יחידה', (tester) async {
+      final outcome = await showInApp<int>(
+        tester,
+        SelectionDialog<int>(title: 'בחירה', items: many),
+      );
+      await tester.enterText(find.byType(TextField), 'פריט 9');
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(outcome.closed, isFalse, reason: 'כמה התאמות');
+
+      await tester.enterText(find.byType(TextField), 'אין כזה');
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(outcome.closed, isFalse, reason: 'אין התאמות');
+
+      await tester.enterText(find.byType(TextField), 'פריט 97');
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(outcome.value, 97);
+    });
+
+    testWidgets('סינון שומר על הפריט המסומן כל עוד הוא מוצג', (tester) async {
+      await showInApp<int>(
+        tester,
+        SelectionDialog<int>(title: 'בחירה', items: many),
+      );
+      await press(tester, LogicalKeyboardKey.arrowDown, 13);
+      expect(markedLabel(tester), 'פריט 12');
+      await tester.enterText(find.byType(TextField), '2');
+      await tester.pumpAndSettle();
+      expect(markedLabel(tester), 'פריט 12');
+      await tester.enterText(find.byType(TextField), '25');
+      await tester.pumpAndSettle();
+      expect(markedLabel(tester), isNull);
+    });
+
+    testWidgets('פריט מושבת מדולג ואינו נבחר', (tester) async {
+      final outcome = await showInApp<int>(
+        tester,
+        const SelectionDialog<int>(
+          title: 'בחירה',
+          items: [
+            SelectionItem(label: 'אלף', value: 1, enabled: false),
+            SelectionItem(label: 'בית', value: 2),
+            SelectionItem(label: 'גימל', value: 3, enabled: false),
+            SelectionItem(label: 'דלת', value: 4),
+          ],
+        ),
+      );
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(markedLabel(tester), 'בית');
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(markedLabel(tester), 'דלת');
+      await tester.tap(find.text('גימל'));
+      await tester.pumpAndSettle();
+      expect(outcome.closed, isFalse);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(outcome.value, 4);
+    });
+
+    testWidgets('Tab: מהשדה לשורה המסומנת ומשם לביטול, וחזרה', (tester) async {
+      final outcome = await showInApp<int>(
+        tester,
+        SelectionDialog<int>(
+          title: 'בחירה',
+          items: many,
+          initialValue: 60,
+        ),
+      );
+      expectInView(tester, 'פריט 60');
+      final field = FocusManager.instance.primaryFocus;
+      bool focused(String text) =>
+          Focus.of(tester.element(find.text(text))).hasPrimaryFocus;
+
+      await press(tester, LogicalKeyboardKey.tab);
+      expect(focused('פריט 60'), isTrue);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(field!.hasFocus, isTrue);
+      expect(markedLabel(tester), 'פריט 61');
+      await press(tester, LogicalKeyboardKey.tab);
+      expect(focused('פריט 61'), isTrue);
+      await press(tester, LogicalKeyboardKey.tab);
+      expect(focused('ביטול'), isTrue);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await press(tester, LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      expect(focused('פריט 61'), isTrue);
+      expect(markedLabel(tester), 'פריט 61');
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(outcome.value, 61);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
     testWidgets('Enter על פריט ממוקד בוחר אותו', (tester) async {
       final outcome = await showInApp<int>(

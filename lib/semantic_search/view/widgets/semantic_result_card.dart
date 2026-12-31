@@ -1,6 +1,5 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/view/search_result_rank_badge.dart';
 import 'package:otzaria/search/view/tantivy_search_results.dart';
@@ -36,7 +35,7 @@ class SemanticResultCard extends StatelessWidget {
     required this.groupIdenticalText,
     required this.showSource,
     required this.onTap,
-    required this.onKeyboardOpen,
+    required this.onKeyEvent,
     required this.onOpenInBackground,
     required this.onVote,
     required this.onCopy,
@@ -44,7 +43,11 @@ class SemanticResultCard extends StatelessWidget {
     required this.onOpenSiblingInBackground,
     this.onDoubleTap,
     this.onPreviewSibling,
+    this.contentKey,
   });
+
+  /// מפתח לתוכן שבתוך האזור הלחיץ; משמו מגיעים לצומת הפוקוס של הכרטיס.
+  final Key? contentKey;
 
   final SemanticResultItem item;
   final int rank;
@@ -62,7 +65,9 @@ class SemanticResultCard extends StatelessWidget {
   final bool showSource;
   final VoidCallback onTap;
   final VoidCallback? onDoubleTap;
-  final VoidCallback onKeyboardOpen;
+
+  /// מקשים שלא טופלו בפקד ממוקד שבתוך הכרטיס, או בכרטיס עצמו.
+  final FocusOnKeyEventCallback onKeyEvent;
   final VoidCallback onOpenInBackground;
   final ValueChanged<SearchFeedbackVote> onVote;
   final Future<bool> Function() onCopy;
@@ -76,17 +81,16 @@ class SemanticResultCard extends StatelessWidget {
       isPreviewed: isPreviewed,
       child: SearchResultOpenInNewTabRegion(
         onOpenInBackground: onOpenInBackground,
-        child: CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.enter): onKeyboardOpen,
-            const SingleActivator(LogicalKeyboardKey.numpadEnter):
-                onKeyboardOpen,
-          },
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: onKeyEvent,
           child: InkWell(
             onTap: onTap,
             onDoubleTap: onDoubleTap,
             borderRadius: AppTokens.borderRadiusAll,
             child: Padding(
+              key: contentKey,
               padding: AppTokens.cardPadding,
               child: _buildContent(context),
             ),

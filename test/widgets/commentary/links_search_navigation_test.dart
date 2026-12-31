@@ -79,6 +79,7 @@ Future<void> _pumpLinks(
   WidgetTester tester,
   List<Link> links, {
   bool reducedMotion = false,
+  ValueChanged<KeyEvent>? onOuterKey,
 }) async {
   // בלי דורות במטמון, המיון לפי דורות פונה למסד שאינו קיים בבדיקה.
   CommentaryService.seedEraCache({
@@ -98,15 +99,22 @@ Future<void> _pumpLinks(
       home: BlocProvider<SettingsBloc>.value(
         value: settings,
         child: Scaffold(
-          body: LinksListView(
-            displayProfile: TextDisplayProfile.defaults,
-            links: links,
-            chipSourceLinks: links,
-            openBookTitle: 'שבת',
-            selectedLinkTypes: const {},
-            onSelectedLinkTypesChanged: (_) {},
-            openBookCallback: (_) {},
-            fontSize: 16,
+          body: Focus(
+            canRequestFocus: false,
+            onKeyEvent: (_, event) {
+              onOuterKey?.call(event);
+              return KeyEventResult.ignored;
+            },
+            child: LinksListView(
+              displayProfile: TextDisplayProfile.defaults,
+              links: links,
+              chipSourceLinks: links,
+              openBookTitle: 'שבת',
+              selectedLinkTypes: const {},
+              onSelectedLinkTypesChanged: (_) {},
+              openBookCallback: (_) {},
+              fontSize: 16,
+            ),
           ),
         ),
       ),
@@ -114,6 +122,14 @@ Future<void> _pumpLinks(
   );
   await tester.pumpAndSettle();
 }
+
+/// ממקד את שורת הכותרת של הקישור שזה שמו.
+void _focusLink(String title) =>
+    Focus.of(find.text(title).evaluate().first).requestFocus();
+
+int? _currentResult(WidgetTester tester) => tester
+    .widget<SearchResultNavigator>(find.byType(SearchResultNavigator))
+    .current;
 
 /// מספרי הקישורים הפתוחים, לפי הטקסט שהם מרנדרים.
 List<int> _openLinks(WidgetTester tester) => [
@@ -186,6 +202,66 @@ void main() {
     }
 
     expect(_openLinks(tester), [0, 1, 2]);
+  });
+
+  testWidgets(
+    'F3 ו-Shift+F3 מקישור ממוקד עוברים בין תוצאות החיפוש בקישורים',
+    (tester) async {
+      await _pump(tester);
+      _focusLink('ספר0');
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+      await tester.pumpAndSettle();
+      expect(_openLinks(tester), [0, 1]);
+      expect(_currentResult(tester), 2);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+      await tester.pumpAndSettle();
+      expect(_currentResult(tester), 1);
+    },
+    variant: TargetPlatformVariant.desktop(),
+  );
+
+  testWidgets('F3 מקישור ממוקד בלי שאילתה עולה לקורא שמסביב', (tester) async {
+    var reachedReader = 0;
+    await _pumpLinks(
+      tester,
+      _links(),
+      onOuterKey: (event) {
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.f3) {
+          reachedReader++;
+        }
+      },
+    );
+    _focusLink('ספר0');
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+    await tester.pumpAndSettle();
+    expect(reachedReader, 1);
+  });
+
+  testWidgets('הקלדת השאילתה וניקויה משאירים את הפוקוס ואת הקישור הפתוח', (
+    tester,
+  ) async {
+    await _pumpLinks(tester, _links());
+    await tester.tap(find.text('ספר2'));
+    await tester.pumpAndSettle();
+    expect(_openLinks(tester), [2]);
+    await tester.tap(find.byType(RtlTextField));
+    await tester.pump();
+    final field = FocusManager.instance.primaryFocus;
+
+    for (final text in ['ס', '']) {
+      tester.testTextInput.enterText(text);
+      await tester.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus, field);
+      expect(_openLinks(tester), [2]);
+    }
   });
 
   testWidgets('ניווט פותח שוב תוצאה שהמשתמש סגר, גם בפעם השנייה', (

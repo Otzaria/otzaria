@@ -62,6 +62,7 @@ import 'package:otzaria/widgets/feedback/edge_scrollbar_behavior.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
 import 'package:otzaria/widgets/layout/scroll_edge_shadow.dart';
+import 'package:otzaria/widgets/lists/marked_list_row.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/widgets/misc/middle_click_open.dart';
@@ -586,7 +587,6 @@ class _LibraryPanelState extends State<LibraryPanel>
 
   KeyEventResult _onFieldKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
-    final keyboard = HardwareKeyboard.instance;
     final key = event.logicalKey;
     final isEnter =
         key == LogicalKeyboardKey.enter ||
@@ -595,19 +595,19 @@ class _LibraryPanelState extends State<LibraryPanel>
       _activateMarked(inBackground: true);
       return KeyEventResult.handled;
     }
-    if (keyboard.isControlPressed ||
-        keyboard.isAltPressed ||
-        keyboard.isShiftPressed ||
-        keyboard.isMetaPressed) {
-      return KeyEventResult.ignored;
-    }
+    if (MarkedListRow.openMenu(context, event)) return KeyEventResult.handled;
+    final bare = ShortcutHelper.hasNoModifiers;
+    final ctrlOnly = ShortcutHelper.isCtrlOrMacCmdAlone;
     final current = _marked.value;
     final page = _listPositions.itemPositions.value.length.clamp(1, 20);
     final target = switch (key) {
-      LogicalKeyboardKey.arrowDown => current + 1,
-      LogicalKeyboardKey.arrowUp => current - 1,
-      LogicalKeyboardKey.pageDown => current + page,
-      LogicalKeyboardKey.pageUp => current - page,
+      LogicalKeyboardKey.arrowDown when bare => current + 1,
+      LogicalKeyboardKey.arrowUp when bare => current - 1,
+      LogicalKeyboardKey.pageDown when bare => current + page,
+      LogicalKeyboardKey.pageUp when bare => current - page,
+      // בלי Ctrl הם מזיזים את הסמן בשדה.
+      LogicalKeyboardKey.home when ctrlOnly => 0,
+      LogicalKeyboardKey.end when ctrlOnly => _rowCount - 1,
       _ => null,
     };
     if (target == null) return KeyEventResult.ignored;
@@ -1377,7 +1377,10 @@ class _LibraryPanelState extends State<LibraryPanel>
         key: keyOfItem?.call(item),
         marked: _marked,
         row: _rowOfItem(item),
-        builder: (context, isMarked) => itemBuilder(context, item, isMarked),
+        builder: (context, isMarked) => MarkedListRow(
+          isMarked: isMarked,
+          child: itemBuilder(context, item, isMarked),
+        ),
       ),
     );
     final content = wrapList?.call(list) ?? list;
@@ -1387,7 +1390,9 @@ class _LibraryPanelState extends State<LibraryPanel>
       itemCount: itemCount,
       hideThumb: _isSettingsOpen,
       // בלי החלקה כל נקישת גלגלת מחליפה כותרת דבוקה שלמה בפריים אחד.
-      child: SmoothWheelScroll(child: LibraryScrollActivity(child: content)),
+      child: MarkedListFocusGroup(
+        child: SmoothWheelScroll(child: LibraryScrollActivity(child: content)),
+      ),
     );
   }
 

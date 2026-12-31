@@ -431,7 +431,8 @@ class _ActionButton extends StatelessWidget {
   }
 }
 
-/// מספק מצב ריחוף; במגע הפעולות תמיד גלויות כי אין ריחוף.
+/// מספק מצב ריחוף, וגם פוקוס של מקלדת באחד הכפתורים; במגע הפעולות תמיד
+/// גלויות כי אין ריחוף.
 class _HoverBuilder extends StatefulWidget {
   const _HoverBuilder({required this.builder});
 
@@ -443,6 +444,7 @@ class _HoverBuilder extends StatefulWidget {
 
 class _HoverBuilderState extends State<_HoverBuilder> {
   bool _hovering = false;
+  bool _focused = false;
 
   static bool get _isTouch =>
       defaultTargetPlatform == TargetPlatform.android ||
@@ -453,7 +455,12 @@ class _HoverBuilderState extends State<_HoverBuilder> {
     return MouseRegion(
       onEnter: (_) => setState(() => _hovering = true),
       onExit: (_) => setState(() => _hovering = false),
-      child: widget.builder(context, _hovering || _isTouch),
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (focused) => setState(() => _focused = focused),
+        child: widget.builder(context, _hovering || _focused || _isTouch),
+      ),
     );
   }
 }

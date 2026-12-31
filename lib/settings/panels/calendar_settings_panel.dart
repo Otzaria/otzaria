@@ -17,7 +17,7 @@ import 'package:otzaria/core/messages/settings_messages.dart';
 import 'package:otzaria/core/messages/tools_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/settings/widgets/settings_widgets_exports.dart';
-import 'package:otzaria/widgets/text/otzaria_search_field.dart';
+import 'package:otzaria/widgets/lists/search_selection_list.dart';
 import 'package:otzaria/tools/calendar/models/calendar_location.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/repository/google_calendar_repository.dart';
@@ -383,7 +383,7 @@ class _CalendarSettingsTabState extends State<CalendarSettingsTab> {
                                   final calendars = await cubit
                                       .getAvailableCalendars();
                                   if (!context.mounted) return;
-                                  final selected = await _pickGoogleCalendars(
+                                  final selected = await pickGoogleCalendars(
                                     context,
                                     calendars,
                                     state.googleCalendarSelectedIds,
@@ -423,7 +423,7 @@ class _CalendarSettingsTabState extends State<CalendarSettingsTab> {
                                       );
                                       return;
                                     }
-                                    final selected = await _pickGoogleCalendars(
+                                    final selected = await pickGoogleCalendars(
                                       context,
                                       calendars,
                                       state.googleCalendarSelectedIds,
@@ -718,7 +718,8 @@ class _IcsSubscriptionDialogState extends State<_IcsSubscriptionDialog> {
 }
 
 /// בחירת לוחות Google מתוך [calendars]; null כשלא נבחר אף לוח.
-Future<List<String>?> _pickGoogleCalendars(
+@visibleForTesting
+Future<List<String>?> pickGoogleCalendars(
   BuildContext context,
   List<GoogleCalendarInfo> calendars,
   List<String> selectedIds,
@@ -818,6 +819,12 @@ class _CalendarMultiSelectionDialogState<T>
     });
   }
 
+  void _toggle(_CalendarMultiSelectionItem<T> item) {
+    setState(() {
+      if (!selectedValues.remove(item.value)) selectedValues.add(item.value);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppDialogFrame(
@@ -837,60 +844,33 @@ class _CalendarMultiSelectionDialogState<T>
               : () => Navigator.of(context).pop(selectedValues.toList()),
         ),
       ],
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          OtzariaSearchField(
-            controller: _searchController,
-            hintText: widget.searchHint,
-            autofocus: true,
-          ),
-          const SizedBox(height: AppTokens.spaceSM),
-          Expanded(
-            child: widget.items.isEmpty
-                ? OtzariaEmptyState(
-                    icon: OtzariaIcons.calendar_24_regular,
-                    title:
-                        widget.emptyMessage ??
-                        context.settingsText('לא נמצאו פריטים'),
-                  )
-                : filteredItems.isEmpty
-                ? OtzariaEmptyState(
-                    icon: OtzariaIcons.search_not_found_24_regular,
-                    title: context.settingsText('לא נמצאו תוצאות'),
-                  )
-                : AppCard(
-                    child: ListView.separated(
-                      itemCount: filteredItems.length,
-                      separatorBuilder: (context, _) => Divider(
-                        height: 1,
-                        color: listDialogRowDivider(context).color,
-                      ),
-                      itemBuilder: (context, index) {
-                        final item = filteredItems[index];
-                        final isSelected = selectedValues.contains(item.value);
-
-                        return CheckboxListTile(
-                          title: Text(item.label),
-                          subtitle: item.subtitle != null
-                              ? Text(item.subtitle!)
-                              : null,
-                          value: isSelected,
-                          onChanged: (value) {
-                            setState(() {
-                              if (value == true) {
-                                selectedValues.add(item.value);
-                              } else {
-                                selectedValues.remove(item.value);
-                              }
-                            });
-                          },
-                        );
-                      },
-                    ),
-                  ),
-          ),
-        ],
+      child: SearchSelectionList<_CalendarMultiSelectionItem<T>>(
+        items: filteredItems,
+        controller: _searchController,
+        hintText: widget.searchHint,
+        onActivate: _toggle,
+        emptyBuilder: (context) => widget.items.isEmpty
+            ? OtzariaEmptyState(
+                icon: OtzariaIcons.calendar_24_regular,
+                title:
+                    widget.emptyMessage ??
+                    context.settingsText('לא נמצאו פריטים'),
+              )
+            : OtzariaEmptyState(
+                icon: OtzariaIcons.search_not_found_24_regular,
+                title: context.settingsText('לא נמצאו תוצאות'),
+              ),
+        listWrapper: (list) => AppCard(child: list),
+        separatorBuilder: (context) => Divider(
+          height: 1,
+          color: listDialogRowDivider(context).color,
+        ),
+        itemBuilder: (context, item) => CheckboxListTile(
+          title: Text(item.label),
+          subtitle: item.subtitle != null ? Text(item.subtitle!) : null,
+          value: selectedValues.contains(item.value),
+          onChanged: (_) => _toggle(item),
+        ),
       ),
     );
   }

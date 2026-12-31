@@ -197,6 +197,27 @@ class _TocViewerState extends State<TocViewer>
     SchedulerBinding.instance.ensureVisualUpdate();
   }
 
+  /// כניסה מהשדה אל העץ: כותרת פעילה שנגללה החוצה חוזרת קודם לתצוגה, אחרת
+  /// הפוקוס נופל על השורה הראשונה שבנויה במקרה.
+  void _focusTreeFromSearch(NavPanelSearchHost host) {
+    final flatIndex = _flatEntryIndices[_selectedEntry.value];
+    final isVisible = _virtualPositionsListener.itemPositions.value.any(
+      (position) => position.index - 1 == flatIndex,
+    );
+    if (flatIndex == null ||
+        isVisible ||
+        !_virtualScrollController.isAttached) {
+      host.focusPaneContent();
+      return;
+    }
+    _virtualScrollController.jumpTo(index: flatIndex + 1, alignment: 0.4);
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted && widget.focusNode.hasFocus) host.focusPaneContent();
+      })
+      ..ensureVisualUpdate();
+  }
+
   /// גולל את הספר אל השורה של ערך ה-TOC (לחיצה על שורה או אנטר בחיפוש).
   void _navigateToLine(int lineIndex) {
     setState(() {
@@ -711,6 +732,10 @@ class _TocViewerState extends State<TocViewer>
           _syncSelectedEntry();
           final expandMenu = _buildExpandMenu(display);
 
+          final searchHost = NavPanelSearchScope.hostOf(context);
+          final focusTree = searchHost == null
+              ? null
+              : () => _focusTreeFromSearch(searchHost);
           final delegate = NavPanelSearchDelegate(
             controller: searchController,
             hintText: NavPanelSearchDelegate.headingsHint,
@@ -722,8 +747,12 @@ class _TocViewerState extends State<TocViewer>
               widget.focusNode.requestFocus();
             },
             onClear: () => _onSearchChanged(''),
-            onArrowDown: display.isSearching ? () => _moveHighlight(1) : null,
-            onArrowUp: display.isSearching ? () => _moveHighlight(-1) : null,
+            onArrowDown: display.isSearching
+                ? () => _moveHighlight(1)
+                : focusTree,
+            onArrowUp: display.isSearching
+                ? () => _moveHighlight(-1)
+                : focusTree,
           );
           return NavPanelCollapsibleSearch(
             delegate: delegate,
