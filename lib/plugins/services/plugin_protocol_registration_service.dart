@@ -161,16 +161,17 @@ class PluginProtocolRegistrationService {
     final removesDesktopFile =
         existingEntry != null && desktopFileIsOurs && hasSystemEntry;
 
+    var desktopChanged = false;
     if (writesDesktopFile) {
       await applicationsDir.create(recursive: true);
-      await desktopFile.writeAsString(
+      desktopChanged = await writeIfChanged(
+        desktopFile,
         buildLinuxDesktopEntry(
           executable: executable,
           scheme: scheme,
           pluginMimeType: pluginMimeType,
           iconPath: File(iconPath).existsSync() ? iconPath : null,
         ),
-        flush: true,
       );
     } else if (removesDesktopFile) {
       await desktopFile.delete();
@@ -198,12 +199,12 @@ class PluginProtocolRegistrationService {
     if (mimeChanged || !await mimeCompiled.exists()) {
       await _runLinuxCommandIfAvailable('update-mime-database', [mimeDir]);
     }
-    if (writesDesktopFile || removesDesktopFile) {
+    if (desktopChanged || removesDesktopFile) {
       await _runLinuxCommandIfAvailable('update-desktop-database', [
         applicationsDir.path,
       ]);
     }
-    if (writesDesktopFile) {
+    if (desktopChanged) {
       await _runLinuxCommandIfAvailable('xdg-mime', [
         'default',
         desktopFileName,
