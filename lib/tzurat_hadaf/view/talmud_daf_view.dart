@@ -362,6 +362,17 @@ class TalmudDafPager extends StatefulWidget {
   State<TalmudDafPager> createState() => TalmudDafPagerState();
 }
 
+/// [InteractiveViewer] מצמיד לשמאל תוכן שצר מהחלון וגבוה ממנו, גם בהמשך התנועה
+/// שאחרי השחרור; לכן המיקום מוגבל בכל כתיבה ולא רק בזום שלנו.
+class _ConstrainedTransform extends TransformationController {
+  _ConstrainedTransform(this.constrain);
+
+  final Matrix4 Function(Matrix4 value) constrain;
+
+  @override
+  set value(Matrix4 newValue) => super.value = constrain(newValue);
+}
+
 /// גלוי לבדיקות ולרתמת המדידה ([cache], [transformationController]).
 class TalmudDafPagerState extends State<TalmudDafPager> {
   static const double maxScale = 10;
@@ -370,7 +381,9 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   DafPageCache? _cacheOrNull, _pendingCache;
   DafPageCache get cache => _cacheOrNull!;
   DafPageCache get _cache => cache;
-  final _transform = TransformationController();
+  late final TransformationController _transform = _ConstrainedTransform(
+    _constrained,
+  );
   final _continuous = DafContinuousController();
   final _bookTurn = DafBookTurnController();
   final _scrollRequests = <int>{};
@@ -1775,12 +1788,25 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   }
 
   void _setTransform(double scale, Offset translation) {
-    final g = _geometry;
-    if (g == null) return;
-    final t = g.constrain(translation, scale);
+    if (_geometry == null) return;
     _transform.value = Matrix4.identity()
-      ..setTranslationRaw(t.dx, _mode == DafBookLayout.single ? 0 : t.dy, 0)
+      ..setTranslationRaw(translation.dx, translation.dy, 0)
       ..scaleByDouble(scale, scale, scale, 1);
+  }
+
+  Matrix4 _constrained(Matrix4 value) {
+    final g = _geometry;
+    if (g == null) return value;
+    final proposed = value.getTranslation();
+    final t = g.constrain(
+      Offset(proposed.x, proposed.y),
+      value.getMaxScaleOnAxis(),
+    );
+    return value.clone()..setTranslationRaw(
+      t.dx,
+      _mode == DafBookLayout.single ? 0 : t.dy,
+      0,
+    );
   }
 
   void _applyFit() {
@@ -1953,9 +1979,15 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
                       if (_viewport != constraints.biggest) {
                         _viewport = constraints.biggest;
                         _fitModeToViewport();
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          if (mounted) _applyFit();
-                        });
+                        if (widget.focusKey != null) {
+                          _applyFit();
+                        } else {
+                          // הסרגל הפנימי מאזין לזום, ואינו יכול להיבנות מחדש
+                          // באמצע הפריסה.
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (mounted) _applyFit();
+                          });
+                        }
                       }
                       return Stack(
                         key: _readerKey,

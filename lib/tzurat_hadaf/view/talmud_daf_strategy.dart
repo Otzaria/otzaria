@@ -394,7 +394,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     }
   }
 
-  /// לחיצה על קטע בוחרת אותו ופותחת את החלונית; סימן הפניה פותח את לשונית המפרשים.
+  /// לחיצה על קטע רק בוחרת אותו; סימן הפניה פותח גם את לשונית המפרשים.
   void _segmentTapped(List<DafTextSource> sources, {required bool isMark}) {
     if (widget.tab == null) return;
     if (sources.isEmpty || sources.any((s) => s is! DafCoveredTextSource)) {
@@ -406,11 +406,13 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     }
     _sources = sources;
     _highlights?.focus = _sources;
-    if (isMark) _paneIndex = kCommentaryTabIndex;
-    if (!_paneOpen) {
-      setState(() => _paneOpen = true);
+    if (isMark) {
+      setState(() {
+        _paneIndex = kCommentaryTabIndex;
+        _paneOpen = true;
+      });
+      _commands.reportSidebar(_paneIndex);
     }
-    _commands.reportSidebar(_paneIndex);
     if (_chosenScope == false) {
       _selectSegment(true);
       _refreshCommentary();

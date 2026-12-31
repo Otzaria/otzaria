@@ -198,7 +198,7 @@ class _BarSplitButtonState<T> extends State<BarSplitButton<T>> {
           color: widget.selected
               ? AppSurfaces.barButtonSelected(cs)
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(height / 2),
+          borderRadius: const BorderRadius.all(radius),
         ),
         child: Material(
           type: MaterialType.transparency,
