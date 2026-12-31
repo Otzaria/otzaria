@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:positioned_sliver_list/positioned_sliver_list.dart'
     show ListController, SuperSliverList;
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
+import 'package:otzaria/widgets/misc/expanding_chevron.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:flutter/rendering.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -1876,39 +1877,40 @@ class _MergedSiblingsSectionState<S> extends State<MergedSiblingsSection<S>> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          InkWell(
-            onTap: () => setState(() => _expanded = !_expanded),
-            borderRadius: AppTokens.borderRadiusAll,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 4.0,
-                vertical: 2.0,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    FluentIcons.layer_24_regular,
-                    size: 16,
-                    color: colorScheme.secondary,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    _badgeText,
-                    style: TextStyle(
-                      fontSize: 13,
+          Semantics(
+            button: true,
+            child: InkWell(
+              onTap: () => setState(() => _expanded = !_expanded),
+              borderRadius: AppTokens.borderRadiusAll,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 4.0,
+                  vertical: 2.0,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      FluentIcons.layer_24_regular,
+                      size: 16,
                       color: colorScheme.secondary,
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    _expanded
-                        ? FluentIcons.chevron_up_16_regular
-                        : FluentIcons.chevron_down_16_regular,
-                    size: 16,
-                    color: colorScheme.secondary,
-                  ),
-                ],
+                    const SizedBox(width: 6),
+                    Text(
+                      _badgeText,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: colorScheme.secondary,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    ExpandingChevron(
+                      isExpanded: _expanded,
+                      size: 16,
+                      color: colorScheme.secondary,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
