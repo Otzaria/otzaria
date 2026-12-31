@@ -236,6 +236,47 @@ void main() {
     expect(order.lastIndexOf('set'), greaterThan(order.lastIndexOf('marked')));
   });
 
+  testWidgets('IME composition: wait for the commit, then send', (
+    tester,
+  ) async {
+    // בזמן הרכבה ה-runner לא מזיז את הסמן (המנוע ממקם אותו לחלון המועמדים),
+    // ובסיומה המנוע הורס אותו. לכן המקום נשלח רק אחרי ה-commit, גם כשהסמן
+    // של Dart לא זז בין הטקסט המורכב לטקסט הסופי.
+    await pumpFields(tester);
+    await tester.tap(find.byKey(const Key('field')));
+    await tester.pump();
+    final count = sets().length;
+    final state = tester.state<EditableTextState>(find.byType(EditableText));
+
+    state.updateEditingValue(
+      const TextEditingValue(
+        text: 'ni',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: TextRange(start: 0, end: 2),
+      ),
+    );
+    await tester.pump();
+    state.updateEditingValue(
+      const TextEditingValue(
+        text: '你好',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: TextRange(start: 0, end: 2),
+      ),
+    );
+    await tester.pump();
+    expect(sets(), hasLength(count), reason: 'nothing while composing');
+
+    state.updateEditingValue(
+      const TextEditingValue(
+        text: '你好',
+        selection: TextSelection.collapsed(offset: 2),
+      ),
+    );
+    await tester.pump();
+    expect(sets(), hasLength(count + 1), reason: 'sent after the commit');
+    expect(sets().last.arguments, expectedCaret(tester));
+  });
+
   testWidgets('a read-only field sends nothing', (tester) async {
     await pumpFields(tester, readOnly: true);
     await tester.tap(find.byKey(const Key('field')));
