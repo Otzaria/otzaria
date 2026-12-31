@@ -74,6 +74,8 @@ const List<double> kTikkunZoomStops = [
   3.0,
 ];
 
+typedef TikkunSettingsChange = TikkunSettings Function(TikkunSettings);
+
 class TikkunSettings extends Equatable {
   final String stamFont;
   final String nikudFont;

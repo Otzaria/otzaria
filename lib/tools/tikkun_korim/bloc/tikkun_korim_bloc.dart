@@ -641,9 +641,11 @@ class TikkunKorimBloc extends Bloc<TikkunKorimEvent, TikkunKorimState> {
     Emitter<TikkunKorimState> emit,
   ) async {
     final previous = state.settings;
-    emit(state.copyWith(settings: event.settings));
-    await settingsStore.save(event.settings, previous: previous);
-    await _reloadAfterSettingsChange(previous, event.settings, emit);
+    final updated = event.applyChange?.call(previous) ?? event.settings!;
+    if (updated == previous) return;
+    emit(state.copyWith(settings: updated));
+    await settingsStore.save(updated, previous: previous);
+    await _reloadAfterSettingsChange(previous, updated, emit);
   }
 
   Future<void> _onStoredSettingsChanged(

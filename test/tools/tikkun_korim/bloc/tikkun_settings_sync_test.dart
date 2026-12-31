@@ -1,6 +1,7 @@
 /// הגדרות שמופיעות גם במסך ההגדרות וגם בכלי: שינוי במקום אחד אינו נדרס בשני.
 library;
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
@@ -8,6 +9,8 @@ import 'package:otzaria/tools/tikkun_korim/bloc/tikkun_korim_bloc.dart';
 import 'package:otzaria/tools/tikkun_korim/repository/tikkun_contracts.dart';
 import 'package:otzaria/tools/tikkun_korim/repository/tikkun_korim_repository.dart';
 import 'package:otzaria/tools/tikkun_korim/settings/tikkun_settings.dart';
+
+import 'package:otzaria/tools/tikkun_korim/view/widgets/tikkun_settings_panel.dart';
 
 import '../../../test_helpers/notifying_cache_provider.dart';
 import '../support/tikkun_fakes.dart';
@@ -121,6 +124,39 @@ void main() {
       expect(settings.nusach, 'sephard');
       expect(settings.hideStam, isTrue);
     }
+  });
+
+  testWidgets('לחיצה בחלונית ישנה שומרת רק את הבחירה החדשה', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(700, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final bloc = await _openTool();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: TikkunSettingsPanel(
+              settings: bloc.state.settings,
+              onChanged: (change) =>
+                  bloc.add(TikkunSettingsUpdated.change(change)),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await Settings.setValue(TikkunSettingsKeys.nusach, 'sephard');
+    await tester.pump();
+    expect(bloc.state.settings.nusach, 'sephard');
+
+    await tester.tap(find.text('הצגת טור המנוקד'));
+    await tester.tap(find.text('קווי הפרדה בין השורות'));
+    await tester.pumpAndSettle();
+
+    expect(store.load().nusach, 'sephard');
+    expect(store.load().hideNikud, isTrue);
+    expect(store.load().hideRowBorders, isTrue);
   });
 
   test('סגירת הכלי מפסיקה להאזין להגדרות', () async {
