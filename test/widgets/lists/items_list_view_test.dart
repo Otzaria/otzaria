@@ -1131,6 +1131,168 @@ void main() {
           expect(moves, [('הלכות שבת', 0)]);
         });
 
+        testWidgets(
+          'גרירה ליד הקצה גוללת את הרשימה, והקו עובר לשורה שמתחת לסמן (#8467)',
+          (tester) async {
+            final moves = <(Object?, int)>[];
+            final many = [for (var i = 0; i < 60; i++) _Item('פריט $i')];
+            final list = await pumpList(
+              tester,
+              testItems: many,
+              onReorder: (item, i) => moves.add(((item as _Item).ref, i)),
+            );
+            final x = direction == TextDirection.rtl
+                ? list.right - 1
+                : list.left + 1;
+            double topOf(String text) => find.text(text).evaluate().isEmpty
+                ? double.negativeInfinity
+                : tester.getTopLeft(find.text(text)).dy;
+            // השורה שהקו מסמן: הרקע של יעד הגרירה, עם קו עליון או תחתון.
+            String? marked() {
+              for (final e in find.byType(DecoratedBox).evaluate()) {
+                final d = (e.widget as DecoratedBox).decoration;
+                if (d is! BoxDecoration || d.border == null) continue;
+                final rows = find.descendant(
+                  of: find.byWidget(e.widget),
+                  matching: find.byType(CompactListRow),
+                );
+                if (rows.evaluate().isEmpty) continue;
+                for (final item in many) {
+                  if (find
+                      .descendant(of: rows.first, matching: find.text(item.ref))
+                      .evaluate()
+                      .isNotEmpty) {
+                    return item.ref;
+                  }
+                }
+              }
+              return null;
+            }
+
+            String? underPointer(double y) {
+              for (final item in many) {
+                // לא הכותרת שבמשוב הגרירה.
+                final f = find.descendant(
+                  of: find.byType(CompactListRow),
+                  matching: find.text(item.ref),
+                );
+                if (f.evaluate().isEmpty) continue;
+                final row = tester.getRect(
+                  find.ancestor(of: f, matching: find.byType(CompactListRow)),
+                );
+                if (y >= row.top && y < row.bottom) return item.ref;
+              }
+              return null;
+            }
+
+            final gesture = await tester.startGesture(
+              Offset(x, tester.getCenter(find.text('פריט 0')).dy),
+              kind: PointerDeviceKind.mouse,
+            );
+            await tester.pump(const Duration(milliseconds: 60));
+            await gesture.moveBy(const Offset(0, 10));
+            await tester.pump();
+            final before = topOf('פריט 5');
+            final nearBottom = list.bottom - 6;
+            await gesture.moveTo(Offset(list.center.dx, nearBottom));
+            for (var i = 0; i < 20; i++) {
+              await tester.pump(const Duration(milliseconds: 16));
+            }
+            expect(topOf('פריט 5'), lessThan(before), reason: 'לא נגלל');
+            // היעד נבדק אחרי הפריים שבו השורות זזו, והקו נבנה בפריים הבא.
+            await tester.pump();
+            expect(marked(), isNotNull);
+            expect(marked(), underPointer(nearBottom));
+
+            // מחוץ לאזור הקצה הגלילה נעצרת מיד.
+            await gesture.moveTo(list.center);
+            await tester.pump();
+            final atMiddle = topOf('פריט 30');
+            for (var i = 0; i < 20; i++) {
+              await tester.pump(const Duration(milliseconds: 16));
+            }
+            expect(topOf('פריט 30'), atMiddle);
+
+            // חזרה לקצה, עד סוף הרשימה: הגלילה נעצרת שם.
+            await gesture.moveTo(Offset(list.center.dx, nearBottom));
+            for (var i = 0; i < 1000; i++) {
+              await tester.pump(const Duration(milliseconds: 16));
+            }
+            expect(find.text('פריט 59'), findsOneWidget);
+            await tester.pump();
+            // בסוף הרשימה הסמן ברווח שאחרי השורה האחרונה: אין יעד ואין קו.
+            expect(marked(), underPointer(nearBottom));
+            final last = tester.getCenter(
+              find.descendant(
+                of: find.byType(CompactListRow),
+                matching: find.text('פריט 59'),
+              ),
+            );
+            await gesture.moveTo(Offset(list.center.dx, last.dy));
+            await tester.pump();
+            await tester.pump();
+            expect(marked(), 'פריט 59');
+            await gesture.up();
+            await tester.pump();
+            final afterDrop = topOf('פריט 59');
+            for (var i = 0; i < 20; i++) {
+              await tester.pump(const Duration(milliseconds: 16));
+            }
+            expect(topOf('פריט 59'), afterDrop);
+            await tester.pumpAndSettle();
+            expect(moves, [('פריט 0', 59)]);
+            expect(tester.takeException(), isNull);
+          },
+        );
+
+        testWidgets('גלגלת העכבר גוללת בזמן גרירה, והקו עוקב (#8467)', (
+          tester,
+        ) async {
+          final many = [for (var i = 0; i < 60; i++) _Item('פריט $i')];
+          final list = await pumpList(
+            tester,
+            testItems: many,
+            onReorder: (_, _) {},
+          );
+          final x = direction == TextDirection.rtl
+              ? list.right - 1
+              : list.left + 1;
+          final gesture = await tester.startGesture(
+            Offset(x, tester.getCenter(find.text('פריט 0')).dy),
+            kind: PointerDeviceKind.mouse,
+          );
+          await tester.pump(const Duration(milliseconds: 60));
+          await gesture.moveBy(const Offset(0, 10));
+          await tester.pump();
+          await gesture.moveTo(list.center);
+          await tester.pump();
+          final before = tester.getTopLeft(find.text('פריט 10')).dy;
+          final pointer = TestPointer(99, PointerDeviceKind.mouse);
+          await tester.sendEventToBinding(
+            pointer.hover(list.center),
+          );
+          await tester.sendEventToBinding(pointer.scroll(const Offset(0, 120)));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(tester.getTopLeft(find.text('פריט 10')).dy, lessThan(before));
+          // הקו על השורה שמתחת לסמן אחרי הגלילה.
+          final marks = find.byWidgetPredicate(
+            (w) =>
+                w is DecoratedBox &&
+                w.decoration is BoxDecoration &&
+                (w.decoration as BoxDecoration).border != null,
+          );
+          expect(marks, findsOneWidget);
+          final mark = tester.getRect(marks);
+          expect(
+            mark.top <= list.center.dy && mark.bottom > list.center.dy,
+            isTrue,
+            reason: '$mark',
+          );
+          await gesture.up();
+          await tester.pumpAndSettle();
+        });
+
         testWidgets('אזור הידית: מקצה הרשימה עד 12 פיקסלים לתוך השורה (30)', (
           tester,
         ) async {
