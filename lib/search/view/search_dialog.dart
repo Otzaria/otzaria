@@ -2474,8 +2474,6 @@ class _SearchDialogState extends State<SearchDialog> {
     });
   }
 
-  /// האם מגבלת המרחק וסדר המילים חלים: לא כשדי בחלק מהמילים, ולא בטווח של
-  /// פסקה או כותרת.
   /// היכן חלופה של כמה מילים נמצאת כביטוי במקום המילה (#6351).
   PhraseAlternativesRule _phraseAlternatives(SearchState state) =>
       (alternatives) => SearchQueryBuilder.takesPhraseAlternatives(
@@ -2487,6 +2485,8 @@ class _SearchDialogState extends State<SearchDialog> {
         alternatives: alternatives,
       );
 
+  /// האם מגבלת המרחק וסדר המילים חלים: לא כשדי בחלק מהמילים, ולא בטווח של
+  /// פסקה או כותרת.
   static bool _limitsDistance(SearchState state) =>
       state.configuration.searchMode != SearchMode.advanced ||
       (state.wordMatchMode == WordMatchMode.all &&
