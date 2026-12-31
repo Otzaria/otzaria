@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -86,6 +87,10 @@ class ToolTabScreenState extends State<ToolTabScreen>
   /// התוכן נבנה רק כשהטאב מוצג, כדי לא ליצור WebView מראש.
   bool _activated = false;
 
+  /// נראות הטאב, עד ההצגה הראשונה בלבד. מאזין ולא תלות: תלות ב-TickerMode
+  /// בנתה מחדש את כל עמוד הכלי בכל מעבר כרטיסיה, גם אחרי שהוצג.
+  ValueListenable<TickerModeData>? _visibility;
+
   /// סריקת המניפסטים של תוספי הפיתוח נעשית פעם אחת לכל טאב — build רץ שוב
   /// ושוב, ואין טעם לקרוא את הקבצים בכל פריים.
   bool _devRescanRequested = false;
@@ -108,6 +113,7 @@ class ToolTabScreenState extends State<ToolTabScreen>
 
   @override
   void dispose() {
+    _visibility?.removeListener(_onVisibilityChanged);
     _focus.unregisterTabContentFocusRequester(widget.tab);
     _contentFocusNode.dispose();
     super.dispose();
@@ -158,24 +164,40 @@ class ToolTabScreenState extends State<ToolTabScreen>
     });
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_activated) return;
+    final visibility = TickerMode.getValuesNotifier(context);
+    if (identical(visibility, _visibility)) return;
+    _visibility?.removeListener(_onVisibilityChanged);
+    _visibility = visibility..addListener(_onVisibilityChanged);
+  }
+
+  void _onVisibilityChanged() {
+    if (_isVisible) _markActivated();
+  }
+
   void _markActivated() {
     if (_activated) return;
     // עדכון מצב מתוך build נדחה לסוף הפריים.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _activated) return;
+      _visibility?.removeListener(_onVisibilityChanged);
+      _visibility = null;
       setState(() => _activated = true);
       updateKeepAlive();
     });
   }
 
   /// האם הטאב מוצג כרגע.
-  bool get _isVisible => TickerMode.valuesOf(context).enabled;
+  bool get _isVisible => _visibility?.value.enabled ?? false;
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
 
-    if (_isVisible) _markActivated();
+    if (!_activated && _isVisible) _markActivated();
     if (!_activated) return const SizedBox.shrink();
 
     // רק מה שהכלי קורא: שינוי הגדרה אחרת לא בונה מחדש כלי פתוח, גם ברקע.
