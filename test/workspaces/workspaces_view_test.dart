@@ -250,35 +250,39 @@ void main() {
   });
 
   // issue #6993 — השם הקיים מסומן כולו, כך שהקלדה מחליפה אותו מיד.
-  testWidgets('"שנה שם" מעביר פוקוס לשדה השם ומסמן אותו', (tester) async {
-    await _pumpSwitcherAt(tester, const Size(1200, 1600), ['שולחן לימוד']);
-    final windows = defaultTargetPlatform == TargetPlatform.windows;
-    expect(searchFocus(tester).hasFocus, windows);
+  testWidgets(
+    '"שנה שם" מעביר פוקוס לשדה השם ומסמן אותו',
+    (tester) async {
+      await _pumpSwitcherAt(tester, const Size(1200, 1600), ['שולחן לימוד']);
+      final windows = defaultTargetPlatform == TargetPlatform.windows;
+      expect(searchFocus(tester).hasFocus, windows);
 
-    if (windows) {
-      // בדסקטופ כפתורי השורה מוצגים רק בריחוף.
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await mouse.addPointer(location: Offset.zero);
-      addTearDown(mouse.removePointer);
-      await mouse.moveTo(tester.getCenter(find.byType(CompactListRow)));
+      if (windows) {
+        // בדסקטופ כפתורי השורה מוצגים רק בריחוף.
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        await mouse.moveTo(tester.getCenter(find.byType(CompactListRow)));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byIcon(FluentIcons.edit_24_regular));
       await tester.pumpAndSettle();
-    }
-    await tester.tap(find.byIcon(FluentIcons.edit_24_regular));
-    await tester.pumpAndSettle();
 
-    final editable = tester.widget<EditableText>(
-      find.descendant(of: _renameField, matching: find.byType(EditableText)),
-    );
-    expect(editable.focusNode.hasPrimaryFocus, isTrue);
-    expect(searchFocus(tester).hasFocus, isFalse);
-    expect(
-      editable.controller.selection,
-      const TextSelection(baseOffset: 0, extentOffset: 'שולחן לימוד'.length),
-    );
-  }, variant: const TargetPlatformVariant({
-    TargetPlatform.windows,
-    TargetPlatform.android,
-  }));
+      final editable = tester.widget<EditableText>(
+        find.descendant(of: _renameField, matching: find.byType(EditableText)),
+      );
+      expect(editable.focusNode.hasPrimaryFocus, isTrue);
+      expect(searchFocus(tester).hasFocus, isFalse);
+      expect(
+        editable.controller.selection,
+        const TextSelection(baseOffset: 0, extentOffset: 'שולחן לימוד'.length),
+      );
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.android,
+    }),
+  );
 
   // issue #7245 — טקסט שדה העריכה היה בגודל ובמשקל אחרים משם השולחן שמוצג
   // אחרי השמירה, כך שהשם "קפץ" בכניסה לעריכה וביציאה ממנה.
