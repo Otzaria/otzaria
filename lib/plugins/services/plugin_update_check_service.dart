@@ -65,6 +65,8 @@ class PluginUpdateCheckService {
     }
   }
 
+  bool get canUseNetwork => _updatesAllowedReader();
+
   /// האם מותר לבדוק עדכונים: לא במצב מנותק, ועדכוני תוכנה וספרים לא כובו.
   static bool updatesAllowed() {
     try {

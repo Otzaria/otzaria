@@ -214,6 +214,7 @@ class PluginTrustStore {
       ),
     };
     if (claim != null) _absent = {..._absent}..remove(pluginId);
+    _mismatched = {..._mismatched}..remove(pluginId);
     _save();
   }
 
@@ -221,8 +222,12 @@ class PluginTrustStore {
   /// נמחקים, וה-`iat` האחרון נשמר כדי שאסימון ישן לא יחזיר סימון.
   Future<void> forget(String pluginId) async {
     if (!await load()) return;
-    if (!_installed.containsKey(pluginId)) return;
+    if (!_installed.containsKey(pluginId) &&
+        !_mismatched.containsKey(pluginId)) {
+      return;
+    }
     _installed = {..._installed}..remove(pluginId);
+    _mismatched = {..._mismatched}..remove(pluginId);
     _save();
   }
 
