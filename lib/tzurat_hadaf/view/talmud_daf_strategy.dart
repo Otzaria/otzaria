@@ -1415,7 +1415,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
               ),
               paneWidth: widths.paneWidth,
               minPaneWidth: widths.minPaneWidth,
-              maxPaneWidth: widths.maxPaneWidth,
+              maxPaneWidth: widths.maxFittingPaneWidth,
               minMainContentWidth: spec.minMainContentWidth,
               alignment: AlignmentDirectional.centerStart,
               isResizable: true,

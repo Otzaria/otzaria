@@ -783,7 +783,7 @@ void main() {
       final pane = find.byType(TabbedCommentaryPanel);
       final width = t.getSize(pane).width;
       // החלונית בשמאל: גרירת הידית ימינה מרחיבה אותה.
-      await t.drag(find.byType(ResizableDragHandle), const Offset(60, 0));
+      await t.drag(find.byType(ResizableDragHandle), const Offset(600, 0));
       await settle(t);
       expect(t.getSize(pane).width, greaterThan(width));
       expect(
@@ -807,6 +807,23 @@ void main() {
       await t.pumpWidget(const SizedBox());
       await settle(t);
       expect(ReaderPrintDelegate.hasDelegate(tab), false);
+      final savedWidth = settings.events
+          .whereType<UpdateCommentaryPaneWidth>()
+          .single
+          .commentaryPaneWidth;
+      settings.emit(settings.state.copyWith(commentaryPaneWidth: savedWidth));
+      await t.pumpWidget(host(book));
+      for (var i = 0; i < 20 && !ReaderPrintDelegate.hasDelegate(tab); i++) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await t.pump();
+      }
+      await t.tap(find.byType(PanelOpenHandle));
+      await settle(t);
+      expect(t.getSize(pane).width, dragged);
+      await t.pumpWidget(const SizedBox());
+      await settle(t);
       await t.pumpWidget(host(TextBook(title: 'משלי', categoryPath: 'תנ״ך')));
       for (var i = 0; i < 8; i++) {
         await t.runAsync(

@@ -48,7 +48,13 @@ class SidePaneSpec {
 
   /// רוחב החלונית וגבולות הגרירה בשטח [availableWidth], לפי הרוחב השמור
   /// [savedWidth]. למפרטים שהתקרה בהם היא [maxPaneFraction] ו-[dragLeavesForMain].
-  ({double paneWidth, double minPaneWidth, double maxPaneWidth}) widthsFor(
+  ({
+    double paneWidth,
+    double minPaneWidth,
+    double maxPaneWidth,
+    double maxFittingPaneWidth,
+  })
+  widthsFor(
     double availableWidth,
     double savedWidth,
   ) {
@@ -61,6 +67,7 @@ class SidePaneSpec {
       paneWidth: savedWidth.clamp(minPaneWidth, fitting),
       minPaneWidth: minPaneWidth,
       maxPaneWidth: maxWidth,
+      maxFittingPaneWidth: fitting,
     );
   }
 }
