@@ -7,6 +7,7 @@ import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/services/plugin_unsaved_changes_registry.dart';
 import 'package:otzaria/plugins/view/plugin_actions.dart';
 import 'package:otzaria/plugins/view/plugin_settings_screen.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
@@ -260,6 +261,39 @@ void main() {
       expect(bloc.recorded, isEmpty);
     },
   );
+
+  // סגירת #8446, סעיף 1: עריכה שהתחילה בזמן שהדיאלוג פתוח (בחלון אחר) לא
+  // הוצגה למשתמש. אין השבתה בלי אזהרה חדשה שכוללת אותה.
+  testWidgets('עריכה שהתחילה בזמן שהדיאלוג פתוח: אין השבתה, ונשאלים שוב', (
+    tester,
+  ) async {
+    final bloc = _RecordingPluginSystemBloc();
+    addTearDown(bloc.close);
+    final tab = _pluginTab();
+    final key = (pluginId: tab.toolId, instanceId: tab.instanceId);
+    final registry = PluginUnsavedChangesRegistry.instance;
+    addTearDown(() => registry.removeInstance(key));
+    await _pumpAction(
+      tester,
+      bloc,
+      (context) => togglePluginEnabled(context, _plugin()),
+      tabs: [tab],
+    );
+
+    await tester.tap(find.text('הפעל פעולה'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('טיוטה חדשה'), findsNothing);
+
+    registry.set(key, hasChanges: true, message: 'טיוטה חדשה');
+    await tester.tap(find.text('השבת'));
+    await tester.pumpAndSettle();
+    expect(bloc.recorded, isEmpty);
+    expect(find.textContaining('טיוטה חדשה'), findsOneWidget);
+
+    await tester.tap(find.text('השבת'));
+    await tester.pumpAndSettle();
+    expect(bloc.recorded.single, isA<DisablePluginRequested>());
+  });
 
   for (final hasTabs in [true, false]) {
     testWidgets(
