@@ -187,11 +187,15 @@ $engine = {
       if (-not $supported) {
         return @{ Ok = $false; Status = $status; Note = 'השרת לא אישר תמיכה בהצעות קישור' }
       }
-    } elseif ($item.Images -gt 0) {
+    } else {
       $success = Get-RootValue $response.Content 'success'
-      $images = Get-RootValue $response.Content 'images'
-      if (-not (($success -is [bool]) -and $success -and (($images -is [int]) -or ($images -is [long])) -and ($images -ge $item.Images))) {
-        return @{ Ok = $false; Status = $status; Note = $s.ImagesNote }
+      if ($item.Images -gt 0) {
+        $images = Get-RootValue $response.Content 'images'
+        if (-not (($success -is [bool]) -and $success -and (($images -is [int]) -or ($images -is [long])) -and ($images -ge $item.Images))) {
+          return @{ Ok = $false; Status = $status; Note = $s.ImagesNote }
+        }
+      } elseif (-not (($success -is [bool]) -and $success)) {
+        return @{ Ok = $false; Status = $status; Note = 'השרת לא אישר את קבלת הדיווח' }
       }
     }
     return @{ Ok = $true; Status = $status; Note = '' }

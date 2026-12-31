@@ -178,18 +178,20 @@ void main() {
 
     /// כותב את הקובץ מול שרת מקומי שעונה לפי [status] ומספר הניסיון.
     Future<void> prepare(
-      FutureOr<int> Function(String id, int attempt) status,
-    ) async {
+      FutureOr<int> Function(String id, int attempt) status, {
+      String Function(String id, int attempt)? responseBody,
+    }) async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => server.close(force: true));
       server.listen((request) async {
         final body = await utf8.decoder.bind(request).join();
         final id = (jsonDecode(body) as Map)['report_id'] as String;
         requests.add(id);
-        final code = await status(id, requests.where((r) => r == id).length);
+        final attempt = requests.where((r) => r == id).length;
+        final code = await status(id, attempt);
         request.response
           ..statusCode = code
-          ..write('{"success":true}');
+          ..write(responseBody?.call(id, attempt) ?? '{"success":true}');
         await request.response.close();
       });
       await file.writeAsString(
@@ -274,6 +276,38 @@ void main() {
         final third = await runWindowsReportScript(file);
         expect(third!.exitCode, 0, reason: '${third.stdout}');
         expect(requests, hasLength(5));
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+
+    test(
+      'HTTP 200 בלי אישור קליטה משאיר את הדיווח לניסיון חוזר',
+      () async {
+        await prepare(
+          (_, _) => 200,
+          responseBody: (id, attempt) => switch ((id, attempt)) {
+            ('corr-del', 1) => '<html>Sign in</html>',
+            ('corr-none', 1) => '{"success":false}',
+            ('corr-del' || 'corr-none', 2) =>
+              '{"success":true,"duplicate":true}',
+            _ => '{"success":true}',
+          },
+        );
+        final before = await file.readAsString();
+
+        final first = await runWindowsReportScript(file);
+        if (first == null) return;
+        expect(first.exitCode, 1, reason: '${first.stdout}${first.stderr}');
+        expect(first.stdout, contains('נותרו: 2'));
+        expect(await file.readAsString(), marked(before, ['corr-1', 'legacy']));
+
+        final second = await runWindowsReportScript(file);
+        expect(second!.exitCode, 0, reason: '${second.stdout}${second.stderr}');
+        expect(requests.skip(4), ['corr-del', 'corr-none']);
+        expect(
+          await file.readAsString(),
+          marked(before, requests.take(4).toList()),
+        );
       },
       timeout: const Timeout(Duration(minutes: 2)),
     );
