@@ -87,8 +87,8 @@ class ToolTabScreenState extends State<ToolTabScreen>
   /// התוכן נבנה רק כשהטאב מוצג, כדי לא ליצור WebView מראש.
   bool _activated = false;
 
-  /// נראות הטאב, עד ההצגה הראשונה בלבד. מאזין ולא תלות: תלות ב-TickerMode
-  /// בנתה מחדש את כל עמוד הכלי בכל מעבר כרטיסיה, גם אחרי שהוצג.
+  /// נראות הטאב: ההצגה הראשונה, ובדיקת העדכונים בכל חזרה לטאב תוסף. מאזין
+  /// ולא תלות: תלות ב-TickerMode בנתה מחדש את כל עמוד הכלי בכל מעבר כרטיסיה.
   ValueListenable<TickerModeData>? _visibility;
 
   /// סריקת המניפסטים של תוספי הפיתוח נעשית פעם אחת לכל טאב — build רץ שוב
@@ -167,7 +167,6 @@ class ToolTabScreenState extends State<ToolTabScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_activated) return;
     final visibility = TickerMode.getValuesNotifier(context);
     if (identical(visibility, _visibility)) return;
     _visibility?.removeListener(_onVisibilityChanged);
@@ -175,7 +174,11 @@ class ToolTabScreenState extends State<ToolTabScreen>
   }
 
   void _onVisibilityChanged() {
-    if (_isVisible) _markActivated();
+    if (!_isVisible) return;
+    if (!_activated) return _markActivated();
+    if (_lastEntry?.plugin != null) {
+      _requestUpdateCheck(context.read<PluginSystemBloc>().state);
+    }
   }
 
   void _markActivated() {
@@ -183,8 +186,6 @@ class ToolTabScreenState extends State<ToolTabScreen>
     // עדכון מצב מתוך build נדחה לסוף הפריים.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _activated) return;
-      _visibility?.removeListener(_onVisibilityChanged);
-      _visibility = null;
       setState(() => _activated = true);
       updateKeepAlive();
     });
