@@ -145,6 +145,7 @@ class _ViewWindowScopeState extends State<ViewWindowScope>
     child: WindowScopeProviders(
       historyRepository: _history,
       initialTab: _initialTab,
+      initialPluginClosureSeq: _entry.pluginClosureSeq,
       takeInitialGroup: _entry.takeInitialGroup,
       onInitialGroupApplied: _entry.completeInitialGroup,
       tabsSession: _entry.tabsSession,

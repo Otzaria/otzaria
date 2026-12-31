@@ -19,6 +19,7 @@ import 'package:otzaria/core/windowing/multiview/window_event_log.dart';
 import 'package:otzaria/core/windowing/new_window_placement.dart';
 import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/core/windowing/window_opener.dart';
+import 'package:otzaria/plugins/services/plugin_tab_closures.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/services/windows_jump_list_service.dart';
 import 'package:window_manager/window_manager.dart';
@@ -226,7 +227,30 @@ class ViewWindowOpener implements WindowOpener {
     ({int x, int y})? origin,
     PhysicalBounds? bounds,
     bool inheritPlacement = true,
-  }) => _serialized(() async {
+  }) {
+    // הכרטיסיות נקיות עד הרגע הזה; השבתה שתירשם עד שהחלון ייבנה נסגרת בו.
+    final closures = PluginTabClosures.instance;
+    final closureSeq = closures.isLoaded ? closures.latestSeq : null;
+    return _serialized(
+      () => _openWindow(
+        closureSeq,
+        tab: tab,
+        tabs: tabs,
+        origin: origin,
+        bounds: bounds,
+        inheritPlacement: inheritPlacement,
+      ),
+    );
+  }
+
+  Future<bool> _openWindow(
+    int? closureSeq, {
+    OpenedTab? tab,
+    required List<OpenedTab> tabs,
+    ({int x, int y})? origin,
+    PhysicalBounds? bounds,
+    required bool inheritPlacement,
+  }) async {
     if (!_canOpen) return false;
     final activeIndex = tab == null || tabs.isEmpty ? 0 : tabs.indexOf(tab);
     if (tabs.isNotEmpty && (tab == null || activeIndex < 0)) {
@@ -272,8 +296,9 @@ class ViewWindowOpener implements WindowOpener {
       size: size,
       maximized: maximized,
       deleteRowOnTimeout: true,
+      pluginClosureSeq: closureSeq,
     );
-  });
+  }
 
   @override
   Future<bool> openEmptyWindow() async {
@@ -432,6 +457,7 @@ class ViewWindowOpener implements WindowOpener {
     Size? size,
     bool maximized = false,
     bool deleteRowOnTimeout = false,
+    int? pluginClosureSeq,
   }) async {
     final ViewWindowEntry? created;
     try {
@@ -440,6 +466,7 @@ class ViewWindowOpener implements WindowOpener {
         initialTab: tab,
         initialGroup: group,
         slot: slot,
+        pluginClosureSeq: pluginClosureSeq,
       );
     } catch (_) {
       for (final t in group.isEmpty ? [?tab] : group) {

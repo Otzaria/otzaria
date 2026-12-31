@@ -31,6 +31,7 @@ class ViewWindowEntry {
     ViewWindowNative native,
     OpenedTab? initialTab,
     List<OpenedTab> initialGroup,
+    this.pluginClosureSeq,
   ) : id = AppWindowId('window-view-$slot'),
       openedWithTab = initialTab != null,
       _initialTab = initialTab,
@@ -56,6 +57,10 @@ class ViewWindowEntry {
 
   /// האם החלון נפתח עם כרטיסיה, כלומר ישר למסך הקריאה.
   final bool openedWithTab;
+
+  /// עד איזו רשומה ביומן סגירות התוספים (#7883) הכרטיסיות שהחלון נפתח איתן
+  /// נקיות: השבתה שנרשמה מאז ההעתקה, לפני שה-`TabsBloc` שלו נבנה, נסגרת בו.
+  final int? pluginClosureSeq;
   OpenedTab? _initialTab;
   List<OpenedTab> _initialGroup;
   final Completer<bool>? _initialGroupApplied;
@@ -151,6 +156,7 @@ class ViewWindowRegistry extends ChangeNotifier {
     OpenedTab? initialTab,
     List<OpenedTab> initialGroup = const [],
     int? slot,
+    int? pluginClosureSeq,
   }) {
     if (!canOpenAnotherWindow) return null;
     if (slot != null && isSlotOpen(slot)) return null;
@@ -167,6 +173,7 @@ class ViewWindowRegistry extends ChangeNotifier {
       _native,
       initialTab,
       initialGroup,
+      pluginClosureSeq,
     );
     handle.onRetire = () => _retire(entry);
     handle.setMinimumSize(WindowPersistence.minSize);
