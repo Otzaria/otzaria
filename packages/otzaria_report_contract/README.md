@@ -86,7 +86,7 @@ The source retains its real `source_folder`, including Sefaria or Dicta.
 `targetBook.sourceFolder` (optional, at most 200 UTF-16 code units) is the text
 provider of an official target book, in the same form; it is absent when unknown
 and in reports of older clients. The website routes a link of Sefaria to Sefaria
-with a copy to Otzaria: not a missing link, both books in namespace `o`, both
+only: not a missing link, both books in namespace `o`, both
 providers Sefaria, and a connection type that Sefaria's export writes between
 Sefaria books (`COMMENTARY`, `SUPER_COMMENTARY`, `TARGUM`, `REFERENCE`,
 `MIDRASH`, `OTHER`, `QUOTATION`, `MESORAT_HASHAS`, `EIN_MISHPAT`,
