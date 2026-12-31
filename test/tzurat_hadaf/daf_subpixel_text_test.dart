@@ -497,12 +497,40 @@ void main() {
         expect(pages(tester), isNotEmpty);
       }
 
+      final inked = everyElement(isA<DafInkedPage>());
+      final plain = everyElement(isNot(isA<DafPageWrapper>()));
       await step(16);
-      expect(pages(tester), everyElement(isA<DafInkedPage>()));
+      expect(pages(tester), inked);
       await step(120);
-      expect(pages(tester), everyElement(isA<DafInkedPage>()));
+      expect(pages(tester), inked);
+      // מהשינוי השלישי זו תנועה רצופה, גם כשהמחשב איטי ופריים מתעכב.
       await step(16);
-      expect(pages(tester), everyElement(isNot(isA<DafPageWrapper>())));
+      expect(pages(tester), plain);
+      await step(150);
+      expect(pages(tester), plain);
+      await settle(tester);
+      expect(pages(tester), everyElement(isA<DafSubpixelPage>()));
+      // התנועה נגמרה: שינוי בודד אחריה שוב מחוזק.
+      await step(16);
+      expect(pages(tester), inked);
+      await settle(tester);
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('a resized window keeps the second ink of a fitted page', (
+      tester,
+    ) async {
+      await open(tester, ['ב-א', 'ב-ב', 'ג-א', 'ג-ב'], 'ב-א');
+      await tester.tap(find.byTooltip(RegExp('התאם לעמוד שלם')).first);
+      await settle(tester);
+      expect(pages(tester), everyElement(isA<DafSubpixelPage>()));
+      tester.view.physicalSize = const Size(1000, 700);
+      for (var frame = 0; frame < 5; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(pages(tester), isNotEmpty);
+        expect(pages(tester), everyElement(isA<DafInkedPage>()));
+      }
       await settle(tester);
       expect(pages(tester), everyElement(isA<DafSubpixelPage>()));
       await tester.pumpWidget(const SizedBox());

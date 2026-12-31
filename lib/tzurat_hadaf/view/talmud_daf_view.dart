@@ -10,7 +10,6 @@ import 'dart:math' as math;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/pdf_book/view/book_view_turn_button.dart';
@@ -383,8 +382,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   final _bookTurn = DafBookTurnController();
   DafSubpixels? _subpixels;
   double? _pageWidth;
-  Duration? _resizedAt;
-  bool _zooming = false;
+  int _resizes = 0;
   final _scrollRequests = <int>{};
   int _navigationRevision = 0;
   int? _scrollTarget;
@@ -561,22 +559,22 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     if (subpixels != null && mounted) setState(() => _subpixels = subpixels);
   }
 
-  /// גודל העמוד משתנה עד 200ms אחרי השינוי האחרון. שני שינויים בפריימים סמוכים
-  /// הם תנועה רצופה, כמו צביטה.
+  /// סופר שינויי גודל עד 200ms אחרי האחרון. שינוי בודד נספר עד פעמיים (הבנייה
+  /// וההתאמה אחריה), ומהשלישי זו תנועה רצופה, כמו צביטה.
   void _trackPageWidth(double width) {
+    if (_subpixels == null && defaultTargetPlatform != TargetPlatform.windows) {
+      return;
+    }
     final before = _pageWidth;
     if (before != null && (width - before).abs() <= 1e-6 * before) return;
     _pageWidth = width;
     if (before == null) return;
-    final now = SchedulerBinding.instance.currentFrameTimeStamp;
-    final last = _resizeTimer == null ? null : _resizedAt;
-    _zooming = last != null && now - last < const Duration(milliseconds: 50);
-    _resizedAt = now;
+    _resizes++;
     _resizeTimer?.cancel();
     _resizeTimer = Timer(const Duration(milliseconds: 200), () {
       setState(() {
         _resizeTimer = null;
-        _zooming = false;
+        _resizes = 0;
       });
     });
   }
@@ -2355,7 +2353,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
         screenWidth: g.pageWidth * _scale,
         // ציור חדש של התמונה בכל צעד זום מכביד.
         subpixels: _resizeTimer == null ? _subpixels : null,
-        zooming: _zooming,
+        zooming: _resizes > 2,
         builder: (page) => DafSelectablePage(
           page: page,
           index: i,
