@@ -130,7 +130,12 @@ List<_Edition> _supportedEditions(
     if (!_rendererSupported(row)) continue;
     final id = row['id'] as String;
     final title = row['title'];
-    final pages = _pageRows(db, id);
+    List<_PageRow>? pages;
+    try {
+      if (title is String) pages = _pageRows(db, id);
+    } on FormatException {
+      // sqlite3 מפענח את מפתחות הטקסט כ-UTF-8 בזמן הקריאה.
+    }
     if (title is! String || pages == null) {
       invalid[id] = 'Invalid fixed-page order or column types';
       continue;
@@ -174,8 +179,11 @@ List<_PageRow>? _pageRows(IntegratedConnection db, String editionId) {
     final expected = rows.isNotEmpty && rows.last.volume == volume
         ? rows.last.ordinal + 1
         : 0;
-    if (volume is! String || row['ordinal'] != expected) return null;
-    rows.add((volume: volume, page: names[row['id']]!, ordinal: expected));
+    final ordinal = row['ordinal'];
+    if (volume is! String || ordinal is! int || ordinal != expected) {
+      return null;
+    }
+    rows.add((volume: volume, page: names[row['id']]!, ordinal: ordinal));
   }
   return rows;
 }
@@ -213,7 +221,13 @@ class IntegratedConnection {
   ResultSet select(String sql, [List<Object?> parameters = const []]) {
     if (!persistent) return db.select(sql, parameters);
     final statement = _statements[sql] ??= db.prepare(sql, persistent: true);
-    return statement.select(parameters);
+    try {
+      return statement.select(parameters);
+    } on FormatException {
+      // פענוח טקסט יכול להיכשל לפני שהשאילתה משחררת את נעילת הקריאה.
+      statement.reset();
+      rethrow;
+    }
   }
 
   bool hasTable(String name) => _tables[name] ??= db.select(

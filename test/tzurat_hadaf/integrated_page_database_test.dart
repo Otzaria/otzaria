@@ -505,6 +505,38 @@ void main() {
       expectOnlyBrokenHidden('page is a blob');
     });
 
+    for (final column in ['page', 'volume']) {
+      test('invalid UTF-8 in $column hides only that edition', () {
+        addBroken();
+        fixture.readOrderIndex();
+        fixture.db.execute(
+          "UPDATE fixed_page_page SET $column=CAST(x'ff' AS TEXT) "
+          "WHERE editionId='broken' AND ordinal=0",
+        );
+
+        expectOnlyBrokenHidden('invalid UTF-8 in $column');
+        final reader = IntegratedConnection.open(
+          fixture.path,
+          persistent: true,
+        );
+        addTearDown(reader.close);
+        final index = reader.read(() => readIntegratedIndexFrom(reader))!;
+        expect(index.editions.keys.toSet(), good);
+        expect(index.invalidEditions.keys, ['broken']);
+
+        // כשאין מהדורה נוספת אחריה, הכשל עדיין משחרר את נעילת הקריאה.
+        fixture.db.execute(
+          "UPDATE fixed_page_edition SET builtInputHash='stale' WHERE id='rambam'",
+        );
+        final brokenOnly = reader.read(() => readIntegratedIndexFrom(reader))!;
+        expect(brokenOnly.editions, isEmpty);
+        expect(brokenOnly.invalidEditions.keys, ['broken']);
+        fixture.db.execute(
+          "UPDATE fixed_page_edition SET builtInputHash=inputHash WHERE id='rambam'",
+        );
+      });
+    }
+
     test('a gap, a duplicate or a late start in page order', () {
       addBroken();
       for (final update in ['ordinal=2 WHERE ordinal=1', 'ordinal=0']) {
