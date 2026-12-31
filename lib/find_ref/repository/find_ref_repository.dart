@@ -3016,8 +3016,6 @@ class FindRefRepository {
     return results;
   }
 
-  /// תוצאות ספר מהמסד: שורות מדויקות, ותוכן העניינים וה-AltToc שלו מתוך
-  /// [toc] (`null` = הספר לא הגיע לחיפוש TOC).
   /// האם כל המיקום של [entry] (אחרי שם הספר) הוא החלק שבזנב הכינוי: "יורה
   /// דעה" עבור "טור יוד", ולא "סימן א" שבתוכו או "דף ב" עבור "פסחים דף".
   bool _isAliasSectionHeading(
@@ -3060,6 +3058,8 @@ class FindRefRepository {
     isUnitAlias: entry['unitAlias'] == true,
   );
 
+  /// תוצאות ספר מהמסד: שורות מדויקות, ותוכן העניינים וה-AltToc שלו מתוך
+  /// [toc] (`null` = הספר לא הגיע לחיפוש TOC).
   List<DbReferenceResult> _dbHitResults(
     ReferenceBookHit hit,
     List<String> remainingTokens, {
