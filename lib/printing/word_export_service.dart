@@ -518,8 +518,10 @@ class WordExportService {
   <w:p>
     <w:pPr>
       <w:pStyle w:val="Header"/>
+      ${_paragraphPropertiesXml('Header')}
     </w:pPr>
     <w:r>
+      $_rtlRun
       <w:t xml:space="preserve">$escapedTitle</w:t>
     </w:r>
   </w:p>
@@ -591,26 +593,31 @@ const String _appXml =
   <Application>Otzaria</Application>
 </Properties>''';
 
-const String _footerXml =
+/// ריצה מימין לשמאל. בכותרת העליונה ובתחתונה כל ריצה מסומנת כך, כמו בגוף
+/// המסמך, גם הריצות של שדות מספרי העמודים (#8639).
+const String _rtlRun = '<w:rPr><w:rtl/></w:rPr>';
+
+final String _footerXml =
     '''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:p>
     <w:pPr>
       <w:pStyle w:val="Footer"/>
+      ${WordExportService._paragraphPropertiesXml('Footer')}
     </w:pPr>
-    <w:r><w:t xml:space="preserve">עמוד </w:t></w:r>
-    <w:r><w:fldChar w:fldCharType="begin"/></w:r>
-    <w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>
-    <w:r><w:fldChar w:fldCharType="separate"/></w:r>
-    <w:r><w:t>1</w:t></w:r>
-    <w:r><w:fldChar w:fldCharType="end"/></w:r>
-    <w:r><w:t xml:space="preserve"> מתוך </w:t></w:r>
-    <w:r><w:fldChar w:fldCharType="begin"/></w:r>
-    <w:r><w:instrText xml:space="preserve"> NUMPAGES </w:instrText></w:r>
-    <w:r><w:fldChar w:fldCharType="separate"/></w:r>
-    <w:r><w:t>1</w:t></w:r>
-    <w:r><w:fldChar w:fldCharType="end"/></w:r>
-    <w:r><w:t xml:space="preserve">  |  הודפס מתוך אוצריא</w:t></w:r>
+    <w:r>$_rtlRun<w:t xml:space="preserve">עמוד </w:t></w:r>
+    <w:r>$_rtlRun<w:fldChar w:fldCharType="begin"/></w:r>
+    <w:r>$_rtlRun<w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>
+    <w:r>$_rtlRun<w:fldChar w:fldCharType="separate"/></w:r>
+    <w:r>$_rtlRun<w:t>1</w:t></w:r>
+    <w:r>$_rtlRun<w:fldChar w:fldCharType="end"/></w:r>
+    <w:r>$_rtlRun<w:t xml:space="preserve"> מתוך </w:t></w:r>
+    <w:r>$_rtlRun<w:fldChar w:fldCharType="begin"/></w:r>
+    <w:r>$_rtlRun<w:instrText xml:space="preserve"> NUMPAGES </w:instrText></w:r>
+    <w:r>$_rtlRun<w:fldChar w:fldCharType="separate"/></w:r>
+    <w:r>$_rtlRun<w:t>1</w:t></w:r>
+    <w:r>$_rtlRun<w:fldChar w:fldCharType="end"/></w:r>
+    <w:r>$_rtlRun<w:t xml:space="preserve">  |  הודפס מתוך אוצריא</w:t></w:r>
   </w:p>
 </w:ftr>''';
 
