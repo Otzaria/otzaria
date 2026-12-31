@@ -1732,6 +1732,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'ספר זה': 'This Sefer',
     'ספר זה בשולחן': 'Workspace Sefer',
     'ספר זה מקורו בדיקטה — התיקון ייפתח באתר אוצריא ישירות בקטע שנבחר. לחילופין, ניתן להמשיך בדיווח רגיל.': 'This book comes from Dicta. Editing opens on the Otzaria website at the selected passage. You can also continue with a regular report.',
+    'ספר חלקי': 'Partial sefer',
     'ספר, מחבר או תקופה': 'Sefer, author or period',
     'ספרדי': 'Sephardic',
     'ספרי PDF ייפתחו בתצוגה רגילה': 'PDF seforim will open in the regular view',

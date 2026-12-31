@@ -74,6 +74,7 @@ void main() {
         CREATE TABLE banner(id INTEGER PRIMARY KEY, text TEXT);
         CREATE TABLE book_banner(bookId INTEGER PRIMARY KEY, bannerId INTEGER);
         CREATE TABLE book_protection(bookId INTEGER PRIMARY KEY, level INTEGER);
+        CREATE TABLE book_partial(bookId INTEGER PRIMARY KEY);
         CREATE INDEX idx_line_book_index ON line(bookId, lineIndex);
       ''');
       final report = validatePersonalDb(path);
@@ -113,12 +114,14 @@ void main() {
         'hasCategoryClosure': caps.hasCategoryClosure,
         'hasBookBanners': caps.hasBookBanners,
         'hasBookProtection': caps.hasBookProtection,
+        'hasPartialBooks': caps.hasPartialBooks,
         'hasExternalLinks': caps.hasExternalLinks,
         'hasExternalDefaultCommentators': caps.hasExternalDefaultCommentators,
       };
       expect(caps.hasBookNotes, isTrue);
       expect(caps.hasBookBanners, isTrue);
       expect(caps.hasBookProtection, isTrue);
+      expect(caps.hasPartialBooks, isTrue);
       expect(caps.hasBookNoteDivineNames, isTrue);
       expect(caps.hasBookVersionLinks, isTrue);
       expect(report.capabilities, expected);
