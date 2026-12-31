@@ -575,6 +575,37 @@ void main() {
       expect(described, contains(startsWith('הוסף סימניה לקטע זה')));
     }
   });
+  testWidgets('text that no book line covers offers no error report (#8631)', (
+    t,
+  ) async {
+    late BuildContext context;
+    await t.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    final subject = actions();
+    // רש"י בעמוד הבדיקה אינו מקור מאומת (DafCoveredTextSource) ואין לו שורה.
+    selection
+      ..begin(0, 0, _rashiAt)
+      ..extend(0, 0, _rashiAt + _rashi.length);
+    // מקורות לא מאומתים מגיעים ריקים (talmud_daf_strategy._textSources).
+    await t.runAsync(() => subject.selectionChanged(selection, const []));
+    expect(subject.selectedText, isNotNull);
+    final menu = subject.contextMenu(context, Offset.zero, (
+      selection: selection,
+      sources: const [],
+      word: null,
+      sourceWord: null,
+    ));
+    // הדיווח היה פותח את שורת הספר הפתוח עם טקסט שאינו ממנה.
+    expect(menu.map((e) => e.label), isNot(contains('דווח על טעות בספר')));
+  });
   testWidgets('closing the reader mid-action reports and shows nothing', (
     t,
   ) async {
