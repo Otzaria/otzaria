@@ -2500,6 +2500,9 @@ class FindRefRepository {
     final pruned = suppressDeeperVariants(unique);
     final ranked = _rankResults(
       pruned,
+      namedParasha:
+          search.detection.phraseTokenCount == queryTokens.indexOf('פרשת') &&
+          search.detection.hits.any((hit) => hit.namesBookExactly),
       queryTokens,
       bookMatchRanks: search.bookMatchRanks,
       preferBavli: preferBavli,
@@ -4983,6 +4986,7 @@ class FindRefRepository {
   List<DbReferenceResult> _rankResults(
     List<DbReferenceResult> results,
     List<String> queryTokens, {
+    bool namedParasha = false,
     Map<_BookKey, _BookMatchRank> bookMatchRanks = const {},
     bool preferBavli = false,
     DafCitation? amudCitation,
@@ -4996,6 +5000,11 @@ class FindRefRepository {
     final quotedWords = quotedWordsOf(rawQuery, _normalizeForMatch);
     final punctuationAgrees = <String, bool>{};
 
+    final parashaAt = queryTokens.indexOf('פרשת');
+    final parashaPhrase =
+        namedParasha && parashaAt > 0 && parashaAt + 1 < queryTokens.length
+        ? queryTokens.skip(parashaAt).join(' ')
+        : null;
     final query = FindRefRankQuery(queryTokens);
     final rawRef = rawQuery.trimRight();
     // נרמול הופך נקודה ונקודתיים לסימון א/ב; במקור הן מציינות דף במפורש.
@@ -5127,6 +5136,11 @@ class FindRefRepository {
                   ))),
           exactAliasMatch: bookMatch?.exactAlias ?? false,
           namesBook: !r.isPartialTocMatch && (bookMatch?.namesBook ?? false),
+          literalParasha:
+              parashaPhrase != null &&
+              ' ${normalizeForFindRefMatch(r.reference)} '.contains(
+                ' $parashaPhrase ',
+              ),
           startsWithMatch: match.startsWithMatch,
           punctuationAgrees:
               quotedWords.isEmpty ||
