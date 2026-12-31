@@ -47,7 +47,7 @@ class CompanionBookSync {
       lastData = data;
       if (data != null) _retryCurrentLine();
     });
-    if (byHeadings) {
+    if (byHeadings || fallsBackToSiman(primary.book)) {
       var lastCompanionToc = syncData(companion.blocState);
       _companionSubscription = companion.bloc.stream.listen((state) {
         final toc = syncData(state);
@@ -146,7 +146,23 @@ class CompanionBookSync {
       );
       if (line != null) return line;
     }
-    return null;
+    return fallsBackToSiman(state.book) ? _sameSiman(state, primaryLine) : null;
+  }
+
+  /// כותרת הסימן בספר הנלווה, או `null` כשהוא כבר בתוך אותו סימן.
+  int? _sameSiman(TextBookLoaded state, int primaryLine) {
+    final companionState = companion.blocState;
+    if (companionState is! TextBookLoaded) return null;
+    final toc = companionState.tableOfContents;
+    final siman = sameSimanLine(
+      state.tableOfContents,
+      primaryLine,
+      toc,
+      simanOnly: true,
+    );
+    final current = companion.lines.position.value?.topLine ?? companion.index;
+    if (siman == sameSimanLine(toc, current, toc, simanOnly: true)) return null;
+    return siman;
   }
 
   Future<int?> _companionLineForBase(
@@ -257,12 +273,14 @@ class CompanionBookSync {
 
   /// The companion line with the same heading path as [line], or `null`.
   /// If the inner heading is missing, falls back to the outer heading.
+  /// [simanOnly]: כותרת הסימן בלבד, גם כשיש באותו סימן סעיף באותו שם.
   @visibleForTesting
   static int? sameSimanLine(
     List<TocEntry> primaryToc,
     int line,
     List<TocEntry> companionToc, {
     bool houseAndGate = false,
+    bool simanOnly = false,
   }) {
     final indexes = houseAndGate ? _houseAndGateIndexes : _simanIndexes;
     _SimanIndex index(List<TocEntry> toc) =>
@@ -270,7 +288,7 @@ class CompanionBookSync {
     final path = index(primaryToc).locationAt(line);
     if (path == null) return null;
     final lines = index(companionToc).linesByLocation;
-    return lines[path] ?? lines[(path.$1, null)];
+    return (simanOnly ? null : lines[path]) ?? lines[(path.$1, null)];
   }
 
   static final _simanIndexes = Expando<_SimanIndex>();

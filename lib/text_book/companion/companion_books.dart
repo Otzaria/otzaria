@@ -13,6 +13,7 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 const Map<String, String> _kCompanionsWithAlternateBaseLinks = {
   'אורים ותומים, אורים': 'אורים ותומים, תומים',
   'כרתי על שולחן ערוך יורה דעה': 'פלתי על שולחן ערוך יורה דעה',
+  'פרי מגדים משבצות זהב על אורח חיים': 'פרי מגדים אשל אברהם על אורח חיים',
 };
 
 /// Primary book title to companion book title.
@@ -21,7 +22,6 @@ const Map<String, String> kCompanionBookTitles = {
   'חוות דעת חדושים': 'חוות דעת ביאורים',
   'נתיבות המשפט, חידושים על שולחן ערוך חושן משפט':
       'נתיבות המשפט, ביאורים על שולחן ערוך חושן משפט',
-  'פרי מגדים משבצות זהב על אורח חיים': 'פרי מגדים אשל אברהם על אורח חיים',
   'תורת הבית הארוך': 'תורת הבית הקצר',
   ..._kCompanionsWithAlternateBaseLinks,
 };
@@ -118,16 +118,19 @@ const Set<String> _kHouseAndGateTitles = {
 bool usesHouseAndGateHeadings(TextBook book) =>
     book.source.isOfficial && _kHouseAndGateTitles.contains(book.title);
 
-/// בפרי מגדים הכותרות מזהות סימן וסעיף גם כשקישורי הבסיס חלקיים או מרובים.
 /// לשני חיבורי תורת הבית אין בסיס משותף, ושניהם מחולקים לאותם בתים ושערים.
-const Set<String> _kHeadingSyncedTitles = {
+bool syncsByHeadings(TextBook book) => usesHouseAndGateHeadings(book);
+
+/// בפרי מגדים כל חלק ממוספר לפי הס"ק של מפרש אחר (ט"ז / מגן אברהם), ולכן
+/// המעקב עובר דרך סעיף השולחן ערוך (issue #8643). מספר הסעיף אינו מקביל: בלי
+/// דיבור על אותו סעיף נשארים באותו סימן.
+const Set<String> _kSimanFallbackTitles = {
   'פרי מגדים משבצות זהב על אורח חיים',
   'פרי מגדים אשל אברהם על אורח חיים',
-  ..._kHouseAndGateTitles,
 };
 
-bool syncsByHeadings(TextBook book) =>
-    book.source.isOfficial && _kHeadingSyncedTitles.contains(book.title);
+bool fallsBackToSiman(TextBook book) =>
+    book.source.isOfficial && _kSimanFallbackTitles.contains(book.title);
 
 /// האם הסנכרון בודק גם קישורי בסיס שווי דרגה כשהקישור הראשון חסר התאמה.
 bool triesAlternateBaseLinks(TextBook book) =>
