@@ -19,6 +19,8 @@ import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_bloc.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_event.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_state.dart';
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
+import 'package:otzaria/tzurat_hadaf/view/daf_small_page_ink.dart';
+import 'package:otzaria/tzurat_hadaf/view/daf_subpixel_text.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
@@ -38,7 +40,6 @@ import 'package:otzaria/text_display/models/text_display_profile.dart';
 
 import 'daf_selection_actions.dart';
 import 'daf_highlights.dart';
-import 'daf_small_page_ink.dart';
 import 'daf_toolbar_labels.dart';
 import 'fixed_page_unavailable.dart';
 
@@ -379,6 +380,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   final _transform = TransformationController();
   final _continuous = DafContinuousController();
   final _bookTurn = DafBookTurnController();
+  DafSubpixels? _subpixels;
+  double? _subpixelWidth;
   final _scrollRequests = <int>{};
   int _navigationRevision = 0;
   int? _scrollTarget;
@@ -421,7 +424,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   (Duration, Offset, int)? _lastClick;
   ({int page, String stream})? _lastStream;
   FocusRepository? _focusRepository;
-  Timer? _styleTimer, _edgeTimer, _sourceTimer, _zoomSaveTimer;
+  Timer? _styleTimer, _edgeTimer, _sourceTimer, _zoomSaveTimer, _resizeTimer;
   double? _restoreScale;
   DafTextSource? _tapMarkSource, _tapTarget;
   (int, DafHit)? _tapMarkHit, _menuMark;
@@ -515,6 +518,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     selection = _createSelection(() => _cache);
     DivineNamesRepository.instance.generation.addListener(_namesCleared);
     widget.highlights?.addListener(_highlightsChanged);
+    unawaited(_loadSubpixels());
     if (Settings.isInitialized) {
       final saved = _preferenceKey == null
           ? null
@@ -547,6 +551,28 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       fitHeight: () => _fit(true),
       setLayout: (mode) => unawaited(_setMode(mode)),
     );
+  }
+
+  Future<void> _loadSubpixels() async {
+    final subpixels = await DafSubpixels.load();
+    if (subpixels != null && mounted) setState(() => _subpixels = subpixels);
+  }
+
+  /// null (אפור) גם בדפדוף, שמעוות את העמוד, ועד שגודל העמוד מתייצב:
+  /// ציור מחדש בכל צעד זום מכביד.
+  DafSubpixels? _subpixelsAt(double pageWidth) {
+    if (_subpixels == null) return null;
+    final before = _subpixelWidth;
+    if (before == null || (pageWidth - before).abs() > 1e-6 * before) {
+      _subpixelWidth = pageWidth;
+      if (before != null) {
+        _resizeTimer?.cancel();
+        _resizeTimer = Timer(const Duration(milliseconds: 200), () {
+          setState(() => _resizeTimer = null);
+        });
+      }
+    }
+    return _bookTurn.isTurning || _resizeTimer != null ? null : _subpixels;
   }
 
   final _loadTokens = Map<Object, DafLoadToken>.identity();
@@ -832,6 +858,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     _styleTimer?.cancel();
     _edgeTimer?.cancel();
     _sourceTimer?.cancel();
+    _resizeTimer?.cancel();
     if (_zoomSaveTimer != null) _saveZoom();
     widget.commands?.detachViewport();
     widget.commands?.detachNavigation();
@@ -1020,6 +1047,9 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       unawaited(
         _bookTurn
             .turn(forward: state.index > previous, update: update)
+            .whenComplete(() {
+              if (mounted) setState(() {});
+            })
             .then((_) {
               if (mounted && revision == _navigationRevision) _applyFit();
             })
@@ -1027,6 +1057,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
               if (mounted) UiSnack.showError(CommonMessages.loadFailed);
             }),
       );
+      // הדפדוף מצלם את העמוד בפריים הבא, ומעוות אותו: עד סופו הטקסט אפור.
+      setState(() {});
     } else {
       unawaited(update());
     }
@@ -2319,7 +2351,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       child: DafSmallPageInk(
         page: page,
         screenWidth: g.pageWidth * _scale,
-        child: DafSelectablePage(
+        subpixels: _subpixelsAt(g.pageWidth * _scale),
+        builder: (page) => DafSelectablePage(
           page: page,
           index: i,
           semanticsLabel: _pageLabel(_ready.pages[i]),

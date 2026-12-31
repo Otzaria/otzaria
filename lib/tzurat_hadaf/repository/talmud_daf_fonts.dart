@@ -357,6 +357,7 @@ class TalmudDafFontLoader {
       data.setUint16(gasp, 1);
       for (var r = 0; r < bytes.sfntU16(gasp + 2); r++) {
         final flags = gasp + 6 + 4 * r;
+        if (flags + 2 > bytes.length) break;
         data.setUint16(flags, bytes.sfntU16(flags) | 0xA);
       }
       break;
