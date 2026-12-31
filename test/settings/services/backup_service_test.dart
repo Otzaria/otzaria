@@ -755,15 +755,21 @@ void main() {
         json['workspaces'] = [workspace.toJson()];
         json['currentWorkspace'] = 'saved';
         await File(backup.path).writeAsString(jsonEncode(json));
-        await PluginSystemDatabase.instance.deletePlugin(pluginId);
-
         // השבתה ישנה של אותו תוסף, מלפני השחזור: היא אינה חלה על השולחנות
-        // שבגיבוי, כי שחזור אינו החלטה להשבית (#7883).
+        // שבגיבוי, כי שחזור אינו החלטה להשבית (#7883). נרשמת ביומן שבמסד
+        // התוספים, כמו באפליקציה.
+        await PluginSystemDatabase.instance.updatePluginEnabled(
+          pluginId,
+          false,
+          recordTabClosure: true,
+        );
+        await PluginSystemDatabase.instance.deletePlugin(pluginId);
         PluginTabClosures.instanceForTesting = null;
         addTearDown(() => PluginTabClosures.instanceForTesting = null);
         final closures = PluginTabClosures.instance;
-        await closures.record(pluginId, PluginTabClosureKind.disable);
+        await closures.refresh();
         final recordedBefore = closures.latestSeq;
+        expect(recordedBefore, greaterThan(0));
         final window = PluginSystemBloc(repository: PluginRegistryRepository());
         addTearDown(window.close);
         Future<PluginSystemLoaded> load(PluginSystemBloc bloc) async {
