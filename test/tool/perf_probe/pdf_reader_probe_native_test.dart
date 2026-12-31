@@ -16,7 +16,6 @@ import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
-import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -24,6 +23,7 @@ import '../../../integration_test/support/perf_pdf_reader.dart';
 import '../../../tool/perf_probe/make_pdf_print_preview_fixtures.dart';
 import '../../../tool/perf_probe/src/pdf_reader_case.dart';
 import '../../helpers/memory_settings_cache.dart';
+import '../../test_helpers/empty_tabs_repository.dart';
 import '../../test_helpers/pdf_document_dispose.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
 
@@ -89,7 +89,7 @@ void _testReaderCase(PerfPdfCase pdfCase) {
       pageNumber: targets.initialPage,
     )..savedLayoutMode = PdfLayoutMode.regularView;
     final initialController = tab.pdfViewerController;
-    final tabs = TabsBloc(repository: _TabsRepository());
+    final tabs = TabsBloc(repository: EmptyTabsRepository());
     // ignore: invalid_use_of_visible_for_testing_member
     tabs.emit(TabsState(tabs: [tab], currentTabIndex: 0));
     final settings = StubSettingsBloc();
@@ -205,13 +205,4 @@ void _testReaderCase(PerfPdfCase pdfCase) {
     );
     await disposePdfDocument(tester, document);
   });
-}
-
-class _TabsRepository implements TabsRepository {
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    if (invocation.memberName == #loadTabs) return [];
-    if (invocation.memberName == #loadCurrentTabIndex) return 0;
-    return Future<void>.value();
-  }
 }
