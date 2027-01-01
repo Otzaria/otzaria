@@ -2091,7 +2091,7 @@ void main() {
         expect(find.text('הצעת יעד מדויק לקישור'), findsNothing);
         expect(find.byKey(const ValueKey('link-problem-choice')), findsNothing);
         expect(find.text('הטקסט שסומן'), findsOneWidget);
-        final send = find.widgetWithText(ActionButton, 'שמור בתור לאוצריא');
+        final send = find.widgetWithText(ActionButton, 'שמור לשליחה מאוחרת');
         expect(tester.widget<ActionButton>(send).onPressed, isNotNull);
         if (typed.isNotEmpty) {
           await tester.enterText(

@@ -1221,8 +1221,11 @@ class ErrorReportHelper {
         : null;
     final libraryVersion = await version;
     final captured = linkContext.data;
-    final targetBook = captured['targetBook'] as Map<String, dynamic>;
-    final targetFolder = await resolveLinkTargetSourceFolder(targetBook);
+    // בקישור חסר (#7372) אין ספר יעד, והדיווח נשאר אצל אוצריא.
+    final targetBook = captured['targetBook'] as Map<String, dynamic>?;
+    final targetFolder = targetBook == null
+        ? null
+        : await resolveLinkTargetSourceFolder(targetBook);
     if (!context.mounted) return;
     final sourceDescription = [
       book.title,
@@ -1253,7 +1256,7 @@ class ErrorReportHelper {
       'linkContext': {
         ...captured,
         'sourceReference': currentRef,
-        if (targetFolder != null)
+        if (targetBook != null && targetFolder != null)
           'targetBook': {...targetBook, 'sourceFolder': targetFolder},
       },
       'contextText': [

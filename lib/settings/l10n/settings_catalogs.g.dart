@@ -487,7 +487,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'הדיווח גדול מדי לשליחה (הגבול הוא {limit}KB). יש לקצר את הפירוט או את ההצעה — הטקסט לא ייחתך.': 'The report exceeds the sending limit of {limit}KB. Shorten the description or proposal; the text will not be truncated.',
     'הדיווח הוסר מהתור.': 'The report was removed from the queue.',
     'הדיווח יישלח לספריא. דווחו רק על טעות בטקסט עצמו (כתיב, הקלדה, מילה חסרה או מיותרת) — לא על פתיחת ראשי תיבות, מראי מקומות חסרים או עיצוב.': 'This report will be sent to Sefaria. Report errors in the text itself (spelling, typing, or missing or extra words). Expanding abbreviations, missing references and formatting are outside this reporting route.',
-    'הדיווח יישלח לצוות אוצריא לבדיקה, גם בספר שהטקסט שלו מספריא. הקישור ייבחן בידי עורך.': 'The report will be sent to the Otzaria team for review, also for a book whose text comes from Sefaria. An editor will review the link.',
+    'הדיווח יישלח לצוות אוצריא לבדיקה. הקישור ייבחן בידי עורך.': 'The report will be sent to the Otzaria team for review. An editor will review the link.',
     'הדיווח יעבור להיסטוריית הדיווחים שנשלחו ויוסר מהתור, ללא שליחה לשרת. השתמשו בכך אם כבר שלחתם את הדיווח בדרך אחרת.': 'Mark as sent. Use this if you already submitted another way.',
     'הדיווח כבר נשלח או הוסר מהתור, ולכן השינוי לא נשמר.': 'The report was already sent or removed from the queue, so the change was not saved.',
     'הדיווח נמחק מההיסטוריה.': 'The report was deleted from history.',
