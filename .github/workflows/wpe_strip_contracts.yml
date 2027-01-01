@@ -19,6 +19,7 @@ jobs:
       pull-requests: read
 
   strip-contract:
+    name: strip-contract (${{ matrix.arch }})
     needs: gate
     if: needs.gate.outputs.run == 'true'
     strategy:

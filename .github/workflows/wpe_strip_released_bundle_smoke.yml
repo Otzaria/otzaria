@@ -21,6 +21,7 @@ jobs:
       pull-requests: read
 
   released-bundle:
+    name: released-bundle (${{ matrix.arch }})
     needs: gate
     if: needs.gate.outputs.run == 'true'
     strategy:
