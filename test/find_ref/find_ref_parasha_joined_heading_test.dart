@@ -33,7 +33,8 @@ void main() {
       db.execute(
         "INSERT INTO tocText VALUES (3, 'שני'), (4, 'פרשת תזריע-מצורע'), "
         "(5, 'פרשת דברים ואתחנן'), (6, 'פרשת חקת ובלק'), "
-        "(7, 'פרשת שלח לך'), (8, 'פרשת לך לך')",
+        "(7, 'פרשת שלח לך'), (8, 'פרשת לך לך'), (9, 'פרשת כי תשא'), "
+        "(10, 'פרשת כי תבוא'), (11, 'פרשת חיי שרה')",
       );
       db.execute(
         "INSERT INTO alt_toc_structure VALUES (2, 1, 'Topic', 'Topic', 'נושאים')",
@@ -42,7 +43,8 @@ void main() {
         'INSERT INTO alt_toc_entry (id, structureId, parentId, textId, level, '
         'lineId) VALUES (2, 1, 1, 3, 2, 1), (3, 2, NULL, 4, 1, 1), '
         '(4, 2, NULL, 5, 1, 1), (5, 2, NULL, 6, 1, 1), (6, 2, NULL, 7, 1, 1), '
-        '(7, 2, NULL, 8, 1, 1)',
+        '(7, 2, NULL, 8, 1, 1), (8, 2, NULL, 9, 1, 1), (9, 2, NULL, 10, 1, 1), '
+        '(10, 2, NULL, 11, 1, 1)',
       );
     } finally {
       db.close();
@@ -119,6 +121,13 @@ void main() {
     await expectBoth('פרשת שלח', ['פרשת שלח לך']);
   });
 
+  test('המילה השנייה של שם בן שתי מילים מוצאת אותו, כמו לפני #8617', () async {
+    await expectBoth('פרשת תשא', ['פרשת כי תשא']);
+    await expectBoth('פרשת תבוא', ['פרשת כי תבוא']);
+    await expectBoth('פרשת שרה', ['פרשת חיי שרה']);
+    await expectBoth('פרשת כי תשא', ['פרשת כי תשא']);
+  });
+
   test('מפתחות הכותרת: פרשה שנייה, ו החיבור, ושם של שתי מילים', () {
     List<String> keysOf(String heading, {bool root = false}) => [
       for (final token in withParashaKeys(
@@ -135,7 +144,11 @@ void main() {
       'פרשתמצורע',
     ]);
     expect(keysOf('פרשת לך לך'), ['פרשתלך']);
-    expect(keysOf('פרשת אחרי מות קדושים'), ['פרשתאחרי', 'פרשתקדושים']);
+    expect(keysOf('פרשת אחרי מות קדושים'), [
+      'פרשתאחרי',
+      'פרשתמות',
+      'פרשתקדושים',
+    ]);
     expect(keysOf('נצבים וילך', root: true), [
       'פרשתנצבים',
       'פרשתוילך',
