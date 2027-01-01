@@ -544,6 +544,49 @@ void main() {
     }
     expect(bookMediaQuery(tester, tabs[2]).size, const Size(1600, 900));
   });
+  // החלקת טאבים: כל פריים של ההחלקה בנה מחדש את עוטפי המדדים וערכת הצבע של
+  // כל טאב פתוח (כ-11 ווידג'טים לטאב), גם של טאבים שאינם נראים.
+  for (final touch in [true, false]) {
+    testWidgets(
+      '${touch ? 'touch' : 'desktop'} פריימים של החלקה אינם בונים מחדש את עוטפי הטאבים',
+      (tester) async {
+        ReadingScreen.debugForceTouchTabs = touch;
+        addTearDown(() => ReadingScreen.debugForceTouchTabs = null);
+        await pumpReadingScreen(tester, tabCount: 10);
+        final controller = pageController(tester);
+        final recognizer = touch ? null : desktopSwipe(tester);
+        recognizer?.onStart!(DragStartDetails());
+        final framesWithRebuilds = <int>{};
+        var frame = 0;
+        debugOnRebuildDirtyWidget = (element, _) {
+          if (_isInsideTabWrapper(element)) framesWithRebuilds.add(frame);
+        };
+        addTearDown(() => debugOnRebuildDirtyWidget = null);
+        for (frame = 1; frame <= 20; frame++) {
+          if (touch) {
+            controller.position.jumpTo(frame * 20.0);
+          } else {
+            recognizer!.onUpdate!(
+              DragUpdateDetails(
+                delta: const Offset(20, 0),
+                globalPosition: Offset.zero,
+              ),
+            );
+          }
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        debugOnRebuildDirtyWidget = null;
+        expect(controller.page, closeTo(0.25, 0.001));
+        expect(
+          framesWithRebuilds,
+          {1},
+          reason: 'רק הטאב שנכנס לתצוגה מתעדכן, פעם אחת, כשהוא נכנס',
+        );
+        recognizer?.onCancel!();
+        await tester.pumpAndSettle();
+      },
+    );
+  }
   testWidgets('טאב רקע מוצג בגודל החלון החדש כשעוברים אליו', (tester) async {
     await pumpReadingScreen(tester);
 
@@ -561,6 +604,26 @@ void main() {
       const Size(1000, 700),
     );
   });
+}
+
+/// אלמנט בתוך עוטף המדדים של טאב, לא כולל את תוכן הספר עצמו.
+bool _isInsideTabWrapper(Element element) {
+  if (element.widget is TextBookViewerBloc) return false;
+  var inside = false;
+  var reachedBook = false;
+  element.visitAncestorElements((ancestor) {
+    if (ancestor.widget is TextBookViewerBloc) {
+      reachedBook = true;
+      return false;
+    }
+    if (ancestor.widget.runtimeType.toString() == '_BackgroundTabMediaQuery') {
+      inside = true;
+      return false;
+    }
+    return true;
+  });
+  return inside && !reachedBook ||
+      element.widget.runtimeType.toString() == '_BackgroundTabMediaQuery';
 }
 
 PageController pageController(WidgetTester tester) => tester
