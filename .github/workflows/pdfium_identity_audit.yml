@@ -17,6 +17,7 @@ jobs:
       pull-requests: read
 
   compare:
+    name: compare (${{ matrix.arch }})
     needs: gate
     if: needs.gate.outputs.run == 'true'
     strategy:

@@ -30,6 +30,16 @@ test('every job of every PR workflow is read down to the names of its check runs
   }
 });
 
+// The policy reads the names from the default branch. Without "name:" a matrix job is named after every value of its leg, so a PR
+// that updates a pinned asset would wait forever for a check with the old id or digest in its name.
+test('no check run is named after a pinned asset', () => {
+  for (const workflow of ON_PR) {
+    for (const { id, legs: names } of workflow.jobs) {
+      for (const name of names ?? []) assert.doesNotMatch(name, /\d{6,}|[0-9a-f]{40}/, `${workflow.short} / ${id}: give the job a name without it`);
+    }
+  }
+});
+
 // A job whose condition depends on another job may be skipped and still count. Each one is a decision, so a new one must be added here.
 test('the jobs that may be skipped, or never run on a PR, are the known ones', () => {
   const list = runs => ON_PR.flatMap(workflow => workflow.jobs.filter(entry => entry.runs === runs).map(entry => `${workflow.short} / ${entry.id}`));

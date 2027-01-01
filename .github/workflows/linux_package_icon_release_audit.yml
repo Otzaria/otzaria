@@ -20,6 +20,7 @@ jobs:
       pull-requests: read
 
   published-package-fixture:
+    name: published-package-fixture (${{ matrix.kind }}, ${{ matrix.arch }})
     needs: gate
     if: needs.gate.outputs.run == 'true'
     strategy:
