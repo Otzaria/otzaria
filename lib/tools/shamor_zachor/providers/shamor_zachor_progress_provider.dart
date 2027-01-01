@@ -9,6 +9,9 @@ import '../models/error_model.dart';
 import '../models/mishnah_progress_record.dart';
 import '../services/progress_service.dart';
 
+part 'shamor_zachor_mishnah_progress.dart';
+part 'shamor_zachor_column_writes.dart';
+
 /// Events emitted when significant progress milestones are reached
 enum CompletionEventType {
   bookCompleted,
@@ -113,99 +116,6 @@ class ShamorZachorProgressProvider with ChangeNotifier {
     },
     removedColumn: columnId,
   );
-
-  Future<void> _updateColumns(
-    int bookId,
-    bool Function(List<ProgressColumn>) update, {
-    String? removedColumn,
-  }) => _queueProgressUpdate(() async {
-    if (_progressService.hasVersionedProgress(bookId)) {
-      try {
-        final book = _trackingBooks[bookId];
-        final record = _progressService.mishnahRecord(bookId);
-        if (book == null ||
-            record == null ||
-            !record.matches(book) ||
-            _progressService.hasPendingMishnahWrite(bookId)) {
-          throw StateError('A current Mishnah view is required');
-        }
-        final legacyColumns = record.columns == null
-            ? _progressService.readLegacyColumns(bookId)
-            : null;
-        final columns = List<ProgressColumn>.of(
-          record.columns ?? legacyColumns!,
-        );
-        if (!update(columns)) return;
-        final progress = record.progress;
-        final dates = record.columnCompletionDates;
-        if (removedColumn != null) {
-          for (final item in progress.values) {
-            item.removeColumn(removedColumn);
-          }
-          dates.remove(removedColumn);
-        }
-        final candidate = record.replace(
-          bookId: bookId,
-          progress: progress,
-          columnCompletionDates: dates,
-          completionDate: record.completionDate,
-          lastTouchedKey: record.lastTouchedKey,
-          columns: columns,
-        );
-        await _progressService.commitMishnahRecord(
-          book,
-          candidate,
-          expectedLegacyColumns: legacyColumns,
-          isCurrent: () =>
-              !_disposed && identical(_trackingBooks[bookId], book),
-        );
-        _adoptMishnahRecord(bookId, candidate);
-        _notify();
-      } catch (error, stack) {
-        _recordMishnahError(bookId, error, stack);
-      }
-      return;
-    }
-
-    if (_progressService.hasStoredVersionedProgress(bookId)) {
-      _recordMishnahError(
-        bookId,
-        StateError('Chapter view was replaced by versioned progress'),
-        StackTrace.current,
-      );
-      return;
-    }
-    final columns = List<ProgressColumn>.of(getColumnsForBook(bookId));
-    if (!update(columns)) return;
-    if (removedColumn != null) {
-      final bookProgress = _progressById[bookId];
-      if (bookProgress != null) {
-        for (final item in bookProgress.values) {
-          item.removeColumn(removedColumn);
-        }
-        bookProgress.removeWhere((_, progress) => progress.isEmpty);
-        if (bookProgress.isEmpty) _progressById.remove(bookId);
-        await _progressService.saveProgressDataById(_progressById);
-      }
-      if (_columnDatesById[bookId]?.remove(removedColumn) != null) {
-        await _progressService.saveColumnCompletionDates(_columnDatesById);
-      }
-    }
-    await _persistColumns(bookId, columns);
-  });
-
-  Future<void> _persistColumns(int bookId, List<ProgressColumn> columns) async {
-    try {
-      await _progressService.saveLegacyColumnsForBook(bookId, columns);
-    } catch (error, stack) {
-      if (!_progressService.hasStoredVersionedProgress(bookId)) rethrow;
-      _recordMishnahError(bookId, error, stack);
-      return;
-    }
-    _columnsByBookId[bookId] = columns;
-    _invalidateSummaryCache(bookId);
-    _notify();
-  }
 
   // Stream for completion events
   final _completionEventController =
@@ -391,60 +301,6 @@ class ShamorZachorProgressProvider with ChangeNotifier {
     };
   }
 
-  void _adoptMishnahRecord(
-    int bookId,
-    MishnahProgressRecord record, {
-    bool emitEvents = false,
-  }) {
-    if (_disposed) return;
-    final beforeDate = _completionDatesById[bookId];
-    final beforeColumns = _columnDatesById[bookId] ?? const {};
-    _progressById[bookId] = record.progress;
-    if (record.completionDate case final date?) {
-      _completionDatesById[bookId] = date;
-    } else {
-      _completionDatesById.remove(bookId);
-    }
-    _columnDatesById[bookId] = record.columnCompletionDates;
-    _mishnahWriteErrors.remove(bookId);
-    _invalidateSummaryCache(bookId);
-    if (!emitEvents) return;
-    if (beforeDate == null && record.completionDate != null) {
-      _completionEventController.add(
-        CompletionEvent(
-          CompletionEventType.bookCompleted,
-          bookId: bookId,
-        ),
-      );
-    }
-    final columns = _columnIdsForBook(bookId);
-    for (var index = 0; index < columns.length; index++) {
-      final column = columns[index];
-      if (!beforeColumns.containsKey(column) &&
-          record.columnCompletionDates.containsKey(column)) {
-        _completionEventController.add(
-          CompletionEvent(
-            CompletionEventType.reviewCycleCompleted,
-            bookId: bookId,
-            reviewCycleNumber: index + 1,
-          ),
-        );
-      }
-    }
-  }
-
-  void _recordMishnahError(int bookId, Object error, StackTrace stack) {
-    if (_disposed) return;
-    _logger.warning('Mishnah progress was not published', error, stack);
-    _mishnahWriteErrors[bookId] = ShamorZachorError.fromException(
-      error,
-      stackTrace: stack,
-      type: ShamorZachorErrorType.storageUnavailable,
-      customMessage: 'Failed to save Mishnah progress',
-    );
-    _notify();
-  }
-
   Future<bool> enableMishnahTracking(
     BookDetails chapters, {
     required bool Function() isCurrent,
@@ -553,99 +409,6 @@ class ShamorZachorProgressProvider with ChangeNotifier {
     }
   });
 
-  Future<void> _updateMishnahProgress(
-    int bookId,
-    BookDetails book,
-    Iterable<int> indices,
-    String column,
-    bool value, {
-    int? lastTouchedIndex,
-    bool Function()? isCurrent,
-  }) async {
-    final record = _progressService.mishnahRecord(bookId);
-    if (_disposed ||
-        !book.tracksMishnayot ||
-        record == null ||
-        !record.matches(book) ||
-        !_columnIdsForBook(bookId).contains(column) ||
-        !(isCurrent?.call() ?? true) ||
-        _progressService.hasPendingMishnahWrite(bookId)) {
-      throw StateError('Mishnah progress needs retry or a current catalog');
-    }
-    final progress = record.progress;
-    for (final index in indices) {
-      if (index < 0 || index >= book.totalLearnableItems) {
-        throw RangeError.index(index, book.learnableItems);
-      }
-      final key = book.progressKey(index);
-      if (!record.canMarkCurrentUnit(book, key)) {
-        throw StateError('Mishnah identity changed');
-      }
-      (progress[key] ??= PageProgress()).setProperty(column, value);
-    }
-    final visible = {
-      for (final entry in progress.entries)
-        if (record.canMarkCurrentUnit(book, entry.key)) entry.key: entry.value,
-    };
-    bool complete(String id) =>
-        book.totalLearnableItems > 0 &&
-        book.learnableItems.every(
-          (item) => visible[item.sectionId]?.getProperty(id) ?? false,
-        );
-    final columns = _columnIdsForBook(bookId);
-    final dates = record.columnCompletionDates;
-    final now = DateTime.now().toIso8601String();
-    if (complete(column)) {
-      dates.putIfAbsent(column, () => now);
-    } else {
-      dates.remove(column);
-    }
-    final candidate = record.replace(
-      bookId: bookId,
-      progress: progress,
-      columnCompletionDates: dates,
-      completionDate:
-          record.completionDate ??
-          (columns.isNotEmpty && columns.every(complete) ? now : null),
-      lastTouchedKey: lastTouchedIndex == null
-          ? record.lastTouchedKey
-          : book.progressKey(lastTouchedIndex),
-      currentBook: book,
-    );
-    await _progressService.commitMishnahRecord(
-      book,
-      candidate,
-      isCurrent: () => !_disposed && (isCurrent?.call() ?? true),
-    );
-    _adoptMishnahRecord(bookId, candidate, emitEvents: true);
-    _notify();
-  }
-
-  Future<void> _clearMishnahProgress(int bookId) async {
-    final book = _trackingBooks[bookId];
-    final record = _progressService.mishnahRecord(bookId);
-    if (book == null ||
-        record == null ||
-        !record.matches(book) ||
-        _progressService.hasPendingMishnahWrite(bookId)) {
-      throw StateError('A current Mishnah view is required');
-    }
-    final candidate = record.replace(
-      bookId: bookId,
-      progress: {},
-      columnCompletionDates: {},
-      completionDate: null,
-      lastTouchedKey: null,
-    );
-    await _progressService.commitMishnahRecord(
-      book,
-      candidate,
-      isCurrent: () => !_disposed && identical(_trackingBooks[bookId], book),
-    );
-    _adoptMishnahRecord(bookId, candidate);
-    _notify();
-  }
-
   Future<void> _queueProgressUpdate(Future<void> Function() update) {
     final previous = _progressUpdates;
     final result = previous == null ? update() : previous.then((_) => update());
@@ -672,26 +435,6 @@ class ShamorZachorProgressProvider with ChangeNotifier {
   DateTime? getColumnCompletionDate(int bookId, String columnId) {
     final raw = _columnDatesById[bookId]?[columnId];
     return raw == null ? null : DateTime.tryParse(raw);
-  }
-
-  /// רושם תאריך כשעמודה עוברת ממצב חלקי לשלם, ומסיר אותו כשהיא חדלה להיות שלמה.
-  Future<void> _syncColumnCompletionDate(
-    int bookId,
-    String columnId,
-    BookDetails bookDetails, {
-    required bool wasComplete,
-  }) async {
-    final isComplete = _isColumnCompleteById(bookId, columnId, bookDetails);
-    if (isComplete && !wasComplete) {
-      (_columnDatesById[bookId] ??= {})[columnId] = DateTime.now()
-          .toIso8601String();
-    } else if (!isComplete &&
-        _columnDatesById[bookId]?.remove(columnId) != null) {
-      if (_columnDatesById[bookId]!.isEmpty) _columnDatesById.remove(bookId);
-    } else {
-      return;
-    }
-    await _progressService.saveColumnCompletionDates(_columnDatesById);
   }
 
   /// Update progress for a single item by book ID
@@ -780,51 +523,6 @@ class ShamorZachorProgressProvider with ChangeNotifier {
     }
   });
 
-  /// Handle completion events when progress is updated (by ID)
-  ///
-  /// העמודות עצמאיות: סימון של כל עמודה עשוי להשלים מחזור (העמודה כולה)
-  /// או את הספר כולו (כל העמודות).
-  Future<void> _handleCompletionEventsById(
-    int bookId,
-    String columnName,
-    BookDetails bookDetails,
-  ) async {
-    _invalidateSummaryCache(bookId);
-
-    // השלמת הספר כולו (כל העמודות בכל הפריטים)
-    final wasAlreadyCompleted = getCompletionDateSyncById(bookId) != null;
-    final isNowComplete = isBookCompletedById(bookId, bookDetails);
-
-    if (isNowComplete && !wasAlreadyCompleted) {
-      final date = DateTime.now().toIso8601String();
-      await _progressService.saveCompletionDateById(bookId, date);
-      _completionDatesById[bookId] = date;
-      _invalidateSummaryCache(bookId);
-
-      _completionEventController.add(
-        CompletionEvent(
-          CompletionEventType.bookCompleted,
-          bookId: bookId,
-        ),
-      );
-    }
-
-    // השלמת מחזור (עמודה שלמה) - מספר המחזור הוא מיקום העמודה ברשימה
-    final columns = _columnIdsForBook(bookId);
-    final columnIndex = columns.indexOf(columnName);
-    if (columnIndex != -1 &&
-        _isColumnCompleteById(bookId, columnName, bookDetails)) {
-      _invalidateSummaryCache(bookId);
-      _completionEventController.add(
-        CompletionEvent(
-          CompletionEventType.reviewCycleCompleted,
-          bookId: bookId,
-          reviewCycleNumber: columnIndex + 1,
-        ),
-      );
-    }
-  }
-
   /// Toggle select all for a column by book ID
   Future<void> toggleSelectAllForColumnById(
     int bookId,
@@ -882,86 +580,6 @@ class ShamorZachorProgressProvider with ChangeNotifier {
       isCurrent: isCurrent,
     );
   }
-
-  /// Write the same value to a column across many items, in one save+notify
-  Future<void> _applyBulkColumnUpdate(
-    int bookId,
-    BookDetails bookDetails,
-    Iterable<int> absoluteIndices,
-    String columnName,
-    bool value, {
-    required String errorMessage,
-    int? lastTouchedIndex,
-    bool Function()? isCurrent,
-  }) => _queueProgressUpdate(() async {
-    try {
-      await ensureLoaded();
-      if (_progressService.hasVersionedProgress(bookId) ||
-          bookDetails.tracksMishnayot) {
-        await _updateMishnahProgress(
-          bookId,
-          bookDetails,
-          absoluteIndices,
-          columnName,
-          value,
-          lastTouchedIndex: lastTouchedIndex,
-          isCurrent: isCurrent,
-        );
-        return;
-      }
-      final wasComplete = _isColumnCompleteById(
-        bookId,
-        columnName,
-        bookDetails,
-      );
-      _progressById[bookId] ??= {};
-      final bookProgress = _progressById[bookId]!;
-
-      for (final index in absoluteIndices) {
-        final key = index.toString();
-        bookProgress[key] ??= PageProgress();
-        bookProgress[key]!.setProperty(columnName, value);
-      }
-
-      await _progressService.saveProgressDataById(_progressById);
-      if (lastTouchedIndex != null) {
-        await _progressService.saveLastTouchedIndex(bookId, lastTouchedIndex);
-      }
-      await _syncColumnCompletionDate(
-        bookId,
-        columnName,
-        bookDetails,
-        wasComplete: wasComplete,
-      );
-      _invalidateSummaryCache(bookId);
-
-      if (value) {
-        final wasAlreadyCompleted = getCompletionDateSyncById(bookId) != null;
-        final isNowComplete = isBookCompletedById(bookId, bookDetails);
-
-        if (isNowComplete && !wasAlreadyCompleted) {
-          final date = DateTime.now().toIso8601String();
-          await _progressService.saveCompletionDateById(bookId, date);
-          _completionDatesById[bookId] = date;
-        }
-      }
-
-      _notify();
-    } catch (e, stackTrace) {
-      if (_progressService.hasVersionedProgress(bookId) ||
-          bookDetails.tracksMishnayot) {
-        _recordMishnahError(bookId, e, stackTrace);
-        return;
-      }
-      _logger.severe(errorMessage, e, stackTrace);
-      _error = ShamorZachorError.fromException(
-        e,
-        stackTrace: stackTrace,
-        customMessage: errorMessage,
-      );
-      _notify();
-    }
-  });
 
   /// Toggle section column by book ID
   Future<void> toggleSectionColumnById(
@@ -1133,22 +751,6 @@ class ShamorZachorProgressProvider with ChangeNotifier {
       }
     }
     return true;
-  }
-
-  /// בודק אם עמודה נתונה הושלמה (מסומנת בכל הפריטים)
-  bool _isColumnCompleteById(
-    int bookId,
-    String columnId,
-    BookDetails bookDetails,
-  ) {
-    bookDetails = bookDetailsForTracking(bookDetails);
-    final bookProgress = _currentBookProgress(bookId, bookDetails);
-    final totalItems = bookDetails.totalLearnableItems;
-    if (totalItems == 0 || bookProgress.isEmpty) {
-      return false;
-    }
-    return ProgressService.getColumnCompletedCount(bookProgress, columnId) >=
-        totalItems;
   }
 
   /// Check if book is considered in progress by ID - יש סימון כלשהו אך לא הושלם
