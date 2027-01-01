@@ -541,6 +541,59 @@ void main() {
       expect(harness.panels.isOpen, isTrue);
     });
 
+    testWidgets('Backspace בשדה ריק סוגר תיקייה פתוחה ועולה לתיקייה שמעל '
+        '(#8708)', (tester) async {
+      final harness = await LibraryPanelHarness.live(
+        tester,
+        library: _tree().library,
+      );
+      await harness.press(tester, LogicalKeyboardKey.arrowDown);
+      await harness.submit(tester);
+      await harness.press(tester, LogicalKeyboardKey.arrowDown);
+      await harness.press(tester, LogicalKeyboardKey.arrowDown);
+      expect(panelMarkedRow(tester), 'משנה ברורה');
+
+      await harness.press(tester, LogicalKeyboardKey.backspace);
+      expect(panelMarkedRow(tester), 'הלכה');
+      expect(panelRowWidget(tester, 'הלכה').isExpanded, isTrue);
+
+      await harness.press(tester, LogicalKeyboardKey.backspace);
+      expect(panelRowTitles(tester), ['הלכה', 'חסידות']);
+      expect(panelMarkedRow(tester), 'הלכה');
+
+      // תיקייה סגורה בראש העץ: אין לאן לעלות.
+      await harness.press(tester, LogicalKeyboardKey.backspace);
+      expect(panelRowTitles(tester), ['הלכה', 'חסידות']);
+      expect(panelMarkedRow(tester), 'הלכה');
+      expect(harness.panels.isOpen, isTrue);
+    }, variant: _desktop);
+
+    testWidgets('Backspace עם טקסט רק מוחק, גם כשהמקש מוחזק עד שהשדה '
+        'מתרוקן (#8708)', (tester) async {
+      final harness = await LibraryPanelHarness.live(
+        tester,
+        library: _tree().library,
+      );
+      await harness.press(tester, LogicalKeyboardKey.arrowDown);
+      await harness.submit(tester);
+      await harness.press(tester, LogicalKeyboardKey.arrowDown);
+      await harness.press(tester, LogicalKeyboardKey.arrowDown);
+      await tester.enterText(panelSearchField, 'מש');
+      await harness.settle(tester);
+      expect(panelMarkedRow(tester), 'משנה ברורה');
+      final tree = panelRowTitles(tester);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.backspace);
+      await harness.settle(tester);
+      expect(harness.query.text, isEmpty);
+      expect(panelRowTitles(tester), tree);
+      expect(panelMarkedRow(tester), 'משנה ברורה');
+    }, variant: _desktop);
+
     testWidgets('Esc סוגר את ההגדרות, ואחריו את החלונית', (tester) async {
       final harness = await LibraryPanelHarness.live(
         tester,
