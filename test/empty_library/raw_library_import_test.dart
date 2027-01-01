@@ -167,7 +167,10 @@ void main() {
 
   void expectNoLeftovers() {
     expect(Directory('$books.import').existsSync(), isFalse);
-    expect(Directory(EmptyLibraryBloc.dbBackupDirPath).existsSync(), isFalse);
+    expect(
+      Directory(EmptyLibraryBloc.dbBackupDirFor(books)).existsSync(),
+      isFalse,
+    );
   }
 
   final pdf = _noise(300000, 1);

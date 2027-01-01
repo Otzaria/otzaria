@@ -244,7 +244,10 @@ void main() {
 
   void expectNoLeftovers() {
     expect(Directory('$books.import').existsSync(), isFalse);
-    expect(Directory(EmptyLibraryBloc.dbBackupDirPath).existsSync(), isFalse);
+    expect(
+      Directory(EmptyLibraryBloc.dbBackupDirFor(books)).existsSync(),
+      isFalse,
+    );
   }
 
   late LibraryPackageSet packages;
@@ -719,7 +722,7 @@ void main() {
         },
         build: () => build(
           afterIndexCommit: () async {
-            final backup = EmptyLibraryBloc.dbBackupDirPath;
+            final backup = EmptyLibraryBloc.dbBackupDirFor(books);
             addTearDown(() => Process.run('chmod', ['700', backup]));
             final result = await Process.run('chmod', ['500', backup]);
             expect(result.exitCode, 0);
@@ -742,7 +745,7 @@ void main() {
           expect(reopenedLibrary, [('new-db', '{"new":true}')]);
           expect(
             File(
-              p.join(EmptyLibraryBloc.dbBackupDirPath, _dbName),
+              p.join(EmptyLibraryBloc.dbBackupDirFor(books), _dbName),
             ).readAsStringSync(),
             'old-db',
           );

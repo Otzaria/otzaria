@@ -315,18 +315,9 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
           '${_dbPathIn(backupPath)}$suffix',
           '${_dbTempPathFor(_dbPathIn(backupPath))}$suffix',
         ],
-        dbBackupDirPath,
+        dbBackupDirFor(backupPath),
       ],
     ];
-    // Recovery also removes legacy backup directories carrying timestamps.
-    if (backupPath != null && await Directory(_tempRoot).exists()) {
-      await for (final entry in Directory(_tempRoot).list()) {
-        if (entry is Directory &&
-            path.basename(entry.path).startsWith('otzaria_db_backup')) {
-          managed.add(entry.path);
-        }
-      }
-    }
     await LibraryPackageImporter.verifySourceSeparation(managed, sources);
   }
 
@@ -995,6 +986,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       skip: {
         ...family,
         '$talmudName.replaced',
+        _dbBackupDirName,
         if (!canReplaceTalmud) talmudName,
       },
     );
@@ -1016,10 +1008,13 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     return canReplaceTalmud;
   }
 
-  /// תיקיית הגיבוי הזמני של ה-DB בזמן עדכון. שם קבוע: ריצה שנהרגה באמצע
-  /// משאירה גיבוי יתום (כל ה-DB), ושם ייחודי לכל ריצה היה מצבר עותק על עותק.
-  static String get dbBackupDirPath =>
-      path.join(_tempRoot, 'otzaria_db_backup');
+  static const _dbBackupDirName = '.otzaria_db_backup';
+
+  /// תיקיית הגיבוי הזמני של ה-DB שב-[dir] בזמן עדכון. ליד המסד: אותו כונן,
+  /// ולכן ההעברה היא rename בלבד, והגיבוי שורד הפעלה מחדש. שם קבוע: ריצה
+  /// שנהרגה באמצע משאירה גיבוי יתום אחד, ולא עותק על עותק.
+  @visibleForTesting
+  static String dbBackupDirFor(String dir) => path.join(dir, _dbBackupDirName);
 
   /// משחזר גיבוי PDF יתום. בהתנגשות משאיר את שני העותקים במקומם.
   static Future<bool> _recoverLegacyTalmudReplacement(
@@ -1112,12 +1107,11 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
             await sha256OfFileFast(first) == await sha256OfFileFast(second),
       );
 
-  /// מטפל בגיבויים יתומים מריצות שנהרגו (השם הקבוע וגם שמות ישנים עם
-  /// timestamp): אם בספרייה [dir] אין seforim.db — מחזיר אותו מהגיבוי שבו
-  /// הקובץ החדש ביותר; כל שאר הגיבויים נמחקים. נקרא בעלייה ולפני כל גיבוי חדש.
+  /// מטפל בגיבוי יתום מריצה שנהרגה ([dbBackupDirFor]): אם בספרייה [dir] אין
+  /// seforim.db — מחזיר אותו מהגיבוי; אחרת הגיבוי נמחק. נקרא בעלייה ולפני כל
+  /// גיבוי חדש. גיבויים של גרסאות קודמות בתיקייה הזמנית אינם נסרקים.
   ///
-  /// [onlyIfDbMissing] — לעלייה: כש-seforim.db קיים נמחק רק הגיבוי בשם הקבוע,
-  /// בלי לסרוק את כל תיקיית ה-temp; שמות ישנים נמחקים לפני הגיבוי הבא.
+  /// [onlyIfDbMissing] — לעלייה: גיבוי PDF יתום חוזר רק כשהתלמוד חסר.
   static Future<void> recoverOrphanedDbBackup(
     String dir, {
     bool onlyIfDbMissing = false,
@@ -1131,7 +1125,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     String dir, {
     bool onlyIfDbMissing = false,
   }) async {
-    await _restoreOrphanedDbBackup(dir, onlyIfDbMissing: onlyIfDbMissing);
+    await _restoreOrphanedDbBackup(dir);
     // השוואת קובצי PDF קיימים יכולה להמתין עד להחלפתם.
     await _recoverLegacyTalmudReplacement(
       dir,
@@ -1139,55 +1133,19 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     );
   }
 
-  static Future<void> _restoreOrphanedDbBackup(
-    String dir, {
-    required bool onlyIfDbMissing,
-  }) async {
+  static Future<void> _restoreOrphanedDbBackup(String dir) async {
     final dbName = DatabaseConstants.databaseFileName;
     // כתיבה שנהרגה באמצע משאירה `.new` בגודל ה-DB המלא; אין ממנו המשך,
     // וכך גם תיקיית הביניים של ייבוא שנקטע.
     await _deleteDbFamily(_dbTempPathFor(path.join(dir, dbName)));
     await _deleteEntity(stagingDirFor(dir));
-    final dbMissing = !await File(path.join(dir, dbName)).exists();
-    if (onlyIfDbMissing && !dbMissing) {
-      await _deleteEntity(dbBackupDirPath);
-      return;
-    }
-    // list ולא listSync: סריקת temp (אלפי פריטים) חוסמת את ה-isolate הראשי.
-    final backups = await Directory(_tempRoot)
-        .list()
-        .where((e) => e is Directory)
-        .cast<Directory>()
-        .where((d) => path.basename(d.path).startsWith('otzaria_db_backup'))
-        .toList();
-    if (backups.isEmpty) return;
-    Directory? newest;
-    if (dbMissing) {
-      DateTime? newestTime;
-      for (final backup in backups) {
-        final db = File(path.join(backup.path, dbName));
-        if (!await db.exists()) continue;
-        final modified = await db.lastModified();
-        if (newestTime == null || modified.isAfter(newestTime)) {
-          newest = backup;
-          newestTime = modified;
-        }
-      }
-    }
-    // ההחזרה קודמת למחיקה: אם היא נכשלת (הספרייה על כונן שהוסר) הגיבויים
-    // נשארים על הדיסק במקום להימחק בלי שה-DB חזר.
-    if (newest != null) await _restoreDatabaseFiles(newest.path, dir);
-    for (final backup in backups) {
-      if (backup.path == newest?.path) continue;
-      // ב-Linux /tmp משותף לכל המשתמשים: גיבוי של משתמש אחר אינו שלנו למחוק,
-      // ובלי הדילוג הזה כשל ההרשאה היה מפיל כל עדכון ספרייה.
-      try {
-        await _discardBackupDir(backup.path);
-      } on FileSystemException catch (e) {
-        debugPrint(
-          '[EmptyLibrary] דילוג על גיבוי שאינו נגיש: ${backup.path} ($e)',
-        );
-      }
+    final backup = dbBackupDirFor(dir);
+    // ההחזרה קודמת למחיקה: אם היא נכשלת הגיבוי נשאר על הדיסק.
+    if (!await File(path.join(dir, dbName)).exists() &&
+        await File(path.join(backup, dbName)).exists()) {
+      await _restoreDatabaseFiles(backup, dir);
+    } else {
+      await _deleteEntity(backup);
     }
   }
 
@@ -1197,15 +1155,14 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     await _recoverOrphanedDbBackupLocked(dir);
     final dbFile = File(path.join(dir, DatabaseConstants.databaseFileName));
     if (!await dbFile.exists()) return null;
-    final backup = await Directory(dbBackupDirPath).create(recursive: true);
+    final backup = await Directory(dbBackupDirFor(dir)).create();
     // גיבוי אטומי: אם הזזת קובץ נכשלת באמצע (seforim.db כבר הוזז אך לוואי לא),
     // מחזירים את מה שכבר הוזז ואז זורקים — אחרת הספרייה נשארת בלי DB ראשי.
     try {
       for (final suffix in _dbFileSuffixes) {
         final f = File('${dbFile.path}$suffix');
         if (await f.exists()) {
-          await _moveFile(
-            f,
+          await f.rename(
             path.join(
               backup.path,
               '${DatabaseConstants.databaseFileName}$suffix',
@@ -1218,30 +1175,6 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       rethrow;
     }
     return backup.path;
-  }
-
-  /// מעביר קובץ בלי לפרסם עותק חלקי גם כשהנתיבים נמצאים בכרכים שונים.
-  static Future<void> _moveFile(File file, String destPath) async {
-    try {
-      await file.rename(destPath);
-      return;
-    } on FileSystemException catch (error) {
-      final crossDevice = Platform.isWindows ? 17 : 18;
-      if (error.osError?.errorCode != crossDevice) rethrow;
-    }
-    final staging = await Directory(path.dirname(destPath))
-        .createTemp('.otzaria-db-copy-');
-    try {
-      final copy = await file.copy(
-        path.join(staging.path, path.basename(destPath)),
-      );
-      await copy.rename(destPath);
-      await file.delete();
-    } finally {
-      try {
-        await staging.delete(recursive: true);
-      } on FileSystemException catch (_) {}
-    }
   }
 
   /// עותקים שהבורר יצר במטמון בגרסאות קודמות הכפילו את נפח הספרייה על
@@ -1262,7 +1195,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       final name = '${DatabaseConstants.databaseFileName}$suffix';
       final backupFile = File(path.join(backupDir, name));
       if (await backupFile.exists()) {
-        await _moveFile(backupFile, path.join(dir, name));
+        await backupFile.rename(path.join(dir, name));
       }
     }
     await _discardBackupDir(backupDir);
