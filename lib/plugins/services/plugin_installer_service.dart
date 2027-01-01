@@ -268,21 +268,7 @@ class PluginInstallerService {
     Directory? stagedInstallDir;
     var installCommitted = false;
     try {
-      // הרשאות הבסיס אינן החלטות משתמש — ההשוואה מול הרשימה האפקטיבית.
-      final requestedPermissions = effectiveManifestPermissions(
-        manifest.permissions,
-      ).toSet();
-      if (grantedPermissions.keys
-              .toSet()
-              .difference(requestedPermissions)
-              .isNotEmpty ||
-          requestedPermissions
-              .difference(grantedPermissions.keys.toSet())
-              .isNotEmpty) {
-        throw ArgumentError(
-          'Permission decisions must exactly match manifest permissions',
-        );
-      }
+      _checkPermissionDecisions(manifest, grantedPermissions);
       await resumeRemovalOf(manifest.id);
 
       final canonicalPath = await AppPaths.getPluginInstallPath(manifest.id);
@@ -300,55 +286,21 @@ class PluginInstallerService {
           ? existingPlugin.userOrder
           : await _repository.getNextUserOrderForNewPlugin();
 
-      final plugin = InstalledPlugin(
-        pluginId: manifest.id,
-        name: manifest.name,
-        version: manifest.version,
+      final plugin = _newInstalledPlugin(
+        manifest,
+        existingPlugin,
         installPath: stagedInstallDir.path,
-        entrypointPath: manifest.entrypoint,
-        iconPath: manifest.icon,
-        enabled: existingPlugin?.enabled ?? true,
-        pinned: existingPlugin?.pinned ?? manifest.defaultPinned,
-        pinnedToNavRail: existingPlugin?.pinnedToNavRail ?? false,
-        showInTools: existingPlugin?.showInTools ?? true,
-        manifest: manifest,
-        installedAt: existingPlugin?.installedAt ?? DateTime.now(),
-        windowsStorageOrigin:
-            existingPlugin?.resolvedWindowsStorageOrigin ??
-            PluginWindowsStorageOrigin.isolated,
-        linuxIsolatedStorage:
-            existingPlugin?.linuxIsolatedStorage ??
-            (defaultTargetPlatform == TargetPlatform.linux),
-        updatedAt: DateTime.now(),
         userOrder: newUserOrder,
       );
 
-      if (requireNewInstallation) {
-        if (await Directory(
-              await AppPaths.getPluginDataPath(manifest.id),
-            ).exists() ||
-            await Directory(
-              await AppPaths.getPluginCachePath(manifest.id),
-            ).exists()) {
-          throw const PluginInstallIdentityInUse();
-        }
-        await _repository.createPluginWithPermissions(
-          plugin,
-          Map.unmodifiable(grantedPermissions),
-        );
-      } else if (expectedPlugin == null) {
-        await _repository.savePluginWithPermissions(
-          plugin,
-          Map.unmodifiable(grantedPermissions),
-        );
-      } else {
-        await _repository.upgradePluginWithPermissions(
-          plugin,
-          Map.unmodifiable(grantedPermissions),
-          expectedPlugin,
-          expectedPermissions,
-        );
-      }
+      await _savePluginRecord(
+        manifest,
+        plugin,
+        grantedPermissions,
+        expectedPlugin: expectedPlugin,
+        expectedPermissions: expectedPermissions,
+        requireNewInstallation: requireNewInstallation,
+      );
       installCommitted = true;
       if (pending == null) {
         await _trustStore.forget(manifest.id);
@@ -362,22 +314,11 @@ class PluginInstallerService {
         );
       }
 
-      final pluginInstallRoot = p.dirname(canonicalPath);
-      final oldInstallDir =
-          existingPlugin == null || existingPlugin.isDevelopment
-          ? null
-          : Directory(existingPlugin.installPath);
-      if (oldInstallDir != null &&
-          p.isWithin(pluginInstallRoot, oldInstallDir.path) &&
-          !p.isWithin(oldInstallDir.path, stagedInstallDir.path) &&
-          oldInstallDir.path != stagedInstallDir.path &&
-          await oldInstallDir.exists()) {
-        try {
-          await oldInstallDir.delete(recursive: true);
-        } catch (error) {
-          debugPrint('Failed to remove previous plugin release: $error');
-        }
-      }
+      await _deleteReplacedRelease(
+        existingPlugin,
+        canonicalPath: canonicalPath,
+        stagedInstallDir: stagedInstallDir,
+      );
 
       // אם התוסף היה ב-quarantine (קרס בטעינה קודמת), שדרוג מוצלח מוריד אותו.
       await PluginCrashGuard.retry(manifest.id);
@@ -392,6 +333,115 @@ class PluginInstallerService {
       }
     }
   });
+
+  void _checkPermissionDecisions(
+    PluginManifest manifest,
+    Map<String, bool> grantedPermissions,
+  ) {
+    // הרשאות הבסיס אינן החלטות משתמש — ההשוואה מול הרשימה האפקטיבית.
+    final requestedPermissions = effectiveManifestPermissions(
+      manifest.permissions,
+    ).toSet();
+    if (grantedPermissions.keys
+            .toSet()
+            .difference(requestedPermissions)
+            .isNotEmpty ||
+        requestedPermissions
+            .difference(grantedPermissions.keys.toSet())
+            .isNotEmpty) {
+      throw ArgumentError(
+        'Permission decisions must exactly match manifest permissions',
+      );
+    }
+  }
+
+  InstalledPlugin _newInstalledPlugin(
+    PluginManifest manifest,
+    InstalledPlugin? existingPlugin, {
+    required String installPath,
+    required int? userOrder,
+  }) {
+    return InstalledPlugin(
+      pluginId: manifest.id,
+      name: manifest.name,
+      version: manifest.version,
+      installPath: installPath,
+      entrypointPath: manifest.entrypoint,
+      iconPath: manifest.icon,
+      enabled: existingPlugin?.enabled ?? true,
+      pinned: existingPlugin?.pinned ?? manifest.defaultPinned,
+      pinnedToNavRail: existingPlugin?.pinnedToNavRail ?? false,
+      showInTools: existingPlugin?.showInTools ?? true,
+      manifest: manifest,
+      installedAt: existingPlugin?.installedAt ?? DateTime.now(),
+      windowsStorageOrigin:
+          existingPlugin?.resolvedWindowsStorageOrigin ??
+          PluginWindowsStorageOrigin.isolated,
+      linuxIsolatedStorage:
+          existingPlugin?.linuxIsolatedStorage ??
+          (defaultTargetPlatform == TargetPlatform.linux),
+      updatedAt: DateTime.now(),
+      userOrder: userOrder,
+    );
+  }
+
+  Future<void> _savePluginRecord(
+    PluginManifest manifest,
+    InstalledPlugin plugin,
+    Map<String, bool> grantedPermissions, {
+    required InstalledPlugin? expectedPlugin,
+    required Map<String, bool> expectedPermissions,
+    required bool requireNewInstallation,
+  }) async {
+    if (requireNewInstallation) {
+      if (await Directory(
+            await AppPaths.getPluginDataPath(manifest.id),
+          ).exists() ||
+          await Directory(
+            await AppPaths.getPluginCachePath(manifest.id),
+          ).exists()) {
+        throw const PluginInstallIdentityInUse();
+      }
+      await _repository.createPluginWithPermissions(
+        plugin,
+        Map.unmodifiable(grantedPermissions),
+      );
+    } else if (expectedPlugin == null) {
+      await _repository.savePluginWithPermissions(
+        plugin,
+        Map.unmodifiable(grantedPermissions),
+      );
+    } else {
+      await _repository.upgradePluginWithPermissions(
+        plugin,
+        Map.unmodifiable(grantedPermissions),
+        expectedPlugin,
+        expectedPermissions,
+      );
+    }
+  }
+
+  Future<void> _deleteReplacedRelease(
+    InstalledPlugin? existingPlugin, {
+    required String canonicalPath,
+    required Directory stagedInstallDir,
+  }) async {
+    final pluginInstallRoot = p.dirname(canonicalPath);
+    final oldInstallDir = existingPlugin == null || existingPlugin.isDevelopment
+        ? null
+        : Directory(existingPlugin.installPath);
+    if (oldInstallDir != null &&
+        p.isWithin(pluginInstallRoot, oldInstallDir.path) &&
+        !p.isWithin(oldInstallDir.path, stagedInstallDir.path) &&
+        oldInstallDir.path != stagedInstallDir.path &&
+        await oldInstallDir.exists()) {
+      try {
+        await oldInstallDir.delete(recursive: true);
+      } catch (error) {
+        debugPrint('Failed to remove previous plugin release: $error');
+      }
+    }
+  }
 
   /// החלטות ההרשאה השמורות של תוסף מותקן, מסוננות למניפסט שלו.
   Future<Map<String, bool>> _grantsFor(InstalledPlugin plugin) async {
