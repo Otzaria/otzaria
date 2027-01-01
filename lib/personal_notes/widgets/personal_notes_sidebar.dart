@@ -108,12 +108,6 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
   late final PersonalNotesRepository _notesRepository =
       widget.repository ?? PersonalNotesRepository();
   final ValueNotifier<List<int>> _visibleLineIndices = ValueNotifier(const []);
-
-  /// עולה רק כשהשורות הגלויות משנות את מה שהחלונית מציגה, ולא בכל גלילה.
-  final ValueNotifier<int> _visibleNotesRevision = ValueNotifier(0);
-
-  /// המצב שהחלונית מציגה, להשוואת ההערות לפני הגלילה ואחריה.
-  PersonalNotesState? _shownState;
   final ValueNotifier<int> _newNoteCancelRequest = ValueNotifier<int>(0);
   final ItemScrollController _itemScrollController = ItemScrollController();
   (String, int?, int)? _revealedExpansion;
@@ -176,47 +170,10 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
       _setVisibleLines(_isReaderBook(state) ? state.visibleIndices : const []);
 
   void _setVisibleLines(List<int> lines) {
-    final previous = _visibleLineIndices.value;
-    if (listEquals(previous, lines)) return;
-    _visibleLineIndices.value = List.unmodifiable(lines);
-    if (_changesShownNotes(previous, lines)) _visibleNotesRevision.value++;
-  }
-
-  /// האם מעבר השורות הגלויות מ-[before] ל-[after] משנה משהו בחלונית: את
-  /// ההערות שעוברות את הסינון, או את הודעת "אין הערות לטקסט הנראה".
-  bool _changesShownNotes(List<int> before, List<int> after) {
-    final state = _shownState;
-    if (state == null || !state.showOnlyVisible) return false;
-    if (before.isEmpty != after.isEmpty) return true;
-    final old = _filterNotes(state, before);
-    final next = _filterNotes(state, after);
-    return !_sameNotes(old.locatedNotes, next.locatedNotes) ||
-        !_sameNotes(old.missingNotes, next.missingNotes);
-  }
-
-  static bool _sameNotes(List<PersonalNote> a, List<PersonalNote> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (!identical(a[i], b[i])) return false;
+    if (!listEquals(_visibleLineIndices.value, lines)) {
+      _visibleLineIndices.value = List.unmodifiable(lines);
     }
-    return true;
   }
-
-  PersonalNotesFilterResult _filterNotes(
-    PersonalNotesState state,
-    List<int> visibleLineIndices,
-  ) => filterPersonalNotes(
-    locatedNotes: state.locatedNotes,
-    missingNotes: state.missingNotes,
-    searchQuery: state.searchQuery,
-    showOnlyVisible: state.showOnlyVisible,
-    visibleLineIndices: visibleLineIndices,
-    isPdf: widget.isPdf,
-    visiblePdfPages: widget.visiblePdfPages,
-    pdfDocumentId: widget.pdfDocumentId,
-    pdfDocumentIds: widget.pdfDocumentIds,
-    includeUnidentifiedPdfAnchors: widget.includeUnidentifiedPdfAnchors,
-  );
 
   @override
   void didUpdateWidget(covariant PersonalNotesSidebar oldWidget) {
@@ -246,7 +203,6 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
   @override
   void dispose() {
     _visibleLineIndices.dispose();
-    _visibleNotesRevision.dispose();
     _newNoteCancelRequest.dispose();
     super.dispose();
   }
@@ -390,10 +346,9 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
           return const LoadingIndicator();
         }
 
-        _shownState = state;
-        return ValueListenableBuilder<int>(
-          valueListenable: _visibleNotesRevision,
-          builder: (context, _, _) => Column(
+        return ValueListenableBuilder<List<int>>(
+          valueListenable: _visibleLineIndices,
+          builder: (context, visibleLineIndices, _) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               NotesSearchHeader(
@@ -401,7 +356,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
                 bookId: widget.bookId,
                 categoryId: widget.categoryId,
                 isPdf: widget.isPdf,
-                visibleLineIndices: _visibleLineIndices.value,
+                visibleLineIndices: visibleLineIndices,
                 visiblePdfPages: widget.visiblePdfPages,
                 pdfDocumentId: widget.pdfDocumentId,
                 pdfDocumentIds: widget.pdfDocumentIds,
@@ -429,7 +384,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
                               builder: (context, snapshot) => _buildContent(
                                 context,
                                 state,
-                                visibleLineIndices: _visibleLineIndices.value,
+                                visibleLineIndices: visibleLineIndices,
                                 tableOfContents:
                                     snapshot.connectionState ==
                                         ConnectionState.done
@@ -449,7 +404,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
                           return _buildContent(
                             context,
                             state,
-                            visibleLineIndices: _visibleLineIndices.value,
+                            visibleLineIndices: visibleLineIndices,
                             selectedLineNumber: selectedLineNumber,
                             tableOfContents: textBookState is TextBookLoaded
                                 ? textBookState.tableOfContents
@@ -463,7 +418,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
                         builder: (context, outline, _) => _buildContent(
                           context,
                           state,
-                          visibleLineIndices: _visibleLineIndices.value,
+                          visibleLineIndices: visibleLineIndices,
                           selectedLineNumber: null,
                           pdfOutline: outline,
                         ),
@@ -471,7 +426,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
                     : _buildContent(
                         context,
                         state,
-                        visibleLineIndices: _visibleLineIndices.value,
+                        visibleLineIndices: visibleLineIndices,
                         selectedLineNumber: null,
                       ),
               ),
@@ -548,7 +503,18 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
             ) ??
             true);
 
-    final filtered = _filterNotes(state, visibleLineIndices);
+    final filtered = filterPersonalNotes(
+      locatedNotes: state.locatedNotes,
+      missingNotes: state.missingNotes,
+      searchQuery: state.searchQuery,
+      showOnlyVisible: state.showOnlyVisible,
+      visibleLineIndices: visibleLineIndices,
+      isPdf: widget.isPdf,
+      visiblePdfPages: widget.visiblePdfPages,
+      pdfDocumentId: widget.pdfDocumentId,
+      pdfDocumentIds: widget.pdfDocumentIds,
+      includeUnidentifiedPdfAnchors: widget.includeUnidentifiedPdfAnchors,
+    );
     // רשימה משותפת לכל הכרטיסים: העתקה לכל כרטיס ריבועית במספר ההערות.
     final linkableNotes = [...state.locatedNotes, ...state.missingNotes];
     // כל הערה כרטיס עדין, ממוקמת וחסרת מיקום כאחת, עם רווח ביניהם ובלי קווים
