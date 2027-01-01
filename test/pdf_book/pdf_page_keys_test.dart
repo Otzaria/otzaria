@@ -678,6 +678,54 @@ void main() {
     }
   });
 
+  // Y-PLONI ב-#8307: בחירה מרשימה ישנה נדחית, אבל הזיזה את יעד PageDown
+  // (עמוד 1, בחירה ישנה של עמוד 5, PageDown הגיע ל-6 ולא ל-2).
+  testWidgets('בחירה מרשימת מיקומים ישנה ב־PDF לא משנה את יעד PageDown', (
+    tester,
+  ) async {
+    final (_, tab) = await pumpBook(tester);
+    final controller = tab.pdfViewerController;
+    final document = controller.document;
+    try {
+      await tester.tapAt(tester.getCenter(find.byType(PdfViewer)));
+      await settle(tester, rounds: 3);
+      expect(controller.pageNumber, 1);
+      final start = PdfReadingLocation.capture(controller)!;
+      PdfReadingLocation at(int page) => PdfReadingLocation(
+        pageNumber: page,
+        pageOffset: start.pageOffset,
+        zoom: start.zoom,
+      );
+      for (final page in [3, 5, 7]) {
+        tab.navigationHistory.remember(at(page));
+      }
+      await tester.pump();
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('pdf-back-location')),
+          matching: find.byIcon(FluentIcons.chevron_down_16_regular),
+        ),
+      );
+      await settle(tester, rounds: 5);
+      // ההיסטוריה משתנה בזמן שהתפריט פתוח: עמוד 5 כבר לא במקום 1.
+      tab.navigationHistory.remember(at(9));
+      await tester.tap(find.text('עמוד 5'));
+      await settle(tester, rounds: 15);
+      expect(controller.pageNumber, 1);
+      expect(tab.navigationHistory.last, at(9));
+
+      await tester.tapAt(tester.getCenter(find.byType(PdfViewer)));
+      await settle(tester, rounds: 3);
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+      await settle(tester, rounds: 20);
+      expect(controller.pageNumber, 2);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await disposePdfDocument(tester, document);
+    }
+  });
+
   testWidgets('קדימה ב־PDF מתעדכן מהמתאר ומדלג פעם אחת כשהחץ מוחזק', (
     tester,
   ) async {
