@@ -872,6 +872,40 @@ void main() {
     },
   );
 
+  test(
+    'an external write during a running build preserves pending work',
+    () async {
+      if (!engine) return markTestSkipped(searchEngineSkipReason);
+      repository.pauseIndexing();
+      final books = library.library.getIndexableBooks();
+      final run = repository.runIndexing(
+        library.library,
+        changedBooks: [books[1]],
+        check: IndexCheckScope.library,
+        onProgress: (_, _) {},
+      );
+      var settled = false;
+      run.whenComplete(() => settled = true).ignore();
+      while (!settled &&
+          backend.collectDiagnostics()['libraryJob'] != 'build') {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(settled, isFalse, reason: 'build never started');
+      try {
+        await SqliteDataProvider.instance.closeForExternalWrite();
+        expect((await run).cancelled, isTrue);
+        PendingReindexStore.resetMemoryForTesting();
+        final kept = await PendingReindexStore.forIndex(
+          provider.activeIndexPath,
+        )!.read();
+        expect(kept.keys, {'id:2'});
+        expect(kept.checkLibrary, isTrue);
+      } finally {
+        await SqliteDataProvider.instance.reopenAfterExternalWrite();
+      }
+    },
+  );
+
   test('an update while the first build runs is built too', () async {
     if (!engine) return markTestSkipped(searchEngineSkipReason);
     repository.pauseIndexing();

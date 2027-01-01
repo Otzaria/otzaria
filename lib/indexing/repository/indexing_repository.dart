@@ -895,7 +895,7 @@ class IndexingRepository {
           failures: run.failures,
         );
       }
-      final bool built;
+      bool built;
       try {
         built = await _buildLibraryIndex(
           diagnostics,
@@ -906,8 +906,10 @@ class IndexingRepository {
           onFinalizing: onFinalizing,
         );
       } on HeldForExternalWrite {
-        // עדכון ספרייה התחיל אחרי הבדיקה שלמעלה; הריצה שאחריו ממשיכה
-        return waitForIndex();
+        if (cancellationGeneration == _cancellationGeneration) {
+          return waitForIndex();
+        }
+        built = false;
       }
       if (!built) {
         return IndexingRunResult.cancelled(
