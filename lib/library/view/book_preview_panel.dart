@@ -50,6 +50,9 @@ import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
 import 'package:otzaria/theme/app_shadows.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 
+part 'book_preview_tab_builder.dart';
+part 'book_preview_toolbar.dart';
+
 /// פאנל תצוגה מקדימה של ספר בספרייה
 /// מציג את תוכן הספר בלי כרטיסיות, בדומה לחלון העיון
 class BookPreviewPanel extends StatefulWidget {
@@ -116,88 +119,6 @@ class BookPreviewPanel extends StatefulWidget {
 
   @override
   State<BookPreviewPanel> createState() => _BookPreviewPanelState();
-}
-
-/// גודל הסמל במצב הריק: רוב הרוחב הפנוי, אך לא יותר ממחצית הגובה — כדי שיישאר
-/// מקום לכיתוב גם בחלונית נמוכה.
-@visibleForTesting
-double emptyPreviewIconSize(BoxConstraints constraints) {
-  final byHeight = constraints.hasBoundedHeight
-      ? constraints.maxHeight / 2
-      : double.infinity;
-  return min(constraints.maxWidth * 0.6, byHeight).clamp(0.0, 220.0);
-}
-
-/// האם פרמטרי החיפוש של התצוגה המקדימה השתנו. ההשוואה עמוקה: המפות נבנות
-/// מחדש בכל רינדור, והשוואת זהות הייתה בונה את הטאב מחדש בלי סוף.
-@visibleForTesting
-bool previewSearchParametersChanged(
-  BookPreviewPanel oldWidget,
-  BookPreviewPanel newWidget,
-) {
-  const equality = DeepCollectionEquality();
-  return oldWidget.searchText != newWidget.searchText ||
-      oldWidget.searchMode != newWidget.searchMode ||
-      oldWidget.searchDistance != newWidget.searchDistance ||
-      oldWidget.matchPolicy != newWidget.matchPolicy ||
-      !equality.equals(oldWidget.searchOptions, newWidget.searchOptions) ||
-      !equality.equals(
-        oldWidget.alternativeWords,
-        newWidget.alternativeWords,
-      ) ||
-      !equality.equals(oldWidget.spacingValues, newWidget.spacingValues);
-}
-
-/// טאב הטקסט שהתצוגה המקדימה מרנדרת. חשוף לבדיקה כדי לנעול את העברת
-/// פרמטרי החיפוש — הם קובעים אילו תוצאות מודגשות, ולא רק מה נמצא.
-@visibleForTesting
-TextBookTab buildPreviewTextTab({
-  required TextBook book,
-  required int? targetIndex,
-  bool continuesToNextLine = false,
-  bool markResultLine = true,
-  String? searchText,
-  Map<String, Map<String, bool>> searchOptions = const {},
-  Map<int, List<String>> alternativeWords = const {},
-  Map<String, String> spacingValues = const {},
-  SearchMode searchMode = SearchMode.exact,
-  int searchDistance = 0,
-  SearchMatchPolicy matchPolicy = SearchMatchPolicy.standard,
-  bool isVisible = true,
-  @visibleForTesting TextBookBloc? blocOverride,
-}) {
-  final hasTarget = targetIndex != null;
-  final tab = TextBookTab(
-    book: book,
-    index: targetIndex ?? 0,
-    // התצוגה המקדימה תמיד רציפה.
-    showFixedPageView: false,
-    searchText: hasTarget ? (searchText ?? '') : '',
-    searchOptions: hasTarget ? searchOptions : const {},
-    alternativeWords: hasTarget ? alternativeWords : const {},
-    spacingValues: hasTarget ? spacingValues : const {},
-    searchMode: hasTarget ? searchMode : SearchMode.exact,
-    searchDistance: hasTarget ? searchDistance : 0,
-    matchPolicy: hasTarget ? matchPolicy : SearchMatchPolicy.standard,
-    initialSearchResultLines: hasTarget && markResultLine
-        ? searchResultLinesFor(
-            targetIndex,
-            continuesToNextLine: continuesToNextLine,
-          )
-        : null,
-    openLeftPane: false,
-    // ignore: invalid_use_of_visible_for_testing_member
-    blocOverride: blocOverride,
-  );
-  // התצוגה המקדימה טוענת רק סביב המיקום הנראה: חימום היה טוען את כל הספר
-  // ומחזיק אותו בזיכרון גם כשהתצוגה מוסתרת. נשלח לפני LoadContent.
-  tab.bloc.add(
-    SetTabVisibility(
-      isVisible || tab.searchText.trim().isEmpty,
-      allowBackgroundWarming: false,
-    ),
-  );
-  return tab;
 }
 
 class _BookPreviewPanelState extends State<BookPreviewPanel> {
@@ -713,17 +634,13 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
             Icon(
               OtzariaIcons.link_24_regular,
               size: AppTokens.iconXL,
-              color: Theme.of(
-                context,
-              ).colorScheme.secondary.withValues(alpha: 0.3),
+              color: Theme.of(context).colorScheme.secondary
+                  .withValues(alpha: 0.3),
             ),
             const SizedBox(height: 16),
             Text(
               widget.book!.title,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
@@ -818,11 +735,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
                         return _buildSkeletonLoading();
                       }
                       if (state is TextBookError) {
-                        return Center(
-                          child: Text(
-                            'שגיאה: ${state.message}',
-                          ),
-                        );
+                        return Center(child: Text('שגיאה: ${state.message}'));
                       }
                       if (state is TextBookLoaded) {
                         // key לפי הטאב: החלפת יעד (ספר/מיקום) בונה רשימה
@@ -903,9 +816,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
   /// בניית PDF viewer דרך נתיב הקובץ
   Widget _buildPdfViewer(String filePath) {
     if (!_pdfFileExists) {
-      return const Center(
-        child: Text('הספר איננו קיים'),
-      );
+      return const Center(child: Text('הספר איננו קיים'));
     }
     final controller = _pdfController!;
     void forwardScrollbarPanZoom(PointerEvent event) {
@@ -1101,92 +1012,4 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
       ),
     );
   }
-}
-
-class _PreviewToolbar extends StatelessWidget {
-  final VoidCallback onZoomIn;
-  final VoidCallback onZoomOut;
-  final VoidCallback onOpen;
-  final VoidCallback? onClose;
-  final bool compact;
-
-  /// הרוחב שנשאר לסרגל עד קצה התצוגה; מעבר לו הכפתורים יורדים לשורה נוספת.
-  final double maxWidth;
-
-  /// החלפת פורמט התצוגה של מסכת בבלי (טקסט/PDF); null = אין בחירה כזו.
-  final VoidCallback? onToggleFormat;
-  final bool showingPdf;
-
-  const _PreviewToolbar({
-    super.key,
-    required this.onZoomIn,
-    required this.onZoomOut,
-    required this.onOpen,
-    this.onClose,
-    this.compact = false,
-    required this.maxWidth,
-    this.onToggleFormat,
-    this.showingPdf = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    // כשאין לסרגל מקום בשורה אחת (חלונית צרה) הכפתורים יורדים לשורה נוספת,
-    // ולא נחתכים מחוץ לתצוגה (issue #6080).
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth < 0 ? 0 : maxWidth),
-      child: Material(
-        color: cs.surfaceContainerHigh,
-        shape: AppTokens.roundedShape,
-        elevation: AppTokens.elevation1,
-        shadowColor: AppShadows.color(cs),
-        child: Wrap(
-          children: [
-            SquareIconButton.toolbar(
-              slim: compact,
-              tooltip: 'הגדל טקסט',
-              icon: FluentIcons.zoom_in_24_regular,
-              onPressed: onZoomIn,
-            ),
-            SquareIconButton.toolbar(
-              slim: compact,
-              tooltip: 'הקטן טקסט',
-              icon: FluentIcons.zoom_out_24_regular,
-              onPressed: onZoomOut,
-            ),
-            if (onToggleFormat != null)
-              SquareIconButton.toolbar(
-                slim: compact,
-                tooltip: showingPdf ? 'הצג כטקסט' : 'הצג כ-PDF',
-                icon: showingPdf
-                    ? OtzariaIcons.book_alef_24_regular
-                    : OtzariaIcons.book_pdf_24_regular,
-                onPressed: onToggleFormat,
-              ),
-            SquareIconButton.toolbar(
-              slim: compact,
-              tooltip: 'פתח בעיון (או לחץ פעמיים על הספר)',
-              icon: FluentIcons.open_24_regular,
-              onPressed: onOpen,
-            ),
-            if (onClose != null) _PreviewCloseButton(onClose: onClose!),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PreviewCloseButton extends StatelessWidget {
-  const _PreviewCloseButton({required this.onClose});
-
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) => SquareIconButton.toolbar(
-    tooltip: context.settingsText('סגור תצוגה מקדימה'),
-    icon: FluentIcons.dismiss_24_regular,
-    onPressed: onClose,
-  );
 }
