@@ -32,8 +32,12 @@ void main() {
   late Directory temp;
   setUp(() async {
     temp = await Directory.systemTemp.createTemp('pr2066-review-');
+    // נעילת הרכישה בתיקייה פרטית: כשתהליך אחר מחזיק את הנעילה המשותפת,
+    // הייבוא נכשל מיד ב"כבר רצה", ובדיקות הביטול עוברות בלי לבדוק אותו.
+    EmptyLibraryBloc.tempRootOverride = p.join(temp.path, 'tmp');
   });
   tearDown(() async {
+    EmptyLibraryBloc.tempRootOverride = null;
     await temp.delete(recursive: true);
   });
 
@@ -80,10 +84,6 @@ void main() {
     () async {
       await Settings.init(cacheProvider: MemoryCacheProvider());
       await Settings.setValue<String>(SettingsRepository.keyLibraryPath, '');
-      // נעילת הרכישה בתיקייה פרטית: כשתהליך אחר מחזיק את הנעילה המשותפת,
-      // הייבוא נכשל מיד ב"כבר רצה", והבדיקה עוברת בלי לבדוק את הביטול.
-      EmptyLibraryBloc.tempRootOverride = p.join(temp.path, 'tmp');
-      addTearDown(() => EmptyLibraryBloc.tempRootOverride = null);
       final src = Directory(p.join(temp.path, 'source'))..createSync();
       final talmud = DatabaseConstants.talmudBavliFolderName;
       Directory(p.join(src.path, talmud)).createSync();
