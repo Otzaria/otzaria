@@ -2154,7 +2154,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
   Widget _buildNotesView() {
     final bookId = personalNotesBookKey(widget.tab.book);
-    final library = context.watch<LibraryBloc?>()?.state.library;
+    final library = context.select((LibraryBloc? bloc) => bloc?.state.library);
     final uniquePdf = library == null
         ? null
         : findPdfBookForPersonalNotesKey(library, bookId);
