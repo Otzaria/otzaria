@@ -25,13 +25,15 @@ $s = [hashtable]::Synchronized(@{
   Stop = $false
   Outcome = ''
   Stream = $null
+  Before = 0
+  CanMark = $true
 })
 
 $library = {
   $utf8 = New-Object System.Text.UTF8Encoding($false)
 
-  # הקובץ נקרא בלבד. הוא נפתח לכתיבה כדי שלא ייפתחו לו שני חלונות שליחה, ונשאר
-  # נעול עד סופה כדי שאוצריא לא תשמור עליו ייצוא חדש באמצע הקריאה.
+  # הקובץ נשאר נעול עד סוף השליחה, כדי שלא ייפתחו לו שני חלונות וכדי שאוצריא
+  # לא תשמור עליו ייצוא חדש באמצע. הכתיבה היחידה אליו היא ב-Set-SentMark.
   function Open-ReportFile {
     for ($try = 1; ; $try++) {
       try {
@@ -41,6 +43,7 @@ $library = {
         $cause = $_.Exception.GetBaseException()
         # 0x80070020: תוכנה אחרת מחזיקה את הקובץ. כל כשל אחר הוא הגנה מכתיבה.
         if ($cause.HResult -ne -2147024864) {
+          $s.CanMark = $false
           $s.Stream = New-Object IO.FileStream($s.Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
           return
         }
@@ -62,6 +65,7 @@ $library = {
     $offset = [long]0
     $inData = $false
     $meta = $null
+    $metaStart = [long]0
     while ($null -ne ($line = $reader.ReadLine())) {
       $start = $offset
       $length = $utf8.GetByteCount($line)
@@ -80,17 +84,22 @@ $library = {
             Images = [int]$meta.images
             Link = [bool]$meta.link
             LinkProblem = [bool]$meta.linkProblem
+            MarkStart = $metaStart
             BodyStart = $start
             BodyLength = $length
-            State = 'pending'
+            State = if ($wasSent) { 'sent' } else { 'pending' }
             Note = ''
           }))
+          if ($wasSent) { $s.Before++ }
         }
         $meta = $null
-      } elseif ($length -gt 2 -and $line[0] -eq '#' -and $line[1] -eq '{') {
+      } elseif ($length -gt 2 -and ($line[0] -eq '#' -or $line[0] -eq '+') -and $line[1] -eq '{') {
+        $wasSent = $line[0] -eq '+'
+        $metaStart = $start
         try { $meta = $line.Substring(1) | ConvertFrom-Json } catch {}
       }
     }
+    $s.Sent = $s.Before
     $reader.Dispose()
   }
 }
@@ -178,14 +187,29 @@ $engine = {
       if (-not $supported) {
         return @{ Ok = $false; Status = $status; Note = 'השרת לא אישר תמיכה בהצעות קישור' }
       }
-    } elseif ($item.Images -gt 0) {
+    } else {
       $success = Get-RootValue $response.Content 'success'
-      $images = Get-RootValue $response.Content 'images'
-      if (-not (($success -is [bool]) -and $success -and (($images -is [int]) -or ($images -is [long])) -and ($images -ge $item.Images))) {
-        return @{ Ok = $false; Status = $status; Note = $s.ImagesNote }
+      if ($item.Images -gt 0) {
+        $images = Get-RootValue $response.Content 'images'
+        if (-not (($success -is [bool]) -and $success -and (($images -is [int]) -or ($images -is [long])) -and ($images -ge $item.Images))) {
+          return @{ Ok = $false; Status = $status; Note = $s.ImagesNote }
+        }
+      } elseif (-not (($success -is [bool]) -and $success)) {
+        return @{ Ok = $false; Status = $status; Note = 'השרת לא אישר את קבלת הדיווח' }
       }
     }
     return @{ Ok = $true; Status = $status; Note = '' }
+  }
+
+  # דיווח שהתקבל מסומן בקובץ בתו אחד, + במקום #, כדי שהפעלה חוזרת תדלג עליו.
+  # כתיבת תו במקום אינה משנה את מבנה הקובץ, גם אם המחשב נכבה באמצע.
+  function Set-SentMark($item) {
+    if (-not $s.CanMark) { return }
+    try {
+      $s.Stream.Position = $item.MarkStart
+      $s.Stream.WriteByte(43)
+      $s.Stream.Flush($true)
+    } catch { $s.CanMark = $false }
   }
 
   $unanswered = 0
@@ -224,6 +248,7 @@ $engine = {
     if ($null -eq $result) { $outcome = 'paused'; break }
     $s.Average = 0.7 * $s.Average + 0.3 * ($s.Clock.Elapsed.TotalSeconds - $started)
     if ($result.Ok) {
+      Set-SentMark $item
       $item.Note = ''
       $item.State = 'sent'
       $s.Sent++
@@ -255,7 +280,7 @@ function Start-Sending {
   return @{ Shell = $shell; Handle = $shell.BeginInvoke() }
 }
 
-# הקובץ נסגר רק אחרי שהשליחה הסתיימה, כי הדיווחים נקראים ממנו תוך כדי.
+# הקובץ נסגר רק אחרי שהשליחה הסתיימה, כי עד אז הדיווחים נקראים ומסומנים בו.
 function Close-ReportFile($worker) {
   if ($worker) {
     $s.Stop = $true
@@ -310,7 +335,8 @@ if ($mode -ne 'window') {
   }
   $left = @($s.Items | Where-Object { $_.State -ne 'sent' }).Count
   Write-Host ''
-  Write-Host "נשלחו בהצלחה: $($s.Sent)"
+  if ($s.Before) { Write-Host "נשלחו בהפעלה קודמת: $($s.Before)" }
+  Write-Host "נשלחו בהצלחה: $($s.Sent - $s.Before)"
   Write-Host "נכשלו: $($s.Failed)"
   Write-Host "נותרו: $left"
   Write-Host '__RERUN_NOTE__'
@@ -651,7 +677,9 @@ function Set-Progress {
   $ui.SentCount.Text = "נשלחו $($s.Sent)"
   $ui.LeftCount.Text = "ממתינים $($total - $s.Sent - $s.Failed)"
   $ui.FailedCount.Text = if ($s.Failed) { "לא נשלחו $($s.Failed)" } else { '' }
-  $ui.Footer.Text = if ($ui.Phase -eq 'running') { 'אפשר להשהות ולהמשיך מאותו מקום, כל עוד החלון פתוח.' } else { '' }
+  $ui.Footer.Text = if ($ui.Phase -ne 'running') { '' }
+    elseif ($s.CanMark) { 'אפשר לעצור בכל רגע. בהפעלה הבאה של הקובץ השליחה תמשיך מאותו מקום.' }
+    else { 'אפשר להשהות ולהמשיך מאותו מקום, כל עוד החלון פתוח.' }
 }
 
 function Start-WindowSending {
@@ -687,14 +715,16 @@ function Complete-Sending {
     Set-Phase 'stopped' 'השליחה נעצרה' $problem
     Set-Buttons 'המשך' $true
   } elseif ($s.Outcome -eq 'paused') {
-    Set-Phase 'stopped' 'השליחה מושהית' "$left כדי להמשיך מאותו מקום, יש להשאיר את החלון פתוח."
+    $next = if ($s.CanMark) { 'אפשר להמשיך עכשיו, או לסגור ולהפעיל את הקובץ שוב אחר כך.' } else { 'כדי להמשיך מאותו מקום, יש להשאיר את החלון פתוח.' }
+    Set-Phase 'stopped' 'השליחה מושהית' "$left $next"
     Set-Buttons 'המשך' $true
   } elseif ($s.Outcome -eq 'offline') {
-    Set-Phase 'stopped' 'אין תשובה מהשרת' "$left כדאי לבדוק את החיבור לאינטרנט וללחוץ על המשך."
+    Set-Phase 'stopped' 'אין תשובה מהשרת' "$left כדאי לבדוק את החיבור לאינטרנט וללחוץ על המשך, או להפעיל את הקובץ שוב אחר כך."
     Set-Buttons 'המשך' $true
   } elseif ($s.Failed -gt 0) {
     $ui.Window.TaskbarItemInfo.ProgressState = 'Error'
-    Set-Phase 'stopped' "נשלחו $($s.Sent) מתוך $($s.Items.Count)" "$left אפשר לנסות שוב עכשיו, או להפעיל את הקובץ שוב אחר כך. דיווח שכבר נשלח לא יירשם פעמיים."
+    $next = if ($s.CanMark) { 'מה שכבר נשלח לא יישלח שוב.' } else { 'דיווח שכבר נשלח לא יירשם פעמיים.' }
+    Set-Phase 'stopped' "נשלחו $($s.Sent) מתוך $($s.Items.Count)" "$left אפשר לנסות שוב עכשיו, או להפעיל את הקובץ שוב אחר כך. $next"
     Set-Buttons 'נסה שוב' $true
   } else {
     $ui.Window.TaskbarItemInfo.ProgressState = 'None'
@@ -808,11 +838,19 @@ try {
     }
     foreach ($item in $s.Items) { $ui.Rows.Add((New-Row $item)) }
     Set-Progress
-    if ($s.Items.Count -eq 0) {
+    if ($s.Sent -eq $s.Items.Count) {
       Close-ReportFile
-      Set-Phase 'finished' 'אין דיווחים לשליחה' 'לא נמצאו דיווחים בקובץ הזה.'
+      $ui.Progress.IsEnabled = $false
+      if ($s.Sent) {
+        Set-Phase 'finished' 'כל הדיווחים כבר נשלחו' 'הם נשלחו בהפעלה קודמת, ואין עוד צורך בקובץ.'
+      } else {
+        Set-Phase 'finished' 'אין דיווחים לשליחה' 'לא נמצאו דיווחים בקובץ הזה.'
+      }
       Set-Buttons 'סגור' $false
       return
+    }
+    if ($s.Before) {
+      $ui.Reports.ScrollIntoView(($ui.Rows | Where-Object { $_.State -eq 'pending' } | Select-Object -First 1))
     }
     Start-WindowSending
     $ui.Timer.Start()
