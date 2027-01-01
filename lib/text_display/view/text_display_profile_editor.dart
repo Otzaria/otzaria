@@ -213,8 +213,8 @@ abstract final class TextDisplayProfileEditor {
   }) {
     final cs = Theme.of(context).colorScheme;
     final linked = profile.teamim == TeamimVisibility.followNikud;
+    // בלי button: אחרת המנוע של Windows מקריא "לחצן" בלי מופעל/כבוי.
     return Semantics(
-      button: true,
       toggled: linked,
       child: Material(
         color: linked ? AppSurfaces.followChipFill(cs) : Colors.transparent,

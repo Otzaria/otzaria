@@ -331,6 +331,10 @@ class SettingsActionTile extends StatelessWidget {
   /// בפריסה האנכית: הפעולות מתחת לטקסט, בהזחה שלו, ולא מתחת לאייקון.
   final bool actionsUnderText;
 
+  /// false בשורת מתג או רדיו: המנוע של Windows מקריא צומת עם isButton
+  /// כ"לחצן" בלי מצב מופעל/מסומן, גם כשהמצב באותו צומת.
+  final bool tapIsButton;
+
   // טקסט גולמי לבדיקת גלישה עם TextPainter — מאוכלס רק ב-.text() ו-.path()
   final String? _rawTitle;
   // תת-כותרת גולמית, לאותה בדיקה — מאוכלסת רק ב-.text().
@@ -353,6 +357,7 @@ class SettingsActionTile extends StatelessWidget {
     this.columnBelowWidth,
     this.stacked = false,
   }) : actionsUnderText = false,
+       tapIsButton = true,
        _rawTitle = null,
        _rawSubtitle = null,
        assert(
@@ -379,6 +384,7 @@ class SettingsActionTile extends StatelessWidget {
     this.leading,
     this.stacked = false,
     this.actionsUnderText = false,
+    this.tapIsButton = true,
     bool narrowHost = false,
   }) : assert(
          icon == null || rtlIcon == null,
@@ -423,6 +429,7 @@ class SettingsActionTile extends StatelessWidget {
       leading: _RadioIndicator(selected: selected),
       actions: actions,
       onTap: onTap,
+      tapIsButton: false,
     ),
   );
 
@@ -451,6 +458,7 @@ class SettingsActionTile extends StatelessWidget {
        columnBelowWidth = null,
        stacked = false,
        actionsUnderText = false,
+       tapIsButton = true,
        _rawTitle = title,
        _rawSubtitle = description,
        title = _settingTitle(title),
@@ -510,6 +518,7 @@ class SettingsActionTile extends StatelessWidget {
       focusColor: AppSurfaces.focusedRow(cs, focused: keyboardFocused),
       enabled: enabled,
       onTap: onTap,
+      internalAddSemanticForOnTap: tapIsButton,
       leading: _buildIcon(),
       title: title,
       subtitle: subtitle,
@@ -825,6 +834,7 @@ class _SettingsSwitchTileState extends State<SettingsSwitchTile> {
           onTap: widget.enabled && widget.onChanged != null
               ? () => _toggle()
               : null,
+          tapIsButton: widget.extraActions.isNotEmpty,
           actions: [
             ...widget.extraActions,
             ExcludeFocus(

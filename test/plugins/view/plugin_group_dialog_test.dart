@@ -347,14 +347,14 @@ void main() {
     expect(badge('b', FluentIcons.checkbox_checked_24_filled), findsOneWidget);
   });
 
-  testWidgets('tiles expose checked button semantics', (tester) async {
+  // בלי isButton: המנוע של Windows מקריא צומת עם isButton כ"לחצן" בלי המצב.
+  testWidgets('tiles expose checkbox semantics', (tester) async {
     final handle = tester.ensureSemantics();
     await _openEditor(tester, initialIds: ['a']);
     expect(
       tester.getSemantics(tile('a')),
       matchesSemantics(
         label: 'חזרות',
-        isButton: true,
         hasCheckedState: true,
         isChecked: true,
         hasEnabledState: true,
@@ -368,7 +368,6 @@ void main() {
       tester.getSemantics(tile('b')),
       matchesSemantics(
         label: 'כתיבה',
-        isButton: true,
         hasCheckedState: true,
         isChecked: false,
         hasEnabledState: true,
