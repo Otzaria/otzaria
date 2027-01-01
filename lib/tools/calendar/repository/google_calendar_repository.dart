@@ -653,15 +653,13 @@ class GoogleCalendarRepository {
       buffer.write(';X-OTZARIA-TYPE=$marker');
     }
 
+    // UNTIL כולל את יומו, והסוף לפי מספר השנים אינו כולל.
+    final yearsEnd = event.recurringYearsEnd;
     final recurrenceEnd =
         event.recurrenceEndDate ??
-        (event.recurringYears != null && event.recurringYears! > 0
-            ? DateTime(
-                event.baseGregorianDate.year + event.recurringYears!,
-                event.baseGregorianDate.month,
-                event.baseGregorianDate.day,
-              )
-            : null);
+        (yearsEnd == null
+            ? null
+            : DateTime(yearsEnd.year, yearsEnd.month, yearsEnd.day - 1));
     if (recurrenceEnd != null) {
       final until = DateTime(
         recurrenceEnd.year,

@@ -256,13 +256,31 @@ class CustomEvent extends Equatable {
         occurrenceStart.isAfter(_dateOnly(recurrenceEndDate!))) {
       return false;
     }
+    final end = recurringYearsEnd;
+    return end == null || occurrenceStart.isBefore(end);
+  }
+
+  /// סוף החזרה לפי [recurringYears], לא כולל: אותו תאריך N שנים אחרי
+  /// ההתחלה, ובחזרה עברית N שנים עבריות. יום שאינו קיים בשנת הסוף (29.2,
+  /// ל' בחודש) נחשב כיום האחרון של החודש. null = בלי מגבלת שנים.
+  DateTime? get recurringYearsEnd {
     final years = recurringYears;
-    if (years == null || years <= 0) return true;
-    if (recurOnHebrew) {
-      return JewishDate.fromDateTime(occurrenceStart).getJewishYear() <
-          baseJewishYear + years;
+    if (years == null || years <= 0) return null;
+    if (!recurOnHebrew) {
+      final year = baseGregorianDate.year + years;
+      final month = baseGregorianDate.month;
+      final lastDay = DateTime(year, month + 1, 0).day;
+      return DateTime(year, month, min(baseGregorianDate.day, lastDay));
     }
-    return occurrenceStart.year < baseGregorianDate.year + years;
+    final year = baseJewishYear + years;
+    final month = _annualJewishMonth(year) ?? JewishDate.ADAR;
+    final end = JewishDate()..setJewishDate(year, month, 1);
+    end.setJewishDate(
+      year,
+      month,
+      min(baseJewishDay, end.getDaysInJewishMonth()),
+    );
+    return _dateOnly(end.getGregorianCalendar());
   }
 
   const CustomEvent({
