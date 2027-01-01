@@ -2215,6 +2215,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'תמיד פעיל כשיש מרווח מיוחד': 'Always on when a custom spacing is set',
     'תנ"ך': 'Tanach',
     'תנאי הרישיון והייחוס מצורפים לחבילת המודל': 'License and attribution terms are included with the model package',
+    'תפריט הקשר': 'Context menu',
     'תצוגה': 'Display',
     'תצוגה ותוכן': 'Display and Content',
     'תצוגה מפוצלת': 'Split View',
