@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -15,6 +16,18 @@ import 'package:otzaria/settings/services/backup_service.dart';
 import 'package:otzaria/settings/services/custom_folders/custom_folder.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:path/path.dart' as p;
+
+class _DelayedShortcutWrite extends HiveCache {
+  final writing = Completer<void>();
+  final finish = Completer<void>();
+
+  @override
+  Future<void> setConfirmedString(String key, String value) async {
+    writing.complete();
+    await finish.future;
+    throw StateError('disk write failed');
+  }
+}
 
 /// גיבוי ההגדרות אחרי המעבר מרשימת-היתר לסריקת ה-Hive box:
 /// כל מפתח מגובה למעט [BackupService.nonPortableSettingsKeys], ותיקיות ספרים
@@ -78,6 +91,30 @@ void main() {
     );
     await BackupService.restoreFromBackup(file.path);
     expect(Settings.getValue<String>(key), local);
+  });
+
+  test('גיבוי בזמן שכשל כתיבה ממתין קורא את כל המצב הקודם', () async {
+    const target = 'key-shortcut-open-history';
+    const previous = 'key-shortcut-switch-workspace';
+    final cache = _DelayedShortcutWrite();
+    await Settings.init(cacheProvider: cache);
+    await Settings.setValue(previous, 'ctrl+k');
+
+    final saving = ShortcutPreferences.update((settings) {
+      settings[target] = 'ctrl+k';
+      settings[previous] = '';
+    });
+    final failed = expectLater(saving, throwsStateError);
+    await cache.writing.future;
+    try {
+      final settings = await backupSettingsSection();
+      expect(settings, containsPair(previous, 'ctrl+k'));
+      expect(settings, isNot(contains(target)));
+      expect(settings, isNot(contains(ShortcutPreferences.storageKey)));
+    } finally {
+      cache.finish.complete();
+      await failed;
+    }
   });
 
   test('גיבוי כולל את הגרסה המאוחדת בפורמט הקודם', () async {
