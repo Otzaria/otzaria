@@ -79,7 +79,10 @@ class CopyUtils {
       return (plainText: processedPlainText, htmlText: processedPlainText);
     }
 
-    final processedHtmlText = _applyCopyPreferencesToHtml(
+    final (
+      html: processedHtmlText,
+      visibleText: htmlVisibleText,
+    ) = _applyCopyPreferencesToHtml(
       htmlText: profile?.showAnchorMarkers == false && htmlText != plainText
           ? removeFootnoteMarkers(htmlText)
           : htmlText,
@@ -90,9 +93,7 @@ class CopyUtils {
     );
 
     final normalizedPlainText = _normalizeCopiedText(processedPlainText);
-    final normalizedHtmlText = _normalizeCopiedText(
-      _extractVisibleTextFromHtml(processedHtmlText),
-    );
+    final normalizedHtmlText = _normalizeCopiedText(htmlVisibleText);
 
     if (normalizedHtmlText != normalizedPlainText) {
       return (
@@ -445,18 +446,14 @@ class CopyUtils {
     return noTags.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
-  static String _applyCopyPreferencesToHtml({
+  /// [visibleText] נלקח מהעץ שכבר פוענח, במקום לפענח שוב את המחרוזת.
+  static ({String html, String visibleText}) _applyCopyPreferencesToHtml({
     required String htmlText,
     required bool replaceHolyNames,
     required text_utils.HolyNameStyle holyNameStyle,
     bool removeNikud = false,
     TextDisplayProfile? profile,
   }) {
-    if (htmlText.isEmpty ||
-        (!replaceHolyNames && !removeNikud && profile == null)) {
-      return htmlText;
-    }
-
     debugHtmlParseCount++;
     final fragment = html_parser.parseFragment(htmlText);
     _applyPreferencesToTextNodes(
@@ -467,7 +464,9 @@ class CopyUtils {
       profile: profile,
     );
     final container = html_dom.Element.tag('div')..nodes.addAll(fragment.nodes);
-    return container.innerHtml;
+    final visibleText = StringBuffer();
+    _writeVisibleText(container.nodes, visibleText);
+    return (html: container.innerHtml, visibleText: visibleText.toString());
   }
 
   static void _applyPreferencesToTextNodes(
@@ -502,19 +501,20 @@ class CopyUtils {
     }
   }
 
-  /// `<br>` מומר לרווח לפני הפענוח — אחרת אינו תורם תו, וההשוואה מול
+  /// `<br>` בלי תכונות נספר כרווח — אחרת אינו תורם תו, וההשוואה מול
   /// ה-plain text נכשלת על כל מעבר שורה ומפילה את ה-HTML.
-  static String _extractVisibleTextFromHtml(String htmlText) {
-    if (htmlText.isEmpty) {
-      return '';
+  static void _writeVisibleText(List<html_dom.Node> nodes, StringBuffer out) {
+    for (final node in nodes) {
+      if (node is html_dom.Text) {
+        out.write(node.data);
+      } else if (node is html_dom.Element) {
+        if (node.localName == 'br' && node.attributes.isEmpty) {
+          out.write(' ');
+        } else {
+          _writeVisibleText(node.nodes, out);
+        }
+      }
     }
-
-    final withBreaks = htmlText.replaceAll(
-      RegExp(r'<br\s*/?>', caseSensitive: false),
-      ' ',
-    );
-    debugHtmlParseCount++;
-    return html_parser.parseFragment(withBreaks).text ?? '';
   }
 
   /// לולאה ולא RegExp: הבדיקה רצה על כל הבחירה, ו-RegExp איטי ממנה פי 4.
