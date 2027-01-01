@@ -1,82 +1,118 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/search/settings_search_index.dart';
-import 'package:otzaria/settings/tabs/shortcuts_settings_tab.dart';
+import 'package:otzaria/settings/search/settings_search_models.dart';
+import 'package:otzaria/settings/shortcuts/shortcut_search_entries.dart';
+import 'package:otzaria/settings/view/settings_screen.dart';
+import 'package:otzaria/shortcuts/catalog/shortcut_catalog.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 
-void main() {
-  test('כל רשומת חיפוש של קיצור מפנה לכרטיס שבו הקיצור מוצג', () {
-    const cardByPrefix = {
-      'shortcuts.nav.': 'shortcuts.nav',
-      'shortcuts.book.': 'shortcuts.book',
-      'shortcuts.zoom': 'shortcuts.book',
-      'shortcuts.calendar.': 'shortcuts.calendar',
-      'shortcuts.shamor_zachor.': 'shortcuts.calendar',
-      'shortcuts.open_tool.': 'shortcuts.open_tools',
-      'shortcuts.copy_link.': 'shortcuts.copy_links',
-    };
+import '../helpers/legacy_shortcut_search_entries.dart';
+import '../helpers/memory_settings_cache.dart';
 
-    for (final entry in ShortcutsSettingsTab.searchEntries) {
-      if (entry.id == 'shortcuts.reset') {
-        expect(entry.cardId, 'shortcuts.main');
-        continue;
-      }
-      if (entry.id == 'shortcuts.fixed') {
-        expect(entry.cardId, 'shortcuts.fixed');
-        continue;
-      }
-      final prefix = cardByPrefix.keys.firstWhere(
-        entry.id.startsWith,
-        orElse: () => '',
-      );
-      expect(prefix, isNotEmpty, reason: 'אין כרטיס צפוי עבור ${entry.id}');
-      expect(entry.cardId, cardByPrefix[prefix], reason: entry.id);
+SettingsSearchEntry _entryFor(String key) => ShortcutSearchEntries.all
+    .singleWhere((entry) => entry.expandSection == key);
+
+void main() {
+  test('כל רשומת קיצור מפנה לכרטיס שפותח את הנושא וגולל אל השורה', () {
+    for (final entry in ShortcutSearchEntries.all) {
+      expect(entry.tab, SettingsTab.shortcuts, reason: entry.id);
+      expect(entry.cardId, ShortcutSearchEntries.cardId, reason: entry.id);
+      expect(entry.expandSection, isNotNull, reason: entry.id);
     }
   });
 
-  test('לכל תוצאת קיצור יש מפתח פעולה תקף וייחודי', () {
-    final entries = ShortcutsSettingsTab.searchEntries
-        .where(
-          (entry) =>
-              entry.id != 'shortcuts.reset' && entry.id != 'shortcuts.fixed',
-        )
-        .toList();
-    expect(entries, hasLength(57));
-    expect(
-      entries.map((entry) => entry.expandSection).toSet(),
-      hasLength(entries.length),
-    );
-    for (final entry in entries) {
-      expect(entry.expandSection, isNotNull, reason: entry.id);
-      expect(
-        ShortcutValidator.shortcutKeys,
-        contains(entry.expandSection),
-        reason: entry.id,
-      );
-      expect(
-        ShortcutValidator.shortcutNames[entry.expandSection],
-        isNotEmpty,
-        reason: entry.id,
-      );
+  test('לכל פעולה יש תוצאת חיפוש עם השם שלה, והאינדקס מכיל אותה', () {
+    for (final key in ShortcutValidator.shortcutKeys) {
+      final name = ShortcutValidator.shortcutNames[key]!;
+      final entry = _entryFor(key);
+      expect(entry.titleIn(SettingsLanguage.hebrew), 'קיצור: $name');
+      expect(ShortcutCatalog.topicOf(entry.expandSection!), isNotNull);
+      expect(SettingsSearchIndex.search(name), contains(entry), reason: key);
     }
+  });
+
+  test('כל תוצאת קיצור מתורגמת לאנגלית', () {
+    for (final entry in ShortcutSearchEntries.all) {
+      for (final text in [
+        entry.titleIn(SettingsLanguage.english),
+        entry.subtitleIn(SettingsLanguage.english),
+      ]) {
+        expect(text, isNot(matches(RegExp('[א-ת]'))), reason: entry.id);
+      }
+    }
+  });
+
+  group('חיפוש מלשונית אחרת', () {
+    setUp(() => Settings.init(cacheProvider: MemorySettingsCache()));
+
+    List<String> found(String query) => [
+      for (final entry in SettingsSearchIndex.search(query))
+        entry.expandSection ?? entry.id,
+    ];
+
+    test('שם הנושא מוצג אבל אינו תואם חיפוש', () {
+      expect(
+        found('הדפסה').where(ShortcutValidator.shortcutKeys.contains),
+        [ShortcutValidator.printKey],
+      );
+    });
+
+    test('הגדרה שמתאימה בכותרת קודמת לקיצורים', () {
+      for (final query in ['הדפסה', 'מסך מלא', 'ספרייה', 'גופן', 'חיפוש']) {
+        final entries = SettingsSearchIndex.search(query);
+        final firstShortcut = entries.indexWhere(ShortcutSearchEntries.isRow);
+        if (firstShortcut < 0) continue;
+        final lateTitles = entries
+            .skip(firstShortcut)
+            .where((entry) => !ShortcutSearchEntries.isRow(entry))
+            .where((entry) => entry.title.contains(query));
+        expect(lateTitles, isEmpty, reason: query);
+      }
+    });
+
+    test('כל כותרת ומילת מפתח של המסך הקודם עדיין מוצאות', () {
+      final missing = [
+        for (final entry in legacyShortcutSearchEntries)
+          for (final query in [
+            if (!entry.target.startsWith('fixed:')) entry.title,
+            ...entry.keywords,
+          ])
+            if (!found(query).contains(entry.target))
+              '$query -> ${entry.target}',
+      ];
+      expect(missing, isEmpty);
+    });
+
+    test('צירוף מוקלד מוצא לפי הערך הנוכחי ולא לפי ברירת המחדל', () async {
+      await Settings.setValue<String>('key-shortcut-open-history', 'ctrl+j');
+      expect(found('ctrl+j'), contains('key-shortcut-open-history'));
+      expect(
+        found('ctrl+h'),
+        isNot(contains('key-shortcut-open-history')),
+      );
+    });
+  });
+
+  test('הקשת צירוף ברירת המחדל מוצאת את הפעולה גם מלשונית אחרת', () {
     expect(
-      ShortcutsSettingsTab.searchEntries
-          .singleWhere((entry) => entry.id == 'shortcuts.reset')
-          .expandSection,
-      isNull,
+      SettingsSearchIndex.search('ctrl+shift+w'),
+      contains(_entryFor('key-shortcut-close-all-tabs')),
     );
   });
 
   test('חיפוש הדיווח באנגלית מפנה לקיצור האופציונלי', () {
-    final entry = ShortcutsSettingsTab.searchEntries.singleWhere(
-      (entry) => entry.id == 'shortcuts.nav.app_report',
-    );
+    final entry = _entryFor(ShortcutValidator.openAppReportKey);
     const language = SettingsLanguage.english;
     const shortcutKey = ShortcutValidator.openAppReportKey;
     expect(entry.expandSection, shortcutKey);
     expect(ShortcutValidator.defaultShortcuts[shortcutKey], isEmpty);
-    expect(entry.titleIn(language), 'Shortcut to report a software problem');
-    expect(entry.subtitleIn(language), 'Open the software problem report form');
+    expect(entry.titleIn(language), 'Shortcut: Report a software problem');
+    expect(
+      SettingsSearchIndex.search('problem report form', language: language),
+      contains(entry),
+    );
     expect(
       SettingsSearchIndex.search(
         'report a software problem',
@@ -87,9 +123,7 @@ void main() {
   });
 
   test('חיפוש הכרטיסייה האחרונה מפנה לקיצור האופציונלי', () {
-    final entry = ShortcutsSettingsTab.searchEntries.singleWhere(
-      (entry) => entry.id == 'shortcuts.book.last_viewed',
-    );
+    final entry = _entryFor(ShortcutValidator.lastViewedTabKey);
     const key = ShortcutValidator.lastViewedTabKey;
     expect(entry.expandSection, key);
     expect(ShortcutValidator.defaultShortcuts[key], isEmpty);
@@ -105,13 +139,14 @@ void main() {
   });
 
   test('חיפוש גלילה אוטומטית באנגלית מפנה לקיצור', () {
-    final entry = ShortcutsSettingsTab.searchEntries.singleWhere(
-      (entry) => entry.id == 'shortcuts.book.autoscroll',
-    );
+    final entry = _entryFor(ShortcutValidator.toggleAutoScrollKey);
     const language = SettingsLanguage.english;
     expect(entry.expandSection, ShortcutValidator.toggleAutoScrollKey);
-    expect(entry.titleIn(language), 'Auto-scroll shortcut');
-    expect(entry.subtitleIn(language), contains('trackpad'));
+    expect(entry.titleIn(language), 'Shortcut: Auto-scroll (start/stop)');
+    expect(
+      SettingsSearchIndex.search('trackpad', language: language),
+      contains(entry),
+    );
     expect(
       SettingsSearchIndex.search('auto-scroll', language: language),
       contains(entry),

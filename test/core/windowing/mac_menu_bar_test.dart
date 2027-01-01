@@ -19,6 +19,7 @@ import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/windowing/mac_menu_bar.dart';
+import 'package:otzaria/shortcuts/shortcut_recording.dart';
 
 import '../../support/side_panel_harness.dart';
 
@@ -204,6 +205,35 @@ void main() {
       variant: TargetPlatformVariant({TargetPlatform.macOS}),
     );
   }
+
+  testWidgets(
+    'בזמן הקלטת קיצור התפריט אינו מצהיר על מקשים, ואחריה הם חוזרים',
+    (tester) async {
+      final settings = _SettingsBloc();
+      addTearDown(settings.close);
+      await tester.pumpWidget(
+        BlocProvider<SettingsBloc>.value(
+          value: settings,
+          child: const MacMenuBar(child: SizedBox()),
+        ),
+      );
+      Iterable<MenuSerializableShortcut> declared() => [
+        for (final item in _items(
+          tester.widget<PlatformMenuBar>(find.byType(PlatformMenuBar)).menus,
+        ))
+          ?item.shortcut,
+      ];
+      expect(declared(), isNotEmpty);
+      ShortcutRecording.begin();
+      await tester.pump();
+      expect(declared(), isEmpty);
+      ShortcutRecording.end();
+      await tester.pump();
+      expect(declared(), isNotEmpty);
+    },
+    skip: !Platform.isMacOS,
+    variant: TargetPlatformVariant({TargetPlatform.macOS}),
+  );
 
   group('menuShortcutActivator', () {
     test('ctrl בהגדרות הוא Command בתפריט של מק', () {

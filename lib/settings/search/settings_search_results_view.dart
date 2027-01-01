@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/settings/l10n/settings_text.dart';
 import 'package:otzaria/settings/l10n/settings_text_scope.dart';
+import 'package:otzaria/settings/search/settings_highlighted_text.dart';
 import 'package:otzaria/settings/search/settings_search_models.dart';
 import 'package:otzaria/settings/view/settings_screen.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
+import 'package:otzaria/widgets/layout/app_card.dart';
+import 'package:otzaria/widgets/layout/meta_chip.dart';
 
 /// תצוגת תוצאות חיפוש בהגדרות — מוצגת באזור התוכן כאשר השאילתה אינה ריקה.
 class SettingsSearchResultsView extends StatelessWidget {
@@ -42,7 +44,7 @@ class SettingsSearchResultsView extends StatelessWidget {
           separatorBuilder: (_, _) => const SizedBox(height: 6),
           itemBuilder: (context, index) {
             final entry = results[index];
-            return _SearchResultTile(
+            return SettingsSearchResultTile(
               entry: entry,
               query: query,
               onTap: () => onResultTap(entry),
@@ -72,12 +74,14 @@ class SettingsSearchResultsView extends StatelessWidget {
   }
 }
 
-class _SearchResultTile extends StatelessWidget {
+/// תוצאה אחת: אייקון הלשונית, הכותרת, התיאור ושם הלשונית.
+class SettingsSearchResultTile extends StatelessWidget {
   final SettingsSearchEntry entry;
   final String query;
   final VoidCallback onTap;
 
-  const _SearchResultTile({
+  const SettingsSearchResultTile({
+    super.key,
     required this.entry,
     required this.query,
     required this.onTap,
@@ -88,197 +92,62 @@ class _SearchResultTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Material(
-      color: AppSurfaces.card(context),
-      borderRadius: AppTokens.borderRadiusAll,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              Icon(
-                _iconForTab(entry.tab),
-                size: AppTokens.iconMD,
-                color: colorScheme.primary,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _HighlightedText(
-                      text: entry.titleIn(
-                        SettingsTextScope.languageOf(context),
-                      ),
-                      query: query,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    if (entry.subtitle.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      _HighlightedText(
-                        text: entry.subtitleIn(
-                          SettingsTextScope.languageOf(context),
-                        ),
-                        query: query,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: colorScheme.primary.withValues(alpha: 0.10),
-                  borderRadius: AppTokens.borderRadiusAll,
-                ),
-                child: Text(
-                  context.settingsText(_tabLabel(entry.tab)),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colorScheme.primary,
+    return AppCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTokens.spaceMD,
+        vertical: AppTokens.spaceSMD,
+      ),
+      child: Row(
+        children: [
+          Icon(
+            _iconForTab(entry.tab),
+            size: AppTokens.iconMD,
+            color: colorScheme.primary,
+          ),
+          const SizedBox(width: AppTokens.spaceMD),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SettingsHighlightedText(
+                  text: entry.titleIn(
+                    SettingsTextScope.languageOf(context),
+                  ),
+                  query: query,
+                  style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Icon(
-                FluentIcons.chevron_right_24_regular,
-                size: AppTokens.iconSM,
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ],
+                if (entry.subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  SettingsHighlightedText(
+                    text: entry.subtitleIn(
+                      SettingsTextScope.languageOf(context),
+                    ),
+                    query: query,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
-        ),
+          const SizedBox(width: 12),
+          MetaChip(
+            label: context.settingsText(_tabLabel(entry.tab)),
+            tone: MetaChipTone.primary,
+          ),
+          const SizedBox(width: 8),
+          Icon(
+            FluentIcons.chevron_right_24_regular,
+            size: AppTokens.iconSM,
+            color: colorScheme.onSurfaceVariant,
+          ),
+        ],
       ),
     );
-  }
-}
-
-/// טקסט עם הדגשה של חלקי השאילתה (כתום-עיצוב כרום).
-class _HighlightedText extends StatelessWidget {
-  final String text;
-  final String query;
-  final TextStyle? style;
-
-  const _HighlightedText({
-    required this.text,
-    required this.query,
-    this.style,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final highlightColor = colorScheme.primary.withValues(alpha: 0.20);
-    final spans = _buildSpans(text, query, highlightColor);
-
-    return RichText(
-      textScaler: MediaQuery.textScalerOf(context),
-      text: TextSpan(
-        style: style ?? DefaultTextStyle.of(context).style,
-        children: spans,
-      ),
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-    );
-  }
-
-  List<TextSpan> _buildSpans(String text, String query, Color highlightColor) {
-    if (query.trim().isEmpty) {
-      return [TextSpan(text: text)];
-    }
-    final normalizedQuery = SettingsSearchEntry.normalize(query);
-    if (normalizedQuery.isEmpty) {
-      return [TextSpan(text: text)];
-    }
-
-    // נרמול הטקסט עם שמירת מיפוי ל-text המקורי. בשונה מ-`normalize()`
-    // הכללי, פה שומרים על רווחים פנימיים (לא trim) כדי ששאילתות רב-
-    // מיליות יודלקו נכון.
-    final mapped = _normalizeWithMapping(text);
-    final normalizedText = mapped.text;
-    final origIndexFor = mapped.indexMap;
-    if (normalizedText.isEmpty) {
-      return [TextSpan(text: text)];
-    }
-
-    final spans = <TextSpan>[];
-    var origCursor = 0;
-    var searchFrom = 0;
-    while (searchFrom < normalizedText.length) {
-      final hit = normalizedText.indexOf(normalizedQuery, searchFrom);
-      if (hit < 0) break;
-      final hitEndExclusive = hit + normalizedQuery.length;
-      // מיפוי הגבולות חזרה לטקסט המקורי
-      final origStart = origIndexFor[hit];
-      final origEnd = hitEndExclusive < origIndexFor.length
-          ? origIndexFor[hitEndExclusive]
-          : text.length;
-      if (origStart > origCursor) {
-        spans.add(TextSpan(text: text.substring(origCursor, origStart)));
-      }
-      spans.add(
-        TextSpan(
-          text: text.substring(origStart, origEnd),
-          style: TextStyle(
-            backgroundColor: highlightColor,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      );
-      origCursor = origEnd;
-      searchFrom = hitEndExclusive;
-    }
-    if (origCursor < text.length) {
-      spans.add(TextSpan(text: text.substring(origCursor)));
-    }
-    return spans.isEmpty ? [TextSpan(text: text)] : spans;
-  }
-
-  /// נרמול טקסט עם מיפוי לאינדקסי המקור. שומר על רווחים פנימיים
-  /// (חוסך trim) כך שחיפוש רב-מילי כמו "מצב כהה" יתאים לטקסט מקור
-  /// "מצב כהה" עם רווחים מקוריים.
-  ({String text, List<int> indexMap}) _normalizeWithMapping(String src) {
-    final buf = StringBuffer();
-    final mapping = <int>[];
-    var prevWasSpace = true; // כדי שרווחים בהתחלה ייבלעו
-
-    for (var i = 0; i < src.length; i++) {
-      final ch = src[i];
-      final code = src.codeUnitAt(i);
-
-      // ניקוד עברי
-      if (code >= 0x0591 && code <= 0x05C7) continue;
-
-      // גרשיים
-      if (ch == '"' || ch == "'" || ch == '׳' || ch == '״') continue;
-
-      final lower = ch.toLowerCase();
-
-      // איחוד רצף רווחים לרווח אחד
-      if (lower == ' ' || lower == '\t' || lower == '\n' || lower == '\r') {
-        if (prevWasSpace) continue;
-        buf.write(' ');
-        mapping.add(i);
-        prevWasSpace = true;
-      } else {
-        buf.write(lower);
-        mapping.add(i);
-        prevWasSpace = false;
-      }
-    }
-
-    return (text: buf.toString(), indexMap: mapping);
   }
 }
 

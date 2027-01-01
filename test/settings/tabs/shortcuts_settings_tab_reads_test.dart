@@ -1,28 +1,14 @@
-import 'package:bloc_test/bloc_test.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/core/ui_snack.dart';
-import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
-import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
-import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
-import 'package:otzaria/settings/engine/settings_event.dart';
-import 'package:otzaria/settings/engine/settings_state.dart';
-import 'package:otzaria/settings/tabs/shortcuts_settings_tab.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/settings/shortcuts/shortcut_row_tile.dart';
+import 'package:otzaria/shortcuts/catalog/shortcut_catalog.dart';
+import 'package:otzaria/shortcuts/shortcut_table.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
-import 'package:otzaria/shortcuts/view/shortcut_dropdown_tile.dart';
-import 'package:otzaria/widgets/misc/app_dropdown_field.dart';
 
 import '../../helpers/memory_settings_cache.dart';
-
-class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
-    implements SettingsBloc {}
-
-class _MockPluginSystemBloc
-    extends MockBloc<PluginSystemEvent, PluginSystemState>
-    implements PluginSystemBloc {}
+import '../../helpers/shortcuts_tab_harness.dart';
 
 /// סופר פניות לאחסון ההגדרות; כל קריאת קיצור עוברת דרך containsKey.
 class _CountingSettingsCache extends MemorySettingsCache {
@@ -50,108 +36,79 @@ void _registerPluginShortcuts(int count) {
   });
 }
 
-Widget _buildTab() {
-  final settingsBloc = _MockSettingsBloc();
-  whenListen(
-    settingsBloc,
-    const Stream<SettingsState>.empty(),
-    initialState: SettingsState.initial(),
-  );
-  final pluginBloc = _MockPluginSystemBloc();
-  whenListen(
-    pluginBloc,
-    const Stream<PluginSystemState>.empty(),
-    initialState: PluginSystemInitial(),
-  );
-  return MaterialApp(
-    navigatorKey: navigatorKey,
-    home: Scaffold(
-      body: MultiBlocProvider(
-        providers: [
-          BlocProvider<SettingsBloc>.value(value: settingsBloc),
-          BlocProvider<PluginSystemBloc>.value(value: pluginBloc),
-        ],
-        child: const ShortcutsSettingsTab(),
-      ),
-    ),
-  );
-}
-
-/// הסינון המקורי של האריח: כל מפתח אחר נקרא ישירות מההגדרות.
-Set<String> _expectedEntries(ShortcutDropDownTile tile) {
-  final current =
-      ShortcutValidator.getShortcutValue(tile.settingKey) ?? tile.selected;
-  final used = <String>{};
-  for (final key in ShortcutValidator.shortcutKeys) {
-    if (key != tile.settingKey &&
-        !ShortcutValidator.canShareShortcut(tile.settingKey, key)) {
-      final value = ShortcutValidator.getShortcutValue(key);
-      if (value != null && value.isNotEmpty) used.add(value);
-    }
-  }
-  return {
-    for (final entry in tile.allShortcuts.entries)
-      if (entry.key == current || !used.contains(entry.key)) entry.key,
-    if (!tile.allShortcuts.containsKey(current)) current,
-  };
-}
+/// הבדיקה המקורית: כל מפתח אחר נקרא ישירות מההגדרות.
+Set<String> _expectedUsed(String settingKey) => {
+  for (final key in ShortcutValidator.shortcutKeys)
+    if (key != settingKey &&
+        ShortcutCatalog.isAvailable(key) &&
+        !ShortcutValidator.canShareShortcut(settingKey, key))
+      if (ShortcutValidator.getShortcutValue(key) case final value?
+          when value.isNotEmpty)
+        value,
+};
 
 void main() {
   late _CountingSettingsCache cache;
+  late SettingsBloc settings;
 
   setUp(() async {
     cache = _CountingSettingsCache();
     await Settings.init(cacheProvider: cache);
+    settings = SettingsBloc(repository: SettingsRepository());
   });
 
-  tearDown(() => ShortcutValidator.registerPluginShortcuts(const {}));
+  tearDown(() async {
+    ShortcutValidator.registerPluginShortcuts(const {});
+    await settings.close();
+  });
 
   for (final pluginCount in [0, 10]) {
     testWidgets(
-      'בניית הלשונית קוראת כל קיצור פעם אחת ולא פעם לכל אריח '
+      'פתיחת נושא קוראת כל קיצור פעם אחת ולא פעם לכל שורה '
       '($pluginCount קיצורי תוספים)',
       (tester) async {
         _registerPluginShortcuts(pluginCount);
+        await tester.pumpWidget(buildShortcutsTab(settings));
+        await tester.ensureVisible(find.text('מסכים וחלונות'));
+        await tester.pump();
         cache.reads = 0;
 
-        await tester.pumpWidget(_buildTab());
+        await tester.tap(find.text('מסכים וחלונות'));
+        await tester.pump();
 
-        expect(find.byType(ShortcutDropDownTile), findsAtLeastNWidgets(30));
-        // לפני: 2,210 ו-35,390 פניות (מספר האריחים כפול מספר המפתחות).
+        expect(find.byType(ShortcutRowTile), findsAtLeastNWidgets(8));
+        // קריאה לכל שורה הייתה מכפילה את המספר הזה במספר השורות.
         expect(cache.reads, lessThan(pluginCount == 0 ? 600 : 4000));
+        await tester.pumpAndSettle();
       },
     );
   }
 
-  testWidgets('כל אריח מציע בדיוק את הקיצורים שאינם תפוסים בידי מפתח אחר', (
-    tester,
-  ) async {
-    _registerPluginShortcuts(5);
-    await Settings.setValue<String>('key-shortcut-open-find-ref', 'ctrl+y');
-    await Settings.setValue<String>('key-shortcut-open-bookmarks', '');
+  test(
+    'צירוף נחשב תפוס בדיוק כשמפתח אחר, שאינו רשאי לחלוק אותו, משתמש בו',
+    () async {
+      _registerPluginShortcuts(5);
+      await Settings.setValue<String>('key-shortcut-open-find-ref', 'ctrl+y');
+      await Settings.setValue<String>('key-shortcut-open-bookmarks', '');
 
-    await tester.pumpWidget(_buildTab());
-
-    final tiles = tester
-        .widgetList<ShortcutDropDownTile>(find.byType(ShortcutDropDownTile))
-        .toList();
-    expect(tiles, isNotEmpty);
-    for (final tile in tiles) {
-      final field = tester.widget<AppDropdownField<String>>(
-        find.descendant(
-          of: find.byWidget(tile),
-          matching: find.byType(AppDropdownField<String>),
-        ),
-      );
-      expect(
-        field.entries.map((e) => e.value).toSet(),
-        _expectedEntries(tile),
-        reason: tile.settingKey,
-      );
-      expect(field.pinnedEntries.map((e) => e.value), [
-        '__custom__',
-        '__clear__',
-      ], reason: tile.settingKey);
-    }
-  });
+      final table = ShortcutTable.read();
+      final combos = {
+        for (final key in table.keys)
+          if (table.valueOf(key).isNotEmpty) table.valueOf(key),
+        'ctrl+q',
+        'ctrl+shift+b',
+        'ctrl+o',
+      };
+      for (final key in table.keys) {
+        expect(
+          {
+            for (final combo in combos)
+              if (table.holdersOf(combo, forKey: key).isNotEmpty) combo,
+          },
+          _expectedUsed(key),
+          reason: key,
+        );
+      }
+    },
+  );
 }

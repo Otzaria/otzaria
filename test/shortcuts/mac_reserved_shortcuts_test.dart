@@ -75,7 +75,7 @@ void main() {
       await repository.removeUnrecognizedShortcuts();
 
       expect(cache.getString(historyKey), isNull);
-      expect((await repository.getShortcuts())[historyKey], 'ctrl+y');
+      expect(repository.readShortcuts()[historyKey], 'ctrl+y');
     });
 
     test('אינו נוגע באותו ערך מחוץ ל-Mac', () async {

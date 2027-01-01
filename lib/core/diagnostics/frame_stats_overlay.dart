@@ -9,6 +9,7 @@ import 'package:otzaria/core/diagnostics/process_tree_sampler.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/shortcuts/shortcut_recording.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 
 /// Wraps the app, toggles developer mode on Ctrl+Shift+I, and shows the
@@ -80,7 +81,8 @@ class _FrameStatsOverlayState extends State<FrameStatsOverlay> {
   }
 
   bool _onKey(KeyEvent event) {
-    if (!isDeveloperModeShortcut(event, HardwareKeyboard.instance)) {
+    if (ShortcutRecording.isActive ||
+        !isDeveloperModeShortcut(event, HardwareKeyboard.instance)) {
       return false;
     }
     // מצב הלוח משותף; מאזין בכל חלון היה מחליף אותו פעמיים.

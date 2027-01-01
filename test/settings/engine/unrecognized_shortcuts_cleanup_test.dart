@@ -52,7 +52,7 @@ void main() {
       expect(cache.getString(newSearchKey), isNull);
       expect(storedMap(), isNot(contains(newSearchKey)));
 
-      final shortcuts = await repository.getShortcuts();
+      final shortcuts = repository.readShortcuts();
       expect(shortcuts[newSearchKey], 'ctrl+shift+f');
       expect(ShortcutValidator.getShortcutValue(newSearchKey), 'ctrl+shift+f');
     });
@@ -63,7 +63,7 @@ void main() {
       await repository.removeUnrecognizedShortcuts();
 
       expect(cache.getString(newSearchKey), isNull);
-      expect((await repository.getShortcuts())[newSearchKey], 'ctrl+shift+f');
+      expect(repository.readShortcuts()[newSearchKey], 'ctrl+shift+f');
     });
 
     test('אינו נוגע בקיצור מותאם אישית תקין', () async {
@@ -73,7 +73,7 @@ void main() {
 
       expect(cache.getString(newSearchKey), 'ctrl+shift+d');
       expect(storedMap()[newSearchKey], 'ctrl+shift+d');
-      expect((await repository.getShortcuts())[newSearchKey], 'ctrl+shift+d');
+      expect(repository.readShortcuts()[newSearchKey], 'ctrl+shift+d');
     });
 
     test('אינו נוגע בקיצורים שאינם אות (F11, Alt+חץ, Ctrl+פסיק)', () async {
@@ -83,7 +83,7 @@ void main() {
 
       await repository.removeUnrecognizedShortcuts();
 
-      final shortcuts = await repository.getShortcuts();
+      final shortcuts = repository.readShortcuts();
       expect(shortcuts[newSearchKey], 'f11');
       expect(shortcuts[closeTabKey], 'alt+arrowup');
       expect(shortcuts['key-shortcut-open-settings'], 'ctrl+comma');
@@ -95,8 +95,7 @@ void main() {
       await repository.removeUnrecognizedShortcuts();
 
       expect(
-        (await repository
-            .getShortcuts())[ShortcutValidator.openAdvancedSearchKey],
+        repository.readShortcuts()[ShortcutValidator.openAdvancedSearchKey],
         '',
       );
     });
@@ -112,7 +111,7 @@ void main() {
       expect(storedMap().keys, isNot(contains(newSearchKey)));
       expect(storedMap().keys, isNot(contains('key-shortcut-open-history')));
 
-      final shortcuts = await repository.getShortcuts();
+      final shortcuts = repository.readShortcuts();
       expect(shortcuts[closeTabKey], 'ctrl+shift+d');
       expect(shortcuts[newSearchKey], 'ctrl+shift+f');
       expect(shortcuts['key-shortcut-open-history'], 'ctrl+h');
@@ -125,8 +124,7 @@ void main() {
 
       expect(cache.getString(ShortcutValidator.legacySearchInBookKey), isNull);
       expect(
-        (await repository
-            .getShortcuts())[ShortcutValidator.currentWindowSearchKey],
+        repository.readShortcuts()[ShortcutValidator.currentWindowSearchKey],
         'ctrl+f',
       );
     });
@@ -146,10 +144,10 @@ void main() {
       await storeShortcut(closeTabKey, 'ctrl+shift+d');
 
       await repository.removeUnrecognizedShortcuts();
-      final afterFirst = await repository.getShortcuts();
+      final afterFirst = repository.readShortcuts();
 
       await repository.removeUnrecognizedShortcuts();
-      final afterSecond = await repository.getShortcuts();
+      final afterSecond = repository.readShortcuts();
 
       expect(afterSecond, afterFirst);
       expect(afterSecond[closeTabKey], 'ctrl+shift+d');
@@ -158,7 +156,7 @@ void main() {
     test('ללא קיצורים שמורים כלל אינו זורק ואינו משנה ברירות מחדל', () async {
       await repository.removeUnrecognizedShortcuts();
 
-      final shortcuts = await repository.getShortcuts();
+      final shortcuts = repository.readShortcuts();
       expect(shortcuts[newSearchKey], 'ctrl+shift+f');
       expect(shortcuts[closeTabKey], 'ctrl+w');
     });
@@ -180,7 +178,7 @@ void main() {
 
       await repository.removeUnrecognizedShortcuts();
 
-      final shortcuts = await repository.getShortcuts();
+      final shortcuts = repository.readShortcuts();
       for (final entry in shortcuts.entries) {
         expect(
           ShortcutValidator.getShortcutValue(entry.key),

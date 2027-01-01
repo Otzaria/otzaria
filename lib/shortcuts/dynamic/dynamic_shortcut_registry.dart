@@ -43,27 +43,6 @@ class DynamicShortcutRegistry extends ChangeNotifier {
     return null;
   }
 
-  /// מוסיף או מחליף (לפי id).
-  void put(DynamicShortcut shortcut) {
-    _ensureLoaded();
-    final index = _shortcuts.indexWhere((s) => s.id == shortcut.id);
-    if (index >= 0) {
-      _shortcuts[index] = shortcut;
-    } else {
-      if (_shortcuts.length >= maxShortcuts) {
-        throw StateError('too many dynamic shortcuts');
-      }
-      _shortcuts.add(shortcut);
-    }
-    _commit();
-  }
-
-  void remove(String id) {
-    _ensureLoaded();
-    _shortcuts.removeWhere((s) => s.id == id);
-    _commit();
-  }
-
   /// מחליף את הרשימה בזיכרון במה שכבר נשמר תחת [settingsKey].
   void adopt(List<DynamicShortcut> shortcuts) {
     _loaded = true;
@@ -128,14 +107,6 @@ class DynamicShortcutRegistry extends ChangeNotifier {
     if (!persist) return;
     // בלי notifyListeners: הטעינה העצלה קורית בתוך build.
     _parse(Settings.getValue<String>(settingsKey) ?? '');
-  }
-
-  void _commit() {
-    if (persist) {
-      Settings.setValue(settingsKey, encode(_shortcuts));
-    }
-    _syncValidator();
-    notifyListeners();
   }
 
   void _syncValidator() {

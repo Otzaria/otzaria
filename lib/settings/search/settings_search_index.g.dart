@@ -13,7 +13,6 @@ import 'package:otzaria/settings/panels/tools_management_panel.dart';
 import 'package:otzaria/settings/tabs/about_settings_tab.dart';
 import 'package:otzaria/settings/tabs/design_settings_tab.dart';
 import 'package:otzaria/settings/tabs/library_settings_tab.dart';
-import 'package:otzaria/settings/tabs/shortcuts_settings_tab.dart';
 import 'package:otzaria/settings/tabs/system_settings_tab.dart';
 import 'package:otzaria/settings/tabs/text_settings_tab.dart';
 
@@ -24,7 +23,6 @@ const List<SettingsSearchEntry> kGeneratedSettingsSearchEntries = [
   ...HiddenBooksPanel.searchEntries,
   ...LibrarySettingsPanel.searchEntries,
   ...LibrarySettingsTab.searchEntries,
-  ...ShortcutsSettingsTab.searchEntries,
   ...SystemSettingsTab.searchEntries,
   ...TextSettingsTab.searchEntries,
   ...CalendarSettingsTab.searchEntries,

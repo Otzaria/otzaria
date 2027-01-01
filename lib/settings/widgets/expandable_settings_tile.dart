@@ -29,6 +29,7 @@ class ExpandableSettingsTile extends StatelessWidget {
 
   /// null — אין תוכן להצגה: בלי חץ ובלי לחיצה.
   final VoidCallback? onTap;
+  final FocusNode? focusNode;
 
   const ExpandableSettingsTile({
     super.key,
@@ -39,6 +40,7 @@ class ExpandableSettingsTile extends StatelessWidget {
     this.trailing,
     required this.isExpanded,
     required this.onTap,
+    this.focusNode,
   });
 
   // החץ ב-pinnedTrailing כדי שיישאר צמוד לטקסט ולא יגלוש מתחתיו יחד עם
@@ -50,9 +52,12 @@ class ExpandableSettingsTile extends StatelessWidget {
     title: title,
     subtitle: subtitle,
     actions: trailing != null ? [trailing!] : const [],
+    // בלי trailing אין מה להוריד שורה, והחץ נשאר באותו מקום בכל השורות.
+    responsiveActions: trailing != null,
     pinnedTrailing: onTap != null
         ? ExpandingChevron(isExpanded: isExpanded)
         : null,
     onTap: onTap,
+    focusNode: focusNode,
   );
 }

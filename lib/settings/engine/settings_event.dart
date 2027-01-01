@@ -333,18 +333,6 @@ class UpdateSearchShowPreview extends SettingsEvent {
   List<Object?> get props => [searchShowPreview];
 }
 
-class ResetShortcuts extends SettingsEvent {}
-
-class UpdateShortcut extends SettingsEvent {
-  final String key;
-  final String value;
-
-  const UpdateShortcut(this.key, this.value);
-
-  @override
-  List<Object?> get props => [key, value];
-}
-
 /// שינוי בקיצורים. השינויים נשמרים בזה אחר זה, ו-[resolve] נקרא רק כשמגיע תורו:
 /// כך הוא מחושב מול מה ששמור באמת, גם אם חלון אחר שינה משהו בינתיים.
 class ChangeShortcuts extends SettingsEvent {

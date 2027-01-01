@@ -579,8 +579,14 @@ class SettingsActionTile extends StatelessWidget {
       alignment: WrapAlignment.start,
       children: actions,
     );
+    // הזחה שנקבעה ל-ListTile (שורות בתוך קטע) חלה גם על הפריסה האנכית.
+    final themedPadding = ListTileTheme.of(context).contentPadding;
     Widget content = Padding(
-      padding: AppTokens.listRowPadding,
+      padding:
+          themedPadding?.add(
+            const EdgeInsets.symmetric(vertical: AppTokens.spaceSMD),
+          ) ??
+          AppTokens.listRowPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

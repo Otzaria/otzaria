@@ -109,15 +109,15 @@ void main() {
       ShortcutValidator.registerDynamicShortcuts(const {});
     });
 
-    test('put/remove מסנכרנים את הולידטור', () {
-      registry.put(
-        const DynamicShortcut(
+    test('החלפת הרשימה מסנכרנת את הולידטור', () {
+      registry.replaceAll(const [
+        DynamicShortcut(
           id: 'a',
           key: 'ctrl+alt+q',
           kind: DynamicShortcutKind.copySelectionWith,
           change: DynamicDisplayChange(nikud: DynamicMarkChange.hide),
         ),
-      );
+      ]);
       expect(
         ShortcutValidator.shortcutKeys,
         contains('key-shortcut-dynamic-a'),
@@ -126,7 +126,7 @@ void main() {
         ShortcutValidator.shortcutNames['key-shortcut-dynamic-a'],
         contains('העתק בחירה'),
       );
-      registry.remove('a');
+      registry.replaceAll(const []);
       expect(
         ShortcutValidator.shortcutKeys,
         isNot(contains('key-shortcut-dynamic-a')),
@@ -142,25 +142,12 @@ void main() {
       expect(registry.shortcuts, isEmpty);
     });
 
-    test('put עם אותו id מחליף', () {
-      registry.put(
-        const DynamicShortcut(
-          id: 'a',
-          key: 'ctrl+1',
-          kind: DynamicShortcutKind.setTextDisplay,
-          change: DynamicDisplayChange(nikud: DynamicMarkChange.toggle),
-        ),
+    test('byId מוצא לפי מזהה', () {
+      registry.loadFromJson(
+        '[{"id":"a","kind":"setTextDisplay","key":"ctrl+2"}]',
       );
-      registry.put(
-        const DynamicShortcut(
-          id: 'a',
-          key: 'ctrl+2',
-          kind: DynamicShortcutKind.setTextDisplay,
-          change: DynamicDisplayChange(nikud: DynamicMarkChange.toggle),
-        ),
-      );
-      expect(registry.shortcuts.length, 1);
       expect(registry.byId('a')!.key, 'ctrl+2');
+      expect(registry.byId('b'), isNull);
     });
   });
 }
