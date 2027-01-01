@@ -1073,8 +1073,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   Widget _buildReader(BuildContext context) {
     return BlocBuilder<SettingsBloc, SettingsState>(
       // גודל הגופן מגיע לקורא דרך ה-TextBookBloc (applyBookFontDefaults).
-      buildWhen: (previous, current) =>
-          previous.copyWith(fontSize: current.fontSize) != current,
+      buildWhen: (previous, current) => SettingsState.changedForReader(
+        previous.copyWith(fontSize: current.fontSize),
+        current,
+      ),
       builder: (context, _) {
         return BlocConsumer<TextBookBloc, TextBookState>(
           bloc: context.read<TextBookBloc>(),

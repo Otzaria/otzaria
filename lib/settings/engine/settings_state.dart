@@ -284,6 +284,36 @@ class SettingsState extends Equatable {
       ) !=
       current;
 
+  /// האם השתנתה הגדרה שספר פתוח יכול להציג. גיבוי, עדכונים, הורדות,
+  /// אינדקס, כלים ומקורות הספרייה לא מוצגים באף קורא; בלי הבדיקה כל שמירה
+  /// כזו במסך ההגדרות בונה מחדש את הקורא בכל טאב פתוח.
+  static bool changedForReader(SettingsState previous, SettingsState current) =>
+      previous.copyWith(
+        showOtzarHachochma: current.showOtzarHachochma,
+        showHebrewBooks: current.showHebrewBooks,
+        showLocalHebrewBooks: current.showLocalHebrewBooks,
+        showExternalBooks: current.showExternalBooks,
+        indexUpdateMode: current.indexUpdateMode,
+        indexingResourceMode: current.indexingResourceMode,
+        indexPdfBooks: current.indexPdfBooks,
+        downloadsWifiOnly: current.downloadsWifiOnly,
+        softwareAndBookUpdatesEnabled: current.softwareAndBookUpdatesEnabled,
+        autoSync: current.autoSync,
+        updateCheckFrequency: current.updateCheckFrequency,
+        backupPath: current.backupPath,
+        autoBackupFrequency: current.autoBackupFrequency,
+        backupRetentionProfile: current.backupRetentionProfile,
+        backupSections: current.backupSections,
+        hebrewBooksPath: current.hebrewBooksPath,
+        unusedPluginsNotice: current.unusedPluginsNotice,
+        mergeUserBooksIntoLibrary: current.mergeUserBooksIntoLibrary,
+        protectedModePasswordSet: current.protectedModePasswordSet,
+        hiddenBuiltInToolIds: current.hiddenBuiltInToolIds,
+        builtInToolsPinnedToNavRail: current.builtInToolsPinnedToNavRail,
+        builtInToolsOrder: current.builtInToolsOrder,
+      ) !=
+      current;
+
   SettingsState copyWith({
     bool? isDarkMode,
     bool? followSystemTheme,
