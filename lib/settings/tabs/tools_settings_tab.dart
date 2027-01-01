@@ -48,6 +48,7 @@ class _ToolsSettingsTabState extends State<ToolsSettingsTab> {
                   ToolsManagementPanel(selection: _selection),
                   const CalendarSettingsTab(),
                   const GematriaSettingsTab(),
+                  const MeasurementSettingsTab(),
                   const TikkunKorimSettingsTab(),
                   const SizedBox(height: AppTokens.spaceMD),
                 ],

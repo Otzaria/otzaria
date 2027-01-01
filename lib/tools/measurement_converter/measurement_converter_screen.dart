@@ -1,5 +1,7 @@
 // lib/tools/measurement_converter/measurement_converter_screen.dart
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -8,13 +10,18 @@ import 'package:flutter/services.dart';
 
 import 'measurement_data.dart';
 import 'measurement_link.dart';
+import 'measurement_settings.dart';
 
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/panels/measurement_settings_panel.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
+import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
 import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/controls/copy_feedback.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/shortcuts/current_window_search_activator.dart';
@@ -84,10 +91,9 @@ class MeasurementConverterScreen extends StatefulWidget {
 
 class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
     with ToolQueryConsumer {
-  static const _categories = ['אורך', 'שטח', 'נפח', 'משקל', 'זמן'];
   static const double _wideMinWidth = 700;
 
-  String _selectedCategory = 'אורך';
+  String _selectedCategory = MeasurementSettings.defaultCategory;
   String? _selectedFromUnit;
   String? _selectedToUnit;
   String? _selectedOpinion;
@@ -101,6 +107,9 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
   bool _sidebarVisible = true;
   bool _narrowShowCategories = false;
   double _categoriesPaneWidth = 170.0;
+
+  bool _showingSettings = false;
+  StreamSubscription<String>? _settingsChanges;
 
   // Maps to remember user selections for each category
   final Map<String, String> _rememberedFromUnits = {};
@@ -139,13 +148,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
   // ברירת המחדל היא היחידה הראשונה, חוץ ממשקל: שם המטבעות הקטנים לפני הדינר.
   static const _defaultUnits = {'משקל': 'דינרים'};
 
-  final Map<String, List<String>> _opinions = {
-    'אורך': modernLengthFactors.keys.toList(),
-    'שטח': modernAreaFactors.keys.toList(),
-    'נפח': modernVolumeFactors.keys.toList(),
-    'משקל': modernWeightFactors.keys.toList(),
-    'זמן': modernTimeFactors.keys.toList(),
-  };
+  final Map<String, List<String>> _opinions = MeasurementSettings.opinions;
 
   @override
   void initState() {
@@ -154,15 +157,40 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
     if (_inputController.text.isNotEmpty) {
       _convert();
     }
+    // ההגדרות משתנות גם במסך ההגדרות הכללי ובחלון אחר.
+    _settingsChanges = Settings.changes.listen(_onSettingChanged);
   }
 
   @override
   void dispose() {
+    _settingsChanges?.cancel();
     _inputController.dispose();
     _resultController.dispose();
     _inputFocusNode.dispose();
     _screenFocusNode.dispose();
     super.dispose();
+  }
+
+  /// שיטת ברירת מחדל חדשה מוחלת מיד, גם על קטגוריה שכבר נבחרה בה שיטה.
+  void _onSettingChanged(String key) {
+    for (final category in MeasurementSettings.categories) {
+      if (key != MeasurementSettings.opinionKey(category)) continue;
+      _rememberedOpinions.remove(category);
+      if (category == _selectedCategory) {
+        setState(() {
+          _selectedOpinion = MeasurementSettings.defaultOpinion(category);
+        });
+        _convert();
+      }
+    }
+  }
+
+  void _toggleSettings() {
+    setState(() => _showingSettings = !_showingSettings);
+    if (_showingSettings) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _screenFocusNode.requestFocus();
+    });
   }
 
   void _restoreSelectionsForCurrentCategory() {
@@ -173,7 +201,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
     _selectedToUnit = _rememberedToUnits[_selectedCategory] ?? defaultUnit;
     _selectedOpinion =
         _rememberedOpinions[_selectedCategory] ??
-        _opinions[_selectedCategory]?.first;
+        MeasurementSettings.defaultOpinion(_selectedCategory);
 
     // Validate that remembered selections are still valid for current category
     if (!_units[_selectedCategory]!.contains(_selectedFromUnit)) {
@@ -234,7 +262,8 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
       return;
     }
 
-    final opinion = link.opinion ?? opinions.first;
+    final opinion =
+        link.opinion ?? MeasurementSettings.defaultOpinion(link.category);
     final result = _calculateConversion(
       input,
       link.category,
@@ -595,15 +624,44 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
                       ),
                     ],
                   ),
+                  trailingItems: [
+                    AppTopBarItem(
+                      widget: BarButton.icon(
+                        compact: AppDensity.of(context).isCompact,
+                        tooltip: 'הגדרות מדות ושיעורים',
+                        icon: FluentIcons.settings_24_regular,
+                        selected: _showingSettings,
+                        onPressed: _toggleSettings,
+                      ),
+                    ),
+                  ],
                 );
               },
             ),
             Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final isWide = constraints.maxWidth >= _wideMinWidth;
-                  return _buildAdaptiveContent(isWide: isWide);
-                },
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isWide = constraints.maxWidth >= _wideMinWidth;
+                        return _buildAdaptiveContent(isWide: isWide);
+                      },
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: ContextOverlayPanel(
+                      isOpen: _showingSettings,
+                      onClose: _toggleSettings,
+                      title: 'הגדרות',
+                      child: const Expanded(
+                        child: SingleChildScrollView(
+                          child: MeasurementSettingsTab(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -702,7 +760,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
         horizontal: AppTokens.spaceSM,
       ),
       child: Column(
-        children: _categories.map((cat) {
+        children: MeasurementSettings.categories.map((cat) {
           final isSelected = _selectedCategory == cat;
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceXS),
@@ -1267,6 +1325,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
 
   // ── טיפול במקלדת ────────────────────────────────────────────────────────────
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (_showingSettings) return KeyEventResult.ignored;
     if (event is KeyDownEvent) {
       final String character = event.character ?? '';
 
