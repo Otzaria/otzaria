@@ -2156,6 +2156,12 @@ void main() {
     await tester.tap(find.text('ניהול דיווחים שמורים'));
     await tester.pumpAndSettle();
     expect(find.textContaining('קישור חסר כאן'), findsWidgets);
+    // בלי יעד מוצע, סוג הבעיה לא נכתב בשורת הסיכום פעמיים.
+    final summary = tester
+        .widgetList<Text>(find.textContaining(' · '))
+        .map((text) => text.data ?? text.textSpan?.toPlainText() ?? '')
+        .single;
+    expect('קישור חסר כאן'.allMatches(summary), hasLength(1), reason: summary);
     final edit = find.text('ערוך');
     await tester.ensureVisible(edit);
     await tester.tap(edit);
