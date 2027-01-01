@@ -262,7 +262,7 @@ class UnpinPluginFromNavRailRequested extends PluginSystemEvent {
   List<Object?> get props => [pluginId];
 }
 
-/// קובע האם תוסף מוצג במסך הכלים.
+/// קובע האם תוסף מוצג בחלונית ההרחבות.
 class SetPluginShowInToolsRequested extends PluginSystemEvent {
   final String pluginId;
   final bool showInTools;

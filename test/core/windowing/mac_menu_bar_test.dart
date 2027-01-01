@@ -114,7 +114,13 @@ void main() {
           );
           await tester.pumpAndSettle();
         }
-        for (final label in ['ספרייה', 'כלים', 'סימניות', 'הגדרות…']) {
+        for (final label in [
+          'ספרייה',
+          'כלים',
+          'הרחבות',
+          'סימניות',
+          'הגדרות…',
+        ]) {
           selectMenu(label);
           await tester.pumpAndSettle();
           expect(find.text('התקנה פעילה'), findsOneWidget);
@@ -132,6 +138,9 @@ void main() {
         expect(testSidePanels.panel, SidePanel.library);
         expect(navigation.events, isEmpty);
         expect(focus.librarySearchController.selection.baseOffset, 0);
+        selectMenu('הרחבות');
+        await tester.pumpAndSettle();
+        expect(testSidePanels.panel, SidePanel.extensions);
       },
       skip: !Platform.isMacOS,
       variant: TargetPlatformVariant({TargetPlatform.macOS}),

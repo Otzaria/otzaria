@@ -925,6 +925,46 @@ class _BackgroundTabMediaQuery extends StatefulWidget {
 class _BackgroundTabMediaQueryState extends State<_BackgroundTabMediaQuery> {
   MediaQueryData? _data;
   late Widget Function(Widget child) _theme;
+  bool _visible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onPageScroll);
+  }
+
+  @override
+  void didUpdateWidget(_BackgroundTabMediaQuery oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onPageScroll);
+      widget.controller.addListener(_onPageScroll);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onPageScroll);
+    super.dispose();
+  }
+
+  /// האם הטאב נראה, ולו בחלקו, במיקום הנוכחי של ה-PageView.
+  bool _isVisible() {
+    final controller = widget.controller;
+    final page =
+        controller.hasClients && controller.position.hasContentDimensions
+        ? controller.page ?? controller.initialPage.toDouble()
+        : controller.initialPage.toDouble();
+    return (page - widget.index).abs() < 1;
+  }
+
+  // בונים מחדש רק כשטאב מוקפא נכנס לתצוגה, ולא בכל פריים של ההחלקה.
+  void _onPageScroll() {
+    final visible = _isVisible();
+    if (visible == _visible) return;
+    _visible = visible;
+    if (visible && widget.frozen) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -936,36 +976,22 @@ class _BackgroundTabMediaQueryState extends State<_BackgroundTabMediaQuery> {
         .dependOnInheritedWidgetOfExactType<InheritedCupertinoTheme>()
         ?.theme;
     final selection = DefaultSelectionStyle.of(context);
-    Widget liveTheme(Widget child) {
-      child = DefaultSelectionStyle(
-        selectionColor: selection.selectionColor,
-        cursorColor: selection.cursorColor,
-        mouseCursor: selection.mouseCursor,
-        child: Theme(data: theme, child: child),
-      );
-      return cupertino == null
-          ? child
-          : InheritedCupertinoTheme(theme: cupertino, child: child);
+    _visible = _isVisible();
+    if (!widget.frozen || _visible || _data == null) {
+      _data = live;
+      _theme = (child) {
+        child = DefaultSelectionStyle(
+          selectionColor: selection.selectionColor,
+          cursorColor: selection.cursorColor,
+          mouseCursor: selection.mouseCursor,
+          child: Theme(data: theme, child: child),
+        );
+        return cupertino == null
+            ? child
+            : InheritedCupertinoTheme(theme: cupertino, child: child);
+      };
     }
-
-    return AnimatedBuilder(
-      animation: widget.controller,
-      child: widget.child,
-      builder: (context, child) {
-        final controller = widget.controller;
-        final page =
-            controller.hasClients && controller.position.hasContentDimensions
-            ? controller.page ?? controller.initialPage.toDouble()
-            : controller.initialPage.toDouble();
-        if (!widget.frozen ||
-            (page - widget.index).abs() < 1 ||
-            _data == null) {
-          _data = live;
-          _theme = liveTheme;
-        }
-        return MediaQuery(data: _data!, child: _theme(child!));
-      },
-    );
+    return MediaQuery(data: _data!, child: _theme(widget.child));
   }
 }
 

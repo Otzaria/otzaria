@@ -54,7 +54,7 @@ jobs:
       - name: Setup Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
 
       - name: Show the gpg used as oracle
         shell: bash   # Git Bash on Windows carries gpg

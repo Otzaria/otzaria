@@ -199,12 +199,18 @@ void main() {
   }
 
   testWidgets(
-    '"שחזר מהגיבוי האחרון" מאשר ומשחזר מהגיבוי החדש ביותר (issue #2610)',
+    '"שחזר מהגיבוי האחרון" משחזר מהגיבוי הרגיל החדש ביותר (issue #2610)',
     (tester) async {
       await pumpApp(tester);
       File(p.join(root.path, 'library_loaded.marker')).createSync();
       writeBackup(DateTime(2026, 9, 1), withData: true);
       final latest = writeBackup(DateTime(2026, 10, 1), withData: true);
+      final resetBackup = File(
+        writeBackup(DateTime(2026, 10, 2), withData: false),
+      );
+      resetBackup.renameSync(
+        '${p.withoutExtension(resetBackup.path)}_reset_manual.json',
+      );
       final restored = <String>[];
       BackupRestoreFlow.debugRestoreOverride = (_, path) async =>
           restored.add(path);

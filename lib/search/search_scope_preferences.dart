@@ -26,7 +26,7 @@ class SearchScopePreferences {
   static const String _searchAllKey = 'key-search-all-categories-enabled';
   static const String _manualFacetsKey = 'key-search-manual-category-facets';
   static const String _dimensionFacetsKey = 'key-search-dimension-facets';
-  static const String _savedScopesKey = 'key-search-saved-scopes';
+  static const String savedScopesKey = 'key-search-saved-scopes';
 
   SearchScopePreferences._();
 
@@ -152,7 +152,7 @@ class SearchScopePreferences {
   static List<SavedSearchScope> loadSavedScopes() {
     final String? raw;
     try {
-      raw = Settings.getValue<String>(_savedScopesKey);
+      raw = Settings.getValue<String>(savedScopesKey);
     } catch (e) {
       debugPrint('[SearchScope] settings unavailable for saved scopes: $e');
       return const [];
@@ -189,7 +189,7 @@ class SearchScopePreferences {
         {'name': scope.name, 'facets': scope.facets.toList()..sort()},
     ]);
     try {
-      await Settings.setValue<String>(_savedScopesKey, encoded);
+      await Settings.setValue<String>(savedScopesKey, encoded);
     } catch (e) {
       debugPrint('[SearchScope] settings unavailable, scopes not saved: $e');
     }

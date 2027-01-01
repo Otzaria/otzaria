@@ -138,8 +138,8 @@ abstract class SettingsMessages {
 
   // ── ניהול תוספים (tools_management_panel) ──────────────────────────────
 
-  static const String pluginsShownInTools = 'התוספים יוצגו בכלים';
-  static const String pluginsHiddenFromTools = 'התוספים הוסרו מהכלים';
+  static const String pluginsShownInTools = 'התוספים יוצגו בהרחבות';
+  static const String pluginsHiddenFromTools = 'התוספים הוסרו מההרחבות';
   static const String noSelectedPluginUsesNetwork =
       'אף תוסף נבחר לא מצהיר על שימוש ברשת — אין מה לעדכן';
   static const String networkAccessGranted = 'גישה לרשת הוענקה לתוספים הנבחרים';
@@ -185,6 +185,9 @@ abstract class SettingsMessages {
 
   static String backupCreateError(Object error) =>
       'שגיאה ביצירת הגיבוי: $error';
+
+  static const String settingsResetFailed =
+      'האיפוס לא הושלם. יש להפעיל מחדש את התוכנה ולנסות שוב';
 
   static const String noBackupFileFound = 'לא נמצא קובץ גיבוי בתיקיית הגיבוי';
 

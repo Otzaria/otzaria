@@ -228,7 +228,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
     }
   }
 
-  /// שינוי שנעשה בחלון אחר: בלי זה תוסף שהוסר שם נשאר כאן בסרגל ובכלים.
+  /// שינוי שנעשה בחלון אחר: בלי זה תוסף שהוסר שם נשאר כאן בסרגל ובהרחבות.
   Future<void> _reloadIfInventoryDiffers() async {
     // הטעינה שרצה אולי כבר קראה את הרשימה, ולכן תבוא אחריה עוד אחת.
     if (isClosed) return;

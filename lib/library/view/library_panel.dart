@@ -1154,7 +1154,7 @@ class _LibraryPanelState extends State<LibraryPanel>
         headers: _sticky,
         headerBuilder: (item) => ValueListenableBuilder(
           valueListenable: _marked,
-          builder: (context, marked, _) => _treeRow(
+          builder: (context, marked, _) => _cachedTreeRow(
             entries[item],
             isMarked: marked >= 0 && marked == entries[item].index,
             isSticky: true,
@@ -1172,9 +1172,49 @@ class _LibraryPanelState extends State<LibraryPanel>
         },
         child: LibraryDrawerSlice(
           slots: entries[item].slots,
-          child: _treeRow(entries[item], isMarked: isMarked),
+          child: _cachedTreeRow(entries[item], isMarked: isMarked),
         ),
       ),
+    );
+  }
+
+  /// [_treeRow], מהמטמון כשדבר ממה שהשורה נבנית ממנו לא השתנה.
+  Widget _cachedTreeRow(
+    LibraryTreeEntry entry, {
+    required bool isMarked,
+    bool isSticky = false,
+  }) {
+    final row = entry.row;
+    final inputs = (
+      row.kind,
+      row.category,
+      row.category?.title,
+      row.category?.description,
+      row.category?.shortDescription,
+      row.book,
+      row.book?.author,
+      row.book?.heDesc,
+      row.book?.heShortDesc,
+      row.book?.filePath,
+      row.book?.fileType,
+      row.level,
+      row.parentPath,
+      row.hiddenBooks,
+      row.isGroupStart,
+      row.isGroupEnd,
+      row.isBranchStart,
+      row.opensBranch,
+      row.closedBranches,
+      row.category != null &&
+          _memory.expandedPaths.contains(row.category!.path),
+      // רק שורת ספר משתמשת במקומה (סימון בפתיחה ברקע).
+      row.kind == LibraryTreeRowKind.book ? entry.index : null,
+      isMarked,
+    );
+    return _CachedTreeRow(
+      key: entry.key,
+      inputs: inputs,
+      builder: () => _treeRow(entry, isMarked: isMarked, isSticky: isSticky),
     );
   }
 
@@ -1417,6 +1457,35 @@ class _LibraryPanelState extends State<LibraryPanel>
         child: row,
       ),
     );
+  }
+}
+
+/// שומר את הווידג'ט שבנתה שורת העץ כל עוד השורה עצמה מותקנת.
+class _CachedTreeRow extends StatefulWidget {
+  const _CachedTreeRow({
+    super.key,
+    required this.inputs,
+    required this.builder,
+  });
+
+  final Object inputs;
+  final Widget Function() builder;
+
+  @override
+  State<_CachedTreeRow> createState() => _CachedTreeRowState();
+}
+
+class _CachedTreeRowState extends State<_CachedTreeRow> {
+  Object? _inputs;
+  late Widget _child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_inputs != widget.inputs) {
+      _inputs = widget.inputs;
+      _child = widget.builder();
+    }
+    return _child;
   }
 }
 

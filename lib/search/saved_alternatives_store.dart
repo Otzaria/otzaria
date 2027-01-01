@@ -7,7 +7,7 @@ import 'package:otzaria/search/search_query_builder.dart';
 /// כל הוספה/הסרה של חלופה בחיפוש נשמרת כאן אוטומטית, וההרחבה מופעלת
 /// בחיפוש רק כשהמשתמש מדליק את המתג "חלופות שמורות" (כבוי בכל חיפוש חדש).
 class SavedAlternativesStore {
-  static const _settingsKey = 'key-saved-alternative-words';
+  static const settingsKey = 'key-saved-alternative-words';
 
   SavedAlternativesStore._();
 
@@ -20,7 +20,7 @@ class SavedAlternativesStore {
   };
 
   static Map<String, List<String>> _loadSnapshot() {
-    final raw = Settings.getValue<String>(_settingsKey);
+    final raw = Settings.getValue<String>(settingsKey);
     if (raw == _cachedRaw) return _cached;
     _cachedRaw = raw;
     return _cached = _decode(raw);
@@ -44,7 +44,7 @@ class SavedAlternativesStore {
   }
 
   static void _saveAll(Map<String, List<String>> all) {
-    Settings.setValue<String>(_settingsKey, jsonEncode(all));
+    Settings.setValue<String>(settingsKey, jsonEncode(all));
   }
 
   /// החלופות השמורות עבור מילה בודדת.

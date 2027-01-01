@@ -54,7 +54,7 @@ class BackupMaintenance {
   static BackupEntryInfo? parseBackupFileName(String path) {
     final name = p.basename(path);
     final match = RegExp(
-      r'^otzaria_backup_(.+?)(_manual)?\.json$',
+      r'^otzaria_backup_(.+?)((?:_reset)?_manual)?\.json$',
     ).firstMatch(name);
     if (match == null) return null;
     final timestamp = BackupMerge.parseManifestTimestamp(match.group(1));

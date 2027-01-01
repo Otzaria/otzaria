@@ -59,7 +59,7 @@ jobs:
         if: matrix.arch == 'x64'
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache-suffix: patched-engine
           cache: false
 
@@ -67,7 +67,7 @@ jobs:
         if: matrix.arch == 'arm64'
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache-suffix: patched-engine
           cache: false
 

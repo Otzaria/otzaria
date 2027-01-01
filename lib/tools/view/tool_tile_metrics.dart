@@ -36,6 +36,21 @@ abstract final class ToolTileMetrics {
     return math.max(2, (gridWidth / target).floor());
   }
 
+  /// מספר העמודות ל-[count] קוביות בלוח שגובהו לפי תוכנו: עמודה אחת פחות
+  /// כשכך השורה האחרונה מלאה יותר, כדי שלא תישאר בה קובייה בודדת.
+  static int balancedColumnsFor(double gridWidth, int count) {
+    final columns = columnsFor(gridWidth);
+    if (columns <= 2) return columns;
+    int emptyCells(int columns) => (columns - count % columns) % columns;
+    return emptyCells(columns - 1) < emptyCells(columns)
+        ? columns - 1
+        : columns;
+  }
+
+  /// גובה שורה בלוח שגובהו לפי תוכנו: מהגובה הזה התווית בדרגה הגדולה.
+  static double balancedRowExtentFor(double gridWidth) =>
+      math.max(_largeLabelTileExtent, steadyTileExtentFor(gridWidth));
+
   /// הקובייה הקטנה ביותר ברוחב [gridWidth] או בכל רוחב גדול ממנו. עמודה נוספת
   /// מקטינה את הקובייה, ומידה שנגזרת מכאן אינה קטנה יחד איתה.
   static double steadyTileExtentFor(double gridWidth) {

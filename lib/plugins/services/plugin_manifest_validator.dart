@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:path/path.dart' as p;
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
@@ -87,7 +88,7 @@ class PluginManifestValidator {
       errors.add('מזהה התוסף אינו תקין');
     }
 
-    // שם התוסף מוצג בראש לשונית התוסף ב"כלים" — מעבר ל-14 תווים גולש מהכרטיסייה.
+    // שם התוסף מוצג בראש כרטיסיית התוסף — מעבר ל-14 תווים גולש מהכרטיסייה.
     if (manifest.name.trim().length > 14) {
       errors.add('שם התוסף חייב להכיל לכל היותר 14 תווים');
     }

@@ -104,6 +104,10 @@ class FlutterWindow : public Win32Window {
   // מפורשת בשדה כתיבה ובעזיבתו (issue #6563).
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       touch_keyboard_channel_;
+  // ערוץ סמן המערכת (otzaria/system_caret): Dart שולח את מקום הסמן של שדה
+  // הכתיבה שבפוקוס, כדי שהזכוכית המגדלת תעקוב אחריו.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      system_caret_channel_;
   std::atomic_bool force_exit_watchdog_armed_ = false;
 
   // Win32 Job Object that contains this process plus any child processes

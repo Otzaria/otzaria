@@ -152,7 +152,9 @@ void main() {
     expect(managed, 0);
   });
 
-  testWidgets('"ניהול הרחבות" פותח את הניהול ואינו משתיק', (tester) async {
+  testWidgets('"פתח בניהול התוספים" פותח את הניהול ואינו משתיק', (
+    tester,
+  ) async {
     h.useAppFor(31);
     choice = UnusedPluginsChoice.manage;
     await start(tester);
