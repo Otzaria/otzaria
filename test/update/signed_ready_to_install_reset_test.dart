@@ -285,12 +285,17 @@ void main() {
           await tester.runAsync(() async {
             update.startUpdate();
           });
-          for (var i = 0; i < 1200; i++) {
+          // The wait is bounded by time, not by a count of turns: on Windows the download
+          // passes isPrivateDirectory, which starts powershell.exe (Get-Acl), and the first
+          // start of Windows PowerShell on a fresh CI runner takes seconds (up to 11.6 s
+          // measured), while a 5 ms turn is 16-30 ms there.
+          final waited = Stopwatch()..start();
+          while (update.status != UpdatStatus.readyToInstall &&
+              waited.elapsed < const Duration(minutes: 2)) {
             await tester.runAsync(
               () => Future<void>.delayed(const Duration(milliseconds: 5)),
             );
             await tester.pump();
-            if (update.status == UpdatStatus.readyToInstall) break;
           }
           expect(
             update.status,

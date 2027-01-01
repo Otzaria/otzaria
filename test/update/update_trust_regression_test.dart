@@ -259,16 +259,20 @@ void main() {
           expect(update.status, UpdatStatus.availableWithChangelog);
           expect(server.apiCalls, 1);
 
+          // Bounded by time, not by a count of turns: before the download, Windows starts
+          // powershell.exe (Get-Acl) in isPrivateDirectory, and its first start on a fresh CI
+          // runner takes seconds (see signed_ready_to_install_reset_test.dart).
           await tester.runAsync(() async {
             update.startUpdate();
-            await server.downloaded.future.timeout(const Duration(seconds: 10));
+            await server.downloaded.future.timeout(const Duration(minutes: 2));
           });
-          for (var i = 0; i < 600; i++) {
+          final waited = Stopwatch()..start();
+          while (update.status != UpdatStatus.readyToInstall &&
+              waited.elapsed < const Duration(minutes: 2)) {
             await tester.runAsync(
               () => Future<void>.delayed(const Duration(milliseconds: 5)),
             );
             await tester.pump();
-            if (update.status == UpdatStatus.readyToInstall) break;
           }
 
           expect(update.status, UpdatStatus.readyToInstall);
