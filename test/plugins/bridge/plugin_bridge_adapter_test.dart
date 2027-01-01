@@ -23,6 +23,7 @@ import 'package:path/path.dart' as p;
 import 'package:mockito/mockito.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/plugins/services/plugin_path_safety.dart';
 import 'package:otzaria/core/connectivity_status_service.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/data/data_providers/book_composite_key.dart';
@@ -5225,7 +5226,7 @@ Future<void> main() async {
       expect(fileServer.activeUploadsFor('test.plugin'), 0);
       expect(
         File(
-          '${Directory.systemTemp.path}/otzaria_plugin_uploads/'
+          '${pluginUserTempDir('otzaria_plugin_uploads').path}/'
           '${ticket['writeToken']}.part',
         ).existsSync(),
         isFalse,
@@ -5353,7 +5354,7 @@ Future<void> main() async {
       expect(fileServer.activeUploadsFor('test.plugin'), 0);
       expect(
         File(
-          '${Directory.systemTemp.path}/otzaria_plugin_uploads/'
+          '${pluginUserTempDir('otzaria_plugin_uploads').path}/'
           '${ticket['writeToken']}.part',
         ).existsSync(),
         isFalse,
@@ -5458,7 +5459,7 @@ Future<void> main() async {
       final ticket = await adapter.execute('fs', 'beginBinaryWrite', {}) as Map;
       await upload(ticket['uploadUrl'] as String, 'DOCX');
       final temp = File(
-        '${Directory.systemTemp.path}/otzaria_plugin_uploads/'
+        '${pluginUserTempDir('otzaria_plugin_uploads').path}/'
         '${ticket['writeToken']}.part',
       );
       expect(temp.existsSync(), isTrue);
@@ -5728,7 +5729,7 @@ Future<void> main() async {
       final ticket = await adapter.execute('fs', 'beginBinaryWrite', {}) as Map;
       await upload(ticket['uploadUrl'] as String, 'DOCX');
       final temp = File(
-        '${Directory.systemTemp.path}/otzaria_plugin_uploads/'
+        '${pluginUserTempDir('otzaria_plugin_uploads').path}/'
         '${ticket['writeToken']}.part',
       );
       expect(temp.existsSync(), isTrue);

@@ -21,9 +21,7 @@ class PluginRemoteFileCache {
     this.maxFiles = defaultMaxFiles,
     this.staleAfter = defaultStaleAfter,
     this.emptyDirGrace = defaultEmptyDirGrace,
-  }) : root =
-           root ??
-           Directory(p.join(Directory.systemTemp.path, _defaultDirName));
+  }) : root = root ?? pluginUserTempDir(_defaultDirName);
 
   static final PluginRemoteFileCache instance = PluginRemoteFileCache();
 

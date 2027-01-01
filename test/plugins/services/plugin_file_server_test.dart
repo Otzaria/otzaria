@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/services/plugin_content_security_policy.dart';
 import 'package:otzaria/plugins/services/plugin_file_server.dart';
+import 'package:otzaria/plugins/services/plugin_path_safety.dart';
 import 'package:otzaria/plugins/services/plugin_remote_file_cache.dart';
 
 /// ה-frame-ancestors שמצופה לתוסף p1 בפלטפורמה הנוכחית: במק רק הסכימה הייעודית,
@@ -679,7 +680,7 @@ void main() {
     /// הנתיב שבו השרת מחזיק את ה-temp של העלאה. דטרמיניסטי לפי ה-token, ולכן
     /// אפשר לאמת שלא נכתב בכלל.
     File tempFileFor(String writeToken) => File(
-      '${Directory.systemTemp.path}/otzaria_plugin_uploads/$writeToken.part',
+      '${pluginUserTempDir('otzaria_plugin_uploads').path}/$writeToken.part',
     );
 
     test('Content-Length מעל המגבלה נדחה לפני שנכתב בייט', () async {

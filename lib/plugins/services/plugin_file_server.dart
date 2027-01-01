@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
 import 'package:otzaria/plugins/services/plugin_content_security_policy.dart';
+import 'package:otzaria/plugins/services/plugin_path_safety.dart';
 import 'package:otzaria/plugins/services/plugin_remote_file_cache.dart';
 import 'package:path/path.dart' as p;
 
@@ -454,7 +455,7 @@ class PluginFileServer {
   }
 
   Future<Directory> _uploadDir() async {
-    final dir = Directory(p.join(Directory.systemTemp.path, _uploadDirName));
+    final dir = pluginUserTempDir(_uploadDirName);
     if (!await dir.exists()) await dir.create(recursive: true);
     return dir;
   }
@@ -471,7 +472,7 @@ class PluginFileServer {
     }
 
     // שאריות מריצה שקרסה. הסף הוא [orphanMinAge] ולא [uploadTtl]: התיקייה
-    // משותפת לכל מופעי השרת, וסף קצר היה מוחק temp פעיל של מופע אחר.
+    // משותפת לכל מופעי השרת של המשתמש, וסף קצר היה מוחק temp פעיל של מופע אחר.
     try {
       final dir = await _uploadDir();
       final live = _uploads.values.map((u) => u.tempFile.path).toSet();
