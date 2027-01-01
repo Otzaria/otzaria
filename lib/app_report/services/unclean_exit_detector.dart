@@ -7,149 +7,20 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/app_report/repository/error_log_blocks.dart';
 import 'package:otzaria/app_report/services/breakpad_envelope.dart';
+import 'package:otzaria/app_report/services/crash_candidate.dart';
 import 'package:otzaria/app_report/services/minidump_signature.dart';
+import 'package:otzaria/app_report/services/session_lock.dart';
 import 'package:otzaria/app_report/services/system_exit_evidence.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/info/app_info_service.dart';
-import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:path/path.dart' as p;
 import 'package:win32/win32.dart';
 
-/// תוכן `logs/session.lock` — סימן שהתהליך רץ, או שהתחיל לצאת ([exitingAt]).
-@immutable
-class SessionLock {
-  const SessionLock({
-    required this.pid,
-    required this.version,
-    required this.startedAt,
-    this.exitingAt,
-    this.errorLogOffset,
-    this.developmentBuild,
-  });
-
-  final int pid;
-  final String version;
-  final DateTime startedAt;
-
-  /// תחילת יציאה מסודרת. אחריה רק קריסה נייטיבית נחשבת ראיה.
-  final DateTime? exitingAt;
-
-  /// אורך errors.txt ב-[exitingAt]: בהפעלה הבאה נקרא רק מה שנוסף אחריו.
-  final int? errorLogOffset;
-
-  /// מקור ההפעלה שכתבה את הנעילה. נעילות ישנות לא כללו את השדה.
-  final bool? developmentBuild;
-
-  Map<String, dynamic> toJson() => {
-    'pid': pid,
-    'version': version,
-    'startedAt': startedAt.toUtc().toIso8601String(),
-    if (exitingAt case final exitingAt?)
-      'exitingAt': exitingAt.toUtc().toIso8601String(),
-    'errorLogOffset': ?errorLogOffset,
-    'developmentBuild': ?developmentBuild,
-  };
-
-  static SessionLock? tryParse(String content) {
-    try {
-      final json = jsonDecode(content);
-      if (json is! Map) return null;
-      final pid = json['pid'];
-      final startedAt = DateTime.tryParse('${json['startedAt']}');
-      if (pid is! int || startedAt == null) return null;
-      return SessionLock(
-        pid: pid,
-        version: '${json['version'] ?? ''}',
-        startedAt: startedAt,
-        exitingAt: DateTime.tryParse('${json['exitingAt']}'),
-        developmentBuild: switch (json['developmentBuild']) {
-          final bool developmentBuild => developmentBuild,
-          _ => null,
-        },
-        errorLogOffset: switch (json['errorLogOffset']) {
-          final int offset when offset >= 0 => offset,
-          _ => null,
-        },
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-}
-
-/// סוג האירוע שמדווחים עליו: סגירה לא צפויה, או תוכנה שהפסיקה להגיב.
-enum CrashIncidentKind { crash, hang }
-
-/// קריסה של ההפעלה הקודמת: הנעילה שנשארה, הראיות והחתימה.
-class CrashCandidate {
-  const CrashCandidate({
-    required this.previousSession,
-    required this.entries,
-    required this.signature,
-    required this.hasStartupStall,
-    required this.hasMinidump,
-    this.minidump,
-    this.minidumpSignature,
-    this.kind = CrashIncidentKind.crash,
-    this.details,
-    this.duringExit = false,
-    this.requiresManualConfirmation = false,
-  }) : hangDuration = null,
-       occurredInPreviousRun = true;
-
-  /// תקיעה שזוהתה בזמן ריצה (או ANR של אנדרואיד). [details] נכנס לאבחון
-  /// הפרטי, למשל מחסנית שאינה ב-errors.txt.
-  const CrashCandidate.hang({
-    required this.signature,
-    this.hangDuration,
-    this.details,
-    this.entries = const [],
-    this.previousSession,
-    this.occurredInPreviousRun = false,
-  }) : kind = CrashIncidentKind.hang,
-       duringExit = false,
-       requiresManualConfirmation = false,
-       hasStartupStall = false,
-       hasMinidump = false,
-       minidump = null,
-       minidumpSignature = null;
-
-  final CrashIncidentKind kind;
-
-  /// קובע את נוסח ההצעה: ANR מגיע מההפעלה הקודמת גם בלי [previousSession].
-  final bool occurredInPreviousRun;
-
-  bool get isHang => kind == CrashIncidentKind.hang;
-
-  /// הקריסה קרתה אחרי שהמשתמש סגר את התוכנה, בזמן הפירוק.
-  final bool duringExit;
-
-  /// משך התקיעה, כשהיא הסתיימה ונמדדה.
-  final Duration? hangDuration;
-
-  final String? details;
-
-  /// נעילת ההפעלה הקודמת, כשתהליך המקור מזוהה.
-  final SessionLock? previousSession;
-
-  /// דורש אישור כשראיה יכולה להשתייך גם לבניית מפתח וגם להפעלה אחרת.
-  final bool requiresManualConfirmation;
-
-  /// רשומות errors.txt מאז תחילת ההפעלה הקודמת, מהישנה לחדשה.
-  final List<ErrorLogBlock> entries;
-
-  /// מהרשומה החדשה ביותר, ובלעדיה מה-minidump החדש ביותר; null כשאין
-  /// מאיפה (`last_crash` בלבד, או dump שאינו ניתן לפענוח).
-  final CrashSignature? signature;
-  final bool hasStartupStall;
-  final bool hasMinidump;
-
-  /// ה-dump החדש ביותר מאז תחילת ההפעלה הקודמת, לצירוף בהסכמת המשתמש.
-  final File? minidump;
-
-  /// חתימת [minidump] גם כש-[signature] נלקחה מרשומה ב-errors.txt.
-  final CrashSignature? minidumpSignature;
-}
+export 'package:otzaria/app_report/services/auto_crash_report_throttle.dart'
+    show AutoCrashReportThrottle;
+export 'package:otzaria/app_report/services/crash_candidate.dart'
+    show CrashCandidate, CrashIncidentKind;
+export 'package:otzaria/app_report/services/session_lock.dart' show SessionLock;
 
 /// מזהה יציאה לא נקייה של ההפעלה הקודמת. לוגיקה בלבד — הקריאה מהעלייה
 /// והסימון בסגירה שייכים לתהליך.
@@ -729,89 +600,5 @@ class UncleanExitDetector {
       calloc.free(exitCode);
       handle.value.close();
     }
-  }
-}
-
-/// מגביל דיווחי קריסה אוטומטיים: פעם אחת לכל חתימה בכל גרסה, ועד 3 ביום.
-class AutoCrashReportThrottle {
-  AutoCrashReportThrottle({required this.filePath, DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
-
-  /// קובץ ברירת המחדל, ליד errors.txt.
-  factory AutoCrashReportThrottle.defaultLocation({
-    DateTime Function()? clock,
-  }) => AutoCrashReportThrottle(
-    filePath: p.join(
-      p.dirname(ErrorLogFile.resolvePath()),
-      'app_report_throttle.json',
-    ),
-    clock: clock,
-  );
-
-  static const int maxPerDay = 3;
-
-  final String filePath;
-  final DateTime Function() _clock;
-
-  /// האם מותר לשלוח דיווח אוטומטי על [signatureHash] בגרסה [appVersion].
-  Future<bool> canReport({
-    required String signatureHash,
-    required String appVersion,
-  }) async {
-    final state = await _read();
-    final sent = (state['signatures'] as Map)[appVersion];
-    if (sent is List && sent.contains(signatureHash)) return false;
-    final today = (state['days'] as Map)[_today()];
-    return !(today is int && today >= maxPerDay);
-  }
-
-  /// רושם דיווח אוטומטי שנשלח (או נשמר בתור).
-  Future<void> recordReported({
-    required String signatureHash,
-    required String appVersion,
-  }) async {
-    final state = await _read();
-    // רק הגרסה הנוכחית והיום הנוכחי רלוונטיים; השאר נזרק כדי שהקובץ לא יגדל.
-    final signatures = state['signatures'] as Map;
-    final list = <String>{
-      ...((signatures[appVersion] as List?) ?? const []).whereType<String>(),
-      signatureHash,
-    }.toList();
-    final days = state['days'] as Map;
-    final today = _today();
-    final count = (days[today] is int ? days[today] as int : 0) + 1;
-    final updated = {
-      'signatures': {appVersion: list},
-      'days': {today: count},
-    };
-    try {
-      final file = File(filePath);
-      await file.parent.create(recursive: true);
-      await file.writeAsString(jsonEncode(updated), flush: true);
-    } catch (error) {
-      debugPrint('AutoCrashReportThrottle: write failed: $error');
-    }
-  }
-
-  String _today() {
-    final now = _clock();
-    return '${now.year.toString().padLeft(4, '0')}-'
-        '${now.month.toString().padLeft(2, '0')}-'
-        '${now.day.toString().padLeft(2, '0')}';
-  }
-
-  Future<Map<String, dynamic>> _read() async {
-    try {
-      final file = File(filePath);
-      if (await file.exists()) {
-        final json = jsonDecode(await file.readAsString());
-        if (json is Map && json['signatures'] is Map && json['days'] is Map) {
-          return Map<String, dynamic>.from(json);
-        }
-      }
-    } catch (_) {
-      // קובץ פגום מתנהג כריק.
-    }
-    return {'signatures': <String, dynamic>{}, 'days': <String, dynamic>{}};
   }
 }
