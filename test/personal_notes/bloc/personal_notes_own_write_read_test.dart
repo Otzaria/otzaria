@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
@@ -76,6 +78,16 @@ Future<void> _settle() async {
   }
 }
 
+/// ממתין לתנאי ולא למספר סבבים קבוע: זמן הקריאה מהדיסק תלוי במכונה. אחריו עוד
+/// סבב, כדי שגם קריאה מיותרת תספיק לקרות.
+Future<void> _until(FutureOr<bool> Function() done) async {
+  final watch = Stopwatch()..start();
+  while (!await done() && watch.elapsed < const Duration(seconds: 10)) {
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+  await _settle();
+}
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final database = PersonalNotesDatabase.instance;
@@ -86,6 +98,20 @@ void main() {
   setUpAll(() async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
   });
+
+  Iterable<String> idsOf(PersonalNotesBloc bloc) => [
+    ...bloc.state.locatedNotes,
+    ...bloc.state.missingNotes,
+  ].map((note) => note.id);
+  Iterable<String> ids() => idsOf(bloc);
+
+  /// ההערות המוצגות הן בדיוק [expected], והטעינה הסתיימה.
+  Future<void> untilShown(Set<String> expected, [PersonalNotesBloc? of]) =>
+      _until(
+        () =>
+            !(of ?? bloc).state.isLoading &&
+            setEquals(idsOf(of ?? bloc).toSet(), expected),
+      );
 
   setUp(() async {
     await database.close();
@@ -99,7 +125,7 @@ void main() {
     repository = _CountingRepository();
     bloc = PersonalNotesBloc(repository: repository);
     bloc.add(const LoadPersonalNotes(_bookId));
-    await _settle();
+    await untilShown({'a', 'b'});
     expect(bloc.state.isLoading, isFalse);
     repository.storedReads = 0;
   });
@@ -112,14 +138,9 @@ void main() {
     await root.delete(recursive: true);
   });
 
-  Iterable<String> ids() => [
-    ...bloc.state.locatedNotes,
-    ...bloc.state.missingNotes,
-  ].map((note) => note.id);
-
   test('מחיקה דרך החלונית אינה קוראת שוב את כל הערות הספר', () async {
     bloc.add(const DeletePersonalNote(bookId: _bookId, noteId: 'a'));
-    await _settle();
+    await untilShown({'b'});
 
     expect(ids(), ['b']);
     expect(
@@ -139,7 +160,7 @@ void main() {
         contentFormat: PersonalNoteContentFormat.plain,
       ),
     );
-    await _settle();
+    await _until(() => !bloc.state.isLoading && ids().length == 3);
 
     expect(ids(), hasLength(3));
     expect(repository.storedReads, 0);
@@ -148,16 +169,16 @@ void main() {
   test('כתיבה ממקום אחר מיד אחרי מחיקה מהחלונית עדיין מופיעה', () async {
     bloc.add(const DeletePersonalNote(bookId: _bookId, noteId: 'a'));
     await database.insertNote(_note('c', line: 3));
-    await _settle();
+    await untilShown({'b', 'c'});
 
     expect(ids(), unorderedEquals(['b', 'c']));
   });
 
   test('כתיבה ממקום אחר אחרי שהמחיקה הסתיימה מופיעה', () async {
     bloc.add(const DeletePersonalNote(bookId: _bookId, noteId: 'a'));
-    await _settle();
+    await untilShown({'b'});
     await database.insertNote(_note('c', line: 3));
-    await _settle();
+    await untilShown({'b', 'c'});
 
     expect(ids(), unorderedEquals(['b', 'c']));
   });
@@ -165,11 +186,14 @@ void main() {
     final deleted = database.batchNotifications((batch) async {
       await batch.insertNote(_note('c', line: 3));
       bloc.add(const DeletePersonalNote(bookId: _bookId, noteId: 'a'));
-      await _settle();
+      await _until(
+        () async =>
+            (await database.loadNotes(_bookId)).every((n) => n.id != 'a'),
+      );
       await batch.insertNote(_note('d', line: 3));
     });
     await deleted;
-    await _settle();
+    await untilShown({'b', 'c', 'd'});
 
     expect(ids(), unorderedEquals(['b', 'c', 'd']));
   });
@@ -178,10 +202,11 @@ void main() {
     final other = PersonalNotesBloc(repository: _CountingRepository());
     addTearDown(other.close);
     other.add(const LoadPersonalNotes(_bookId));
-    await _settle();
+    await untilShown({'a', 'b'}, other);
 
     other.add(const DeletePersonalNote(bookId: _bookId, noteId: 'a'));
-    await _settle();
+    await untilShown({'b'}, other);
+    await untilShown({'b'});
 
     expect(ids(), ['b']);
     expect(other.state.locatedNotes.map((n) => n.id), ['b']);
@@ -197,9 +222,11 @@ void main() {
         contentFormat: PersonalNoteContentFormat.plain,
       ),
     );
-    await _settle();
+    await _until(
+      () => bloc.state.locatedNotes.any((n) => n.contentPlain == 'נערך'),
+    );
     await database.insertNote(_note('c', line: 3));
-    await _settle();
+    await untilShown({'a', 'b', 'c'});
 
     expect(ids(), unorderedEquals(['a', 'b', 'c']));
     expect(
@@ -214,18 +241,12 @@ void main() {
     );
     addTearDown(failing.close);
     failing.add(const LoadPersonalNotes(_bookId));
-    await _settle();
+    await untilShown({'a', 'b'}, failing);
 
     failing.add(const DeletePersonalNote(bookId: _bookId, noteId: 'a'));
-    await _settle();
+    await untilShown({'b'}, failing);
 
-    expect(
-      [
-        ...failing.state.locatedNotes,
-        ...failing.state.missingNotes,
-      ].map((n) => n.id),
-      ['b'],
-    );
+    expect(idsOf(failing), ['b']);
   });
 
   test('מעבר לספר אחר בזמן מחיקה אינו מחזיר הערות של הספר הקודם', () async {
@@ -235,7 +256,10 @@ void main() {
     await _settle();
     bloc.add(const DeletePersonalNote(bookId: _bookId, noteId: 'a'));
     bloc.add(const LoadPersonalNotes('ספר אחר'));
-    await _settle();
+    await untilShown({'x'});
+    await _until(
+      () async => (await database.loadNotes(_bookId)).every((n) => n.id != 'a'),
+    );
 
     expect(bloc.state.bookId, 'ספר אחר');
     expect(ids(), ['x']);
