@@ -363,6 +363,7 @@ class DafSelectionActions implements DafSelectionHost {
   DafBookSelection? _exact;
   List<DafTextSource> _sources = const [];
   Object? _checkedSelection;
+  ({Object key, DafReportTarget target})? _preparedReport;
   Object? _pendingSelection;
   Future<void>? _pendingCheck;
   int _revision = 0;
@@ -616,6 +617,7 @@ class DafSelectionActions implements DafSelectionHost {
     _revision++;
     _sources = const [];
     _checkedSelection = null;
+    _preparedReport = null;
     _pendingSelection = null;
     _reported = false;
     _report(null, null);
@@ -986,27 +988,6 @@ class DafSelectionActions implements DafSelectionHost {
     );
   }
 
-  Future<void> _reportSelection(
-    BuildContext context,
-    TextBookLoaded state,
-    DafSelectionController selection,
-    String text,
-    DafReportTarget target,
-  ) async {
-    final verify = completeReportSources;
-    if (selection.hasSelection && verify != null) {
-      final key = _keyOf(selection);
-      try {
-        final sources = await verify();
-        if (!_isCurrent(selection, key) || sources.isEmpty) return;
-      } catch (_) {
-        return;
-      }
-    }
-    if (!context.mounted || _disposed) return;
-    await reportError(context, state, text, target);
-  }
-
   @visibleForTesting
   Future<void> showReportDialog(
     BuildContext context, {
@@ -1027,8 +1008,44 @@ class DafSelectionActions implements DafSelectionHost {
   );
 
   @override
-  Future<bool> prepareContextMenu(DafSelectionController selection) =>
-      flush(selection);
+  Future<bool> prepareContextMenu(DafSelectionController selection) async {
+    _preparedReport = null;
+    final key = _keyOf(selection);
+    if (!await flush(selection)) return false;
+    final verify = completeReportSources;
+    final state = _state;
+    if (key != null &&
+        selection.hasSelection &&
+        verify != null &&
+        _sources.isNotEmpty &&
+        state != null &&
+        state.book.isOfficialLibraryBook) {
+      final report = dafReportTarget(
+        book: state.book,
+        sources: _sources,
+        exactLine: _exact?.line,
+        line:
+            dafBookLines(
+              _sources,
+              state.book,
+              state.content.length,
+            ).lines.firstOrNull ??
+            fallbackLine(),
+        hasText: _text?.trim().isNotEmpty == true,
+      );
+      if (report != null) {
+        try {
+          final sources = await verify();
+          if (_isCurrent(selection, key) && sources.isNotEmpty) {
+            _preparedReport = (key: key, target: report);
+          }
+        } catch (_) {
+          // שאר פעולות התפריט זמינות גם כשאין יעד ודאי לדיווח.
+        }
+      }
+    }
+    return _isCurrent(selection, key);
+  }
 
   @override
   List<AppContextMenuEntry> contextMenu(
@@ -1055,15 +1072,19 @@ class DafSelectionActions implements DafSelectionHost {
     );
     final menuSelection = ReaderMenuSelection(text);
     final hasText = text?.trim().isNotEmpty == true;
-    final report = state.book.isOfficialLibraryBook
-        ? dafReportTarget(
+    final selectionKey = _keyOf(selection);
+    final preparedReport = _preparedReport;
+    final report = !state.book.isOfficialLibraryBook
+        ? null
+        : hasSelection && completeReportSources != null
+        ? (preparedReport?.key == selectionKey ? preparedReport?.target : null)
+        : dafReportTarget(
             book: state.book,
             sources: sources,
             exactLine: exact?.line,
             line: line,
             hasText: hasText,
-          )
-        : null;
+          );
     final dictionary = buildDictionaryContextMenuEntries(
       context: context,
       selectedText: text ?? target.word,
@@ -1132,9 +1153,13 @@ class DafSelectionActions implements DafSelectionHost {
           unawaited(addTextSectionBookmark(context, state, line)),
       onReportError: report == null
           ? null
-          : () => unawaited(
-              _reportSelection(context, state, selection, text ?? '', report),
-            ),
+          : () {
+              if (context.mounted &&
+                  !_disposed &&
+                  (!hasSelection || _isCurrent(selection, selectionKey))) {
+                unawaited(reportError(context, state, text ?? '', report));
+              }
+            },
       copyParagraph: (
         enabled: mapped.lines.isNotEmpty,
         onTap: () => unawaited(copyParagraph(line)),

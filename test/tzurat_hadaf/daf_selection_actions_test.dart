@@ -86,6 +86,7 @@ void main() {
   DafSelectionActions actions({
     void Function(List<DafTextSource>)? onSegment,
     DafSelectionController? Function()? currentSelection,
+    Future<List<DafTextSource>> Function()? completeReportSources,
   }) => DafSelectionActions(
     tab: tab,
     settings: SettingsState.initial,
@@ -114,6 +115,7 @@ void main() {
     showSegmentCommentary: onSegment ?? (_) {},
     openSidebarTab: (_) {},
     currentSelection: currentSelection,
+    completeReportSources: completeReportSources,
     onSelectedTextChanged: (text, line, column) =>
         reported.add((text, line, column)),
   );
@@ -605,6 +607,55 @@ void main() {
     ));
     // הדיווח היה פותח את שורת הספר הפתוח עם טקסט שאינו ממנה.
     expect(menu.map((e) => e.label), isNot(contains('דווח על טעות בספר')));
+  });
+  testWidgets('report requires complete coverage before showing the action', (
+    t,
+  ) async {
+    late BuildContext context;
+    await t.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    final subject = actions(
+      completeReportSources: () async {
+        if (selection.extent!.offset > _rashiAt) {
+          throw StateError('Selected text has no covered source');
+        }
+        return selection.selectedSources();
+      },
+    );
+    final menuTarget = (
+      selection: selection,
+      sources: const <DafTextSource>[],
+      word: null,
+      sourceWord: null,
+    );
+
+    Future<Iterable<String?>> menuLabels() async {
+      expect(
+        await t.runAsync(() => subject.prepareContextMenu(selection)),
+        isTrue,
+      );
+      return subject
+          .contextMenu(context, Offset.zero, menuTarget)
+          .map(
+            (entry) => entry.label,
+          );
+    }
+
+    selection
+      ..begin(0, 0, 0)
+      ..extend(0, 0, 6);
+    expect(await menuLabels(), contains('דווח על טעות בספר'));
+
+    selection.extend(0, 0, _rashiAt + _rashi.length);
+    expect(await menuLabels(), isNot(contains('דווח על טעות בספר')));
   });
   testWidgets('closing the reader mid-action reports and shows nothing', (
     t,
