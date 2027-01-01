@@ -6,12 +6,15 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:file_picker/file_picker.dart';
 // ignore: depend_on_referenced_packages
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:otzaria/widgets/layout/meta_chip.dart';
+import 'package:otzaria/core/messages/notes_messages.dart';
+import 'package:otzaria/book_common/text_anchor/paragraph_evidence.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/windowing/dialog_owner.dart';
 import 'package:otzaria/personal_notes/services/personal_notes_import_export_service.dart';
-import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart' hide Category;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -38,7 +41,7 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
-import 'package:otzaria/widgets/layout/app_card.dart';
+import 'package:otzaria/widgets/lists/compact_list_row.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
@@ -821,6 +824,7 @@ void main() {
     required int count,
     Stream<LibraryState> libraryStates = const Stream.empty(),
     String Function(int i)? contentFor,
+    ParagraphEvidence? Function(int i)? evidenceFor,
   }) async {
     String bookIdAt(int b) => books == 1 ? 'ספר עמוס' : 'ספר עמוס $b';
     final notesByBookId = {
@@ -841,6 +845,7 @@ void main() {
               contentFormat: PersonalNoteContentFormat.quillDelta,
               createdAt: DateTime(2025, 1, 1),
               updatedAt: DateTime(2025, 1, 2),
+              evidence: evidenceFor?.call(i),
             ),
         ],
     };
@@ -1015,10 +1020,7 @@ void main() {
 
     int builtCount(Finder finder) => finder.evaluate().length;
     final headers = builtCount(
-      find.byIcon(
-        FluentIcons.text_align_right_24_regular,
-        skipOffstage: false,
-      ),
+      find.byType(CompactListHeader, skipOffstage: false),
     );
     final tocBuilders = builtCount(
       find.byWidgetPredicate(
@@ -1260,9 +1262,13 @@ void main() {
     expect(find.text('קבלה'), findsOneWidget);
   });
 
-  // שאלה פתוחה 5 (הוכרע B): במגע הכרטיס 188 וכפתורים של 48; במחשב 170 ו-32.
+  Finder noteRow(String title) => find
+      .ancestor(of: find.text(title), matching: find.byType(CompactListRow))
+      .first;
+
+  // #7982: ההערות באותה שורה צפופה כמו ההיסטוריה והסימניות (#8306).
   testWidgets(
-    'כפתורי כרטיס ההערה: 48 במגע בכרטיס גבוה יותר, צמודים במחשב',
+    'שורת ההערה: הכפתורים של שורה צפופה, במחשב בריחוף ובמגע תמיד',
     (tester) async {
       tester.view.physicalSize = const Size(1200, 800);
       tester.view.devicePixelRatio = 1;
@@ -1270,29 +1276,38 @@ void main() {
 
       await pumpScreenWithManyNotes(tester, count: 3);
 
-      final touch = defaultTargetPlatform == TargetPlatform.android;
-      final delete = find
-          .ancestor(
-            of: find.byTooltip('מחיקה').first,
-            matching: find.byType(IconButton),
-          )
-          .first;
-      expect(tester.getSize(delete), Size.square(touch ? 48 : 32));
-      final row = find
-          .ancestor(
-            of: find.text('כותרת 0'),
-            matching: find.byWidgetPredicate(
-              (w) => w is SizedBox && w.height != null && w.height! > 100,
-            ),
-          )
-          .first;
-      expect(tester.getSize(row).height, touch ? 188 : 170);
-      // שלושת הכפתורים נכנסים בכרטיס, בלי גלישה.
+      final row = noteRow('כותרת 0');
+      final before = tester.getRect(row);
+      Finder button(String tooltip) =>
+          find.descendant(of: row, matching: find.byTooltip(tooltip));
+      if (defaultTargetPlatform == TargetPlatform.windows) {
+        // התאריך בקצה השורה, כמו השעה בהיסטוריה; הכפתורים בריחוף.
+        expect(button('מחיקה'), findsNothing);
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        addTearDown(mouse.removePointer);
+        await mouse.addPointer(location: Offset.zero);
+        await mouse.moveTo(tester.getCenter(row));
+        await tester.pumpAndSettle();
+      }
+      final tooltips = ['עריכה', 'פתח ספר בשורה', 'מחיקה', 'פתח'];
+      final centers = [
+        for (final t in tooltips) tester.getCenter(button(t)),
+      ];
+      // בשורה אחת, בסדר של ההערה שליד הספר.
+      for (final c in centers) {
+        expect(c.dy, centers.first.dy);
+      }
+      final rtl = Directionality.of(tester.element(row)) == TextDirection.rtl;
+      for (var i = 1; i < centers.length; i++) {
+        expect(
+          rtl
+              ? centers[i].dx < centers[i - 1].dx
+              : centers[i].dx > centers[i - 1].dx,
+          isTrue,
+        );
+      }
+      expect(tester.getRect(row), before);
       expect(tester.takeException(), isNull);
-      expect(
-        tester.getRect(delete).bottom,
-        lessThanOrEqualTo(tester.getRect(row).bottom),
-      );
     },
     variant: const TargetPlatformVariant(<TargetPlatform>{
       TargetPlatform.android,
@@ -1300,56 +1315,37 @@ void main() {
     }),
   );
 
-  testWidgets('כרטיסי ההערות נשארים שלושה בשורה ובסדר השורות', (tester) async {
-    tester.view.physicalSize = const Size(1200, 800);
+  testWidgets('שורות ההערות אחת מתחת לשנייה, בסדרן ולכל הרוחב (#7982)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    await pumpScreenWithManyNotes(tester, count: 40);
+    await pumpScreenWithManyNotes(tester, books: 2, count: 20);
 
-    final first = tester.getTopLeft(find.text('כותרת 0'));
-    final second = tester.getTopLeft(find.text('כותרת 1'));
-    final third = tester.getTopLeft(find.text('כותרת 2'));
-    final fourth = tester.getTopLeft(find.text('כותרת 3'));
-    expect(second.dy, first.dy);
-    expect(third.dy, first.dy);
-    expect({first.dx, second.dx, third.dx}, hasLength(3));
-    expect(fourth.dy, greaterThan(first.dy));
-    expect(fourth.dx, first.dx);
+    expect(find.byType(CompactListHeader), findsWidgets);
+    final list = tester.getRect(find.byType(ListView).last);
+    final rows = [
+      for (var i = 0; i < 3; i++) tester.getRect(noteRow('כותרת $i')),
+    ];
+    for (var i = 0; i < rows.length; i++) {
+      // ריפוד הרשימה 16 מכל צד.
+      expect(rows[i].width, moreOrLessEquals(list.width - 32, epsilon: 1));
+      if (i > 0) expect(rows[i].top, greaterThanOrEqualTo(rows[i - 1].bottom));
+    }
 
     await tester.scrollUntilVisible(
-      find.text('כותרת 39'),
+      find.text('כותרת 19'),
       300,
       scrollable: find.byType(Scrollable).last,
     );
-    expect(find.text('כותרת 39'), findsOneWidget);
+    expect(find.text('כותרת 19'), findsWidgets);
   });
 
   testWidgets(
-    'ספר עם פחות הערות משורה מלאה פורש את כרטיסיו לכל הרוחב (#7982)',
+    'כפתור "פתח" בשורת ההערה מציג את כל נוסחה ו"סגור" מקצר שוב (#7982)',
     (tester) async {
-      tester.view.physicalSize = const Size(1600, 900);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-
-      await pumpScreenWithManyNotes(tester, books: 2, count: 1);
-
-      final list = tester.getRect(find.byType(ListView).last);
-      final card = tester.getRect(
-        find
-            .ancestor(of: find.text('כותרת 0'), matching: find.byType(AppCard))
-            .first,
-      );
-      // ריפוד הרשימה 16 מכל צד; הכרטיס היחיד של הספר תופס את כל השורה.
-      expect(card.width, moreOrLessEquals(list.width - 32, epsilon: 1));
-    },
-  );
-
-  testWidgets(
-    'כפתור "פתח" בכרטיס מציג את כל נוסח ההערה ו"סגור" מקצר שוב (#7982)',
-    (
-      tester,
-    ) async {
       tester.view.physicalSize = const Size(1600, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -1361,20 +1357,17 @@ void main() {
       final tail = find.textContaining('סוף ההערה 1', findRichText: true);
       expect(tail, findsNothing);
 
-      final expand = find.ancestor(
-        of: find.text('כותרת 1'),
-        matching: find.byType(AppCard),
-      );
+      final row = noteRow('כותרת 1');
       Finder toggle(String tooltip) =>
-          find.descendant(of: expand.first, matching: find.byTooltip(tooltip));
-      final rowHeight = tester.getSize(expand.first).height;
+          find.descendant(of: row, matching: find.byTooltip(tooltip));
+      final rowHeight = tester.getSize(row).height;
 
       await tester.tap(toggle('פתח'));
       await tester.pumpAndSettle();
       expect(tail, findsOneWidget);
       expect(tester.takeException(), isNull);
-      expect(tester.getSize(expand.first).height, greaterThan(rowHeight));
-      // שאר הכרטיסים בשורה נשארים בגובהם ובתצוגה המקוצרת.
+      expect(tester.getSize(row).height, greaterThan(rowHeight));
+      // שאר ההערות נשארות בתצוגה המקוצרת.
       expect(
         find.textContaining('סוף ההערה 0', findRichText: true),
         findsNothing,
@@ -1383,7 +1376,50 @@ void main() {
       await tester.tap(toggle('סגור'));
       await tester.pumpAndSettle();
       expect(tail, findsNothing);
-      expect(tester.getSize(expand.first).height, rowHeight);
+      expect(tester.getSize(row).height, rowHeight);
+    },
+  );
+
+  testWidgets(
+    'מיקום משוער מוצג כתגית בשורה הצפופה, כמו בכרטיס של dev (#7982)',
+    (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1600, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await pumpScreenWithManyNotes(
+        tester,
+        count: 3,
+        evidenceFor: (i) => i == 1
+            ? const ParagraphEvidence(
+                lines: ['שורה'],
+                words: [],
+                before: [],
+                after: [],
+                line: 5,
+                book: '',
+                origin: 4,
+                estimated: true,
+              )
+            : null,
+      );
+
+      Finder chipIn(String title) => find.descendant(
+        of: noteRow(title),
+        matching: find.widgetWithText(
+          MetaChip,
+          NotesMessages.notePlaceIsEstimated,
+        ),
+      );
+      expect(chipIn('כותרת 1'), findsOneWidget);
+      expect(
+        tester.widget<MetaChip>(chipIn('כותרת 1')).tooltip,
+        NotesMessages.notePlaceEstimated(5),
+      );
+      expect(chipIn('כותרת 0'), findsNothing);
+      expect(tester.takeException(), isNull);
     },
   );
 
