@@ -41,16 +41,21 @@ String _marker(String dbPath) {
 void main() {
   late Directory srcDir;
   late Directory targetDir;
+  late Directory tempRoot;
 
   setUp(() async {
     srcDir = await Directory.systemTemp.createTemp('otzaria-schema-src-');
     targetDir = await Directory.systemTemp.createTemp('otzaria-schema-dst-');
+    // נעילת הרכישה והגיבוי יושבים כאן, לא ב-temp המשותף לכל התהליכים.
+    tempRoot = await Directory.systemTemp.createTemp('otzaria-schema-tmp-');
+    EmptyLibraryBloc.tempRootOverride = tempRoot.path;
     await Settings.init(cacheProvider: MemoryCacheProvider());
     await Settings.setValue<String>(SettingsRepository.keyLibraryPath, '');
   });
 
   tearDown(() async {
-    for (final d in [srcDir, targetDir]) {
+    EmptyLibraryBloc.tempRootOverride = null;
+    for (final d in [srcDir, targetDir, tempRoot]) {
       if (await d.exists()) await d.delete(recursive: true);
     }
   });

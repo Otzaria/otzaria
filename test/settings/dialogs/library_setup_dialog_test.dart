@@ -1207,12 +1207,16 @@ void main() {
 
     setUp(() async {
       temp = await Directory.systemTemp.createTemp('otzaria_pkg_dialog_');
+      // הייבוא לוקח את נעילת הרכישה ב-temp; בלי override היא משותפת לכל
+      // תהליכי הבדיקות, ותהליך אחר שמחזיק אותה מכשיל את הייבוא.
+      EmptyLibraryBloc.tempRootOverride = temp.path;
       downloads = await Directory(p.join(temp.path, 'downloads')).create();
       picker = _installFolderFilePicker(downloads.path);
     });
 
     tearDown(() async {
       debugCreateLibrarySetupBloc = null;
+      EmptyLibraryBloc.tempRootOverride = null;
       await temp.delete(recursive: true);
     });
 

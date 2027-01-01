@@ -20,12 +20,17 @@ import 'library_release_test_support.dart';
 /// סימן שמשהו קורה. כאן החלק הראשון גדול מסף ההורדה בטווחים (64MB), כדי
 /// שיעבור את אותו צירוף ואימות כמו באמת.
 void main() {
+  final realTemp = Directory.systemTemp;
   late Directory temp;
   setUp(() {
-    temp = Directory.systemTemp.createTempSync('otzaria-verify-progress-');
+    temp = realTemp.createTempSync('otzaria-verify-progress-');
     EmptyLibraryBloc.tempRootOverride = temp.path;
+    // כשהספרייה על אותו כונן, קובצי ההורדה (ונעילותיהם) נכתבים ל-systemTemp
+    // בשם קבוע, המשותף לכל תהליכי הבדיקות. כאן ה-temp פרטי לבדיקה.
+    IOOverrides.global = _TempOverrides(temp);
   });
   tearDown(() async {
+    IOOverrides.global = null;
     EmptyLibraryBloc.tempRootOverride = null;
     try {
       await temp.delete(recursive: true);
@@ -181,4 +186,12 @@ void main() {
       expect(state.progress, closeTo(part0End, 0.01));
     }
   }, timeout: const Timeout(Duration(minutes: 3)));
+}
+
+final class _TempOverrides extends IOOverrides {
+  _TempOverrides(this.root);
+  final Directory root;
+
+  @override
+  Directory getSystemTempDirectory() => root;
 }

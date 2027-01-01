@@ -836,7 +836,18 @@ void main() {
   test('an update while the first build runs is built too', () async {
     if (!engine) return markTestSkipped(searchEngineSkipReason);
     repository.pauseIndexing();
-    final run = index();
+    var ended = false;
+    final run = index().whenComplete(() => ended = true);
+    run.ignore(); // The result is awaited below, including an early failure.
+    // the update comes while the build runs: before the build opened the
+    // engine, the open refuses a database that is held for the write
+    while (!ended && backend.collectDiagnostics()['libraryJob'] != 'build') {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    if (ended) {
+      await run;
+      fail('The first build ended before the library update could start.');
+    }
     await library.update(
       (db) => SmallSeforimLibrary.writeBook(db, 1, ['שורה אחרת']),
     );
