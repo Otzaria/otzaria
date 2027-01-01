@@ -36,6 +36,20 @@ void main() {
         extent,
       );
 
+  // בלי מסך מדומה השחזור שואל את המסכים האמיתיים, ובלינוקס בלי תצוגה
+  // gtk_init מסיים את התהליך.
+  setUp(
+    () => useFakeScreens([
+      Display(
+        id: '0',
+        size: const Size(1920, 1080),
+        visiblePosition: Offset.zero,
+        visibleSize: const Size(1920, 1040),
+        scaleFactor: 1,
+      ),
+    ], cursor: Offset.zero),
+  );
+
   group('WindowPersistence.physicalWorkAreaOrNull', () {
     test('מסך משני משמאל עם DPI שונה שומר על קואורדינטות שליליות', () {
       expect(

@@ -64,12 +64,24 @@ void main() {
     await expectReaches(controller.close, 'close');
     // מחוץ ל-macOS `destroy` של 0.7 סוגר את החלון גם כשהסגירה מוגנת.
     await expectReaches(controller.quitApplication, 'close');
-    // ב-Windows ה-runner ממרכז בפיקסלים פיזיים; בשאר המערכות הספרייה מטפלת בכך.
-    await expectReaches(
-      controller.center,
-      Platform.isWindows ? 'centerMainWindow' : 'setPosition',
-    );
   });
+
+  // center שואל את המסכים האמיתיים, ובלינוקס בלי תצוגה gtk_init מסיים את התהליך.
+  final noLinuxDisplay =
+      Platform.isLinux &&
+      (Platform.environment['DISPLAY'] ?? '').isEmpty &&
+      (Platform.environment['WAYLAND_DISPLAY'] ?? '').isEmpty;
+  test(
+    'center מגיע לחלון',
+    () async {
+      // ב-Windows ה-runner ממרכז בפיקסלים פיזיים; בשאר המערכות הספרייה מטפלת בכך.
+      await expectReaches(
+        controller.center,
+        Platform.isWindows ? 'centerMainWindow' : 'setPosition',
+      );
+    },
+    skip: noLinuxDisplay ? 'אין תצוגה' : false,
+  );
 
   test('quitApplication ב-macOS מסיים את האפליקציה ולא רק סוגר חלון', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
