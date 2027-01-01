@@ -288,9 +288,10 @@ List<ToolTab> pluginToolTabsOf(
       if (tab.isPlugin && pluginIds.contains(tab.toolId)) tab,
 ];
 
-/// תוספים שהבחירה השמורה שלהם עברה ממופעל למושבת בין שתי רשימות טעונות.
-/// עלייה, שחזור וטעינה ראשונה אינם מעבר כזה, וגם לא מצב בטוח, שבו השבתה
-/// רק שומרת את הבחירה והכרטיסיות נשארות (#7883).
+/// תוספים שהבחירה השמורה שלהם עברה ממופעל למושבת בין שתי רשימות טעונות,
+/// באותה התקנה. עלייה, טעינה ראשונה ושחזור מגיבוי (התקנה חדשה, מושבתת) אינם
+/// מעבר כזה, וגם לא מצב בטוח, שבו השבתה רק שומרת את הבחירה והכרטיסיות
+/// נשארות (#7883).
 Set<String> newlyDisabledPluginIds(
   PluginSystemState? previous,
   PluginSystemState current,
@@ -302,11 +303,12 @@ Set<String> newlyDisabledPluginIds(
   }
   final wasEnabled = {
     for (final plugin in previous.plugins)
-      if (plugin.savedEnabled) plugin.pluginId,
+      if (plugin.savedEnabled) plugin.pluginId: plugin,
   };
   return {
     for (final plugin in current.plugins)
-      if (!plugin.savedEnabled && wasEnabled.contains(plugin.pluginId))
+      if (!plugin.savedEnabled &&
+          (wasEnabled[plugin.pluginId]?.isSameInstallation(plugin) ?? false))
         plugin.pluginId,
   };
 }
