@@ -6,6 +6,7 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/windowing/multiview/multiview_flag.dart';
 import 'package:otzaria/personal_notes/search/personal_notes_search_normalizer.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
+import 'package:otzaria/tzurat_hadaf/view/daf_subpixels.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/search/search_repository.dart';
 
@@ -38,6 +39,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   MultiViewMode.debugOverride = false;
   // קורא צורת הדף נסגר עם המשתמש האחרון; בדיקת השמירה מגדירה זמן משלה.
   TalmudDafRepository.idleRetention = Duration.zero;
+  // תלוי בהגדרת ClearType של המחשב; בדיקות העמוד הקטן קובעות אותו בעצמן.
+  DafSubpixels.debugRead = () => null;
   // שורש נתונים זמני לכל קובץ בדיקה — אחרת לוג השגיאות והאינדקס נכתבים
   // לפרופיל האמיתי של המפתח.
   final profileRoot = Directory.systemTemp.createTempSync('otzaria_test_data_');
