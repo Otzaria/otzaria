@@ -25,6 +25,7 @@ import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
 import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
 import 'package:otzaria/widgets/misc/app_context_menu.dart';
+import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart'
     show AppContextMenuEntry;
 
@@ -156,6 +157,41 @@ void main() {
         [(startIndex: 0, endIndex: 0)],
       );
     });
+
+    for (final isMainText in [true, false]) {
+      testWidgets(
+        'לחיצה ימנית אינה בונה מחדש את שורות הטור (isMainText=$isMainText)',
+        (tester) async {
+          final lines = [
+            for (var i = 0; i < 40; i++) 'שורה $i אמר רבי יוחנן הלכה כרבי מאיר',
+          ];
+          final bloc = _RecordingTextBookBloc(_loadedState(content: lines));
+          addTearDown(bloc.close);
+          await pumpViewer(
+            tester,
+            textBookBloc: bloc,
+            viewer: SimpleTextViewer(
+              content: lines,
+              fontSize: 18,
+              openBookCallback: (_) {},
+              isMainText: isMainText,
+              bookTitle: isMainText ? null : 'רש"י',
+            ),
+          );
+          final lineBuilds = <int>[0];
+          addTearDown(() => debugOnRebuildDirtyWidget = null);
+          debugOnRebuildDirtyWidget = (element, _) {
+            if (element.widget is SmartTextWidget) lineBuilds[0]++;
+          };
+
+          await openContextMenu(tester, lineIndex: 3);
+          debugOnRebuildDirtyWidget = null;
+
+          expect(find.text('הערה'), findsOneWidget);
+          expect(lineBuilds[0], 0);
+        },
+      );
+    }
 
     testWidgets('צורת הדף מעדיפה את הסעיף הנבחר אחרי טעינת קישורים', (
       tester,
@@ -828,6 +864,7 @@ Map<int, List<Link>> _commentaryLinks(
 };
 
 TextBookLoaded _loadedState({
+  List<String> content = const ['שורה א'],
   List<String> availableCommentators = const [],
   List<String> activeCommentators = const [],
   List<CommentatorGroup> commentatorGroups = const [],
@@ -835,7 +872,7 @@ TextBookLoaded _loadedState({
 }) => TextBookLoaded(
   book: TextBook(title: 'ספר בדיקה'),
   showLeftPane: false,
-  content: const ['שורה א'],
+  content: content,
   fontSize: 18,
   showSplitView: false,
   showPageShapeView: true,
