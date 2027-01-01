@@ -280,8 +280,10 @@ class _OutlineViewState extends State<OutlineView>
     bool needsExpansion(PdfOutlineNode node) =>
         node.children.isNotEmpty && _expanded[node] != true;
 
+    // השרשרת נפתחת רק כשהערך הפעיל התחלף, בכל עומק; דפדוף בתוך אותו ערך
+    // שומר על מה שהמשתמש כיווץ.
     if (path.length < 2 ||
-        (path.length == 2 && identical(path.first, _activeNode)) ||
+        identical(path.first, _activeNode) ||
         !path.any(needsExpansion)) {
       return;
     }
