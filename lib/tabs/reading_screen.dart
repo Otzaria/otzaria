@@ -63,6 +63,7 @@ import 'package:otzaria/tour/tour_target_keys.dart';
 import 'package:otzaria/tabs/view/recent_books_empty_state.dart';
 import 'package:otzaria/widgets/misc/keep_selection_focus_node.dart';
 import 'package:otzaria/widgets/selection/offscreen_selection_toolbar.dart';
+import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 
 typedef _ContentFocus = ({
   WeakReference<FocusNode> target,
@@ -558,6 +559,12 @@ class ReadingScreenState extends State<ReadingScreen>
     );
   }
 
+  /// מעבר שולחן מחליף את כל הטאבים בעותקים לפני שהשולחן החדש נפלט; לכידה כאן
+  /// הייתה נרשמת בשם השולחן הקודם. העברת טאב משאירה טאבים קיימים, והיא נלכדת.
+  bool _isWorkspaceSwitch(TabsState previous, TabsState current) =>
+      (context.read<WorkspaceBloc?>()?.state.isChangingTabs ?? false) &&
+      !current.tabs.any(previous.tabs.contains);
+
   Widget _buildScreen() {
     return MultiBlocListener(
       listeners: [
@@ -585,11 +592,18 @@ class ReadingScreenState extends State<ReadingScreen>
           ),
         ),
         BlocListener<TabsBloc, TabsState>(
+          listenWhen: (previous, current) =>
+              current.hasOpenTabs &&
+              (previous.currentTabIndex != current.currentTabIndex ||
+                  previous.tabs.length != current.tabs.length) &&
+              !_isWorkspaceSwitch(previous, current),
+          listener: (context, state) => context.read<HistoryBloc>().add(
+            CaptureStateForHistory(state.currentTab!),
+          ),
+        ),
+        BlocListener<TabsBloc, TabsState>(
           listener: (context, state) {
             if (state.hasOpenTabs) {
-              context.read<HistoryBloc>().add(
-                CaptureStateForHistory(state.currentTab!),
-              );
               // בלי SaveTabs: כל פעולה שמשנה את הטאבים כבר שומרת ב-TabsBloc,
               // וקריאה נוספת מקודדת שוב את כל הטאבים בכל מעבר טאב.
               _syncPageController();
