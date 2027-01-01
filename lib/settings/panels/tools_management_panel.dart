@@ -1129,12 +1129,16 @@ class _ActionBar extends StatelessWidget {
     );
   }
 
+  /// הבדיקה החוזרת של "לא בשימוש" נועדה למי שנבחר מתוך הרשימה הזו. אם
+  /// נבחר גם תוסף שבשימוש (אחרי ביטול הסינון), מה שהדיאלוג מציג ומאושר נמחק.
   Future<void> _onDelete(BuildContext context) async {
     final plugins = _selectedPlugins.toList();
     if (await showDeletePluginsDialog(
       context,
       plugins,
-      onlyIfUnused: selection.onlyIfUnused,
+      onlyIfUnused:
+          selection.onlyIfUnused &&
+          plugins.every(PluginUsageTracker.instance.isUnused),
     )) {
       selection.exit();
     }
