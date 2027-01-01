@@ -2070,6 +2070,28 @@ void main() {
       expect(event.onlyIfUnused, isFalse);
     });
 
+    testWidgets(
+      'ביטול הסינון, ותוסף שנבחר כלא-בשימוש שימש לפני המחיקה: ההגנה נשארת',
+      (tester) async {
+        await pump(tester);
+        await tester.tap(find.text('הסרה מרוכזת'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('לא בשימוש (2)'));
+        await tester.pumpAndSettle();
+        expect(find.text('2 נבחרו'), findsOneWidget);
+        // שימוש אחרי בניית הרשימה, למשל בחלון אחר
+        usage.tracker.recordUse('org.verified');
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('מחק'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('מחק').last);
+        await tester.pumpAndSettle();
+        final event = pluginBloc.dispatched.single as UninstallPluginsRequested;
+        expect(event.onlyIfUnused, isTrue);
+      },
+    );
+
     testWidgets('ביטול הסינון בלי לבחור תוסף שבשימוש: ההגנה נשארת', (
       tester,
     ) async {
