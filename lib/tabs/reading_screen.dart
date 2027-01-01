@@ -559,10 +559,8 @@ class ReadingScreenState extends State<ReadingScreen>
     );
   }
 
-  /// מעבר שולחן מחליף את כל הטאבים בעותקים לפני שהשולחן החדש נפלט; לכידה
-  /// כאן הייתה נרשמת בשם השולחן הקודם. הטאב נלכד בפעם הבאה שעוברים טאב או
-  /// סוגרים. בהעברת טאב לשולחן אחר, ובטאב שנפתח בזמן שהמעבר ממתין, נשארים
-  /// טאבים מהרשימה הקודמת, והלכידה נשארת.
+  /// מעבר שולחן מחליף את כל הטאבים בעותקים לפני שהשולחן החדש נפלט; לכידה כאן
+  /// הייתה נרשמת בשם השולחן הקודם. העברת טאב משאירה טאבים קיימים, והיא נלכדת.
   bool _isWorkspaceSwitch(TabsState previous, TabsState current) =>
       (context.read<WorkspaceBloc?>()?.state.isChangingTabs ?? false) &&
       !current.tabs.any(previous.tabs.contains);
