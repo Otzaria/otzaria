@@ -2,9 +2,10 @@ name: Automerge
 
 # ממזג בשם Otzaria Bot, בקומיט מיזוג, PR עם תווית automerge כשכל הבדיקות עברו על ה-head שלו.
 # כולל הסטטוס CI required (ci_required.yml), שגם GitHub דורש למיזוג ל-dev.
-# PR ירוק בלי קונפליקט ממוזג גם כשהוא מאחורי הבסיס, בלי ריבייס ובלי CI נוסף; את השילוב בודק ה-CI של dev.
+# ענף שמאחורי הבסיס עובר ריבייס ודחיפה בכוח, ומיד ממוזג בלי להמתין ל-CI; את השילוב בודק ה-CI של dev.
+# כשהריבייס לא אפשרי הוא ממוזג כמו שהוא.
 # כל ריצה עוברת על כל ה-PRs עם התווית, ולכן די בריצה אחת שממתינה: חדשה מחליפה אותה בלי לאבד PR.
-# אין כאן הרצה של קוד מה-PR, וגם לא שינוי בענף שלו.
+# אין כאן הרצה של קוד מה-PR: רק git rebase ו-push.
 on:
   workflow_dispatch:
   push:
@@ -48,6 +49,7 @@ jobs:
 
       - env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
+          BOT_SLUG: ${{ steps.token.outputs.app-slug }}
         run: |
           set -euo pipefail
           R=$GITHUB_REPOSITORY
@@ -187,6 +189,34 @@ jobs:
               if [ "$(gh api "repos/$R/git/ref/heads/dev" --jq .object.sha)" != "$dev_head" ]; then
                 echo "Dev moved during the checks; retrying on the next eligible event"
                 exit 0
+              fi
+            elif [ "$(gh api "repos/$R/compare/$base_head...$head" --jq .behind_by)" != 0 ]; then
+              # דחיפה מבטלת אישורים, ובלי אישור של בעל קוד GitHub ידחה את המיזוג: כאלה ממוזגים בלי ריבייס.
+              owned=$(gh api -H 'Accept: application/vnd.github.raw' "repos/$R/contents/.github/CODEOWNERS?ref=$base" \
+                | awk '/^\// && NF > 1 { print substr($1, 2) }')
+              files=$(gh api --paginate "repos/$R/pulls/$PR/files?per_page=100" --jq '.[].filename')
+              if grep -F -f <(printf '%s\n' "$owned") <<< "$files" > /dev/null; then
+                echo "Changes files with a code owner; merging without a rebase"
+              else
+                head_repo=$(jq -r .head.repo.full_name <<< "$pr")
+                head_ref=$(jq -r .head.ref <<< "$pr")
+                echo "Behind $base; rebasing"
+                bot_id=$(gh api "users/${BOT_SLUG}%5Bbot%5D" --jq .id)
+                dir="$RUNNER_TEMP/repo-$PR"
+                # ריבייס שנכשל (קונפליקט, או fork שדוחה את הדחיפה, למשל בגלל שינויי workflow) לא עוצר את המיזוג.
+                if git clone -q --no-tags --single-branch --branch "$head_ref" \
+                      "https://x-access-token:$GH_TOKEN@github.com/$head_repo.git" "$dir" \
+                    && cd "$dir" && [ "$(git rev-parse HEAD)" = "$head" ] \
+                    && git fetch -q --no-tags "https://x-access-token:$GH_TOKEN@github.com/$R.git" "$base" \
+                    && git config user.name "${BOT_SLUG}[bot]" \
+                    && git config user.email "${bot_id}+${BOT_SLUG}[bot]@users.noreply.github.com" \
+                    && git rebase -q FETCH_HEAD \
+                    && git push -q --force-with-lease="$head_ref:$head" origin "HEAD:$head_ref"; then
+                  head=$(git rev-parse HEAD)
+                  echo "Rebased and pushed $head; merging without waiting for CI"
+                else
+                  echo "Rebase failed; merging without it"
+                fi
               fi
             fi
             for attempt in 1 2 3; do

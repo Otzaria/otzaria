@@ -10,6 +10,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:otzaria/app_scope/external_activation_service.dart';
 import 'package:otzaria/app_scope/process_duties.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/window_persistence.dart';
 import 'package:otzaria/core/windowing/app_window_controller.dart';
@@ -60,6 +61,7 @@ import 'package:timezone/data/latest.dart' as tz;
 import 'package:window_manager/window_manager.dart' show TitleBarStyle;
 
 import '../support/side_panel_harness.dart';
+import '../test_helpers/error_log_flush.dart';
 import '../test_helpers/memory_cache_provider.dart';
 
 /// עלייה בלי כרטיסיות שמורות: מסך העיון הריק אינו תלוי בקטלוג, ולכן החלון
@@ -74,6 +76,15 @@ void main() {
     await QueryLoader.initialize();
   });
   tearDownAll(() async {
+    // כתיבת לוג ברקע שעוד לא הסתיימה מחזיקה את logs/errors.txt פתוח, ואז
+    // המחיקה נכשלת ב-Windows (errno 32). כתיבה שהושלמה חוזרת מיד.
+    final flush = Stopwatch()..start();
+    await ErrorLogFile.flushPending(timeout: const Duration(seconds: 10));
+    expect(
+      flush.elapsed,
+      lessThan(const Duration(seconds: 10)),
+      reason: 'כתיבת לוג ברקע של בדיקה לא הסתיימה לפני מחיקת התיקייה',
+    );
     AppPaths.debugOverrideDataRootPath(null);
     await dataRoot.delete(recursive: true);
   });
@@ -111,6 +122,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(OtzariaErrorState), findsOneWidget);
       expect(tester.takeException(), isNull);
+      // שגיאת הקטלוג נרשמת ב-errors.txt ברקע: מחכים שהקובץ ייסגר.
+      await flushErrorLog(tester);
     });
 
     testWidgets('ספרייה חסרה מחליפה את המסך הריק במסך ההגדרה', (tester) async {

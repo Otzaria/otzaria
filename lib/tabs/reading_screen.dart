@@ -181,7 +181,7 @@ class ReadingScreenState extends State<ReadingScreen>
   bool restoreSelectionAfterPageShow(OpenedTab? pane) {
     final saved = _selectionFocusBeforePageHide;
     if (saved == null) return false;
-    if (ModalRoute.isCurrentOf(context) == false) return true;
+    if (isRouteCurrent(_routeContext) == false) return true;
     _selectionFocusBeforePageHide = null;
     final (savedPane, focus) = saved;
     final owner = focus.selectionOwner?.target;
@@ -266,10 +266,11 @@ class ReadingScreenState extends State<ReadingScreen>
   int? _viewId;
   bool _viewResolved = false;
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final routeIsCurrent = ModalRoute.isCurrentOf(context) ?? true;
+  /// ה-context שתלוי במצב ה-Route במקום המסך כולו (ראו [RouteStatusScope]).
+  final _routeStatusKey = GlobalKey();
+  BuildContext get _routeContext => _routeStatusKey.currentContext ?? context;
+
+  void _onRouteStatusChanged(bool routeIsCurrent) {
     final state = context.read<TabsBloc>().state;
     final activePane = state.activePane;
     if (_routeWasCurrent && !routeIsCurrent) {
@@ -287,7 +288,11 @@ class ReadingScreenState extends State<ReadingScreen>
       _paneBeforeModal = null;
     }
     _routeWasCurrent = routeIsCurrent;
+  }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
     final viewId = View.maybeOf(context)?.viewId;
     if (_viewResolved && viewId == _viewId) return;
     _viewResolved = true;
@@ -319,7 +324,7 @@ class ReadingScreenState extends State<ReadingScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _tabFocusScheduled = false;
       if (!mounted ||
-          isContentCovered(context) ||
+          isContentCovered(_routeContext) ||
           _viewBlurred ||
           !AppWindowKeys.isActiveWindow(context)) {
         return;
@@ -331,8 +336,16 @@ class ReadingScreenState extends State<ReadingScreen>
 
       final manager = FocusManager.instance;
       manager.applyFocusChangesIfNeeded();
+      final primary = manager.primaryFocus;
       final pane = identical(state.activePane, request.pane)
           ? request.pane
+          // ספר שנטען מתחת לדיאלוג לא מוקד, ואחרי הסגירה הפוקוס אינו בשום
+          // מקום: ממקדים אותו כמו בסוף טעינה (#8418).
+          : request.pane == null &&
+                state.activePane is TextBookTab &&
+                (primary == null ||
+                    primary is FocusScopeNode && _paneForFocus(primary) == null)
+          ? state.activePane
           : null;
       if (pane != null) {
         final screen = context.read<NavigationBloc?>()?.state.currentScreen;
@@ -538,6 +551,14 @@ class ReadingScreenState extends State<ReadingScreen>
 
   @override
   Widget build(BuildContext context) {
+    return RouteStatusScope(
+      key: _routeStatusKey,
+      onChanged: _onRouteStatusChanged,
+      child: _buildScreen(),
+    );
+  }
+
+  Widget _buildScreen() {
     return MultiBlocListener(
       listeners: [
         BlocListener<TabsBloc, TabsState>(

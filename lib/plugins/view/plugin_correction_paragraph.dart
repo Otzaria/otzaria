@@ -26,6 +26,7 @@ class PluginCorrectionParagraph extends StatefulWidget {
   final Widget original;
   final PluginCorrectionSessionService? service;
   final bool sessionActive;
+  final bool belowSectionHeadings;
 
   const PluginCorrectionParagraph({
     super.key,
@@ -36,6 +37,7 @@ class PluginCorrectionParagraph extends StatefulWidget {
     required this.original,
     this.service,
     this.sessionActive = false,
+    this.belowSectionHeadings = false,
   });
 
   @override
@@ -105,7 +107,10 @@ class _PluginCorrectionParagraphState extends State<PluginCorrectionParagraph> {
     if (widget.sessionActive && (!oldWidget.sessionActive || serviceChanged)) {
       _activate();
     }
-    if (oldWidget.settings != widget.settings) _lockedHeight = null;
+    if (oldWidget.settings != widget.settings ||
+        oldWidget.belowSectionHeadings != widget.belowSectionHeadings) {
+      _lockedHeight = null;
+    }
     if (widget.sessionActive) _syncText();
   }
 
@@ -573,7 +578,10 @@ class _PluginCorrectionParagraphState extends State<PluginCorrectionParagraph> {
         isDense: true,
         // צפיפות הערכה בשולחן העבודה הייתה מקטינה את הרווח ומזיזה את הטקסט.
         visualDensity: VisualDensity.standard,
-        contentPadding: EdgeInsets.only(top: top, bottom: bottom),
+        contentPadding: EdgeInsets.only(
+          top: widget.belowSectionHeadings ? bottom : top,
+          bottom: bottom,
+        ),
       ),
       style: heading == null
           ? bodyStyle

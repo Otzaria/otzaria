@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
 import 'package:otzaria/text_book/view/text_correction_editor.dart';
+import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
@@ -539,6 +540,34 @@ void main() {
       );
       expect(find.byKey(const ValueKey('correction-diff')), findsOneWidget);
       expect(drafts.last.correction.proposedText, 'אֱלֹקִ֑ים');
+    });
+
+    testWidgets('גופן ההצעה נקבע לפי הטעמים בשדה העריכה', (tester) async {
+      final previous = Settings.getValue<String>(
+        SettingsRepository.keyFontFamily,
+      );
+      await Settings.setValue<String>(
+        SettingsRepository.keyFontFamily,
+        'Rubik',
+      );
+      addTearDown(
+        () => Settings.setValue<String>(
+          SettingsRepository.keyFontFamily,
+          previous ?? AppFonts.defaultFont,
+        ),
+      );
+      await pumpRestored(tester, 'אלהים');
+      expect(
+        tester.widget<TextField>(proposalField()).style?.fontFamily,
+        'Rubik',
+      );
+
+      await tester.enterText(proposalField(), 'אֱלֹקִ֑ים');
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(proposalField()).style?.fontFamily,
+        AppFonts.defaultFont,
+      );
     });
 
     testWidgets('מחיקה שמורה נפתחת במצב מחיקה', (tester) async {

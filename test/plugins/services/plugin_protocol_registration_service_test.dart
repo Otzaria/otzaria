@@ -280,6 +280,121 @@ void main() {
       });
     });
 
+    test(
+      'רישום חוזר בלינוקס כשדבר לא השתנה אינו מפעיל אף תהליך',
+      () async {
+        final tools = _FakeLinuxTools();
+        addTearDown(tools.dispose);
+        final service = tools.service();
+        await service.ensureRegistered();
+        expect(
+          tools.runs,
+          contains('xdg-mime default otzaria.desktop x-scheme-handler/otzaria'),
+        );
+
+        tools.runs.clear();
+        await service.ensureRegistered();
+        expect(tools.runs, isEmpty);
+      },
+      skip: !Platform.isLinux,
+    );
+
+    test(
+      'שיוך שנכשל בהפעלה אחת נרשם בהפעלה הבאה',
+      () async {
+        final tools = _FakeLinuxTools()..failing.add('xdg-mime');
+        addTearDown(tools.dispose);
+        await expectLater(tools.service().ensureRegistered(), throwsException);
+
+        tools
+          ..failing.clear()
+          ..runs.clear();
+        await tools.service().ensureRegistered();
+        expect(
+          tools.runs,
+          containsAll([
+            'xdg-mime default otzaria.desktop x-scheme-handler/otzaria',
+            'xdg-mime default otzaria.desktop application/x-otzaria-plugin',
+          ]),
+        );
+      },
+      skip: !Platform.isLinux,
+    );
+
+    test(
+      'שיוך ברירת המחדל שנמחק בזמן שהאפליקציה סגורה נרשם שוב',
+      () async {
+        final tools = _FakeLinuxTools();
+        addTearDown(tools.dispose);
+        await tools.service().ensureRegistered();
+        File('${tools.home.path}/.config/mimeapps.list').deleteSync();
+
+        tools.runs.clear();
+        await tools.service().ensureRegistered();
+        expect(
+          tools.runs,
+          contains('xdg-mime default otzaria.desktop x-scheme-handler/otzaria'),
+        );
+        expect(tools.runs, isNot(contains(startsWith('update-mime'))));
+      },
+      skip: !Platform.isLinux,
+    );
+
+    test('בודק את ברירת המחדל המדויקת עבור שני סוגי MIME', () {
+      const scheme = 'x-scheme-handler/otzaria';
+      const plugin = 'application/x-otzaria-plugin';
+      const handler = 'otzaria.desktop';
+      bool hasDefaults(String content) =>
+          PluginProtocolRegistrationService.hasLinuxAssociations(
+            content,
+            defaults: true,
+          );
+
+      expect(
+        hasDefaults(
+          '[Default Applications]\n$scheme=$handler;other.desktop;\n'
+          '$plugin=$handler;\n',
+        ),
+        isTrue,
+      );
+      expect(
+        hasDefaults(
+          '[Default Applications]\n$scheme=other.desktop;$handler;\n'
+          '$plugin=$handler;\n[Added Associations]\n$scheme=$handler;\n',
+        ),
+        isFalse,
+      );
+      expect(
+        hasDefaults(
+          '[Default Applications]\n$scheme=$handler;\n'
+          '[Removed Associations]\n$plugin=$handler;\n',
+        ),
+        isFalse,
+      );
+      expect(
+        hasDefaults(
+          '[Default Applications]\n$scheme=$handler.extra;\n'
+          '$plugin=$handler;\n',
+        ),
+        isFalse,
+      );
+    });
+
+    test('מטמון שולחן העבודה כולל את אוצריא לשני סוגי MIME', () {
+      const scheme = 'x-scheme-handler/otzaria';
+      const plugin = 'application/x-otzaria-plugin';
+      const handler = 'otzaria.desktop';
+      const incomplete = '[MIME Cache]\n$scheme=other.desktop;$handler;\n';
+      bool hasBoth(String content) =>
+          PluginProtocolRegistrationService.hasLinuxAssociations(
+            content,
+            defaults: false,
+          );
+
+      expect(hasBoth(incomplete), isFalse);
+      expect(hasBoth('$incomplete$plugin=$handler;\n'), isTrue);
+    });
+
     test('writeIfChanged כותב רק כשהתוכן שונה', () async {
       final dir = Directory.systemTemp.createTempSync('otz_write_');
       addTearDown(() => dir.deleteSync(recursive: true));
@@ -406,4 +521,45 @@ void main() {
       expect(created.every((key) => !key.contains('12.0')), isTrue);
     });
   });
+}
+
+/// כלי הרישום של לינוקס כפי שהם באמת: כל אחד כותב את הקובץ שלו.
+class _FakeLinuxTools {
+  final Directory home = Directory.systemTemp.createTempSync('otz_home_');
+  final List<String> runs = [];
+  final Set<String> failing = {};
+
+  void dispose() => home.deleteSync(recursive: true);
+
+  PluginProtocolRegistrationService service() =>
+      PluginProtocolRegistrationService(home: home.path, runProcess: _run);
+
+  Future<ProcessResult> _run(
+    String executable,
+    List<String> arguments, {
+    bool runInShell = false,
+  }) async {
+    runs.add([executable, ...arguments].join(' '));
+    if (executable == 'which') return ProcessResult(0, 0, '', '');
+    if (failing.contains(executable)) return ProcessResult(0, 1, '', 'failed');
+    switch (executable) {
+      case 'update-mime-database':
+        File(
+          '${arguments.single}/application/x-otzaria-plugin.xml',
+        ).createSync(recursive: true);
+      case 'update-desktop-database':
+        File('${arguments.single}/mimeinfo.cache').writeAsStringSync(
+          '[MIME Cache]\nx-scheme-handler/otzaria=otzaria.desktop;\n'
+          'application/x-otzaria-plugin=otzaria.desktop;\n',
+        );
+      case 'xdg-mime':
+        final list = File('${home.path}/.config/mimeapps.list');
+        list.createSync(recursive: true);
+        final lines = list.readAsLinesSync();
+        if (lines.isEmpty) lines.add('[Default Applications]');
+        lines.add('${arguments[2]}=${arguments[1]}');
+        list.writeAsStringSync('${lines.join('\n')}\n');
+    }
+    return ProcessResult(0, 0, '', '');
+  }
 }

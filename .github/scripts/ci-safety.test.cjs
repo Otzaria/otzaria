@@ -61,8 +61,14 @@ const data = JSON.parse(fs.readFileSync(file, 'utf8'));
 fs.appendFileSync(process.env.CI_SAFETY_CALLS, JSON.stringify(args) + '\\n');
 let value;
 if (args[0] === 'api') {
-  const route = args.find(arg => arg.startsWith('repos/'));
-  if (route.endsWith('/pulls/42')) value = data.originalPr;
+  const route = args.find(arg => arg.startsWith('repos/') || arg.startsWith('users/'));
+  if (route.startsWith('users/')) value = { id: 1 };
+  else if (route.includes('/contents/')) {
+    process.stdout.write('# owners\\n/.github/workflows/ @owner\\n/lib/update/ @owner\\n');
+    process.exit(0);
+  }
+  else if (route.includes('/files?')) value = data.files ?? [{ filename: 'lib/main.dart' }];
+  else if (route.endsWith('/pulls/42')) value = data.originalPr;
   else if (/\\/pulls\\/\\d+$/.test(route)) value = data.prs?.[route.split('/').pop()] ?? data.pr;
   else if (route.endsWith('/events')) value = [{ event: 'labeled', label: { name: 'automerge' }, actor: { login: 'maintainer' } }];
   else if (route.includes('/permission')) value = { permission: 'write' };
@@ -123,10 +129,33 @@ test('merges when the latest completed dev CI and all PR checks pass', t => {
   const s = fixture(t); s.execute(); assert.equal(s.merged(), true);
 });
 
-test('a green branch behind the base is merged as it is, without a rebase', t => {
-  const s = fixture(t, { behind: 200 });
-  s.execute();
-  assert.deepEqual(s.mergedPrs(), ['17']);
+const behindPr = { state: 'open', draft: false, labels: [{ name: 'automerge' }, { name: 'run-ci' }],
+  head: { sha: 'pr-head', ref: 'feature', repo: { full_name: 'Otzaria/otzaria' } }, base: { ref: 'dev' } };
+const rebasingGit = `git() {
+  echo "$*" >> "$RUNNER_TEMP/git.log"
+  case "$1" in
+    clone) mkdir -p "\${@: -1}" ;;
+    rebase) touch "$RUNNER_TEMP/rebased" ;;
+    rev-parse) [ -f "$RUNNER_TEMP/rebased" ] && echo rebased-head || echo pr-head ;;
+  esac
+}
+`;
+
+test('a green branch behind the base is rebased and merged at once', t => {
+  const s = fixture(t, { behind: 200, pr: behindPr });
+  s.execute(rebasingGit + mergeScript, { BOT_SLUG: 'otzaria-bot' });
+  const log = readFileSync(path.join(s.dir, 'git.log'), 'utf8');
+  assert.match(log, /rebase -q FETCH_HEAD/);
+  assert.match(log, /push -q --force-with-lease=feature:pr-head origin HEAD:feature/);
+  const merge = s.calls().find(args => args[0] === 'pr' && args[1] === 'merge');
+  assert.equal(merge.at(-1), 'rebased-head');
+});
+
+test('a branch with code-owned files is merged without a rebase, which would dismiss the approval', t => {
+  const s = fixture(t, { behind: 2, pr: behindPr, files: [{ filename: '.github/workflows/ci.yml' }] });
+  s.execute(rebasingGit + mergeScript, { BOT_SLUG: 'otzaria-bot' });
+  assert.equal(existsSync(path.join(s.dir, 'git.log')), false);
+  assert.equal(s.calls().find(args => args[0] === 'pr' && args[1] === 'merge').at(-1), 'pr-head');
 });
 
 for (const [name, status] of [
@@ -197,6 +226,23 @@ for (const [name, overrides] of [
     assert.equal(comments({}), 1);
     assert.equal(comments({ comments: [{ body: 'x <!-- automerge-run-ci:pr-head --> y' }] }), 0);
     assert.equal(comments({ comments: [{ body: 'x <!-- automerge-run-ci:old-head --> y' }] }), 1);
+  });
+}
+
+for (const step of ['clone', 'rebase', 'push']) {
+  test(`a failing ${step} does not stop the merge: the branch is merged as it is`, t => {
+    const s = fixture(t, { behind: 2, pr: behindPr });
+    const output = s.execute(`git() {
+  case "$1" in
+    ${step}) return 1 ;;
+    clone) mkdir -p "\${@: -1}" ;;
+    rev-parse) echo pr-head ;;
+  esac
+}
+${mergeScript}`, { BOT_SLUG: 'otzaria-bot' });
+    assert.match(output, /Rebase failed; merging without it/);
+    assert.equal(s.calls().find(args => args[0] === 'pr' && args[1] === 'merge').at(-1), 'pr-head');
+    assert.equal(s.calls().some(args => args.includes('DELETE')), false);
   });
 }
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:otzaria/book_common/view/partial_book_builder.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/models/library_tree_rows.dart';
 import 'package:otzaria/library/view/category_details_dialog.dart';
@@ -12,6 +13,7 @@ import 'package:otzaria/settings/l10n/settings_text.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/misc/expanding_chevron.dart';
+import 'package:otzaria/widgets/text/partial_book_mark.dart';
 
 /// הגובה המזערי של שורה בתוך תיקייה פתוחה: מעט צפוף מהתיקייה העליונה.
 const double kLibraryInnerRowHeight = 38;
@@ -89,6 +91,7 @@ class LibraryRow extends StatefulWidget {
     required this.icon,
     required this.title,
     required this.onTap,
+    this.book,
     this.isCategory = false,
     this.level = 0,
     this.details = const [],
@@ -102,6 +105,9 @@ class LibraryRow extends StatefulWidget {
   final Widget icon;
   final String title;
   final VoidCallback onTap;
+
+  /// הספר של השורה, לסימון ספר חלקי; null בשורה שאינה ספר.
+  final Book? book;
 
   /// תיקייה: רקע הסמל בצבע הערכה, ובשאר השורות באפור.
   final bool isCategory;
@@ -153,6 +159,15 @@ class _LibraryRowState extends State<LibraryRow> {
     final isTopCategory = isExpanded != null && !isInner;
     final markedBorder = isMarked ? AppSurfaces.selectedBorder(context) : null;
     final iconBox = isInner ? _kInnerIconBox : _kIconBox;
+    final titleStyle = theme.textTheme.bodyMedium?.copyWith(
+      fontWeight: isTopCategory ? FontWeight.w700 : FontWeight.w600,
+      color: cs.onSurface,
+    );
+    final title = LibraryOverflowTooltipText(
+      text: widget.title,
+      maxLines: 1,
+      style: titleStyle,
+    );
     final row = Semantics(
       selected: isMarked,
       expanded: isExpanded,
@@ -214,16 +229,23 @@ class _LibraryRowState extends State<LibraryRow> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        LibraryOverflowTooltipText(
-                          text: widget.title,
-                          maxLines: 1,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: isTopCategory
-                                ? FontWeight.w700
-                                : FontWeight.w600,
-                            color: cs.onSurface,
-                          ),
-                        ),
+                        if (widget.book case final book?)
+                          PartialBookBuilder.book(
+                            book,
+                            builder: (context, isPartial) => isPartial
+                                ? Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.baseline,
+                                    textBaseline: TextBaseline.alphabetic,
+                                    children: [
+                                      Flexible(child: title),
+                                      PartialBookMark(style: titleStyle),
+                                    ],
+                                  )
+                                : title,
+                          )
+                        else
+                          title,
                         ...widget.details,
                       ],
                     ),
@@ -426,6 +448,7 @@ class LibraryBookRow extends StatelessWidget {
     return LibraryRow(
       icon: libraryBookIcon(book, cs, LibraryRow.iconSize),
       title: book.title,
+      book: book,
       level: level,
       keepsEdgeSlot: !showPath,
       isMarked: isMarked,

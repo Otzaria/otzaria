@@ -47,6 +47,7 @@ import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
+import '../../test_helpers/no_links_text_book_repository.dart';
 import '../../test_helpers/stub_navigation_bloc.dart';
 import '../../test_helpers/stub_personal_notes_bloc.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
@@ -920,20 +921,7 @@ class _BookBloc extends Bloc<TextBookEvent, TextBookState>
   }
 
   @override
-  final TextBookRepository repository = _NoLinksRepository();
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _NoLinksRepository implements TextBookRepository {
-  @override
-  Future<List<Link>> getBookLinksInRange(
-    TextBook book, {
-    required int startIndex,
-    required int endIndex,
-    Iterable<String>? targetBookTitles,
-  }) async => const [];
+  final TextBookRepository repository = NoLinksTextBookRepository();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

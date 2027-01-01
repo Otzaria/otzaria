@@ -17,7 +17,32 @@ class PluginStoreTokens {
   /// לארכיון של הגרסה המוצעת לעדכון.
   final String? targetTrustToken;
 
-  const PluginStoreTokens({this.trustToken, this.targetTrustToken});
+  /// מזהה התוסף בחנות, לכתובת ההורדה של ארכיון הגרסה המותקנת.
+  final String? storeId;
+
+  const PluginStoreTokens({
+    this.trustToken,
+    this.targetTrustToken,
+    this.storeId,
+  });
+}
+
+/// התקנה בלי ארכיון רשום, שהחנות חתמה על סימון לגרסה שלה.
+@immutable
+class PluginUnrecordedInstall {
+  final String pluginId;
+  final String installPath;
+  final String token;
+  final PluginTrustClaim claim;
+
+  const PluginUnrecordedInstall({
+    required this.pluginId,
+    required this.installPath,
+    required this.token,
+    required this.claim,
+  });
+
+  String get _key => '${claim.artifact.sha256} $installPath';
 }
 
 /// ארכיון מותקן והאסימון שמעיד עליו (אם יש).
@@ -70,6 +95,9 @@ class PluginTrustStore {
   Map<String, _InstalledTrust> _installed = const {};
   Map<String, int> _latestIat = const {};
   Set<String> _absent = const {};
+
+  /// התקנות שהושוו לארכיון החנות ונמצאו שונות ממנו; לא מורידים אותו שוב.
+  Map<String, String> _mismatched = const {};
   Future<bool>? _loading;
 
   /// אימות Ed25519 עולה כמה מילישניות לאסימון, ולכן רץ מחוץ ל-isolate של הממשק.
@@ -122,6 +150,15 @@ class PluginTrustStore {
         claim.artifact == entry.artifact &&
         claim.iat >= (_latestIat[id] ?? 0) &&
         !_absent.contains(id);
+  }
+
+  bool hasRecord(String pluginId) => _installed.containsKey(pluginId);
+
+  /// קובצי ההתקנה אינם תוכן הארכיון שהחנות חתמה עליו.
+  Future<void> recordMismatch(PluginUnrecordedInstall install) async {
+    if (!await load()) return;
+    _mismatched = {..._mismatched, install.pluginId: install._key};
+    _save();
   }
 
   /// טוען ומאמת את הרשומות השמורות פעם אחת. `false` כשההגדרות עדיין אינן
@@ -177,6 +214,7 @@ class PluginTrustStore {
       ),
     };
     if (claim != null) _absent = {..._absent}..remove(pluginId);
+    _mismatched = {..._mismatched}..remove(pluginId);
     _save();
   }
 
@@ -184,18 +222,24 @@ class PluginTrustStore {
   /// נמחקים, וה-`iat` האחרון נשמר כדי שאסימון ישן לא יחזיר סימון.
   Future<void> forget(String pluginId) async {
     if (!await load()) return;
-    if (!_installed.containsKey(pluginId)) return;
+    if (!_installed.containsKey(pluginId) &&
+        !_mismatched.containsKey(pluginId)) {
+      return;
+    }
     _installed = {..._installed}..remove(pluginId);
+    _mismatched = {..._mismatched}..remove(pluginId);
     _save();
   }
 
   /// בדיקה מקוונת שהצליחה עבור ההתקנות שנשלחו. תוסף שאינו
   /// ב-[present] (לא בחנות, מוסתר או מושעה) מאבד את האסימון ומסומן כנעדר.
-  Future<void> applyOnlineCheck({
+  ///
+  /// מחזיר את ההתקנות שיסומנו רק אחרי השוואת הקבצים לארכיון החנות.
+  Future<List<PluginUnrecordedInstall>> applyOnlineCheck({
     required Map<String, ({String version, String installPath})> checked,
     required Map<String, PluginStoreTokens> present,
   }) async {
-    if (!await load()) return;
+    if (!await load()) return const [];
     final ids = [
       for (final id in checked.keys)
         if (present.containsKey(id)) id,
@@ -212,6 +256,7 @@ class PluginTrustStore {
     };
 
     var changed = false;
+    final unrecorded = <PluginUnrecordedInstall>[];
     final installed = {..._installed};
     final absent = {..._absent};
     for (final MapEntry(key: id, value: installation) in checked.entries) {
@@ -232,10 +277,29 @@ class PluginTrustStore {
       }
       final previousLatest = _latestIat[id] ?? 0;
       changed |= _observe(id, [tokens.current, tokens.target]);
-      if (entry == null) continue;
       final current = tokens.current;
       if (current != null && current.iat < previousLatest) continue;
       final latest = _latestIat[id] ?? 0;
+      if (entry == null) {
+        if (current == null ||
+            current.artifact.version != installation.version ||
+            current.iat < latest ||
+            (absent.contains(id) && current.iat <= previousLatest)) {
+          continue;
+        }
+        changed |= absent.remove(id);
+        final install = PluginUnrecordedInstall(
+          pluginId: id,
+          installPath: installation.installPath,
+          token: present[id]!.trustToken!,
+          claim: current,
+        );
+        if (current.trust.mark != PluginTrustMark.none &&
+            _mismatched[id] != install._key) {
+          unrecorded.add(install);
+        }
+        continue;
+      }
       if (current != null && current.artifact == entry.artifact) {
         // אסימון ישן מתשובה שמורה אינו דורס את החדש שכבר נשמר, ואינו מבטל
         // היעדרות שלא סודרה לפי iat.
@@ -256,10 +320,11 @@ class PluginTrustStore {
         changed = true;
       }
     }
-    if (!changed) return;
+    if (!changed) return unrecorded;
     _installed = installed;
     _absent = absent;
     _save();
+    return unrecorded;
   }
 
   /// מעלה את ה-`iat` האחרון של התוסף לפי כל אסימון תקף; `true` אם השתנה.
@@ -290,6 +355,7 @@ class PluginTrustStore {
     final installed = decoded['installed'];
     final latestIat = decoded['latestIat'];
     final absent = decoded['absent'];
+    final mismatched = decoded['mismatched'];
 
     final artifacts =
         <String, ({PluginArtifact archive, String installPath})>{};
@@ -333,6 +399,11 @@ class PluginTrustStore {
         for (final id in absent)
           if (id is String) id,
     };
+    _mismatched = {
+      if (mismatched is Map)
+        for (final MapEntry(:key, :value) in mismatched.entries)
+          if (key is String && value is String) key: value,
+    };
     if (_installed.isNotEmpty) _changes.add(null);
     return true;
   }
@@ -352,6 +423,7 @@ class PluginTrustStore {
           },
           'latestIat': _latestIat,
           'absent': _absent.toList()..sort(),
+          if (_mismatched.isNotEmpty) 'mismatched': _mismatched,
         }),
       ),
     );

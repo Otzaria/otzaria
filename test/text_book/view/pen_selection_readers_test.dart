@@ -29,6 +29,7 @@ import 'package:otzaria/text_book/view/selection/selection_sync_controller.dart'
 
 import '../../test_helpers/fake_commentary_library_provider.dart';
 import '../../test_helpers/memory_cache_provider.dart';
+import '../../test_helpers/no_links_text_book_repository.dart';
 import '../../test_helpers/stub_personal_notes_bloc.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
@@ -531,20 +532,7 @@ class _RecordingTextBookBloc extends Bloc<TextBookEvent, TextBookState>
   final List<TextBookEvent> received = [];
 
   @override
-  final TextBookRepository repository = _Repository();
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _Repository implements TextBookRepository {
-  @override
-  Future<List<Link>> getBookLinksInRange(
-    TextBook book, {
-    required int startIndex,
-    required int endIndex,
-    Iterable<String>? targetBookTitles,
-  }) async => const [];
+  final TextBookRepository repository = NoLinksTextBookRepository();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

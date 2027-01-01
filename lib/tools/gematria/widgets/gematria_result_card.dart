@@ -91,11 +91,14 @@ class GematriaResultCard extends StatelessWidget {
                 const SizedBox(height: AppTokens.spaceSM),
                 Text.rich(
                   TextSpan(
-                    style: TextStyle(
-                      fontSize: state.fontSize,
-                      fontFamily: AppFonts.renderFontFamily(state.fontFamily),
-                      color: cs.onSurface,
-                      height: 1.4,
+                    style: AppFonts.taamimSafeStyle(
+                      TextStyle(
+                        fontSize: state.fontSize,
+                        fontFamily: AppFonts.renderFontFamily(state.fontFamily),
+                        color: cs.onSurface,
+                        height: 1.4,
+                      ),
+                      '$before$displayText$after',
                     ),
                     children: [
                       if (before.isNotEmpty)

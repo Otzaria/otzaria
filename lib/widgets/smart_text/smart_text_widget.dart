@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
@@ -51,6 +51,11 @@ class SmartTextWidget extends StatelessWidget {
 
   /// הגדרות הרינדור
   final RenderSettings settings;
+
+  /// השורה מוצגת מיד מתחת לכותרות מוזרקות ([sectionHeadingsHtml]). שורה שכולה
+  /// כותרת מתרחקת אז מהן רק כמו מהשורה שמתחתיה: הרווח העליון של כותרת מפריד
+  /// אותה מטקסט, לא מכותרת אחרת (issue #8496).
+  final bool belowSectionHeadings;
 
   /// callback לפתיחת ספר/טאב
   final Function(OpenedTab)? onOpenBook;
@@ -104,6 +109,7 @@ class SmartTextWidget extends StatelessWidget {
     super.key,
     required this.text,
     required this.settings,
+    this.belowSectionHeadings = false,
     this.onOpenBook,
     this.onNoteTap,
     this.onAnchorTap,
@@ -161,6 +167,7 @@ class SmartTextWidget extends StatelessWidget {
               : const [],
           shownHtml,
         ),
+        belowSectionHeadings: belowSectionHeadings,
       );
       if (hadran == null) return content;
       return Padding(
@@ -183,12 +190,28 @@ class SmartTextWidget extends StatelessWidget {
   }
 
   /// רווח לפני הכותרת ואחריה, לפי רמתה (ראו [AppFonts.headingSpacing]).
-  static Widget _withHeadingSpacing(String? headingTag, Widget child) {
+  /// קורא המסך מקבל את השורה ככותרת באותה רמה, לניווט בין כותרות.
+  static Widget _withHeadingSpacing(
+    String? headingTag,
+    Widget child, {
+    required bool belowSectionHeadings,
+  }) {
     if (headingTag == null) return child;
     final (top, bottom) = AppFonts.headingSpacing(headingTag);
-    return Padding(
-      padding: EdgeInsets.only(top: top, bottom: bottom),
+    final padded = Padding(
+      padding: EdgeInsets.only(
+        top: belowSectionHeadings ? bottom : top,
+        bottom: bottom,
+      ),
       child: child,
+    );
+    // המנוע של Windows מעביר header כ"ציון דרך" בלי רמה: ה-Narrator מוסיף
+    // "כרזה, ציון דרך" לכל כותרת, ודילוג לפי כותרות לא עובד.
+    if (defaultTargetPlatform == TargetPlatform.windows) return padded;
+    return Semantics(
+      header: true,
+      headingLevel: int.parse(headingTag.substring(1)),
+      child: padded,
     );
   }
 

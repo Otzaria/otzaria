@@ -86,8 +86,9 @@ class AppSegmentedControl<T> extends StatelessWidget {
 
   /// הבורר בוחר במדידה את הפריסה הראשונה שבה כל התוויות נכנסות: שורה עם
   /// אייקונים ותוויות מלאות; שורה בלי אייקונים בתוויות הקצרות
-  /// ([SegmentOption.shortLabel]); ורק כשגם זו נחתכת — שתי שורות (בארבעה:
-  /// 2×2), ובהן אותו סדר בחירה ברוחב הכפול של המקטע. המדידה ב-[TextPainter]
+  /// ([SegmentOption.shortLabel]); אותן שתיים בריווח הצר של מקטע
+  /// ([segmentPadding] עם tight); ורק כשגם אלה נחתכות — שתי שורות (בארבעה:
+  /// 2×2) שנראות כפקד אחד, ובהן אותו סדר בחירה ברוחב הכפול של המקטע. המדידה ב-[TextPainter]
   /// בסגנון התווית ובהגדלת הטקסט, מול רוחב המקטע פחות הריווח שלו
   /// ([segmentPadding]) והאייקון. בלי ההגדרה, המקטעים צרים מתחת
   /// ל-[narrowBelowSegmentWidth]. בבורר של שתי אפשרויות עם תוויות קצרות
@@ -114,15 +115,21 @@ class AppSegmentedControl<T> extends StatelessWidget {
 
   /// הריווח האופקי של מקטע עם תווית בלבד — גם בציור ([_buttonStyle]) וגם
   /// במדידה של [twoRowsWhenClipped]. אותם ערכים כמו ברירת המחדל של
-  /// TextButton, ובהגדלת טקסט הם קטנים כמו שם (×2: ‏8, ‏×3: ‏4).
-  static EdgeInsetsGeometry segmentPadding(BuildContext context) {
+  /// TextButton, ובהגדלת טקסט הם קטנים כמו שם (×2: ‏8, ‏×3: ‏4). [tight]:
+  /// הריווח הצר, לפני מעבר לשתי שורות (8, ובהגדלה 4).
+  static EdgeInsetsGeometry segmentPadding(
+    BuildContext context, {
+    bool tight = false,
+  }) {
     final fontSize = _labelStyle(context)?.fontSize ?? 14;
     return ButtonStyleButton.scaledPadding(
-      const EdgeInsets.symmetric(
-        horizontal: AppTokens.spaceSMD,
+      EdgeInsets.symmetric(
+        horizontal: tight ? AppTokens.spaceSM : AppTokens.spaceSMD,
         vertical: AppTokens.spaceSM,
       ),
-      const EdgeInsets.symmetric(horizontal: AppTokens.spaceSM),
+      EdgeInsets.symmetric(
+        horizontal: tight ? AppTokens.spaceXS : AppTokens.spaceSM,
+      ),
       const EdgeInsets.symmetric(horizontal: AppTokens.spaceXS),
       MediaQuery.textScalerOf(context).scale(fontSize) / 14,
     );
@@ -173,16 +180,17 @@ class AppSegmentedControl<T> extends StatelessWidget {
 
   /// הפריסה של האפשרויות במקטע ברוחב [segmentWidth] ([twoRowsWhenClipped]):
   /// [_Fit.full] כשהתוויות המלאות נכנסות עם האייקונים, [_Fit.narrow] כשרק
-  /// הקצרות נכנסות בלי אייקונים, ואחרת [_Fit.clipped].
-  _Fit _fitOf(BuildContext context, double segmentWidth) {
-    if (_fullLabelsFit(context, segmentWidth)) return _Fit.full;
+  /// הקצרות נכנסות בלי אייקונים, ואחרת [_Fit.clipped]. [tight]: בריווח
+  /// הצר של [segmentPadding].
+  _Fit _fitOf(BuildContext context, double segmentWidth, {bool tight = false}) {
+    if (_fullLabelsFit(context, segmentWidth, tight: tight)) return _Fit.full;
 
     // סימן הבחירה (showSelectedIcon) מוצג גם במקטע צר, במקום האייקון.
     final narrow =
         segmentWidth -
         (showSelectedIcon
             ? _iconSegmentExtra(context) + AppTokens.iconSM
-            : segmentPadding(context).horizontal);
+            : segmentPadding(context, tight: tight).horizontal);
     if (options.every(
       (o) => _labelFits(context, o.shortLabel ?? o.label, narrow),
     )) {
@@ -191,9 +199,13 @@ class AppSegmentedControl<T> extends StatelessWidget {
     return _Fit.clipped;
   }
 
-  bool _fullLabelsFit(BuildContext context, double segmentWidth) {
+  bool _fullLabelsFit(
+    BuildContext context,
+    double segmentWidth, {
+    bool tight = false,
+  }) {
     final hasIcons = options.any((o) => o.icon != null || o.rtlIcon != null);
-    final labelOnly = segmentPadding(context).horizontal;
+    final labelOnly = segmentPadding(context, tight: tight).horizontal;
     final iconExtra = _iconSegmentExtra(context);
     return options.every((o) {
       final available =
@@ -201,36 +213,24 @@ class AppSegmentedControl<T> extends StatelessWidget {
           (hasIcons || showSelectedIcon
               ? iconExtra + _iconWidth(o)
               : labelOnly);
-      if (options.length != 2) return _labelFits(context, o.label, available);
-      // מודדים כמו התווית בלחצן, כולל ריווח נגישות וגופן הפלטפורמה.
-      return !textOverflows(
+      return _labelFits(context, o.label, available);
+    });
+  }
+
+  /// האם [label] נכנס ברוחב [available] בלי להיחתך, בסגנון התווית במקטע.
+  bool _labelFits(BuildContext context, String label, double available) =>
+      !textOverflows(
         context: context,
-        text: o.label,
+        text: label,
+        // מודדים כמו התווית בלחצן, כולל ריווח נגישות וגופן הפלטפורמה.
         style: (_labelStyle(context) ?? const TextStyle()).copyWith(
           inherit: false,
         ),
         maxLines: maxLabelLines,
         maxWidth: math.max(available, 0),
         textAlign: TextAlign.center,
+        requireIntactWords: options.length > 2 && maxLabelLines > 1,
       );
-    });
-  }
-
-  /// האם [label] נכנס ברוחב [available] בלי להיחתך, בסגנון התווית במקטע.
-  bool _labelFits(BuildContext context, String label, double available) {
-    // הלחצן נותן לתווית DefaultTextStyle חדש מהסגנון הזה, בלי הסגנון שמסביב.
-    final painter = TextPainter(
-      text: TextSpan(text: label, style: _labelStyle(context)),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: maxLabelLines,
-    )..layout(maxWidth: available < 0 ? 0 : available);
-    final clipped =
-        painter.didExceedMaxLines ||
-        (maxLabelLines == 1 && painter.maxIntrinsicWidth > available);
-    painter.dispose();
-    return !clipped;
-  }
 
   List<ButtonSegment<T>> _segments(
     List<SegmentOption<T>> shown, {
@@ -281,38 +281,39 @@ class AppSegmentedControl<T> extends StatelessWidget {
     return const SizedBox(width: _missingIconWidth);
   }
 
-  static ButtonStyle _buttonStyle(BuildContext context, ColorScheme cs) =>
-      ButtonStyle(
-        padding: WidgetStatePropertyAll(segmentPadding(context)),
-        foregroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return cs.onSecondaryContainer;
-          }
-          return cs.onSurfaceVariant;
-        }),
-        backgroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return cs.secondaryContainer;
-          }
-          return cs.surface;
-        }),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(
-            borderRadius: AppTokens.borderRadiusAll,
-          ),
-        ),
-      );
+  static ButtonStyle _buttonStyle(
+    BuildContext context,
+    ColorScheme cs, {
+    required bool tight,
+    required BorderRadius radius,
+  }) => ButtonStyle(
+    padding: WidgetStatePropertyAll(segmentPadding(context, tight: tight)),
+    foregroundColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.selected)) {
+        return cs.onSecondaryContainer;
+      }
+      return cs.onSurfaceVariant;
+    }),
+    backgroundColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.selected)) {
+        return cs.secondaryContainer;
+      }
+      return cs.surface;
+    }),
+    shape: WidgetStatePropertyAll(
+      RoundedRectangleBorder(borderRadius: radius),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isFixed = height != null;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         // ברוחב לא חסום (בתוך Row) הבורר ברוחבו הטבעי, ואינו צר.
         if (!constraints.hasBoundedWidth) {
-          return _build(context, cs, isFixed, options, narrow: false);
+          return _build(context, cs, options, narrow: false, tight: false);
         }
         final segmentWidth = constraints.maxWidth / options.length;
         if (!twoRowsWhenClipped || options.length <= 2) {
@@ -320,51 +321,65 @@ class AppSegmentedControl<T> extends StatelessWidget {
           return _build(
             context,
             cs,
-            isFixed,
             options,
             narrow:
                 segmentWidth < narrowBelowSegmentWidth ||
                 (options.length == 2 &&
                     options.any((o) => o.shortLabel != null) &&
                     !_fullLabelsFit(context, segmentWidth)),
+            tight: false,
           );
         }
-        final fit = _fitOf(context, segmentWidth);
-        if (fit != _Fit.clipped) {
-          return _build(
-            context,
-            cs,
-            isFixed,
-            options,
-            narrow: fit == _Fit.narrow,
-          );
+        // שורה אחת, ואם צריך בריווח הצר, לפני שתי שורות (PR #8506).
+        for (final tight in const [false, true]) {
+          final fit = _fitOf(context, segmentWidth, tight: tight);
+          if (fit != _Fit.clipped) {
+            return _build(
+              context,
+              cs,
+              options,
+              narrow: fit == _Fit.narrow,
+              tight: tight,
+            );
+          }
         }
-        return _buildTwoRows(context, cs, isFixed, constraints.maxWidth);
+        return _buildTwoRows(context, cs, constraints.maxWidth);
       },
     );
   }
 
-  /// [twoRowsWhenClipped]: שני בוררים זה מעל זה, באותו סגנון. הנבחר מסומן
-  /// בשורה שלו, והשורה השנייה בלי בחירה. החצים עוברים בין המקטעים כמו
+  /// [twoRowsWhenClipped]: שני בוררים זה מעל זה, באותו סגנון, צמודים כפקד
+  /// אחד: קו משותף ביניהם ([_JoinedRows]), ועיגול רק בפינות החיצוניות. הנבחר
+  /// מסומן בשורה שלו, והשורה השנייה בלי בחירה. החצים עוברים בין המקטעים כמו
   /// בשורה אחת (ובין השורות למעלה ולמטה), ו-Tab בסדר הקריאה.
   Widget _buildTwoRows(
     BuildContext context,
     ColorScheme cs,
-    bool isFixed,
     double width,
   ) {
     final perRow = (options.length + 1) ~/ 2;
     final rows = [options.sublist(0, perRow), options.sublist(perRow)];
     // באותה פריסה בשתי השורות: אם צריך, גם כאן התוויות הקצרות בלי אייקונים.
     final narrow = _fitOf(context, width / perRow) != _Fit.full;
+    final corner = AppTokens.borderRadiusAll.topLeft;
+    final radii = [
+      BorderRadius.vertical(top: corner),
+      BorderRadius.vertical(bottom: corner),
+    ];
     return FocusTraversalGroup(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppTokens.spaceSM,
+      child: _JoinedRows(
+        inset: _tapTargetVerticalPadding(context, _style(context, cs)) / 2,
+        frontRow: rows[1].any((o) => o.value == currentValue) ? 1 : 0,
         children: [
-          for (final row in rows)
-            _build(context, cs, isFixed, row, narrow: narrow),
+          for (var i = 0; i < rows.length; i++)
+            _build(
+              context,
+              cs,
+              rows[i],
+              narrow: narrow,
+              tight: false,
+              radius: radii[i],
+            ),
         ],
       ),
     );
@@ -373,26 +388,15 @@ class AppSegmentedControl<T> extends StatelessWidget {
   Widget _build(
     BuildContext context,
     ColorScheme cs,
-    bool isFixed,
     List<SegmentOption<T>> shown, {
     required bool narrow,
+    required bool tight,
+    BorderRadius radius = AppTokens.borderRadiusAll,
   }) {
     final split = shown.length != options.length;
     // "לבן" בבהיר: המקטע הנבחר מסומן גם בקו דק סביבו (q-white-selected).
     final selectedBorder = AppSurfaces.selectedBorder(context);
-    final style = isFixed
-        ? _buttonStyle(context, cs).copyWith(
-            minimumSize: WidgetStateProperty.all(Size(0, height!)),
-            maximumSize: WidgetStateProperty.all(
-              Size(
-                double.infinity,
-                maxLabelLines > 1 ? double.infinity : height!,
-              ),
-            ),
-          )
-        : _buttonStyle(context, cs).copyWith(
-            visualDensity: VisualDensity.compact,
-          );
+    final style = _style(context, cs, tight: tight, radius: radius);
     final button = SegmentedButton<T>(
       segments: _segments(
         shown,
@@ -421,7 +425,27 @@ class AppSegmentedControl<T> extends StatelessWidget {
     return _SelectedSegmentFrame(
       color: selectedBorder,
       verticalInset: _tapTargetVerticalPadding(context, style) / 2,
+      radius: radius,
       child: button,
+    );
+  }
+
+  /// הסגנון של בורר אחד: [_buttonStyle] עם הגובה.
+  ButtonStyle _style(
+    BuildContext context,
+    ColorScheme cs, {
+    bool tight = false,
+    BorderRadius radius = AppTokens.borderRadiusAll,
+  }) {
+    final style = _buttonStyle(context, cs, tight: tight, radius: radius);
+    if (height == null) {
+      return style.copyWith(visualDensity: VisualDensity.compact);
+    }
+    return style.copyWith(
+      minimumSize: WidgetStateProperty.all(Size(0, height!)),
+      maximumSize: WidgetStateProperty.all(
+        Size(double.infinity, maxLabelLines > 1 ? double.infinity : height!),
+      ),
     );
   }
 
@@ -479,20 +503,22 @@ class _RenderSelectedSegmentMarker extends RenderProxyBox {}
 /// המסומנת. הקו העליון והתחתון הם המסגרת המעוגלת של הבורר כולו, חתוכה
 /// לרוחב המקטע, ולכן במקטע שבקצה הפינות מעוגלות כמו הבורר. הצדדים הפנימיים
 /// על קו המפריד. [verticalInset]: ריווח אזור המגע מעל המסגרת ומתחתיה, שהמקטע
-/// ממלא והמסגרת לא.
+/// ממלא והמסגרת לא. [radius]: העיגול של מסגרת הבורר.
 class _SelectedSegmentFrame extends SingleChildRenderObjectWidget {
   const _SelectedSegmentFrame({
     required this.color,
     required this.verticalInset,
+    required this.radius,
     required super.child,
   });
 
   final Color color;
   final double verticalInset;
+  final BorderRadius radius;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderSelectedSegmentFrame(color, verticalInset);
+      _RenderSelectedSegmentFrame(color, verticalInset, radius);
 
   @override
   void updateRenderObject(
@@ -501,12 +527,20 @@ class _SelectedSegmentFrame extends SingleChildRenderObjectWidget {
   ) {
     renderObject
       ..color = color
-      ..verticalInset = verticalInset;
+      ..verticalInset = verticalInset
+      ..radius = radius;
   }
 }
 
 class _RenderSelectedSegmentFrame extends RenderProxyBox {
-  _RenderSelectedSegmentFrame(this._color, this._verticalInset);
+  _RenderSelectedSegmentFrame(this._color, this._verticalInset, this._radius);
+
+  BorderRadius _radius;
+  set radius(BorderRadius value) {
+    if (value == _radius) return;
+    _radius = value;
+    markNeedsPaint();
+  }
 
   Color _color;
   set color(Color value) {
@@ -578,7 +612,7 @@ class _RenderSelectedSegmentFrame extends RenderProxyBox {
         ),
       )
       ..drawRRect(
-        AppTokens.borderRadiusAll.toRRect(control.deflate(w / 2)),
+        _radius.toRRect(control.deflate(w / 2)),
         paint,
       );
     if (!atLeft) {
@@ -588,5 +622,147 @@ class _RenderSelectedSegmentFrame extends RenderProxyBox {
       canvas.drawLine(Offset(r.right, r.top), Offset(r.right, r.bottom), paint);
     }
     canvas.restore();
+  }
+}
+
+/// שתי שורות של [AppSegmentedControl.twoRowsWhenClipped] כפקד אחד: השנייה
+/// עולה על הראשונה כך שהמסגרות נוגעות בקו אחד. [inset]: ריווח אזור המגע מעל
+/// כל מסגרת ומתחתיה (ראו [AppSegmentedControl._tapTargetVerticalPadding]).
+/// לחיצה הולכת לשורה שבצד שלה של הקו המשותף. [frontRow] מצוירת אחרונה, כדי
+/// שהקו של הנבחר לא יוסתר בקו של השורה השנייה.
+class _JoinedRows extends MultiChildRenderObjectWidget {
+  const _JoinedRows({
+    required this.inset,
+    required this.frontRow,
+    required super.children,
+  });
+
+  final double inset;
+  final int frontRow;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderJoinedRows(inset, frontRow);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderJoinedRows renderObject,
+  ) {
+    renderObject
+      ..inset = inset
+      ..frontRow = frontRow;
+  }
+}
+
+class _RenderJoinedRows extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, MultiChildLayoutParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, MultiChildLayoutParentData> {
+  _RenderJoinedRows(this._inset, this._frontRow);
+
+  double _inset;
+  set inset(double value) {
+    if (value == _inset) return;
+    _inset = value;
+    markNeedsLayout();
+  }
+
+  int _frontRow;
+  set frontRow(int value) {
+    if (value == _frontRow) return;
+    _frontRow = value;
+    markNeedsPaint();
+  }
+
+  /// כמה השורה הבאה עולה: ריווח המגע מתחת למסגרת ומעליה, ועובי הקו.
+  double get _overlap => 2 * _inset + AppTokens.borderThin;
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! MultiChildLayoutParentData) {
+      child.parentData = MultiChildLayoutParentData();
+    }
+  }
+
+  Size _layout(BoxConstraints constraints, {required bool dry}) {
+    final rowConstraints = BoxConstraints.tightFor(width: constraints.maxWidth);
+    var y = 0.0;
+    var child = firstChild;
+    while (child != null) {
+      final data = child.parentData! as MultiChildLayoutParentData;
+      if (child != firstChild) y -= _overlap;
+      final Size size;
+      if (dry) {
+        size = child.getDryLayout(rowConstraints);
+      } else {
+        child.layout(rowConstraints, parentUsesSize: true);
+        size = child.size;
+        data.offset = Offset(0, y);
+      }
+      y += size.height;
+      child = data.nextSibling;
+    }
+    return constraints.constrain(Size(constraints.maxWidth, y));
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      _layout(constraints, dry: true);
+
+  @override
+  void performLayout() => size = _layout(constraints, dry: false);
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final rows = getChildrenAsList();
+    final front = _frontRow.clamp(0, rows.length - 1);
+    for (var i = 0; i < rows.length; i++) {
+      if (i != front) _paintRow(context, offset, rows[i]);
+    }
+    if (rows.isNotEmpty) _paintRow(context, offset, rows[front]);
+  }
+
+  static void _paintRow(PaintingContext context, Offset offset, RenderBox row) {
+    final data = row.parentData! as MultiChildLayoutParentData;
+    context.paintChild(row, offset + data.offset);
+  }
+
+  /// גבול המגע והסמנטיקה נמצא במרכז הקו המשותף בין השורות.
+  double _boundaryBefore(RenderBox row) {
+    final data = row.parentData! as MultiChildLayoutParentData;
+    return data.offset.dy + _overlap / 2;
+  }
+
+  @override
+  Rect? describeSemanticsClip(RenderObject? child) {
+    if (child is! RenderBox) return null;
+    final data = child.parentData! as MultiChildLayoutParentData;
+    final next = data.nextSibling;
+    return Rect.fromLTRB(
+      0,
+      child == firstChild ? 0 : _boundaryBefore(child),
+      size.width,
+      next == null ? size.height : _boundaryBefore(next),
+    );
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    var child = firstChild;
+    while (child != null) {
+      final data = child.parentData! as MultiChildLayoutParentData;
+      final next = data.nextSibling;
+      if (next == null || position.dy < _boundaryBefore(next)) {
+        return result.addWithPaintOffset(
+          offset: data.offset,
+          position: position,
+          hitTest: (result, transformed) =>
+              child!.hitTest(result, position: transformed),
+        );
+      }
+      child = next;
+    }
+    return false;
   }
 }

@@ -1966,9 +1966,15 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
                               edge: Theme.of(context)
                                   .colorScheme
                                   .outlineVariant,
-                              child: SelectedTextDragRegion.customSelection(
-                                capture: _captureSelectedTextDrag,
-                                child: _menuArea(_buildScene()),
+                              // הרקע בתוך התמונה של ההנפשה: משבצת ריקה (ליד
+                              // העמוד הראשון) שקופה בה, והעמוד החדש נראה דרכה
+                              // לפני שהדף מתהפך (#8608).
+                              child: ColoredBox(
+                                color: AppSurfaces.readerBackground(context),
+                                child: SelectedTextDragRegion.customSelection(
+                                  capture: _captureSelectedTextDrag,
+                                  child: _menuArea(_buildScene()),
+                                ),
                               ),
                             ),
                           ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
+import 'package:otzaria/widgets/text/partial_book_mark.dart';
 
 /// כותרת הספר בסרגל העליון, אחת לקורא הטקסט ולקורא ה-PDF: שם הספר והמיקום,
 /// ומתחתיה [subtitle] כשיש לו מקום. אינה ניתנת לבחירה (#6776, #8235). גובה
@@ -22,6 +23,9 @@ class ReaderBookTitle extends StatelessWidget {
   /// ברוחב הטקסט מפצלים את המיקום רק כשצריך לקצר את שם הספר.
   final bool fillWidth;
 
+  /// מציג סימון "ספר חלקי" לפני שם הספר.
+  final bool isPartial;
+
   const ReaderBookTitle({
     super.key,
     required this.title,
@@ -29,6 +33,7 @@ class ReaderBookTitle extends StatelessWidget {
     this.subtitle,
     this.headings,
     this.fillWidth = false,
+    this.isPartial = false,
   });
 
   @override
@@ -46,6 +51,13 @@ class ReaderBookTitle extends StatelessWidget {
         final authorStyle = AppTopBar.subtitleStyle(
           context,
         ).copyWith(height: 1.1);
+        final markWidth = isPartial
+            ? PartialBookMark.dimensionsOf(context, titleStyle).size.width
+            : 0.0;
+        final showsMark = isPartial && constraints.maxWidth > 2 * markWidth;
+        final titleWidth = showsMark
+            ? constraints.maxWidth - markWidth
+            : constraints.maxWidth;
         final painter = TextPainter(
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
@@ -53,7 +65,7 @@ class ReaderBookTitle extends StatelessWidget {
         );
         void measure(String text) => painter
           ..text = TextSpan(text: text, style: titleStyle)
-          ..layout(maxWidth: constraints.maxWidth);
+          ..layout(maxWidth: titleWidth);
 
         final namePrefix = '$bookTitle, ';
         final location = title.startsWith(namePrefix)
@@ -72,8 +84,7 @@ class ReaderBookTitle extends StatelessWidget {
             measure(location);
             final locationWidth = painter.width;
             measure('…');
-            hasSeparateLocation =
-                locationWidth + painter.width <= constraints.maxWidth;
+            hasSeparateLocation = locationWidth + painter.width <= titleWidth;
           }
           final headings = this.headings;
           if (!hasSeparateLocation &&
@@ -100,11 +111,17 @@ class ReaderBookTitle extends StatelessWidget {
           painter.dispose();
         }
 
+        final mark = PartialBookMark(style: titleStyle, isBeforeName: true);
         final titleWidget = hasSeparateLocation
             ? Row(
                 mainAxisSize: fillWidth ? MainAxisSize.max : MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: showsMark
+                    ? CrossAxisAlignment.baseline
+                    : CrossAxisAlignment.center,
+                textBaseline: TextBaseline.alphabetic,
                 children: [
+                  if (showsMark) mark,
                   Flexible(
                     child: Text(
                       namePrefix,
@@ -116,13 +133,16 @@ class ReaderBookTitle extends StatelessWidget {
                   Text(location!, style: titleStyle, maxLines: 1),
                 ],
               )
-            : Text(
-                elided ?? title,
-                semanticsLabel: elided == null ? null : title,
-                style: titleStyle,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+            : _withMark(
+                showsMark ? mark : null,
+                Text(
+                  elided ?? title,
+                  semanticsLabel: elided == null ? null : title,
+                  style: titleStyle,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               );
         // אם יש מחבר (או שם מהדורה), מציגים אותו מתחת לכותרת
         final child = hasSubtitle && subtitleFits
@@ -154,6 +174,19 @@ class ReaderBookTitle extends StatelessWidget {
     ),
   );
 }
+
+Widget _withMark(Widget? mark, Widget title) => mark == null
+    ? title
+    : Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          mark,
+          Flexible(child: title),
+        ],
+      );
 
 /// מקצרת כותרת לפי [headings] (שם הספר והכותרות, מהעליונה לעמוקה) מתחילתה:
 /// "…, " ואחריו הסיפא הארוכה ביותר של כותרות שלמות שנכנסת לפי [fits]. כשאין

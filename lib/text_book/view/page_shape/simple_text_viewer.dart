@@ -1,3 +1,4 @@
+import 'package:otzaria/navigation/side_panels/content_covered.dart';
 import 'package:otzaria/text_book/view/widgets/selection_gutter_painter.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/text_book/utils/reader_paragraph_copy.dart';
@@ -1180,8 +1181,19 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   bool _isFocusInAnotherRoute() {
     final focusContext = FocusManager.instance.primaryFocus?.context;
     if (focusContext == null || !focusContext.mounted) return false;
-    final route = ModalRoute.of(focusContext);
-    return route != null && route != ModalRoute.of(context);
+    // לכל חלון יש Route עליון משלו, והפוקוס משותף לחלונות.
+    if (!identical(AppWindowKeys.of(focusContext), AppWindowKeys.of(context))) {
+      return true;
+    }
+    // בלי ModalRoute.of על הצפייה או על הפוקוס כשאין דבר מעליה: זה רושם
+    // אותם כתלויים במצב ה-Route, וכל דיאלוג היה בונה אותם מחדש גם בטאב רקע
+    // (#8418). באותו חלון, כשה-Route שלנו עליון, הפוקוס אינו ב-Route אחר.
+    if (isRouteCurrent(context) != false) return false;
+    final subtree = ModalRoute.of(focusContext)?.subtreeContext;
+    if (subtree == null) return false;
+    var inRoute = false;
+    context.visitAncestorElements((element) => !(inRoute = element == subtree));
+    return !inRoute;
   }
 
   void _requestKeyboardFocus(String reason) {
@@ -1401,7 +1413,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   bool _handleCommentaryKeyEvent(KeyEvent event) {
     if (!AppWindowKeys.isActiveWindow(context)) return false;
     // טאב רקע (TickerMode כבוי) נשאר חי; בחירה ישנה בו לא תחטוף קיצורים.
-    if (!TickerMode.valuesOf(context).enabled) return false;
+    if (!TickerMode.getValuesNotifier(context).value.enabled) return false;
     // קיצור דינמי על אותו צירוף גובר, ו-KeyboardShortcuts מפעיל אותו.
     if (DynamicShortcutRegistry.instance.match(event) != null) return false;
     final addNoteShortcut =
@@ -3866,6 +3878,9 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       primaryLine: primaryLineIndex,
     );
 
+    final sectionHeadings = isMultiLine
+        ? null
+        : _sectionHeadingsByLine[primaryLineIndex];
     // בלי אנימציה: טיקר לכל שורה הופך פירוק המוני של שורות לריבועי.
     final Widget gutterChild = Container(
       decoration: BoxDecoration(color: backgroundColor),
@@ -3882,6 +3897,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
               buildReaderLineSpec(primaryLineIndex, lineContext),
               state,
               notesForLine,
+              belowSectionHeadings: sectionHeadings != null,
             ),
           );
           // בטור מפרש רש"י: לעזי רש"י מתחת לשורה (מסתתר לבד אם אין).
@@ -3906,9 +3922,6 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       ),
     );
 
-    final sectionHeadings = isMultiLine
-        ? null
-        : _sectionHeadingsByLine[primaryLineIndex];
     // EnhancedGestureDetector ולא GestureDetector רגיל: לחיצה משולשת לבחירת
     // פסקה ב-SelectableRegion חייבת לא לזלוג ל-onTap שמאפס את הבחירה.
     final item = Builder(
@@ -3958,6 +3971,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                   TextBookTab(
                     book: TextBook(title: widget.bookTitle!),
                     index: primaryLineIndex,
+                    linkSelectedLine: primaryLineIndex,
                     openLeftPane:
                         (Settings.getValue<bool>('key-default-sidebar-open') ??
                         false),
@@ -4269,8 +4283,9 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   Widget _lineTextWidget(
     ReaderLineSpec spec,
     TextBookLoaded state,
-    List<PersonalNote> notesForLine,
-  ) {
+    List<PersonalNote> notesForLine, {
+    bool belowSectionHeadings = false,
+  }) {
     final lineIndex = spec.lineIndex;
     final main = widget.isMainText;
     final hasOwnAnchors = widget.anchorLinksByLine != null;
@@ -4287,6 +4302,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       highlightSourceText: main ? spec.sourceText : null,
       widgetKey: ValueKey('html_simple_text_$lineIndex'),
       settings: spec.settings,
+      belowSectionHeadings: belowSectionHeadings,
       onOpenBook: widget.openBookCallback,
       onNoteTap: notesForLine.isEmpty
           ? null

@@ -1037,7 +1037,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
       if (!mounted ||
           !_navPaneOpen ||
           _navTabController.index != 0 ||
-          !TickerMode.valuesOf(context).enabled ||
+          !TickerMode.getValuesNotifier(context).value.enabled ||
           isContentCovered(context) ||
           !NavPanelSearch.isWide(context)) {
         return;

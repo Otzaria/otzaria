@@ -368,11 +368,14 @@ class _PersonalNotesResultsSectionState
         ? context.settingsText('הערה כללית')
         : personalNotesBookDisplayTitle(note.bookId);
     final location = note.isGeneralNote ? null : _location(context, note);
-    final style = TextStyle(
-      fontSize: settings.searchResultsFontSize,
-      fontFamily: AppFonts.renderFontFamily(settings.fontFamily),
-      color: cs.onSurface,
-      height: 1.5,
+    final style = AppFonts.taamimSafeStyle(
+      TextStyle(
+        fontSize: settings.searchResultsFontSize,
+        fontFamily: AppFonts.renderFontFamily(settings.fontFamily),
+        color: cs.onSurface,
+        height: 1.5,
+      ),
+      hit.snippet,
     );
     return ResultCardFrame(
       key: ValueKey('personal-note-result-${note.id}'),
