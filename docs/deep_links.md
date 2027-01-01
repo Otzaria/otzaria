@@ -593,6 +593,7 @@ case OpenMyFeatureAction():
 | [`lib/core/info/settings_snapshot.dart`](../lib/core/info/settings_snapshot.dart) | קריאת הגדרות המשתמש מתצלום, בלי להתנגש במנעול Hive של המופע הגרפי |
 | [`lib/core/info/view/app_info_dialog.dart`](../lib/core/info/view/app_info_dialog.dart) | הפופאפ המעוצב + `showAppInfoDialog` |
 | [`lib/core/info/view/info_section_fields.dart`](../lib/core/info/view/info_section_fields.dart) | תוויות השדות בעברית, סדר התצוגה ועיצוב הערכים |
+| [`lib/core/info/view/info_section_view.dart`](../lib/core/info/view/info_section_view.dart) | מקטע נושא בפופאפ: שורות השדות, רשימות התיקיות, התוספים והשגיאות |
 | [`lib/plugins/services/plugin_protocol_registration_service.dart`](../lib/plugins/services/plugin_protocol_registration_service.dart) | רישום דינמי של סכמת `otzaria://` ב‑Windows ובלינוקס בזמן ריצה |
 | [`lib/core/external_activation_queue.dart`](../lib/core/external_activation_queue.dart) | תור JSONL להעברת URIs בין מופעים |
 | [`lib/core/external_activation_channel.dart`](../lib/core/external_activation_channel.dart) | ערוץ פלטפורמה ל‑URIs שמגיעים בזמן ריצה (Android/iOS) |
