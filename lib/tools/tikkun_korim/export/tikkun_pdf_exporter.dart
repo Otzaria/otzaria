@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/tools/tikkun_korim/export/tikkun_export_options.dart';
+import 'package:otzaria/tools/tikkun_korim/export/tikkun_export_pagination.dart';
 import 'package:otzaria/tools/tikkun_korim/export/tikkun_pdf_writer.dart';
 import 'package:otzaria/tools/tikkun_korim/export/tikkun_vector_ops.dart';
 import 'package:otzaria/tools/tikkun_korim/models/tikkun_models.dart';
@@ -33,6 +34,8 @@ export 'package:otzaria/tools/tikkun_korim/export/tikkun_export_options.dart'
         TikkunExportMode,
         TikkunExportOptions,
         TikkunExportScope;
+export 'package:otzaria/tools/tikkun_korim/export/tikkun_export_pagination.dart'
+    show TikkunLineRange, paginateTikkunLines;
 
 /// שוליים בכל צד — 1 ס"מ, כמו בתוסף.
 const double kTikkunExportMarginPt = 28.35;
@@ -40,50 +43,6 @@ const double kTikkunExportMarginPt = 28.35;
 /// נזרק כשהייצוא בוטל — מלחצן הביטול או מסגירת הטאב.
 class TikkunExportCancelled implements Exception {
   const TikkunExportCancelled();
-}
-
-/// טווח שורות רציף שנכנס לדף אחד.
-@immutable
-class TikkunLineRange {
-  final int start;
-  final int end; // כולל
-
-  const TikkunLineRange(this.start, this.end);
-
-  @override
-  bool operator ==(Object other) =>
-      other is TikkunLineRange && other.start == start && other.end == end;
-
-  @override
-  int get hashCode => Object.hash(start, end);
-
-  @override
-  String toString() => 'TikkunLineRange($start..$end)';
-}
-
-/// חלוקת שורות לדפים במצב רצף — שורה לעולם אינה נחתכת באמצע.
-///
-/// [heights] גובה כל שורה, [maxHeight] הגובה השמיש בדף. שורה גבוהה מדף שלם
-/// מקבלת דף לעצמה (בהמשך היא מוקטנת כדי להיכנס).
-List<TikkunLineRange> paginateTikkunLines(
-  List<double> heights,
-  double maxHeight,
-) {
-  final ranges = <TikkunLineRange>[];
-  if (heights.isEmpty || maxHeight <= 0) return ranges;
-  var start = 0;
-  var used = 0.0;
-  for (var i = 0; i < heights.length; i++) {
-    final height = heights[i];
-    if (used > 0 && used + height > maxHeight) {
-      ranges.add(TikkunLineRange(start, i - 1));
-      start = i;
-      used = 0;
-    }
-    used += height;
-  }
-  ranges.add(TikkunLineRange(start, heights.length - 1));
-  return ranges;
 }
 
 /// מייצא את שורות התיקון ל-PDF.
