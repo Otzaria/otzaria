@@ -298,6 +298,51 @@ void main() {
     expect(shown, ['v34']);
   });
 
+  test('שני פירוקים ברצף: ההערות ממתינות לסיור של החלון האחרון', () async {
+    await store.writePending('v34', '# חדש');
+    final first = Completer<void>();
+    final second = Completer<void>();
+    final last = Completer<void>();
+    final shown = <String>[];
+    final notes = LibraryChangesNotes(
+      store: store,
+      contextProvider: () => _Context(),
+      showDialog: (_, list) async =>
+          shown.addAll(list.map((n) => n.releaseTag)),
+    )..beforeAutoShow = () => first.future;
+    final pending = notes.showPending();
+    notes.beforeAutoShow = () => second.future;
+    first.complete();
+    await pumpEventQueue();
+    // החלון השני התפרק לפני שהסיור שלו נגמר.
+    notes.beforeAutoShow = () => last.future;
+    second.complete();
+    await pumpEventQueue();
+    expect(shown, isEmpty);
+
+    last.complete();
+    await pending;
+    expect(shown, ['v34']);
+  });
+
+  test('החלון האחרון התפרק ולא נרשם חדש: אין הצגה בלי הקשר', () async {
+    await store.writePending('v34', '# חדש');
+    final gone = Completer<void>();
+    final shown = <String>[];
+    final notes = LibraryChangesNotes(
+      store: store,
+      contextProvider: () => null,
+      showDialog: (_, list) async =>
+          shown.addAll(list.map((n) => n.releaseTag)),
+    )..beforeAutoShow = () => gone.future;
+    final pending = notes.showPending();
+    notes.beforeAutoShow = null;
+    gone.complete();
+    await pending;
+    expect(shown, isEmpty);
+    expect(await store.readPending(), isNotEmpty);
+  });
+
   test('במצב מנותק מוצגות הערות מהמעדכן הלא-מקוון ללא הורדה', () async {
     await store.writePending('v34', '# חדש');
     final shown = <String>[];
