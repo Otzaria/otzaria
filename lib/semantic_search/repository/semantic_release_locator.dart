@@ -422,22 +422,7 @@ class SemanticVectorsReleaseLocator {
         if (asset is Map<String, dynamic> && asset['name'] is String)
           asset['name'] as String: asset,
     };
-    final manifests = assets.values.where((asset) {
-      final name = asset['name'] as String;
-      return name.startsWith('otzaria-vectors-') &&
-          name.endsWith('.manifest.json');
-    });
-    final manifestAsset = kind == 'delta'
-        ? manifests
-              .where((a) => _deltaManifest.hasMatch(a['name'] as String))
-              .firstOrNull
-        : manifests
-                  .where(
-                    (a) =>
-                        (a['name'] as String).endsWith('-base.manifest.json'),
-                  )
-                  .firstOrNull ??
-              manifests.firstOrNull;
+    final manifestAsset = _pickManifestAsset(assets, kind);
     if (manifestAsset == null) throw _malformed('manifest asset missing');
     final manifestName = manifestAsset['name'] as String;
 
@@ -445,30 +430,12 @@ class SemanticVectorsReleaseLocator {
       client,
       _string(manifestAsset['browser_download_url'], 'manifest download URL'),
     );
-    final manifestSha = sha256.convert(manifestBytes).toString();
-    final assetDigest = _assetSha256(manifestAsset);
-    final body = release['body'];
-    if (body != null && body is! String) throw _malformed('release body');
-    final notesDigest = parsePublishedManifestSha256(
-      body as String?,
+    final published = _publishedManifestSha256(
+      release,
+      manifestAsset,
       manifestName,
+      manifestBytes,
     );
-    // בלי digest שפורסם מחוץ למניפסט אין הבדל בין הרשמי לבין מה שנבנה מחדש.
-    final published = notesDigest ?? assetDigest;
-    if (published == null) {
-      throw SemanticFailure(
-        SemanticFailureKind.releaseUnverified,
-        'no published SHA-256 for $manifestName',
-      );
-    }
-    for (final expected in [assetDigest, notesDigest]) {
-      if (expected != null && expected != manifestSha) {
-        throw SemanticFailure(
-          SemanticFailureKind.artifactNotPublished,
-          'manifest $manifestName is $manifestSha, published $expected',
-        );
-      }
-    }
 
     final manifestJson = utf8.decode(manifestBytes);
     final Object? manifest;
@@ -532,6 +499,64 @@ class SemanticVectorsReleaseLocator {
       chunkingIdentity: identity.chunkingIdentity,
       family: family,
     );
+  }
+
+  /// מניפסט הווקטורים שבנכסי הגרסה: מניפסט delta, או מניפסט הבסיס (ואם אין,
+  /// המניפסט הראשון).
+  static Map<String, dynamic>? _pickManifestAsset(
+    Map<String, Map<String, dynamic>> assets,
+    String kind,
+  ) {
+    final manifests = assets.values.where((asset) {
+      final name = asset['name'] as String;
+      return name.startsWith('otzaria-vectors-') &&
+          name.endsWith('.manifest.json');
+    });
+    return kind == 'delta'
+        ? manifests
+              .where((a) => _deltaManifest.hasMatch(a['name'] as String))
+              .firstOrNull
+        : manifests
+                  .where(
+                    (a) =>
+                        (a['name'] as String).endsWith('-base.manifest.json'),
+                  )
+                  .firstOrNull ??
+              manifests.firstOrNull;
+  }
+
+  /// ה-SHA-256 שפורסם למניפסט, אחרי שווידא שכל digest שפורסם תואם לבייטים.
+  static String _publishedManifestSha256(
+    Map<String, dynamic> release,
+    Map<String, dynamic> manifestAsset,
+    String manifestName,
+    List<int> manifestBytes,
+  ) {
+    final manifestSha = sha256.convert(manifestBytes).toString();
+    final assetDigest = _assetSha256(manifestAsset);
+    final body = release['body'];
+    if (body != null && body is! String) throw _malformed('release body');
+    final notesDigest = parsePublishedManifestSha256(
+      body as String?,
+      manifestName,
+    );
+    // בלי digest שפורסם מחוץ למניפסט אין הבדל בין הרשמי לבין מה שנבנה מחדש.
+    final published = notesDigest ?? assetDigest;
+    if (published == null) {
+      throw SemanticFailure(
+        SemanticFailureKind.releaseUnverified,
+        'no published SHA-256 for $manifestName',
+      );
+    }
+    for (final expected in [assetDigest, notesDigest]) {
+      if (expected != null && expected != manifestSha) {
+        throw SemanticFailure(
+          SemanticFailureKind.artifactNotPublished,
+          'manifest $manifestName is $manifestSha, published $expected',
+        );
+      }
+    }
+    return published;
   }
 
   static SemanticVectorsFile _file(
