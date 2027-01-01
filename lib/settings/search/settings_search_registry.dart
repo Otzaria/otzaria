@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/settings/search/settings_search_models.dart';
 import 'package:otzaria/settings/view/settings_screen.dart';
 import 'package:otzaria/theme/app_motion.dart';
@@ -34,7 +35,20 @@ class SettingsSearchNavigationRequest {
 /// - SettingsAnchor מאזין ל-notifier של הכרטיס ומפעיל אנימציית הבזק.
 class SettingsSearchRegistry extends ChangeNotifier {
   SettingsSearchRegistry._();
-  static final SettingsSearchRegistry instance = SettingsSearchRegistry._();
+
+  static final _perWindow = Expando<SettingsSearchRegistry>();
+
+  static SettingsSearchRegistry forWindow(AppWindowKeys keys) =>
+      _perWindow[keys] ??= SettingsSearchRegistry._();
+
+  /// הרישום של החלון ש-[context] יושב בו.
+  static SettingsSearchRegistry of(BuildContext context) =>
+      forWindow(AppWindowKeys.of(context));
+
+  /// הרישום של החלון הנוכחי.
+  @visibleForTesting
+  static SettingsSearchRegistry get instance =>
+      forWindow(AppWindowKeys.current);
 
   final Map<String, List<GlobalKey>> _anchors = {};
   final Map<GlobalKey, VoidCallback> _anchorFlashes = {};

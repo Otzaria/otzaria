@@ -34,13 +34,14 @@ class _SettingsAnchorState extends State<SettingsAnchor>
   static const _flashDuration = Duration(milliseconds: 1300);
 
   final GlobalKey _key = GlobalKey();
+  late final _registry = SettingsSearchRegistry.of(context);
   late final AnimationController _flashController;
   late final Animation<double> _flashAnimation;
 
   @override
   void initState() {
     super.initState();
-    SettingsSearchRegistry.instance.registerAnchor(
+    _registry.registerAnchor(
       widget.cardId,
       _key,
       onFlash: _flash,
@@ -61,44 +62,36 @@ class _SettingsAnchorState extends State<SettingsAnchor>
           ),
         );
 
-    SettingsSearchRegistry.instance
-        .flashNotifierFor(widget.cardId)
-        .addListener(_onFlashChanged);
+    _registry.flashNotifierFor(widget.cardId).addListener(_onFlashChanged);
   }
 
   @override
   void didUpdateWidget(covariant SettingsAnchor oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.cardId != widget.cardId) {
-      SettingsSearchRegistry.instance.unregisterAnchor(oldWidget.cardId, _key);
-      SettingsSearchRegistry.instance
+      _registry.unregisterAnchor(oldWidget.cardId, _key);
+      _registry
           .flashNotifierFor(oldWidget.cardId)
           .removeListener(_onFlashChanged);
-      SettingsSearchRegistry.instance.registerAnchor(
+      _registry.registerAnchor(
         widget.cardId,
         _key,
         onFlash: _flash,
       );
-      SettingsSearchRegistry.instance
-          .flashNotifierFor(widget.cardId)
-          .addListener(_onFlashChanged);
+      _registry.flashNotifierFor(widget.cardId).addListener(_onFlashChanged);
     }
   }
 
   @override
   void dispose() {
-    SettingsSearchRegistry.instance
-        .flashNotifierFor(widget.cardId)
-        .removeListener(_onFlashChanged);
-    SettingsSearchRegistry.instance.unregisterAnchor(widget.cardId, _key);
+    _registry.flashNotifierFor(widget.cardId).removeListener(_onFlashChanged);
+    _registry.unregisterAnchor(widget.cardId, _key);
     _flashController.dispose();
     super.dispose();
   }
 
   void _onFlashChanged() {
-    final flashing = SettingsSearchRegistry.instance
-        .flashNotifierFor(widget.cardId)
-        .value;
+    final flashing = _registry.flashNotifierFor(widget.cardId).value;
     if (flashing) _flash();
   }
 

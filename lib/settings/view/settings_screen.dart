@@ -72,6 +72,7 @@ class MySettingsScreen extends StatefulWidget {
 class _MySettingsScreenState extends State<MySettingsScreen> {
   /// מאגר הפוקוס של החלון; נשמר כאן כי ב-dispose אסור לחפש ב-context.
   late final FocusRepository _focus;
+  late final _registry = SettingsSearchRegistry.of(context);
 
   int _selectedIndex = 0;
   bool _showMobileMenu = true;
@@ -94,7 +95,7 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
     widget.controller?.addListener(_handleRequestedTab);
     _applyRequestedTarget(widget.controller?.takeRequestedTarget());
     _focus.registerSettingsFocusRequester(_requestSettingsFocus);
-    SettingsSearchRegistry.instance.addListener(_handleSearchNavigation);
+    _registry.addListener(_handleSearchNavigation);
     _handleSearchNavigation(); // handle a request set before this screen mounted
   }
 
@@ -102,7 +103,7 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
   void dispose() {
     _activeSearchNavigationRequest = null;
     _focus.unregisterSettingsFocusRequester(_requestSettingsFocus);
-    SettingsSearchRegistry.instance.removeListener(_handleSearchNavigation);
+    _registry.removeListener(_handleSearchNavigation);
     widget.controller?.removeListener(_handleRequestedTab);
     _contentFocusNode.dispose();
     _contentScrollController.dispose();
@@ -165,7 +166,7 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
 
   // ── חיפוש: לחיצה על תוצאה — נווט לטאב + גלול והבזק ───────────────────────
   void _onSearchResultTap(SettingsSearchEntry entry) {
-    SettingsSearchRegistry.instance.navigateToEntry(entry);
+    _registry.navigateToEntry(entry);
     setState(_clearSearch);
   }
 
@@ -212,9 +213,9 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
 
   // ── חיפוש: עיבוד בקשת ניווט מה-registry ──────────────────────────────────
   void _handleSearchNavigation() {
-    final request = SettingsSearchRegistry.instance.pendingRequest;
+    final request = _registry.pendingRequest;
     if (request == null) return;
-    SettingsSearchRegistry.instance.consumePendingRequest();
+    _registry.consumePendingRequest();
     _showSearchNavigationRequest(request);
   }
 
@@ -254,7 +255,7 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
             (ShortcutValidator.getShortcutValue(settingKey) ?? '').isEmpty) {
           cardId = ShortcutsSettingsTab.availableActionsCardId;
         }
-        await SettingsSearchRegistry.instance.scrollAndHighlight(
+        await _registry.scrollAndHighlight(
           cardId,
           section: request.expandSection,
           within: within,
