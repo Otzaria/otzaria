@@ -242,6 +242,20 @@ void main() {
     expect(database.notes, isEmpty);
   });
 
+  test('מופע שאינו קיים בשורה אחת אינו הופך לבחירה שחוצה שורות', () async {
+    // בשורה 2 יש שני מופעים של "אור" בלבד; השלישי אינו קיים.
+    final error = await add(
+      selectedText: 'אור',
+      occurrenceIndex: 2,
+      requireWordAnchor: true,
+    ).then<Object?>((_) => null, onError: (Object e) => e);
+    expect(error, isA<NoteWordsNotFoundError>());
+    error as NoteWordsNotFoundError;
+    expect((error.lineNumber, error.endLineNumber), (2, null));
+    final note = await add(selectedText: 'אור', occurrenceIndex: 2);
+    expect((note.lineNumber, note.endLineNumber), (2, null));
+  });
+
   test('JSON: הערת ספר נשמרת כ-missing עם scope, וחוזרת כהערת ספר', () async {
     final note = await add(lineNumber: null, content: '');
     final json = note.toJson();
