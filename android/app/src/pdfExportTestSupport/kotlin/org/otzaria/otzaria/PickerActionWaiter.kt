@@ -15,6 +15,7 @@ internal fun <T : Any> awaitPickerAction(
     pauseMillis: (Long) -> Unit,
     timeoutMillis: Long = 15_000,
     pollMillis: Long = 25,
+    describeOnTimeout: () -> String? = { null },
 ): T {
     require(timeoutMillis > 0 && pollMillis > 0)
     val deadline = nowMillis() + timeoutMillis
@@ -25,5 +26,8 @@ internal fun <T : Any> awaitPickerAction(
         val remaining = deadline - nowMillis()
         if (remaining > 0) pauseMillis(minOf(pollMillis, remaining))
     }
-    error("Timed out: $description (no accepted accessibility action)")
+    // A broken diagnostic must not replace the timeout it is meant to explain.
+    val details = runCatching(describeOnTimeout).getOrElse { "Diagnostics failed: $it" }
+    val suffix = if (details == null) "" else "\n$details"
+    error("Timed out: $description (no accepted accessibility action)$suffix")
 }
