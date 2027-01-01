@@ -19,6 +19,7 @@ import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/tabs/models/reading_tab_search_state.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/tab_page_shape_layout.dart';
+import 'package:otzaria/text_book/view/commentary_pane/commentary_pane_controller.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_plugin_api.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -210,14 +211,22 @@ class TextBookTab extends OpenedTab {
   }
 
   /// counter שמתגלגל עם כל בקשה לטוגל חלונית המפרשים מקיצור מקלדת גלובלי.
-  /// המאזין הוא [SplitedViewScreen] בלבד; כל הגדלה = toggle יחיד.
+  /// המאזין הוא [CommentaryPaneController] של התצוגה; כל הגדלה = toggle יחיד.
   final ValueNotifier<int> toggleCommentatorsPaneNotifier = ValueNotifier<int>(
     0,
   );
 
   /// counter שמתגלגל כשיש לפתוח את פאנל ההערות האישיות.
-  /// המאזין הוא [SplitedViewScreen] בלבד; כל הגדלה = פתח על טאב הערות.
+  /// המאזין הוא [CommentaryPaneController] של התצוגה.
   final ValueNotifier<int> openNotesTabNotifier = ValueNotifier<int>(0);
+  int _handledNotesTabRequests = 0;
+
+  /// האם יש בקשה שעוד לא טופלה; ממתינה גם כשהתצוגה טרם נבנתה.
+  bool takeNotesTabRequest() {
+    final pending = openNotesTabNotifier.value != _handledNotesTabRequests;
+    _handledNotesTabRequests = openNotesTabNotifier.value;
+    return pending;
+  }
 
   final ValueNotifier<bool> _personalNotesPaneRequest = ValueNotifier(false);
 
@@ -262,6 +271,9 @@ class TextBookTab extends OpenedTab {
     bloc.add(UpdateCommentators.forOpening(selection));
     commentaryPaneRequest.value = true;
   }
+
+  /// חלונית המפרשים של התצוגה הפעילה; null כשאין תצוגה פתוחה.
+  CommentaryPaneController? commentaryPane;
 
   /// מצב חלונית המפרשים בכרטיסייה. null שומר את ברירת המחדל.
   bool? commentaryPaneOpen;
