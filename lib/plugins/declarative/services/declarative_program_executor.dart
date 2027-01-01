@@ -155,94 +155,121 @@ class DeclarativeProgramExecutor {
         if (!PluginSettingsAccessPolicy.isReadable(key)) return null;
         return _settingReader(key);
       case 'storage.get':
-        // נעול ל-namespace של הגשר — namespaces פנימיים
-        // (user_file_grants, otzaria.startup) אינם חשופים לתוסף.
-        final raw = await _registryRepository.getKV(
-          plugin.pluginId,
-          kDefaultStorageNamespace,
-          command.args['key'] as String,
-        );
-        if (raw == null) return null;
-        try {
-          return jsonDecode(raw);
-        } on FormatException {
-          return raw;
-        }
+        return _readStorage(command, plugin);
       case 'library.parallelEditions':
-        final finder = parallelEditionsFinder;
-        if (finder == null) {
-          throw const DeclarativeProgramException(
-            'declarative.service_unavailable',
-            'library.parallelEditions is not available',
-          );
-        }
-        final identity = _resolveValue(
-          command.args['identity'],
+        return _findParallelEditions(
+          command,
           context: context,
           results: results,
         );
-        if (identity is! Map) {
-          throw const DeclarativeProgramException(
-            'declarative.type_mismatch',
-            'library.parallelEditions.identity must be an object',
-          );
-        }
-        return finder(Map<String, dynamic>.from(identity));
       case 'library.resolveBooks':
-        final resolver = bookResolver;
-        if (resolver == null) {
-          throw const DeclarativeProgramException(
-            'declarative.service_unavailable',
-            'library.resolveBooks is not available',
-          );
-        }
-        final items = _resolveItems(
-          command.args['items'],
-          context: context,
-          results: results,
-          commandType: command.type,
-        );
-        final limit = command.args['limit'] as int? ?? 20;
-        final keepInputFields = command.args['keepInputFields'] == true;
-        final rows = <Object?>[];
-        final identities = <Map<String, dynamic>>[];
-        for (final row in items.take(limit)) {
-          final identityValue = _resolveValue(
-            command.args['identity'],
-            context: context,
-            results: results,
-            row: row,
-          );
-          if (identityValue is! Map) continue;
-          rows.add(row);
-          identities.add(Map<String, dynamic>.from(identityValue));
-        }
-        final canonicalBooks = await resolver.resolveUniqueBatch(identities);
-        if (canonicalBooks.length != identities.length) {
-          throw const DeclarativeProgramException(
-            'declarative.service_invalid_result',
-            'library.resolveBooks returned an invalid result count',
-          );
-        }
-        final resolvedBooks = <Map<String, dynamic>>[];
-        for (var index = 0; index < canonicalBooks.length; index++) {
-          final canonical = canonicalBooks[index];
-          if (canonical == null) continue;
-          final row = rows[index];
-          final output = <String, dynamic>{};
-          if (keepInputFields && row is Map) {
-            output.addAll(Map<String, dynamic>.from(row));
-          }
-          output['identity'] = canonical;
-          resolvedBooks.add(output);
-        }
-        return resolvedBooks;
+        return _resolveBooks(command, context: context, results: results);
       default:
         throw DeclarativeProgramException(
           'declarative.unknown_command',
           'Unknown computation command "${command.type}"',
         );
     }
+  }
+
+  Future<Object?> _readStorage(
+    CompiledDeclarativeCommand command,
+    InstalledPlugin plugin,
+  ) async {
+    // נעול ל-namespace של הגשר — namespaces פנימיים
+    // (user_file_grants, otzaria.startup) אינם חשופים לתוסף.
+    final raw = await _registryRepository.getKV(
+      plugin.pluginId,
+      kDefaultStorageNamespace,
+      command.args['key'] as String,
+    );
+    if (raw == null) return null;
+    try {
+      return jsonDecode(raw);
+    } on FormatException {
+      return raw;
+    }
+  }
+
+  Future<Object?> _findParallelEditions(
+    CompiledDeclarativeCommand command, {
+    required Map<String, dynamic> context,
+    required Map<String, Object?> results,
+  }) async {
+    final finder = parallelEditionsFinder;
+    if (finder == null) {
+      throw const DeclarativeProgramException(
+        'declarative.service_unavailable',
+        'library.parallelEditions is not available',
+      );
+    }
+    final identity = _resolveValue(
+      command.args['identity'],
+      context: context,
+      results: results,
+    );
+    if (identity is! Map) {
+      throw const DeclarativeProgramException(
+        'declarative.type_mismatch',
+        'library.parallelEditions.identity must be an object',
+      );
+    }
+    return finder(Map<String, dynamic>.from(identity));
+  }
+
+  Future<Object?> _resolveBooks(
+    CompiledDeclarativeCommand command, {
+    required Map<String, dynamic> context,
+    required Map<String, Object?> results,
+  }) async {
+    final resolver = bookResolver;
+    if (resolver == null) {
+      throw const DeclarativeProgramException(
+        'declarative.service_unavailable',
+        'library.resolveBooks is not available',
+      );
+    }
+    final items = _resolveItems(
+      command.args['items'],
+      context: context,
+      results: results,
+      commandType: command.type,
+    );
+    final limit = command.args['limit'] as int? ?? 20;
+    final keepInputFields = command.args['keepInputFields'] == true;
+    final rows = <Object?>[];
+    final identities = <Map<String, dynamic>>[];
+    for (final row in items.take(limit)) {
+      final identityValue = _resolveValue(
+        command.args['identity'],
+        context: context,
+        results: results,
+        row: row,
+      );
+      if (identityValue is! Map) continue;
+      rows.add(row);
+      identities.add(Map<String, dynamic>.from(identityValue));
+    }
+    final canonicalBooks = await resolver.resolveUniqueBatch(identities);
+    if (canonicalBooks.length != identities.length) {
+      throw const DeclarativeProgramException(
+        'declarative.service_invalid_result',
+        'library.resolveBooks returned an invalid result count',
+      );
+    }
+    final resolvedBooks = <Map<String, dynamic>>[];
+    for (var index = 0; index < canonicalBooks.length; index++) {
+      final canonical = canonicalBooks[index];
+      if (canonical == null) continue;
+      final row = rows[index];
+      final output = <String, dynamic>{};
+      if (keepInputFields && row is Map) {
+        output.addAll(Map<String, dynamic>.from(row));
+      }
+      output['identity'] = canonical;
+      resolvedBooks.add(output);
+    }
+    return resolvedBooks;
   }
 
   List<dynamic> _resolveItems(
