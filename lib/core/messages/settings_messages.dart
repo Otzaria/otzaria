@@ -186,6 +186,9 @@ abstract class SettingsMessages {
   static String backupCreateError(Object error) =>
       'שגיאה ביצירת הגיבוי: $error';
 
+  static const String settingsResetFailed =
+      'האיפוס לא הושלם. יש להפעיל מחדש את התוכנה ולנסות שוב';
+
   static const String noBackupFileFound = 'לא נמצא קובץ גיבוי בתיקיית הגיבוי';
 
   static const String backupExported = 'קובץ הגיבוי נשמר במיקום שנבחר';

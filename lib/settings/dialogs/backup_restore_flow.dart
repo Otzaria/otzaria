@@ -47,14 +47,19 @@ class BackupRestoreFlow {
   ) => BackupService.restoreFromBackup(filePath, mode: mode);
 
   /// "שחזור מהגיבוי האחרון" — הגיבוי החדש ביותר בתיקיית הגיבוי.
-  static Future<void> restoreLatest(BuildContext context) async {
-    final backups = await BackupService.getAvailableBackups();
-    if (backups.isEmpty) {
+  static Future<void> restoreLatest(
+    BuildContext context, {
+    String? filePath,
+  }) async {
+    if (filePath == null) {
+      final backups = await BackupService.getAvailableBackups();
       if (!context.mounted) return;
-      UiSnack.showError(SettingsMessages.noBackupFileFound);
-      return;
+      if (backups.isEmpty) {
+        UiSnack.showError(SettingsMessages.noBackupFileFound);
+        return;
+      }
+      filePath = backups.first.path;
     }
-    final filePath = backups.first.path;
     if (!context.mounted) return;
 
     final confirmed = await showWarningDialog(

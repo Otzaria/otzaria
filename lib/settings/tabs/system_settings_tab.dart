@@ -22,7 +22,6 @@ import 'package:otzaria/core/messages/settings_messages.dart';
 import 'package:otzaria/core/app_runtime_reset.dart';
 import 'package:otzaria/core/update_check_frequency.dart';
 import 'package:otzaria/core/windowing/app_quit.dart';
-import 'package:otzaria/data/data_providers/hive_data_provider.dart';
 import 'package:otzaria/settings/engine/settings_engine_exports.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/search/settings_anchor.dart';
@@ -31,6 +30,7 @@ import 'package:otzaria/settings/search/settings_search_registry.dart';
 import 'package:otzaria/settings/view/settings_screen.dart';
 import 'package:otzaria/settings/dialogs/settings_dialogs_exports.dart';
 import 'package:otzaria/settings/dialogs/backup_restore_flow.dart';
+import 'package:otzaria/settings/dialogs/settings_reset_flow.dart';
 import 'package:otzaria/settings/services/safer_mode_guard.dart';
 import 'package:otzaria/settings/panels/portable_shortcut_panel.dart';
 import 'package:otzaria/settings/panels/reports_card.dart';
@@ -63,7 +63,6 @@ import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
 import 'package:otzaria/utils/file/open_in_file_manager.dart';
 import 'package:otzaria/utils/file/save_file_with_extension.dart';
 import 'package:otzaria/plugins/view/webview_environment_holder.dart';
-import 'package:otzaria/widgets/misc/restart_widget.dart';
 import 'package:otzaria/update/app_release_version.dart';
 import 'package:otzaria/update/my_update_widget.dart';
 import 'package:otzaria/settings/widgets/settings_tab_scroll_view.dart';
@@ -334,7 +333,7 @@ class SystemSettingsTab extends StatefulWidget {
     SettingsSearchEntry(
       id: 'system.reset',
       title: 'איפוס הגדרות',
-      subtitle: 'מחיקת כל ההגדרות וחזרה למצב ההתחלתי',
+      subtitle: 'החזרת ההעדפות למצב ההתחלתי, בלי למחוק ספרים, סימניות והערות',
       tab: SettingsTab.system,
       cardId: 'system.reset',
       keywords: ['איפוס', 'reset'],
@@ -1660,35 +1659,14 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
         SettingsActionTile.text(
           icon: FluentIcons.arrow_reset_24_regular,
           title: context.settingsText('איפוס הגדרות'),
-          subtitle: context.settingsText('מחיקת כל ההגדרות וחזרה למצב ההתחלתי'),
+          subtitle: context.settingsText(
+            'החזרת ההעדפות למצב ההתחלתי, בלי למחוק ספרים, סימניות והערות',
+          ),
           actions: [
             ActionButton.ghost(
               icon: FluentIcons.arrow_reset_24_regular,
               text: context.settingsText('אפס הגדרות'),
-              onPressed: () async {
-                if (!await verifySaferModePassword(context)) return;
-                if (!context.mounted) return;
-
-                final confirmed = await showWarningDialog(
-                  context: context,
-                  title: context.settingsText('איפוס הגדרות?'),
-                  content: context.settingsText(
-                    'כל ההגדרות האישיות שלך ימחקו.',
-                  ),
-                  subtitle: context.settingsText('פעולה זו אינה הפיכה!'),
-                  cancelText: context.settingsText('ביטול'),
-                  confirmText: context.settingsText('אפס'),
-                );
-                if (confirmed == true && mounted) {
-                  await HiveCache.clearAllPreferences();
-                  await resetRuntimeStateAfterSettingsReset();
-                  if (!mounted) return;
-                  RestartWidget.restartApp(
-                    this.context,
-                    afterRestart: WebViewEnvironmentHolder.disposeForAppRestart,
-                  );
-                }
-              },
+              onPressed: () => SettingsResetFlow.run(context),
             ),
           ],
         ),

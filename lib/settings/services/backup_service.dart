@@ -13,6 +13,7 @@ import 'package:logging/logging.dart';
 import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
 import 'package:otzaria/settings/services/custom_folders/custom_folder.dart';
+import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/bookmarks/repository/bookmark_repository.dart';
 import 'package:otzaria/data/data_providers/hive_data_provider.dart';
@@ -81,6 +82,8 @@ class BackupStatus {
 
 /// Service for backing up and restoring app data
 class BackupService {
+  static const _settingsResetBackupSuffix = '_reset_manual.json';
+
   static final Logger _logger = Logger('BackupService');
 
   /// תקרת סך תוכן התוספים בגיבוי אחד. עם [BackupStore] הבייטים נכתבים כ-blob
@@ -116,6 +119,7 @@ class BackupService {
   ///
   /// [isAutoBackup] — גיבוי אוטומטי כפוף לרוטציה; גיבוי ידני מסומן בשם הקובץ
   /// (`_manual`) והרוטציה לא נוגעת בו לעולם.
+  /// [beforeSettingsReset] מסמן גיבוי ייעודי, ומונע כתיבה אם סעיף מבוקש נכשל.
   static Future<
     ({
       String path,
@@ -132,6 +136,7 @@ class BackupService {
     required bool includeShamorZachor,
     required bool includePlugins,
     bool isAutoBackup = false,
+    bool beforeSettingsReset = false,
   }) async {
     await debugBeforeCreateBackup?.call();
     final skippedSections = <String>[];
@@ -140,7 +145,10 @@ class BackupService {
       final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
       final backupDir = await getBackupDirectory();
       final suffix = isAutoBackup ? '' : '_manual';
-      final backupFileName = 'otzaria_backup_$timestamp$suffix.json';
+      final fileEnding = beforeSettingsReset
+          ? _settingsResetBackupSuffix
+          : '$suffix.json';
+      final backupFileName = 'otzaria_backup_$timestamp$fileEnding';
       final backupPath = p.join(backupDir, backupFileName);
       // גיבוי ידני חייב להיות קובץ עצמאי שניתן להעתיק למחשב אחר — קבצי
       // התוספים מוטמעים בו כ-base64. גיבוי אוטומטי מפנה ל-blobs במחסן.
@@ -149,19 +157,20 @@ class BackupService {
       _logger.info('Creating backup at: $backupPath');
       _logger.info('Backup directory: $backupDir');
 
+      final includes = {
+        'settings': includeSettings,
+        'bookmarks': includeBookmarks,
+        'history': includeHistory,
+        'notes': includeNotes,
+        'workspaces': includeWorkspaces,
+        'shamorZachor': includeShamorZachor,
+        'plugins': includePlugins,
+      };
       final backupData = <String, dynamic>{
         'version': '2.0',
         'timestamp': timestamp,
         'origin': isAutoBackup ? 'auto' : 'manual',
-        'includes': {
-          'settings': includeSettings,
-          'bookmarks': includeBookmarks,
-          'history': includeHistory,
-          'notes': includeNotes,
-          'workspaces': includeWorkspaces,
-          'shamorZachor': includeShamorZachor,
-          'plugins': includePlugins,
-        },
+        'includes': includes,
       };
 
       // Backup settings
@@ -268,9 +277,16 @@ class BackupService {
         backupData['shamorZachor'] = await _backupShamorZachor();
       }
 
+      if (beforeSettingsReset && skippedSections.isNotEmpty) {
+        throw StateError('Partial reset backup: ${skippedSections.join(', ')}');
+      }
+
       // הקובץ מצהיר על כל מה שחסר בו, גם החרגת תוספים קבועה, כדי ששחזור ידווח.
       final partialSections = [
         ...skippedSections,
+        if (beforeSettingsReset)
+          for (final entry in includes.entries)
+            if (!entry.value) entry.key,
         if (oversizedPlugins.isNotEmpty && !skippedSections.contains('plugins'))
           'plugins',
       ];
@@ -1435,6 +1451,8 @@ class BackupService {
 
   /// Restore settings
   static Future<void> _restoreSettings(Map<String, dynamic> settings) async {
+    // אחרי איפוס, ברירות המחדל חייבות להיכתב לפני שהגיבוי מחליף אותן.
+    await SettingsRepository().initializeDefaultsIfNeeded();
     for (final entry in settings.entries) {
       // קובץ גיבוי ישן או ערוך עשוי להכיל מפתחות שהגיבוי אינו מייצא, כמו אמון
       // החנות בתוספים או נתיב ה-DB של מכשיר אחר; הם אינם משוחזרים לעולם.
@@ -1444,6 +1462,10 @@ class BackupService {
         continue;
       }
       await Settings.setValue(entry.key, entry.value);
+    }
+    final dynamicShortcuts = settings[DynamicShortcutRegistry.settingsKey];
+    if (dynamicShortcuts is String) {
+      DynamicShortcutRegistry.instance.loadFromJson(dynamicShortcuts);
     }
   }
 
@@ -1990,15 +2012,16 @@ class BackupService {
     final includePlugins =
         Settings.getValue<bool>('key-backup-plugins') ?? true;
 
-    // "שחזור מהגיבוי האחרון" בוחר בחדש ביותר, ולכן גיבוי של נתונים שנמחקו
-    // מבחוץ לא יסתיר גיבוי שיש בו נתונים (issue #2610).
+    // גיבוי אוטומטי של נתונים שנמחקו מבחוץ לא יסתיר גיבוי רגיל שיש בו
+    // נתונים (issue #2610).
     final emptySections = await _emptyUserSections(
       bookmarks: includeBookmarks,
       history: includeHistory,
       notes: includeNotes,
       plugins: includePlugins,
     );
-    if (emptySections.isNotEmpty && await _latestBackupHasAny(emptySections)) {
+    if (emptySections.isNotEmpty &&
+        await _findLatestBackupWithAny(emptySections) != null) {
       _logger.warning(
         'Auto-backup skipped: no personal data, unlike the '
         'latest backup',
@@ -2106,22 +2129,26 @@ class BackupService {
             value is Map && value.isNotEmpty;
       });
 
-  /// האם בגיבוי החדש ביותר יש נתונים אישיים, לרבות תוכן תוספים.
-  static Future<bool> latestBackupHasUserData() => _latestBackupHasAny(const [
-    'bookmarks',
-    'bookmarkGroups',
-    'history',
-    'notes',
-    'plugins',
-  ]);
+  /// האם בגיבוי הרגיל החדש ביותר יש נתונים אישיים, לרבות תוכן תוספים.
+  static Future<bool> latestBackupHasUserData() async =>
+      await findLatestBackupWithUserData() != null;
 
-  /// האם באחד מ-[sections] של הגיבוי החדש ביותר יש פריטים. קובץ פגום — לא.
-  static Future<bool> _latestBackupHasAny(List<String> sections) async {
-    final backups = await getAvailableBackups();
-    if (backups.isEmpty) return false;
-    final path = backups.first.path;
+  /// מחזיר את קובץ הגיבוי הרגיל שיאפשר לשחזר את הנתונים האישיים.
+  static Future<String?> findLatestBackupWithUserData() =>
+      _findLatestBackupWithAny(const [
+        'bookmarks',
+        'bookmarkGroups',
+        'history',
+        'notes',
+        'plugins',
+      ]);
+
+  static Future<String?> _findLatestBackupWithAny(List<String> sections) async {
+    final backup = await _latestRegularBackup();
+    if (backup == null) return null;
+    final path = backup.path;
     try {
-      return await Isolate.run(() {
+      final hasData = await Isolate.run(() {
         final data = json.decode(File(path).readAsStringSync());
         return data is Map &&
             sections.any((s) {
@@ -2132,10 +2159,16 @@ class BackupService {
                       : value.isNotEmpty);
             });
       });
+      return hasData ? path : null;
     } catch (_) {
-      return false;
+      return null;
     }
   }
+
+  static Future<FileSystemEntity?> _latestRegularBackup() async =>
+      (await getAvailableBackups())
+          .where((backup) => !backup.path.endsWith(_settingsResetBackupSuffix))
+          .firstOrNull;
 
   /// Get list of available backups (ללא קובץ הארכיון)
   static Future<List<FileSystemEntity>> getAvailableBackups() async {
@@ -2154,15 +2187,14 @@ class BackupService {
   /// Analyzes the most recent backup and returns whether a new backup is recommended.
   static Future<BackupStatus> analyzeBackupStatus() async {
     try {
-      final backups = await getAvailableBackups();
-      if (backups.isEmpty) {
+      final latestFile = await _latestRegularBackup();
+      if (latestFile == null) {
         return const BackupStatus(
           lastBackupDate: null,
           hasSignificantChanges: false,
         );
       }
 
-      final latestFile = backups.first as File;
       final stat = await latestFile.stat();
       final backupDate = stat.modified;
 
