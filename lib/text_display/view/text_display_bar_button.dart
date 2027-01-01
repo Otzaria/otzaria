@@ -423,7 +423,7 @@ class TextBookDisplayPanel extends StatelessWidget {
         return TextDisplayPopupPanel(
           viewLabel: state.showPageShapeView
               ? context.settingsText('תצוגת טורים')
-              : 'תצוגה רגילה',
+              : context.settingsText('תצוגה רגילה'),
           sections: [
             for (final target in targets)
               TextDisplaySection(
@@ -438,7 +438,7 @@ class TextBookDisplayPanel extends StatelessWidget {
               ),
           ],
           footer: settings.enablePerBookSettings
-              ? 'השינויים נשמרים לספר זה'
+              ? context.settingsText('השינויים נשמרים לספר זה')
               : context.settingsText(
                   'השינויים חלים על כרטיסייה זו בלבד; ציוני המפרשים נשמרים לספר',
                 ),

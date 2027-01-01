@@ -525,7 +525,10 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
       );
     }
     if (_commentatorSaveScope == CommentatorSaveScope.workspace) {
-      return 'המפרשים והטורים המוסתרים יחולו על "${widget.bookTitle}" בשולחן העבודה הנוכחי בלבד';
+      return context.settingsText(
+        'המפרשים והטורים המוסתרים יחולו על "{book}" בשולחן העבודה הנוכחי בלבד',
+        args: {'book': widget.bookTitle},
+      );
     }
     if (_commentatorSaveScope == CommentatorSaveScope.category &&
         _selectedCategory != null) {
@@ -534,7 +537,10 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
         args: {'category': categoryDisplayName(_selectedCategory!)},
       );
     }
-    return 'המפרשים והטורים המוסתרים יחולו על "${widget.bookTitle}" בכל שולחנות העבודה';
+    return context.settingsText(
+      'המפרשים והטורים המוסתרים יחולו על "{book}" בכל שולחנות העבודה',
+      args: {'book': widget.bookTitle},
+    );
   }
 
   Future<void> _onCommentatorScopeChanged(CommentatorSaveScope scope) async {
