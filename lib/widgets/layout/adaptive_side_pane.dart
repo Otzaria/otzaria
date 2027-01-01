@@ -643,7 +643,13 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
               ? Duration.zero
               : AppMotion.duration(context, AppTokens.animPanelSlide),
           curve: Curves.easeInOut,
-          builder: (context, animatedOccupied, _) {
+          // הידית נבנית פעם אחת; בכל פריים של האנימציה זז רק המיקום שלה.
+          child: _buildResizeHandle(
+            paneOnRight,
+            true,
+            hitSize: kPaneHandleInnerReach + outreach,
+          ),
+          builder: (context, animatedOccupied, handle) {
             if (!widget.isOpen) return const SizedBox.shrink();
             // הקצה הפנימי של הידית נכנס [kPaneHandleInnerReach] אל תוך
             // החלונית; שאר שטח הלחיצה יוצא החוצה רק עד קצה התוכן, כמו לפני
@@ -660,11 +666,7 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
                   bottom: _wideBottomGap,
                   right: paneOnRight ? inset : null,
                   left: paneOnRight ? null : inset,
-                  child: _buildResizeHandle(
-                    paneOnRight,
-                    true,
-                    hitSize: kPaneHandleInnerReach + outreach,
-                  ),
+                  child: handle!,
                 ),
               ],
             );
