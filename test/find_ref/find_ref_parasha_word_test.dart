@@ -172,7 +172,8 @@ void main() {
     final index = await flatIndex();
     // "בראשית" הוא שם הספר, ו"כי תשא" אינה פרשת בראשית.
     expect(global(index, ['פרשת', 'בראשית']), isEmpty);
-    expect(global(index, ['פרשת', 'תשא']), isEmpty);
+    // "תשא" היא מילה משם הפרשה עצמה, ולכן "פרשת תשא" מוצא את "כי תשא".
+    expect(global(index, ['פרשת', 'תשא']), ['כי תשא', 'כי תשא שני']);
     expect(await perBook(['פרשת', 'שני']), isEmpty);
   });
 }
