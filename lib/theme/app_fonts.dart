@@ -17,8 +17,11 @@ import 'package:otzaria/utils/file/sfnt_metadata_reader.dart';
 import 'package:otzaria/utils/file/system_font_locator.dart';
 import 'package:otzaria/utils/file/ttc_face.dart';
 
-/// סיווג גופן לפי סגנון: עם תגיות (serif) או חלק (sans-serif).
-enum FontCategory { serif, sansSerif, unknown }
+import 'package:otzaria/theme/font_models.dart';
+import 'package:otzaria/theme/sfnt_font_coverage.dart';
+import 'package:otzaria/theme/system_font_family_accumulator.dart';
+
+export 'package:otzaria/theme/font_models.dart';
 
 /// רשימת הגופנים הזמינים באפליקציה
 class AppFonts {
@@ -537,7 +540,7 @@ class AppFonts {
         index,
         skipMissingTables: true,
       );
-      if (face != null) yield MapEntry(_faceKey(path, index), face);
+      if (face != null) yield MapEntry(systemFontFaceKey(path, index), face);
     }
   }
 
@@ -551,8 +554,8 @@ class AppFonts {
   static SystemFontScanResult _buildScan(
     Iterable<MapEntry<String, Uint8List>> faces,
   ) {
-    final builders = <String, _FamilyAccumulator>{};
-    final allBuilders = <String, _FamilyAccumulator>{};
+    final builders = <String, SystemFontFamilyAccumulator>{};
+    final allBuilders = <String, SystemFontFamilyAccumulator>{};
     final aliases = <String, String>{};
     for (final face in faces) {
       final bytes = face.value;
@@ -560,13 +563,13 @@ class AppFonts {
       if (info == null || info.italic) continue;
       // p.windows מפרק גם נתיבי \ וגם / — נתיבי ה-registry של Windows מגיעים
       // עם \ גם כשהקוד (ובדיקותיו) רץ על פלטפורמה אחרת.
-      final sourcePath = _splitFaceKey(face.key).path;
+      final sourcePath = splitSystemFontFaceKey(face.key).path;
       final family = info.family.trim().isNotEmpty
           ? info.family.trim()
           : p.windows.basenameWithoutExtension(sourcePath);
       final allAcc = allBuilders.putIfAbsent(
         family.toLowerCase(),
-        () => _FamilyAccumulator(family),
+        () => SystemFontFamilyAccumulator(family),
       );
       allAcc.addFace(
         path: face.key,
@@ -574,17 +577,17 @@ class AppFonts {
         category: FontCategory.unknown,
         supportsTaamim: false,
       );
-      allAcc.addDescription(_sfntScripts(bytes), info.monospace);
-      if (!_sfntSupportsHebrew(bytes) || !_sfntMapsSpace(bytes)) continue;
+      allAcc.addDescription(sfntScripts(bytes), info.monospace);
+      if (!sfntSupportsHebrew(bytes) || !sfntMapsSpace(bytes)) continue;
       final acc = builders.putIfAbsent(
         family.toLowerCase(),
-        () => _FamilyAccumulator(family),
+        () => SystemFontFamilyAccumulator(family),
       );
       acc.addFace(
         path: face.key,
         info: info,
-        category: _sfntCategory(bytes),
-        supportsTaamim: _sfntSupportsTaamim(bytes),
+        category: sfntCategory(bytes),
+        supportsTaamim: sfntSupportsTaamim(bytes),
       );
       aliases[p.windows.basenameWithoutExtension(sourcePath).toLowerCase()] =
           family;
@@ -636,299 +639,6 @@ class AppFonts {
     } catch (_) {
       return null;
     }
-  }
-
-  /// גופנים עבריים לזיהוי: U+0590–05FF (עברית) ו-U+FB1D–FB4F (צורות תצוגה).
-  static bool _sfntSupportsHebrew(Uint8List data) => _sfntCoversAny(
-    data,
-    (start, end) =>
-        end >= start &&
-        ((end >= 0x0590 && start <= 0x05FF) ||
-            (end >= 0xFB1D && start <= 0xFB4F)),
-  );
-
-  /// הסקריפטים ש-cmap של הגופן מכסה, בשמות של `fonts.listInstalled`.
-  static Set<String> _sfntScripts(Uint8List data) {
-    final found = <String>{};
-    _sfntCoversAny(data, (start, end) {
-      if (end < start) return false;
-      for (final range in _scriptRanges) {
-        if (end >= range.start && start <= range.end) found.add(range.name);
-      }
-      // false תמיד: ממשיכים לעבור על כל הטווחים במקום לעצור בראשון.
-      return false;
-    });
-    return found;
-  }
-
-  static const List<({String name, int start, int end})> _scriptRanges = [
-    (name: 'latin', start: 0x41, end: 0x5A),
-    (name: 'latin', start: 0x61, end: 0x7A),
-    (name: 'hebrew', start: 0x0590, end: 0x05FF),
-    (name: 'hebrew', start: 0xFB1D, end: 0xFB4F),
-    (name: 'arabic', start: 0x0600, end: 0x06FF),
-    (name: 'arabic', start: 0x0750, end: 0x077F),
-    (name: 'cyrillic', start: 0x0400, end: 0x04FF),
-    (name: 'greek', start: 0x0370, end: 0x03FF),
-    (name: 'cjk', start: 0x3040, end: 0x30FF),
-    (name: 'cjk', start: 0x4E00, end: 0x9FFF),
-    (name: 'cjk', start: 0xAC00, end: 0xD7AF),
-    (name: 'thai', start: 0x0E00, end: 0x0E7F),
-  ];
-
-  /// טעמי המקרא: U+0591–U+05AF. הזיהוי הוא ברמת ה-cmap בלבד — גופן שממפה את
-  /// הטעמים אך אינו ממקם אותם כראוי (GPOS) ייחשב כאן תומך.
-  static bool _sfntSupportsTaamim(Uint8List data) => _sfntCoversAny(
-    data,
-    (start, end) => end >= start && end >= 0x0591 && start <= 0x05AF,
-  );
-
-  /// גליף רווח חסר עלול לשבור פריסה של סמני הערות בלתי נראים.
-  static bool _sfntMapsSpace(Uint8List data) => _sfntCoversAny(
-    data,
-    (start, end) => start <= 0x20 && end >= 0x20,
-    0,
-    0x20,
-  );
-
-  /// האם ה-cmap של הגופן מכסה טווח שעליו [overlaps] מחזיר true.
-  /// [base] = היסט תחילת ה-Offset Table של הגופן. ב-TTC ה-offsets בטבלאות
-  /// מוחלטים (יחסית לקובץ), לכן נשמר על כל ה-data ומקדמים רק את ה-base.
-  static bool _sfntCoversAny(
-    Uint8List data,
-    bool Function(int start, int end) overlaps, [
-    int base = 0,
-    int? codePoint,
-  ]) {
-    // TTC (TrueType Collection): magic "ttcf" at offset 0.
-    // numFonts at offset 8; font offsets start at offset 12.
-    if (base == 0 && data.length >= 16 && data.sfntTag(0) == 'ttcf') {
-      final numFonts = data.sfntU32(8);
-      if (numFonts <= 0) return false;
-      // FontLoader טוען את ה-face הראשון; רווח ב-face אחר אינו מגן עליו.
-      final facesToCheck = codePoint == null ? numFonts : 1;
-      for (int i = 0; i < facesToCheck; i++) {
-        final offsetPos = 12 + i * 4;
-        if (offsetPos + 4 > data.length) break;
-        final fontOffset = data.sfntU32(offsetPos);
-        if (fontOffset <= 0 || fontOffset >= data.length) continue;
-        if (_sfntCoversAny(data, overlaps, fontOffset, codePoint)) {
-          return true;
-        }
-      }
-      return false;
-    }
-
-    // Offset table (ב-base; היסטי הטבלאות מוחלטים בתוך data).
-    if (base + 12 > data.length) return false;
-    final numTables = data.sfntU16(base + 4);
-    if (numTables <= 0) return false;
-
-    // Table records
-    int cmapOffset = -1;
-    int cmapLength = -1;
-    final tableDirOffset = base + 12;
-    final recordSize = 16;
-    final dirSize = tableDirOffset + numTables * recordSize;
-    if (dirSize > data.length) return false;
-
-    for (int i = 0; i < numTables; i++) {
-      final rec = tableDirOffset + i * recordSize;
-      final tag = data.sfntTag(rec);
-      if (tag == 'cmap') {
-        cmapOffset = data.sfntU32(rec + 8);
-        cmapLength = data.sfntU32(rec + 12);
-        break;
-      }
-    }
-    if (cmapOffset < 0 || cmapLength <= 0) return false;
-    if (cmapOffset + cmapLength > data.length) return false;
-
-    final cmapEnd = cmapOffset + cmapLength;
-
-    // cmap header
-    if (cmapOffset + 4 > data.length) return false;
-    final cmapNumTables = data.sfntU16(cmapOffset + 2);
-    if (cmapNumTables <= 0) return false;
-
-    // Choose best subtable.
-    // Prefer: (platform 0) then (platform 3, enc 10) then (platform 3, enc 1)
-    final encodingRecordsOffset = cmapOffset + 4;
-    final encodingRecordSize = 8;
-    final encDirSize =
-        encodingRecordsOffset + cmapNumTables * encodingRecordSize;
-    if (encDirSize > cmapEnd) return false;
-
-    int? bestSubtableOffset;
-    int bestRank = 999;
-    for (int i = 0; i < cmapNumTables; i++) {
-      final rec = encodingRecordsOffset + i * encodingRecordSize;
-      final platformId = data.sfntU16(rec);
-      final encodingId = data.sfntU16(rec + 2);
-      final subOffset = data.sfntU32(rec + 4);
-      if (subOffset < 0) continue;
-      final abs = cmapOffset + subOffset;
-      if (abs < cmapOffset || abs + 2 > cmapEnd) continue;
-
-      int rank = 999;
-      if (platformId == 0) {
-        rank = 0;
-      } else if (platformId == 3 && encodingId == 10) {
-        rank = 1;
-      } else if (platformId == 3 && encodingId == 1) {
-        rank = 2;
-      }
-
-      if (rank < bestRank) {
-        bestRank = rank;
-        bestSubtableOffset = abs;
-      }
-    }
-
-    if (bestSubtableOffset == null) return false;
-    final format = data.sfntU16(bestSubtableOffset);
-    if (format < 0) return false;
-
-    if (format == 4) {
-      // Format 4 (BMP)
-      final length = data.sfntU16(bestSubtableOffset + 2);
-      if (length < 16) return false;
-      final subtableEnd = bestSubtableOffset + length;
-      if (subtableEnd > cmapEnd) return false;
-
-      final segCountX2 = data.sfntU16(bestSubtableOffset + 6);
-      if (segCountX2 <= 0 || (segCountX2 % 2) != 0) return false;
-      final segCount = segCountX2 ~/ 2;
-
-      final endCodesOffset = bestSubtableOffset + 14;
-      final reservedPadOffset = endCodesOffset + segCount * 2;
-      final startCodesOffset = reservedPadOffset + 2;
-      final idDeltasOffset = startCodesOffset + segCount * 2;
-      final idRangeOffsetOffset = idDeltasOffset + segCount * 2;
-      if (idRangeOffsetOffset + segCount * 2 > subtableEnd) return false;
-
-      for (int i = 0; i < segCount; i++) {
-        final endCode = data.sfntU16(endCodesOffset + i * 2);
-        final startCode = data.sfntU16(startCodesOffset + i * 2);
-        if (endCode < 0 || startCode < 0) continue;
-
-        // End sentinel often uses 0xFFFF.
-        if (endCode == 0xFFFF && startCode == 0xFFFF) continue;
-        if (!overlaps(startCode, endCode)) continue;
-        if (codePoint == null) return true;
-        final delta = data.sfntU16(idDeltasOffset + i * 2);
-        final rangePosition = idRangeOffsetOffset + i * 2;
-        final rangeOffset = data.sfntU16(rangePosition);
-        if (rangeOffset == 0) return ((codePoint + delta) & 0xffff) != 0;
-        final glyphPosition =
-            rangePosition + rangeOffset + (codePoint - startCode) * 2;
-        if (glyphPosition < idRangeOffsetOffset + segCount * 2 ||
-            glyphPosition + 2 > subtableEnd) {
-          return false;
-        }
-        final glyph = data.sfntU16(glyphPosition);
-        return glyph != 0 && ((glyph + delta) & 0xffff) != 0;
-      }
-      return false;
-    }
-
-    if (format == 12) {
-      // Format 12 (full Unicode)
-      // u16 format, u16 reserved, u32 length, u32 language, u32 nGroups
-      final length = data.sfntU32(bestSubtableOffset + 4);
-      if (length < 16) return false;
-      final subtableEnd = bestSubtableOffset + length;
-      if (subtableEnd > cmapEnd) return false;
-
-      final nGroups = data.sfntU32(bestSubtableOffset + 12);
-      if (nGroups <= 0) return false;
-      final groupsOffset = bestSubtableOffset + 16;
-      const groupSize = 12;
-      if (groupsOffset + nGroups * groupSize > subtableEnd) return false;
-
-      for (int i = 0; i < nGroups; i++) {
-        final off = groupsOffset + i * groupSize;
-        final startChar = data.sfntU32(off);
-        final endChar = data.sfntU32(off + 4);
-        if (startChar < 0 || endChar < 0) continue;
-        if (!overlaps(startChar, endChar)) continue;
-        if (codePoint == null) return true;
-        return data.sfntU32(off + 8) + codePoint - startChar != 0;
-      }
-      return false;
-    }
-
-    // Unsupported cmap format (0, 6, 10, 13, 14...).
-    return false;
-  }
-
-  /// מזהה סגנון גופן (serif / sans-serif) מטבלת OS/2.
-  /// מסתמך על sFamilyClass, ונופל ל-PANOSE כגיבוי. אצל גופנים עבריים
-  /// רבים השדות ריקים — ואז מוחזר [FontCategory.unknown].
-  static FontCategory _sfntCategory(Uint8List data, [int base = 0]) {
-    // TTC: נבדק את הגופן הראשון בלבד לצורך הסיווג.
-    if (base == 0 && data.length >= 16 && data.sfntTag(0) == 'ttcf') {
-      final numFonts = data.sfntU32(8);
-      for (int i = 0; i < numFonts; i++) {
-        final offsetPos = 12 + i * 4;
-        if (offsetPos + 4 > data.length) break;
-        final fontOffset = data.sfntU32(offsetPos);
-        if (fontOffset <= 0 || fontOffset >= data.length) continue;
-        final cat = _sfntCategory(data, fontOffset);
-        if (cat != FontCategory.unknown) return cat;
-      }
-      return FontCategory.unknown;
-    }
-
-    // Offset table (ב-base; היסטי הטבלאות מוחלטים בתוך data).
-    if (base + 12 > data.length) return FontCategory.unknown;
-    final numTables = data.sfntU16(base + 4);
-    if (numTables <= 0) return FontCategory.unknown;
-
-    final tableDirOffset = base + 12;
-    const recordSize = 16;
-    if (tableDirOffset + numTables * recordSize > data.length) {
-      return FontCategory.unknown;
-    }
-
-    int os2Offset = -1;
-    for (int i = 0; i < numTables; i++) {
-      final rec = tableDirOffset + i * recordSize;
-      if (data.sfntTag(rec) == 'OS/2') {
-        os2Offset = data.sfntU32(rec + 8);
-        break;
-      }
-    }
-    if (os2Offset < 0 || os2Offset + 42 > data.length) {
-      return FontCategory.unknown;
-    }
-
-    // sFamilyClass (int16 @ 30) — הבייט הגבוה הוא מזהה המחלקה.
-    final familyClass = data.sfntU16(os2Offset + 30);
-    if (familyClass >= 0) {
-      final classId = (familyClass >> 8) & 0xFF;
-      switch (classId) {
-        case 1: // Oldstyle Serifs
-        case 2: // Transitional Serifs
-        case 3: // Modern Serifs
-        case 4: // Clarendon Serifs
-        case 5: // Slab Serifs
-        case 7: // Freeform Serifs
-          return FontCategory.serif;
-        case 8: // Sans Serif
-          return FontCategory.sansSerif;
-      }
-    }
-
-    // גיבוי: PANOSE (@ 32). bFamilyType==2 (Latin Text) → bSerifStyle מבחין.
-    final familyType = data[os2Offset + 32];
-    final serifStyle = data[os2Offset + 33];
-    if (familyType == 2) {
-      if (serifStyle >= 2 && serifStyle <= 10) return FontCategory.serif;
-      if (serifStyle >= 11 && serifStyle <= 13) return FontCategory.sansSerif;
-    }
-
-    return FontCategory.unknown;
   }
 
   /// מיפוי גופנים לנתיבי קבצים (לשימוש בהדפסה)
@@ -1085,7 +795,7 @@ class AppFonts {
 
   static Uint8List? _readUsableFontBytes(String path) {
     final bytes = _readFontBytesSync(path);
-    return bytes != null && _sfntMapsSpace(bytes) ? bytes : null;
+    return bytes != null && sfntMapsSpace(bytes) ? bytes : null;
   }
 
   /// אחרי טעינת ה-face הרגיל של גופן מערכת, מנסה להעשיר את המשפחה בבולד אמיתי:
@@ -1119,7 +829,7 @@ class AppFonts {
         final info = _sfntFaceInfo(bytes);
         if (info == null ||
             !_isBoldSibling(selfInfo, info) ||
-            !_sfntMapsSpace(bytes)) {
+            !sfntMapsSpace(bytes)) {
           continue;
         }
         await (FontLoader(
@@ -1164,7 +874,10 @@ class AppFonts {
   }
 
   /// האם [candidate] הוא ה-face הבולד (הלא-נטוי) של אותה משפחה כמו [regular].
-  static bool _isBoldSibling(_FontFaceInfo regular, _FontFaceInfo candidate) {
+  static bool _isBoldSibling(
+    SystemFontFaceStyle regular,
+    SystemFontFaceStyle candidate,
+  ) {
     if (candidate.italic || !candidate.isBoldStyle) return false;
     final rf = regular.family.toLowerCase().trim();
     final cf = candidate.family.toLowerCase().trim();
@@ -1174,7 +887,7 @@ class AppFonts {
 
   /// קורא מטבלאות ה-SFNT את שם המשפחה, מחלקת המשקל וסימוני בולד/נטוי/ציר-wght.
   /// מחזיר null אם המבנה פגום. אינו תומך ב-TTC (המאתר מחזיר ttf/otf בלבד).
-  static _FontFaceInfo? _sfntFaceInfo(Uint8List data) {
+  static SystemFontFaceStyle? _sfntFaceInfo(Uint8List data) {
     if (data.length < 12) return null;
     final numTables = data.sfntU16(4);
     if (numTables <= 0) return null;
@@ -1240,7 +953,7 @@ class AppFonts {
       }
     }
 
-    return _FontFaceInfo(
+    return SystemFontFaceStyle(
       family: family,
       weightClass: weightClass,
       bold: bold,
@@ -1309,14 +1022,14 @@ class AppFonts {
 
   @visibleForTesting
   static bool debugSfntSupportsHebrew(Uint8List data) =>
-      _sfntSupportsHebrew(data);
+      sfntSupportsHebrew(data);
 
   @visibleForTesting
   static bool debugSfntSupportsTaamim(Uint8List data) =>
-      _sfntSupportsTaamim(data);
+      sfntSupportsTaamim(data);
 
   @visibleForTesting
-  static FontCategory debugSfntCategory(Uint8List data) => _sfntCategory(data);
+  static FontCategory debugSfntCategory(Uint8List data) => sfntCategory(data);
 
   @visibleForTesting
   static List<FontInfo>? get debugSystemFontsHebrewCache =>
@@ -1414,219 +1127,4 @@ class AppFonts {
     if (r == null || c == null) return false;
     return _isBoldSibling(r, c);
   }
-}
-
-/// מפריד בין נתיב אוסף למספר ה-face במפתחות הסריקה. NUL אינו חוקי בנתיב.
-final String _faceKeySeparator = String.fromCharCode(0);
-
-String _faceKey(String path, int index) => '$path$_faceKeySeparator$index';
-
-/// מפתח סריקה ← נתיב הקובץ ומספר ה-face שלו (null בקובץ רגיל).
-({String path, int? index}) _splitFaceKey(String key) {
-  final at = key.lastIndexOf(_faceKeySeparator);
-  if (at < 0) return (path: key, index: null);
-  return (
-    path: key.substring(0, at),
-    index: int.tryParse(key.substring(at + 1)),
-  );
-}
-
-/// מידע סגנוני של face גופן, נקרא מטבלאות ה-SFNT לצורך התאמת בולד.
-class _FontFaceInfo {
-  final String family;
-  final int weightClass;
-  final bool bold;
-  final bool italic;
-  final bool hasWeightAxis;
-  final bool monospace;
-
-  const _FontFaceInfo({
-    required this.family,
-    required this.weightClass,
-    required this.bold,
-    required this.italic,
-    required this.hasWeightAxis,
-    this.monospace = false,
-  });
-
-  /// בולד לפי דגל מפורש (fsSelection/macStyle) או usWeightClass ≥ 600.
-  bool get isBoldStyle => bold || weightClass >= 600;
-}
-
-/// תוצאת סריקת גופני המערכת: הרשימה ל-UI, מפת המשפחות לטעינה,
-/// ומפת כינויים (שם קובץ ← משפחה) לתאימות עם ערכים שמורים ישנים.
-class SystemFontScanResult {
-  final List<FontInfo> fonts;
-  final Map<String, SystemFontFamilyFaces> families;
-  final Map<String, SystemFontFamilyFaces> allFamilies;
-  final Map<String, String> aliases;
-
-  const SystemFontScanResult({
-    required this.fonts,
-    required this.families,
-    required this.allFamilies,
-    required this.aliases,
-  });
-
-  const SystemFontScanResult.empty()
-    : fonts = const [],
-      families = const {},
-      allFamilies = const {},
-      aliases = const {};
-}
-
-/// נתיבי ה-faces של משפחת גופן מערכת אחת, כפי שנבחרו בסריקה.
-class SystemFontFamilyFaces {
-  final String family;
-  final String _regularSource;
-  final String? _boldSource;
-
-  /// מספר ה-face כשהגופן נמצא באוסף (`.ttc`/`.otc`), אחרת null.
-  final int? regularFaceIndex;
-  final int? boldFaceIndex;
-  final int regularWeight;
-  final bool hasWeightAxis;
-  final FontCategory category;
-  final bool supportsTaamim;
-
-  /// הסקריפטים שהמשפחה מכסה (`latin`, `hebrew`, ...) וסימון רוחב קבוע, לרשימת
-  /// המשפחות שתוספים מקבלים. נאספים בסריקה; ריק כשלא נסרק.
-  final List<String> scripts;
-  final bool monospace;
-
-  const SystemFontFamilyFaces({
-    required this.family,
-    required String regularPath,
-    this.regularFaceIndex,
-    this.regularWeight = 0,
-    String? boldPath,
-    this.boldFaceIndex,
-    this.hasWeightAxis = false,
-    this.category = FontCategory.unknown,
-    this.supportsTaamim = true,
-    this.scripts = const [],
-    this.monospace = false,
-  }) : _regularSource = regularPath,
-       _boldSource = boldPath;
-
-  /// נתיב לקובץ גופן עצמאי של ה-face הרגיל. גופן שבאוסף מחולץ לקובץ בפעם
-  /// הראשונה שקוראים לנתיב, ולכן כל צרכן (טעינה, PDF, הדפסה, תוספים) מקבל את
-  /// ה-face הנכון.
-  Future<String> get regularPath =>
-      SystemFontLocator.faceFilePath(_regularSource, regularFaceIndex);
-
-  /// כמו [regularPath], ל-face הבולד, או null כשאין.
-  Future<String?> get boldPath async {
-    final source = _boldSource;
-    return source == null
-        ? null
-        : SystemFontLocator.faceFilePath(source, boldFaceIndex);
-  }
-
-  SystemFontFamilyFaces withDescription({
-    required Iterable<String> scripts,
-    required bool monospace,
-  }) => SystemFontFamilyFaces(
-    family: family,
-    regularPath: _regularSource,
-    regularFaceIndex: regularFaceIndex,
-    regularWeight: regularWeight,
-    boldPath: _boldSource,
-    boldFaceIndex: boldFaceIndex,
-    hasWeightAxis: hasWeightAxis,
-    category: category,
-    supportsTaamim: supportsTaamim,
-    scripts: (scripts.toSet().toList()..sort()),
-    monospace: monospace,
-  );
-}
-
-/// צובר את ה-faces של משפחה במהלך הסריקה ובוחר את הרגיל והבולד המתאימים.
-class _FamilyAccumulator {
-  final String family;
-  bool _supportsTaamim = false;
-  String? _regularPath;
-  int _regularDistance = 1 << 30;
-  int _regularWeight = 0;
-  bool _regularHasWeightAxis = false;
-  String? _boldPath;
-  int _boldDistance = 1 << 30;
-  FontCategory _category = FontCategory.unknown;
-  final Set<String> scripts = {};
-  bool monospace = false;
-
-  _FamilyAccumulator(this.family);
-
-  void addDescription(Set<String> faceScripts, bool faceMonospace) {
-    scripts.addAll(faceScripts);
-    monospace = monospace || faceMonospace;
-  }
-
-  void addFace({
-    required String path,
-    required _FontFaceInfo info,
-    required FontCategory category,
-    required bool supportsTaamim,
-  }) {
-    if (supportsTaamim) _supportsTaamim = true;
-    final weight = info.weightClass > 0 ? info.weightClass : 400;
-    if (info.isBoldStyle) {
-      final distance = (weight - 700).abs();
-      if (distance < _boldDistance) {
-        _boldDistance = distance;
-        _boldPath = path;
-      }
-    } else {
-      final distance = (weight - 400).abs();
-      if (distance < _regularDistance) {
-        _regularDistance = distance;
-        _regularPath = path;
-        _regularWeight = info.weightClass;
-        _regularHasWeightAxis = info.hasWeightAxis;
-      }
-    }
-    if (_category == FontCategory.unknown) _category = category;
-  }
-
-  SystemFontFamilyFaces build() {
-    // משפחה שקיימת רק בבולד (כמו רוב גופני גוטמן בהתקנות מסוימות) עדיין מוצגת.
-    final regular = _splitFaceKey(_regularPath ?? _boldPath!);
-    // בגופן משתנה הבולד מגיע מציר ה-wght, לא מקובץ נפרד.
-    final useBoldFace = _regularPath != null && !_regularHasWeightAxis;
-    final boldKey = useBoldFace ? _boldPath : null;
-    final bold = boldKey == null ? null : _splitFaceKey(boldKey);
-    return SystemFontFamilyFaces(
-      family: family,
-      regularPath: regular.path,
-      regularFaceIndex: regular.index,
-      regularWeight: _regularWeight,
-      boldPath: bold?.path,
-      boldFaceIndex: bold?.index,
-      hasWeightAxis: _regularHasWeightAxis,
-      category: _category,
-      supportsTaamim: _supportsTaamim,
-    );
-  }
-}
-
-/// מידע על גופן
-class FontInfo {
-  final String value;
-  final String label;
-  final FontCategory category;
-
-  /// האם הגופן ממפה את טעמי המקרא (U+0591–U+05AF).
-  final bool supportsTaamim;
-
-  /// גופן מערכת שהאפליקציה מכירה בשמו בלבד (iOS): אפשר להציג בו טקסט, אך אין
-  /// לו בתים להדפסה, לייצוא PDF, לטיקון ולתוספים.
-  final bool displayOnly;
-
-  const FontInfo({
-    required this.value,
-    required this.label,
-    this.category = FontCategory.unknown,
-    this.supportsTaamim = true,
-    this.displayOnly = false,
-  });
 }

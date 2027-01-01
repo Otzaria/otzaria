@@ -2,8 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:otzaria/utils/file/legacy_codepages.dart';
+import 'package:otzaria/utils/file/text_plausibility.dart';
+import 'package:otzaria/utils/file/utf8_scan.dart';
 import 'package:otzaria/utils/file/text_encoding_models.dart';
 
+export 'package:otzaria/utils/file/legacy_codepages.dart'
+    show decodeCodepageByte;
 export 'package:otzaria/utils/file/text_encoding_models.dart';
 
 /// חלון הזיהוי הראשון. קובץ טקסט אמיתי מוכרע בו, והוא זול מספיק כדי לא
@@ -15,11 +20,6 @@ const int kDetectionSampleBytes = 128 * 1024;
 
 /// שיעור בתי-האפס ב-UTF-8 חוקי שמעליו נשקל גם UTF-16/32 בלי BOM.
 const double _maxUtf8NulRatio = 0.05;
-
-/// מספר נקודות הקוד שסבירות הטקסט של UTF-8 נמדדת עליהן. נמדד בנקודות קוד
-/// ולא בבתים, כדי ששני מסלולי ה-UTF-8 (אימות בלבד ופענוח מלא) יחזירו ניקוד
-/// זהה בדיוק.
-const int _utf8ProbeRunes = 8192;
 
 const String _utf8StrictReason = 'UTF-8 עבר אימות קפדני';
 const String _utf8BomReason = 'BOM של UTF-8, והמצע עבר אימות קפדני';
@@ -118,11 +118,11 @@ TextDecodingResult? _decodeValidUtf8(Uint8List bytes) {
   // קובץ שכולו BOM — למסלול הרגיל, שיש לו מדיניות משלו לתוכן ריק.
   if (text.isEmpty) return null;
 
-  final probe = _Plausibility();
+  final probe = TextPlausibility();
   var nuls = 0;
   var runes = 0;
   for (final rune in text.runes) {
-    if (runes >= _utf8ProbeRunes) break;
+    if (runes >= utf8ProbeRunes) break;
     if (rune == 0) nuls++;
     probe.addRune(rune);
     runes++;
@@ -178,7 +178,7 @@ String decodeTextBytesWith(Uint8List bytes, TextEncoding encoding) =>
 /// עולה עם אותיות עבריות, ניקוד, ASCII, רווחים ופיסוק תקין; יורד עם תווי
 /// בקרה, `U+FFFD`, תווים לא מוקצים וסימנים גרפיים שאין להם מה לחפש בספר.
 double scoreDecodedText(String text) {
-  final acc = _Plausibility();
+  final acc = TextPlausibility();
   for (final rune in text.runes) {
     acc.addRune(rune);
   }
@@ -210,21 +210,6 @@ String describeTextEncodingDetection(Uint8List bytes) {
     ..add('Confidence: ${detection.confidence.toStringAsFixed(2)}')
     ..add('Reason: ${detection.reason}');
   return lines.join('\n');
-}
-
-/// ממיר בית בודד לנקודת קוד לפי דף-קוד של Windows.
-///
-/// משמש את ממיר ה-RTF, שבו `\'hh` מקודד בית בדף-הקוד שהמסמך הכריז עליו
-/// (`\ansicpg`). דף-קוד לא מוכר נופל ל-Latin-1 — פירוש חלקי עדיף על אובדן.
-int decodeCodepageByte(int byte, int codepage) {
-  if (byte < 0x80) return byte;
-  return switch (codepage) {
-    1255 => _cp1255High[byte - 0x80],
-    1252 => _cp1252High[byte - 0x80],
-    862 => _cp862High[byte - 0x80],
-    28598 => _iso88598High[byte - 0x80],
-    _ => byte,
-  };
 }
 
 // ===========================================================================
@@ -296,7 +281,7 @@ TextEncodingDetection? _detectFromBom(Uint8List bytes, _Bom bom) {
   }
 
   if (bom.encoding == TextEncoding.utf8) {
-    final scan = _scanUtf8(bytes, start);
+    final scan = scanUtf8(bytes, start);
     if (scan.valid) {
       return TextEncodingDetection(
         encoding: TextEncoding.utf8,
@@ -448,7 +433,7 @@ TextEncodingDetection _detectWithoutBom(
   TextEncoding? contradictedBom,
 }) {
   final scores = <TextEncoding, double>{};
-  final scan = _scanUtf8(bytes, offset);
+  final scan = scanUtf8(bytes, offset);
   scores[TextEncoding.utf8] = scan.valid ? scan.score : 0.0;
 
   // UTF-8 קפדני לפני כל היוריסטיקה: קובץ UTF-8 תקין לא ייחטף בידי ניחוש.
@@ -490,7 +475,7 @@ TextEncodingDetection _detectInWindows(
   Uint8List bytes,
   int offset,
   List<_Window> windows,
-  _Utf8Scan scan,
+  Utf8Scan scan,
   Map<TextEncoding, double> scores,
 ) =>
     _detectUnicodeWithoutBom(bytes, offset, windows, scores) ??
@@ -522,7 +507,7 @@ TextEncodingDetection _capped(
 /// מגיע רק אחרי שהיוריסטיקות של UTF-16/32 נכשלו: קובץ UTF-8 עם הרבה בתי-אפס
 /// עדיין עשוי להיות UTF-16 בלי BOM.
 TextEncodingDetection? _detectUtf8Remainder(
-  _Utf8Scan scan,
+  Utf8Scan scan,
   Map<TextEncoding, double> scores,
 ) {
   if (scan.valid) {
@@ -545,142 +530,12 @@ TextEncodingDetection? _detectUtf8Remainder(
   return null;
 }
 
-double _utf8Confidence(_Utf8Scan scan) => _utf8ConfidenceFor(scan.score);
+double _utf8Confidence(Utf8Scan scan) => _utf8ConfidenceFor(scan.score);
 
 /// UTF-8 שנאמת קפדנית הוא ודאי; ה-confidence יורד רק כשהתוכן עצמו אינו נראה
 /// טקסט — קובץ בינארי לא יקבל ודאות גבוהה (§36).
 double _utf8ConfidenceFor(double score) =>
     (0.30 + 0.80 * score).clamp(0.0, 1.0);
-
-// ===========================================================================
-// אימות UTF-8
-// ===========================================================================
-
-class _Utf8Scan {
-  const _Utf8Scan({
-    required this.valid,
-    required this.truncatedTail,
-    required this.validPrefixLength,
-    required this.score,
-    required this.nulRatio,
-  });
-
-  final bool valid;
-
-  /// הכשל היחיד הוא רצף רב-בתי שנקטע בסוף הקובץ.
-  final bool truncatedTail;
-
-  final int validPrefixLength;
-
-  /// 0..1 — סבירות הטקסט של החלק שנקרא.
-  final double score;
-
-  final double nulRatio;
-}
-
-/// אימות UTF-8 קפדני בלי הקצאת מחרוזת, זהה בהחמרתו ל-`utf8.decode`.
-///
-/// דוחה רצפים מקוצרים-יתר (overlong), surrogates ונקודות קוד מעל `U+10FFFF`,
-/// ובדרך אוסף את סבירות הטקסט ואת שיעור בתי-האפס.
-_Utf8Scan _scanUtf8(Uint8List bytes, int start) {
-  final length = bytes.length;
-  final acc = _Plausibility();
-  var nuls = 0;
-  var chars = 0;
-  var i = start;
-
-  while (i < length) {
-    final lead = bytes[i];
-    if (lead < 0x80) {
-      if (chars < _utf8ProbeRunes) {
-        if (lead == 0) nuls++;
-        acc.addRune(lead);
-      }
-      i++;
-      chars++;
-      continue;
-    }
-
-    final int need;
-    int codePoint;
-    if (lead >= 0xC2 && lead <= 0xDF) {
-      need = 1;
-      codePoint = lead & 0x1F;
-    } else if (lead >= 0xE0 && lead <= 0xEF) {
-      need = 2;
-      codePoint = lead & 0x0F;
-    } else if (lead >= 0xF0 && lead <= 0xF4) {
-      need = 3;
-      codePoint = lead & 0x07;
-    } else {
-      return _failedUtf8(i, acc, nuls, chars, truncated: false);
-    }
-
-    if (i + need >= length) {
-      // "קטוע" רק אם הבתים שכן קיימים הם המשך תקין; אחרת זה רצף פגום, ואסור
-      // לחתוך אותו כאילו נגמר הקובץ — כך נעלמו תווים תקינים שאחריו.
-      for (var k = 1; i + k < length; k++) {
-        if ((bytes[i + k] & 0xC0) != 0x80) {
-          return _failedUtf8(i, acc, nuls, chars, truncated: false);
-        }
-      }
-      return _failedUtf8(i, acc, nuls, chars, truncated: true);
-    }
-    for (var k = 1; k <= need; k++) {
-      final continuation = bytes[i + k];
-      if ((continuation & 0xC0) != 0x80) {
-        return _failedUtf8(i, acc, nuls, chars, truncated: false);
-      }
-      codePoint = (codePoint << 6) | (continuation & 0x3F);
-    }
-    final overlongOrSurrogate =
-        (need == 2 &&
-            (codePoint < 0x800 ||
-                (codePoint >= 0xD800 && codePoint <= 0xDFFF))) ||
-        (need == 3 && (codePoint < 0x10000 || codePoint > 0x10FFFF));
-    if (overlongOrSurrogate) {
-      return _failedUtf8(i, acc, nuls, chars, truncated: false);
-    }
-
-    // `utf8.decode` מפשיט U+FEFF פותח, ולכן גם הניקוד כאן מדלג עליו — אחרת
-    // שני מסלולי ה-UTF-8 היו מנקדים רצף תווים אחר על אותו קובץ.
-    if (chars == 0 && codePoint == 0xFEFF) {
-      i += need + 1;
-      continue;
-    }
-    if (chars < _utf8ProbeRunes) acc.addRune(codePoint);
-    i += need + 1;
-    chars++;
-  }
-
-  return _Utf8Scan(
-    valid: true,
-    truncatedTail: false,
-    validPrefixLength: length,
-    score: acc.score,
-    nulRatio: _probeNulRatio(nuls, chars),
-  );
-}
-
-/// שיעור בתי-האפס בחלון הזיהוי בלבד — אותו חלון שבו נמדד גם הניקוד.
-double _probeNulRatio(int nuls, int chars) {
-  final probed = chars < _utf8ProbeRunes ? chars : _utf8ProbeRunes;
-  return probed == 0 ? 0 : nuls / probed;
-}
-
-_Utf8Scan _failedUtf8(
-  int failureOffset,
-  _Plausibility acc,
-  int nuls,
-  int chars, {
-  required bool truncated,
-}) => _Utf8Scan(
-  valid: false,
-  truncatedTail: truncated,
-  validPrefixLength: failureOffset,
-  score: acc.score,
-  nulRatio: _probeNulRatio(nuls, chars),
-);
 
 // ===========================================================================
 // היוריסטיקות UTF-16 / UTF-32
@@ -821,7 +676,7 @@ _UnicodeCandidate _scoreUtf16(
   List<_Window> windows, {
   required bool littleEndian,
 }) {
-  final acc = _Plausibility();
+  final acc = TextPlausibility();
   var units = 0;
   var lone = 0;
   var trusted = 0;
@@ -872,7 +727,7 @@ _UnicodeCandidate _scoreUtf32(
   List<_Window> windows, {
   required bool littleEndian,
 }) {
-  final acc = _Plausibility();
+  final acc = TextPlausibility();
   var units = 0;
   var invalid = 0;
   var trusted = 0;
@@ -1009,13 +864,13 @@ DecodedCandidate _scoreLegacyHistogram(
   TextEncoding encoding,
   int sampleLength,
 ) {
-  final acc = _Plausibility();
+  final acc = TextPlausibility();
   var distinctive = 0;
   var highBytes = 0;
   for (var byte = 0; byte < 256; byte++) {
     final count = histogram[byte];
     if (count == 0) continue;
-    acc.addRunes(_mapLegacyByte(byte, encoding), count);
+    acc.addRunes(mapLegacyByte(byte, encoding), count);
     if (_isDistinctiveByte(byte, encoding)) distinctive += count;
     if (byte >= 0x80) highBytes += count;
   }
@@ -1032,26 +887,26 @@ DecodedCandidate _scoreLegacyHistogram(
 /// בית שרק [encoding] מסביר כטקסט סביר — זו העדות שמפרידה בין Windows-1255,
 /// ISO-8859-8 ו-CP862, שכולם מפרשים את `0xE0`–`0xFA` כאותן אותיות עבריות.
 bool _isDistinctiveByte(int byte, TextEncoding encoding) {
-  if (!_isPlausibleClass(_classifyRune(_mapLegacyByte(byte, encoding)))) {
+  if (!_isPlausibleClass(classifyRune(mapLegacyByte(byte, encoding)))) {
     return false;
   }
   for (final other in _legacyEncodings) {
     if (other == encoding) continue;
-    if (_isPlausibleClass(_classifyRune(_mapLegacyByte(byte, other)))) {
+    if (_isPlausibleClass(classifyRune(mapLegacyByte(byte, other)))) {
       return false;
     }
   }
   return true;
 }
 
-bool _isPlausibleClass(_RuneClass runeClass) =>
-    runeClass == _RuneClass.hebrewOrAscii || runeClass == _RuneClass.formatMark;
+bool _isPlausibleClass(RuneClass runeClass) =>
+    runeClass == RuneClass.hebrewOrAscii || runeClass == RuneClass.formatMark;
 
 /// האם שני הקידודים מפענחים את הבייטים שבדגימה לאותו טקסט בדיוק.
 bool _mapsAgreeOnSample(Uint32List histogram, TextEncoding a, TextEncoding b) {
   for (var byte = 0; byte < 256; byte++) {
     if (histogram[byte] == 0) continue;
-    if (_mapLegacyByte(byte, a) != _mapLegacyByte(byte, b)) return false;
+    if (mapLegacyByte(byte, a) != mapLegacyByte(byte, b)) return false;
   }
   return true;
 }
@@ -1064,16 +919,6 @@ Uint32List _histogramOf(Uint8List bytes, List<_Window> windows) {
     }
   }
   return histogram;
-}
-
-int _mapLegacyByte(int byte, TextEncoding encoding) {
-  if (byte < 0x80) return byte;
-  return switch (encoding) {
-    TextEncoding.windows1255 => _cp1255High[byte - 0x80],
-    TextEncoding.iso88598 => _iso88598High[byte - 0x80],
-    TextEncoding.cp862 => _cp862High[byte - 0x80],
-    _ => byte,
-  };
 }
 
 // ===========================================================================
@@ -1121,99 +966,6 @@ double _quality(double score, double floor, double span) =>
     ((score - floor) / span).clamp(0.0, 1.0);
 
 // ===========================================================================
-// סיווג תווים
-// ===========================================================================
-
-enum _RuneClass {
-  /// עברית, ניקוד, ASCII, רווחים ופיסוק תקין.
-  hebrewOrAscii,
-
-  /// תווי כיווניות ורווחים דקים — סבירים, אך אינם עדות לטקסט.
-  formatMark,
-
-  /// תו מוקצה שאינו עברית/ASCII: לטינית מוטעמת, יוונית, CJK, מסגרות DOS.
-  /// סביר בטקסט, אך אינו עדות שזה הקידוד הנכון — ולכן משקל חלקי.
-  otherAssigned,
-
-  control,
-
-  replacement,
-
-  /// surrogate בודד, noncharacter, שימוש פרטי, מעל `U+10FFFF`.
-  invalidScalar,
-}
-
-_RuneClass _classifyRune(int rune) {
-  if (rune == 0x09 || rune == 0x0A || rune == 0x0D) {
-    return _RuneClass.hebrewOrAscii;
-  }
-  if (rune < 0x20 || rune == 0x7F) return _RuneClass.control;
-  if (rune <= 0x7E) return _RuneClass.hebrewOrAscii;
-  if (rune <= 0x9F) return _RuneClass.control;
-  if (rune == 0x00A0 || rune == 0x00AD) return _RuneClass.formatMark;
-  if (rune <= 0x00FF) return _RuneClass.otherAssigned;
-  if (rune >= 0x0591 && rune <= 0x05F4) return _RuneClass.hebrewOrAscii;
-  if (rune >= 0x0590 && rune <= 0x05FF) return _RuneClass.otherAssigned;
-  if (rune >= 0x200B && rune <= 0x200F) return _RuneClass.formatMark;
-  if (rune >= 0x2010 && rune <= 0x2027) return _RuneClass.hebrewOrAscii;
-  if (rune >= 0x202A && rune <= 0x202E) return _RuneClass.formatMark;
-  if (rune == 0x20AA) return _RuneClass.hebrewOrAscii;
-  if (rune >= 0xD800 && rune <= 0xDFFF) return _RuneClass.invalidScalar;
-  if (rune >= 0xE000 && rune <= 0xF8FF) return _RuneClass.invalidScalar;
-  if (rune >= 0xFDD0 && rune <= 0xFDEF) return _RuneClass.invalidScalar;
-  if (rune == 0xFEFF) return _RuneClass.formatMark;
-  if (rune == 0xFFFD) return _RuneClass.replacement;
-  if (rune == 0xFFFE || rune == 0xFFFF) return _RuneClass.invalidScalar;
-  if (rune > 0x10FFFF) return _RuneClass.invalidScalar;
-  return _RuneClass.otherAssigned;
-}
-
-/// אוסף סבירות טקסט. שני מדדים: `score` — עד כמה זה טקסט של ספר עברי,
-/// `plausibility` — עד כמה אלה בכלל תווי טקסט חוקיים.
-class _Plausibility {
-  double _weight = 0;
-  int _total = 0;
-  int _control = 0;
-  int _replacement = 0;
-  int _invalid = 0;
-
-  void addRune(int rune) => addRunes(rune, 1);
-
-  void addRunes(int rune, int count) {
-    final runeClass = _classifyRune(rune);
-    _total += count;
-    _weight +=
-        count *
-        switch (runeClass) {
-          _RuneClass.hebrewOrAscii => 1.0,
-          _RuneClass.formatMark => 0.6,
-          _RuneClass.otherAssigned => 0.5,
-          _ => 0.0,
-        };
-    switch (runeClass) {
-      case _RuneClass.control:
-        _control += count;
-      case _RuneClass.replacement:
-        _replacement += count;
-      case _RuneClass.invalidScalar:
-        _invalid += count;
-      default:
-        break;
-    }
-  }
-
-  double get score => _total == 0
-      ? 0
-      : (_weight / _total -
-                3.0 * (_control + _invalid) / _total -
-                4.0 * _replacement / _total)
-            .clamp(0.0, 1.0);
-
-  double get plausibility =>
-      _total == 0 ? 0 : (_total - _control - _replacement - _invalid) / _total;
-}
-
-// ===========================================================================
 // פענוח
 // ===========================================================================
 
@@ -1246,7 +998,7 @@ String _decodeRange(
     ),
     TextEncoding.windows1255 ||
     TextEncoding.iso88598 ||
-    TextEncoding.cp862 => _decodeLegacy(bytes, start, end, encoding),
+    TextEncoding.cp862 => decodeLegacyRange(bytes, start, end, encoding),
   };
 }
 
@@ -1276,102 +1028,3 @@ String _decodeUtf32(
   }
   return String.fromCharCodes(codePoints);
 }
-
-String _decodeLegacy(
-  Uint8List bytes,
-  int start,
-  int end,
-  TextEncoding encoding,
-) {
-  final codeUnits = List<int>.filled(end - start, 0);
-  for (var i = start; i < end; i++) {
-    codeUnits[i - start] = _mapLegacyByte(bytes[i], encoding);
-  }
-  return String.fromCharCodes(codeUnits);
-}
-
-// ===========================================================================
-// טבלאות המיפוי
-// ===========================================================================
-
-/// מיפוי Windows-1255 עבור 0x80–0xFF (לפי מפת WHATWG; תווים לא מוגדרים → U+FFFD).
-const List<int> _cp1255High = [
-  0x20AC, 0xFFFD, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, // 0x80
-  0x02C6, 0x2030, 0xFFFD, 0x2039, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, // 0x88
-  0xFFFD, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, // 0x90
-  0x02DC, 0x2122, 0xFFFD, 0x203A, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, // 0x98
-  0x00A0, 0x00A1, 0x00A2, 0x00A3, 0x20AA, 0x00A5, 0x00A6, 0x00A7, // 0xA0
-  0x00A8, 0x00A9, 0x00D7, 0x00AB, 0x00AC, 0x00AD, 0x00AE, 0x00AF, // 0xA8
-  0x00B0, 0x00B1, 0x00B2, 0x00B3, 0x00B4, 0x00B5, 0x00B6, 0x00B7, // 0xB0
-  0x00B8, 0x00B9, 0x00F7, 0x00BB, 0x00BC, 0x00BD, 0x00BE, 0x00BF, // 0xB8
-  0x05B0, 0x05B1, 0x05B2, 0x05B3, 0x05B4, 0x05B5, 0x05B6, 0x05B7, // 0xC0
-  0x05B8, 0x05B9, 0x05BA, 0x05BB, 0x05BC, 0x05BD, 0x05BE, 0x05BF, // 0xC8
-  0x05C0, 0x05C1, 0x05C2, 0x05C3, 0x05F0, 0x05F1, 0x05F2, 0x05F3, // 0xD0
-  0x05F4, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, // 0xD8
-  0x05D0, 0x05D1, 0x05D2, 0x05D3, 0x05D4, 0x05D5, 0x05D6, 0x05D7, // 0xE0
-  0x05D8, 0x05D9, 0x05DA, 0x05DB, 0x05DC, 0x05DD, 0x05DE, 0x05DF, // 0xE8
-  0x05E0, 0x05E1, 0x05E2, 0x05E3, 0x05E4, 0x05E5, 0x05E6, 0x05E7, // 0xF0
-  0x05E8, 0x05E9, 0x05EA, 0xFFFD, 0xFFFD, 0x200E, 0x200F, 0xFFFD, // 0xF8
-];
-
-/// מיפוי ISO-8859-8 עבור 0x80–0xFF (לפי 8859-8.TXT של Unicode Consortium;
-/// 0x80–0x9F הם תווי בקרה C1, ובתים לא מוגדרים → U+FFFD).
-const List<int> _iso88598High = [
-  0x0080, 0x0081, 0x0082, 0x0083, 0x0084, 0x0085, 0x0086, 0x0087, // 0x80
-  0x0088, 0x0089, 0x008A, 0x008B, 0x008C, 0x008D, 0x008E, 0x008F, // 0x88
-  0x0090, 0x0091, 0x0092, 0x0093, 0x0094, 0x0095, 0x0096, 0x0097, // 0x90
-  0x0098, 0x0099, 0x009A, 0x009B, 0x009C, 0x009D, 0x009E, 0x009F, // 0x98
-  0x00A0, 0xFFFD, 0x00A2, 0x00A3, 0x00A4, 0x00A5, 0x00A6, 0x00A7, // 0xA0
-  0x00A8, 0x00A9, 0x00D7, 0x00AB, 0x00AC, 0x00AD, 0x00AE, 0x00AF, // 0xA8
-  0x00B0, 0x00B1, 0x00B2, 0x00B3, 0x00B4, 0x00B5, 0x00B6, 0x00B7, // 0xB0
-  0x00B8, 0x00B9, 0x00F7, 0x00BB, 0x00BC, 0x00BD, 0x00BE, 0xFFFD, // 0xB8
-  0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, // 0xC0
-  0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, // 0xC8
-  0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, // 0xD0
-  0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0xFFFD, 0x2017, // 0xD8
-  0x05D0, 0x05D1, 0x05D2, 0x05D3, 0x05D4, 0x05D5, 0x05D6, 0x05D7, // 0xE0
-  0x05D8, 0x05D9, 0x05DA, 0x05DB, 0x05DC, 0x05DD, 0x05DE, 0x05DF, // 0xE8
-  0x05E0, 0x05E1, 0x05E2, 0x05E3, 0x05E4, 0x05E5, 0x05E6, 0x05E7, // 0xF0
-  0x05E8, 0x05E9, 0x05EA, 0xFFFD, 0xFFFD, 0x200E, 0x200F, 0xFFFD, // 0xF8
-];
-
-/// מיפוי CP862 (IBM862 / DOS עברית) עבור 0x80–0xFF, לפי CP862.TXT של
-/// Unicode Consortium. האותיות העבריות יושבות ב-0x80–0x9A, והשאר זהה ל-CP437.
-const List<int> _cp862High = [
-  0x05D0, 0x05D1, 0x05D2, 0x05D3, 0x05D4, 0x05D5, 0x05D6, 0x05D7, // 0x80
-  0x05D8, 0x05D9, 0x05DA, 0x05DB, 0x05DC, 0x05DD, 0x05DE, 0x05DF, // 0x88
-  0x05E0, 0x05E1, 0x05E2, 0x05E3, 0x05E4, 0x05E5, 0x05E6, 0x05E7, // 0x90
-  0x05E8, 0x05E9, 0x05EA, 0x00A2, 0x00A3, 0x00A5, 0x20A7, 0x0192, // 0x98
-  0x00E1, 0x00ED, 0x00F3, 0x00FA, 0x00F1, 0x00D1, 0x00AA, 0x00BA, // 0xA0
-  0x00BF, 0x2310, 0x00AC, 0x00BD, 0x00BC, 0x00A1, 0x00AB, 0x00BB, // 0xA8
-  0x2591, 0x2592, 0x2593, 0x2502, 0x2524, 0x2561, 0x2562, 0x2556, // 0xB0
-  0x2555, 0x2563, 0x2551, 0x2557, 0x255D, 0x255C, 0x255B, 0x2510, // 0xB8
-  0x2514, 0x2534, 0x252C, 0x251C, 0x2500, 0x253C, 0x255E, 0x255F, // 0xC0
-  0x255A, 0x2554, 0x2569, 0x2566, 0x2560, 0x2550, 0x256C, 0x2567, // 0xC8
-  0x2568, 0x2564, 0x2565, 0x2559, 0x2558, 0x2552, 0x2553, 0x256B, // 0xD0
-  0x256A, 0x2518, 0x250C, 0x2588, 0x2584, 0x258C, 0x2590, 0x2580, // 0xD8
-  0x03B1, 0x00DF, 0x0393, 0x03C0, 0x03A3, 0x03C3, 0x00B5, 0x03C4, // 0xE0
-  0x03A6, 0x0398, 0x03A9, 0x03B4, 0x221E, 0x03C6, 0x03B5, 0x2229, // 0xE8
-  0x2261, 0x00B1, 0x2265, 0x2264, 0x2320, 0x2321, 0x00F7, 0x2248, // 0xF0
-  0x00B0, 0x2219, 0x00B7, 0x221A, 0x207F, 0x00B2, 0x25A0, 0x00A0, // 0xF8
-];
-
-/// מיפוי Windows-1252 עבור 0x80–0x9F. מ-0xA0 ומעלה הוא זהה ל-Latin-1.
-const List<int> _cp1252High = [
-  0x20AC, 0xFFFD, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, // 0x80
-  0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0xFFFD, 0x017D, 0xFFFD, // 0x88
-  0xFFFD, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, // 0x90
-  0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0xFFFD, 0x017E, 0x0178, // 0x98
-  0x00A0, 0x00A1, 0x00A2, 0x00A3, 0x00A4, 0x00A5, 0x00A6, 0x00A7, // 0xA0
-  0x00A8, 0x00A9, 0x00AA, 0x00AB, 0x00AC, 0x00AD, 0x00AE, 0x00AF, // 0xA8
-  0x00B0, 0x00B1, 0x00B2, 0x00B3, 0x00B4, 0x00B5, 0x00B6, 0x00B7, // 0xB0
-  0x00B8, 0x00B9, 0x00BA, 0x00BB, 0x00BC, 0x00BD, 0x00BE, 0x00BF, // 0xB8
-  0x00C0, 0x00C1, 0x00C2, 0x00C3, 0x00C4, 0x00C5, 0x00C6, 0x00C7, // 0xC0
-  0x00C8, 0x00C9, 0x00CA, 0x00CB, 0x00CC, 0x00CD, 0x00CE, 0x00CF, // 0xC8
-  0x00D0, 0x00D1, 0x00D2, 0x00D3, 0x00D4, 0x00D5, 0x00D6, 0x00D7, // 0xD0
-  0x00D8, 0x00D9, 0x00DA, 0x00DB, 0x00DC, 0x00DD, 0x00DE, 0x00DF, // 0xD8
-  0x00E0, 0x00E1, 0x00E2, 0x00E3, 0x00E4, 0x00E5, 0x00E6, 0x00E7, // 0xE0
-  0x00E8, 0x00E9, 0x00EA, 0x00EB, 0x00EC, 0x00ED, 0x00EE, 0x00EF, // 0xE8
-  0x00F0, 0x00F1, 0x00F2, 0x00F3, 0x00F4, 0x00F5, 0x00F6, 0x00F7, // 0xF0
-  0x00F8, 0x00F9, 0x00FA, 0x00FB, 0x00FC, 0x00FD, 0x00FE, 0x00FF, // 0xF8
-];

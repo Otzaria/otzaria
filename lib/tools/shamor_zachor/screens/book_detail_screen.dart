@@ -22,6 +22,7 @@ import '../providers/shamor_zachor_progress_provider.dart';
 import '../widgets/hebrew_utils.dart';
 import '../widgets/completion_animation_overlay.dart';
 import '../widgets/mark_range_dialog.dart';
+import '../widgets/section_title_link.dart';
 import '../widgets/error_boundary.dart';
 
 import 'package:otzaria/core/messages/tools_messages.dart';
@@ -1087,7 +1088,7 @@ class _BookDetailScreenState extends State<BookDetailScreen>
                   children: [
                     Expanded(
                       flex: _titleFlex,
-                      child: _SectionTitleLink(
+                      child: SectionTitleLink(
                         label: rowLabel,
                         tooltip: ToolsMessages.openTrackedSection(
                           item.displayLabel ?? 'עמוד $rowLabel',
@@ -1243,7 +1244,7 @@ class _BookDetailScreenState extends State<BookDetailScreen>
           children: [
             Expanded(
               flex: _titleFlex,
-              child: _SectionTitleLink(
+              child: SectionTitleLink(
                 label: learnable.displayLabel ?? learnable.partName,
                 tooltip: ToolsMessages.openTrackedSection(
                   learnable.hierarchyPath.join(', '),
@@ -1350,87 +1351,6 @@ class _BookDetailScreenState extends State<BookDetailScreen>
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// כותרת הלכה שלחיצה עליה פותחת את הספר במקומה.
-class _SectionTitleLink extends StatefulWidget {
-  final String label;
-  final String tooltip;
-  final TextStyle style;
-  final VoidCallback? onOpen;
-
-  const _SectionTitleLink({
-    required this.label,
-    required this.tooltip,
-    required this.style,
-    required this.onOpen,
-  });
-
-  @override
-  State<_SectionTitleLink> createState() => _SectionTitleLinkState();
-}
-
-class _SectionTitleLinkState extends State<_SectionTitleLink> {
-  bool _hovered = false;
-  bool _focused = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final onOpen = widget.onOpen;
-    final primary = Theme.of(context).colorScheme.primary;
-    final text = Text(
-      widget.label,
-      style: (_hovered || _focused) && onOpen != null
-          ? widget.style.copyWith(
-              color: primary,
-              decoration: TextDecoration.underline,
-              decorationColor: primary,
-            )
-          : widget.style,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      softWrap: false,
-    );
-    if (onOpen == null) return text;
-
-    // רק הכותרת לחיצה ולא כל השורה, כדי שלחיצה ליד התיבות לא תפתח ספר.
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: Semantics(
-        link: true,
-        button: true,
-        child: Tooltip(
-          message: widget.tooltip,
-          child: InkWell(
-            mouseCursor: SystemMouseCursors.click,
-            onHover: (hovered) => setState(() => _hovered = hovered),
-            onFocusChange: (focused) => setState(() => _focused = focused),
-            onTap: onOpen,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(child: text),
-                // מקום קבוע לאייקון, כדי שהכותרת לא תתקצר רק בריחוף.
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: AppTokens.spaceXS,
-                  ),
-                  child: Visibility.maintain(
-                    visible: _hovered || _focused,
-                    child: Icon(
-                      FluentIcons.open_24_regular,
-                      size: AppTokens.iconSM,
-                      color: primary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );

@@ -1,15 +1,14 @@
-import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
-import 'package:path/path.dart' as p;
 
 import 'package:otzaria/utils/file/document_conversion_exceptions.dart';
 import 'package:otzaria/utils/file/document_format.dart';
 import 'package:otzaria/utils/file/embedded_media.dart';
-import 'package:otzaria/utils/file/text_encoding.dart';
+import 'package:otzaria/utils/file/html_charset.dart';
+import 'package:otzaria/utils/file/html_css.dart';
+import 'package:otzaria/utils/file/html_image_resolver.dart';
 import 'package:otzaria/utils/file/toc_parser.dart' show kTocExcludeAttr;
 import 'package:otzaria/utils/text/css_whitelist.dart';
 import 'package:otzaria/utils/text/html_escape.dart';
@@ -100,7 +99,7 @@ String htmlToText(
   final dom.Document document;
   try {
     document = html_parser.parse(
-      stripSelfClosingRawTextTags(_decodeHtmlBytes(bytes)),
+      stripSelfClosingRawTextTags(decodeHtmlBytes(bytes)),
     );
   } catch (e) {
     throw CorruptedDocumentException(format: format, cause: e);
@@ -110,7 +109,7 @@ String htmlToText(
   if (root == null) return output.join('\n');
 
   final ctx = _HtmlContext(
-    images: _HtmlImageResolver(
+    images: HtmlImageResolver(
       baseDirectory: baseDirectory,
       embedImages: embedImages,
       maxTotalBytes: maxTotalEmbeddedImageBytes,
@@ -140,67 +139,6 @@ String htmlToText(
   return output.join('\n');
 }
 
-// ── קידוד ─────────────────────────────────────────────────────────────────
-
-/// מפענח את בייטי המסמך לטקסט.
-///
-/// סדר ההכרעה זהה לזה של הדפדפן: BOM גובר על הכול, ואחריו הצהרת
-/// `<meta charset>`. ההצהרה מתקבלת **רק** כשהיא וההכרעה האוטומטית שתיהן
-/// קידוד עברי מדור קודם — שם הזיהוי בוחר בין Windows-1255, ISO-8859-8 ו-CP862
-/// לפי ניקוד, וההצהרה היא עדות טובה יותר. הצהרה שסותרת UTF-8/16/32 שאומת
-/// **אינה** מתקבלת: זו בדיוק המלכודת שהופכת ספר תקין לג'יבריש, שכן דפים ישנים
-/// רבים נשמרו מחדש ב-UTF-8 בלי לעדכן את התגית.
-String _decodeHtmlBytes(Uint8List bytes) {
-  final detected = decodeTextBytesSmartDetailed(bytes);
-  if (detected.hadBom) return detected.text;
-
-  final declared = _declaredCharset(bytes);
-  if (declared == null || declared == detected.encoding) return detected.text;
-  if (declared.isLegacyHebrew && detected.encoding.isLegacyHebrew) {
-    return decodeTextBytesWith(bytes, declared);
-  }
-  return detected.text;
-}
-
-/// חלון הסריקה אחרי הצהרת הקידוד. לפי תקן ה-HTML היא חייבת לשבת ב-1024
-/// הבתים הראשונים; החלון כאן רחב יותר כדי לסלוח למסמכים לא-תקניים.
-const int _charsetSniffWindow = 8 * 1024;
-
-final RegExp _metaCharsetPattern = RegExp(
-  r'''<meta[^>]+charset\s*=\s*["'\s]?([a-zA-Z0-9_\-]+)''',
-  caseSensitive: false,
-);
-
-/// שמות הקידודים שהצהרת המסמך יכולה לנקוב בהם, מנורמלים.
-const Map<String, TextEncoding> _charsetAliases = {
-  'utf-8': TextEncoding.utf8,
-  'utf8': TextEncoding.utf8,
-  'windows-1255': TextEncoding.windows1255,
-  'cp1255': TextEncoding.windows1255,
-  'x-cp1255': TextEncoding.windows1255,
-  'iso-8859-8': TextEncoding.iso88598,
-  'iso-8859-8-i': TextEncoding.iso88598,
-  'iso8859-8': TextEncoding.iso88598,
-  'ibm862': TextEncoding.cp862,
-  'cp862': TextEncoding.cp862,
-  'dos-862': TextEncoding.cp862,
-  'utf-16': TextEncoding.utf16LE,
-  'utf-16le': TextEncoding.utf16LE,
-  'utf-16be': TextEncoding.utf16BE,
-};
-
-/// הקידוד שהמסמך מצהיר עליו, או `null` כשאין הצהרה מוכרת. הקריאה היא
-/// כ-code units של ASCII: שם הקידוד הוא ASCII בכל הקידודים שמדובר בהם.
-TextEncoding? _declaredCharset(Uint8List bytes) {
-  final limit = bytes.length < _charsetSniffWindow
-      ? bytes.length
-      : _charsetSniffWindow;
-  final head = String.fromCharCodes(bytes, 0, limit);
-  final match = _metaCharsetPattern.firstMatch(head);
-  if (match == null) return null;
-  return _charsetAliases[match.group(1)!.toLowerCase()];
-}
-
 final RegExp _selfClosingRawTextTag = RegExp(
   r'<(?:script|style|title|textarea)\b[^<>]*/>',
   caseSensitive: false,
@@ -216,7 +154,7 @@ String stripSelfClosingRawTextTags(String html) =>
 class _HtmlContext {
   _HtmlContext({required this.images, required this.referencedAnchors});
 
-  final _HtmlImageResolver images;
+  final HtmlImageResolver images;
 
   /// ה-`id`/`name` שקישור פנימי במסמך מפנה אליהם. רק הם נשמרים כעוגנים,
   /// כדי שהפלט לא יתמלא ב-`<a id>` שאיש אינו מפנה אליהם.
@@ -307,168 +245,9 @@ String _decodeFragment(String raw) {
 
 // ── תמונות ────────────────────────────────────────────────────────────────
 
-/// טיפוסי התמונה שמותר להטמיע ממסמך HTML.
-///
-/// SVG **אינו** ברשימה, בשונה מ-EPUB ו-ODT: הוא מסמך XML שיכול לשאת
-/// `<script>`, וקובץ HTML מגיע לרוב מהאינטרנט ולא ממפיק מסמכים. מנוע התצוגה
-/// אינו מרנדר SVG בלאו הכי, כך שהאיסור אינו עולה דבר — אבל הוא מונע מהמטמון
-/// ומהאינדקס להחזיק סקריפט חי.
-const Set<String> _embeddableImageMimes = {
-  'image/png',
-  'image/jpeg',
-  'image/gif',
-  'image/bmp',
-  'image/webp',
-};
-
-/// `data:<mime>;base64,<payload>` — הצורה היחידה שמתקבלת. data URI שאינו
-/// base64 (`data:image/svg+xml,<svg …>`) נדחה: הוא נושא markup חי.
-final RegExp _dataUriPattern = RegExp(
-  r'^data:([a-zA-Z0-9./+-]+)\s*;\s*base64\s*,',
-  caseSensitive: false,
-);
-
-/// תוצאת פתרון תמונה: האם יש בכלל מה להציג, ומה ה-URI.
-///
-/// ההפרדה חיונית: ההחלטה **האם** לפלוט `<img>` חייבת להיות זהה בשני מצבי
-/// [htmlToText] — אחרת מספר השורות משתנה בין הווריאנט המוצג לזה שמאונדקס.
-class _ResolvedImage {
-  const _ResolvedImage(this.uri);
-  const _ResolvedImage.missing() : uri = null;
-
-  final String? uri;
-  bool get exists => uri != null;
-}
-
-class _HtmlImageResolver {
-  _HtmlImageResolver({
-    required this.baseDirectory,
-    required this.embedImages,
-    required this.maxTotalBytes,
-  });
-
-  final String? baseDirectory;
-  final bool embedImages;
-  final int maxTotalBytes;
-
-  int _embeddedBytes = 0;
-  final Map<String, _ResolvedImage> _cache = {};
-
-  /// פותר `src` של תמונה. מחזיר [_ResolvedImage.missing] כשאין מה להציג —
-  /// ואז התג עצמו אינו נפלט כלל.
-  _ResolvedImage resolve(String? src) {
-    final value = src?.trim();
-    if (value == null || value.isEmpty) return const _ResolvedImage.missing();
-    final cached = _cache[value];
-    if (cached != null) return cached;
-    return _cache[value] = _resolveUncached(value);
-  }
-
-  _ResolvedImage _resolveUncached(String src) {
-    if (_dataUriPattern.hasMatch(src)) return _resolveDataUri(src);
-    return _resolveLocalFile(src);
-  }
-
-  _ResolvedImage _resolveDataUri(String src) {
-    final match = _dataUriPattern.firstMatch(src)!;
-    final mime = match.group(1)!.toLowerCase();
-    if (!_embeddableImageMimes.contains(mime)) {
-      return const _ResolvedImage.missing();
-    }
-    final Uint8List data;
-    try {
-      data = base64Decode(
-        src.substring(match.end).replaceAll(_base64Whitespace, ''),
-      );
-    } catch (_) {
-      return const _ResolvedImage.missing();
-    }
-    if (!_reserve(data.length)) return const _ResolvedImage.missing();
-    // הקידוד מחדש מהבייטים המפוענחים הוא מה שמבטיח שהמחרוזת שנכנסת לגוף
-    // הספר היא base64 תקין ולא טקסט שרירותי שהמסמך שתל אחרי הפסיק.
-    return _ResolvedImage(
-      embedImages ? 'data:$mime;base64,${base64Encode(data)}' : '',
-    );
-  }
-
-  /// תמונה שיושבת לצד קובץ ה-HTML. כתובת רשת, `file:` ו-`//host/x` נופלות
-  /// כאן: אין להן נתיב מקומי בתוך תיקיית הספר, וטעינה מהרשת אסורה בהמרה
-  /// ובקורא כאחד.
-  _ResolvedImage _resolveLocalFile(String src) {
-    final base = baseDirectory;
-    if (base == null) return const _ResolvedImage.missing();
-    if (src.startsWith('//') || src.startsWith('/')) {
-      return const _ResolvedImage.missing();
-    }
-    if (_schemePattern.hasMatch(src)) return const _ResolvedImage.missing();
-
-    var relative = src.split('#').first.split('?').first;
-    if (relative.isEmpty) return const _ResolvedImage.missing();
-    try {
-      relative = Uri.decodeComponent(relative);
-    } catch (_) {}
-
-    final resolved = p.normalize(p.join(base, relative));
-    final String realBase;
-    final String realResolved;
-    try {
-      realBase = Directory(base).resolveSymbolicLinksSync();
-      realResolved = File(resolved).resolveSymbolicLinksSync();
-    } catch (_) {
-      return const _ResolvedImage.missing();
-    }
-    // מסמך זדוני יכול לבקש `../../` — התמונה נקראת רק מתוך תיקיית הספר.
-    if (!p.isWithin(realBase, realResolved)) {
-      return const _ResolvedImage.missing();
-    }
-
-    final mime = imageMimeForPath(realResolved);
-    if (mime == null || !_embeddableImageMimes.contains(mime)) {
-      return const _ResolvedImage.missing();
-    }
-
-    final file = File(realResolved);
-    final FileStat stat;
-    try {
-      stat = file.statSync();
-    } catch (_) {
-      return const _ResolvedImage.missing();
-    }
-    if (stat.type != FileSystemEntityType.file) {
-      return const _ResolvedImage.missing();
-    }
-    if (!_reserve(stat.size)) return const _ResolvedImage.missing();
-
-    // הקריאה מתבצעת בשני המצבים, גם כשהתוכן אינו נדרש. `statSync` יכול
-    // להצליח בזמן ש-`readAsBytesSync` נכשל (הרשאות, כונן רשת מנותק,
-    // OneDrive "files on demand") — ואז רק אחד משני הווריאנטים היה מגלה
-    // זאת, ומספר השורות שלהם היה נבדל. האינדקס ותוכן העניינים היו זזים
-    // בשורה מול מה שהקורא מציג.
-    final Uint8List bytes;
-    try {
-      bytes = file.readAsBytesSync();
-    } catch (_) {
-      return const _ResolvedImage.missing();
-    }
-    if (!embedImages) return const _ResolvedImage('');
-    return _ResolvedImage('data:$mime;base64,${base64Encode(bytes)}');
-  }
-
-  /// גובה מהתקציב המצטבר. חורג — התמונה אינה מוצגת, בשני המצבים כאחד.
-  bool _reserve(int size) {
-    if (size <= 0 || size > EmbeddedMediaLimits.maxImageBytes) return false;
-    if (_embeddedBytes + size > maxTotalBytes) return false;
-    _embeddedBytes += size;
-    return true;
-  }
-}
-
 /// רווח קשיח (U+00A0). נבנה מקוד התו ולא נכתב כתו: תו בלתי-נראה בקוד המקור
 /// נעלם בעריכה, ואז ההזחה של רשימה מקוננת נבלעת בלי שאיש ישים לב.
 final String _nbsp = String.fromCharCode(0xA0);
-
-final RegExp _base64Whitespace = RegExp(r'\s');
-final RegExp _schemePattern = RegExp('^[a-zA-Z][a-zA-Z0-9+.-]*:');
 
 // ── רשימות התגיות ─────────────────────────────────────────────────────────
 
@@ -559,7 +338,7 @@ void _processBlockChildren(
   _HtmlContext ctx,
   List<String> output, {
   required int depth,
-  _BlockStyle? inherited,
+  HtmlBlockStyle? inherited,
 }) {
   if (depth > HtmlLimits.maxNestingDepth) return;
 
@@ -600,18 +379,18 @@ void _processBlockElement(
   _HtmlContext ctx,
   List<String> output, {
   required int depth,
-  _BlockStyle? inherited,
+  HtmlBlockStyle? inherited,
 }) {
   final tag = e.localName ?? '';
   if (_droppedTags.contains(tag)) return;
   final declarations = _parseStyleAttribute(e.attributes['style']);
   if (_isHidden(e, declarations)) return;
 
-  final style = _BlockStyle.of(e, declarations, inherited);
+  final style = HtmlBlockStyle.of(e, declarations, inherited);
   final anchor = _anchorFor(e, ctx);
 
-  /// עיצוב הבלוק עצמו — נצמד רק לבלוק שנפלט כשורה אחת (ראו [_BlockStyle.css]).
-  _BlockStyle leafStyle() => style.withCss(
+  /// עיצוב הבלוק עצמו — נצמד רק לבלוק שנפלט כשורה אחת (ראו [HtmlBlockStyle.css]).
+  HtmlBlockStyle leafStyle() => style.withCss(
     cssStyleFrom(
       declarations,
       blockOnly: true,
@@ -797,7 +576,7 @@ void _processBlockElement(
 void _addLine(
   List<String> output,
   String html,
-  _BlockStyle? style,
+  HtmlBlockStyle? style,
   _HtmlContext ctx, {
   String? anchor,
   String indent = '',
@@ -819,7 +598,7 @@ void _addWrappedLine(
   List<String> output,
   dom.Element e,
   _HtmlContext ctx,
-  _BlockStyle style,
+  HtmlBlockStyle style,
   String? anchor,
   String tag, {
   required int depth,
@@ -848,7 +627,7 @@ void _emitDetails(
   List<String> output,
   dom.Element e,
   _HtmlContext ctx,
-  _BlockStyle style,
+  HtmlBlockStyle style,
   String? anchor, {
   required int depth,
 }) {
@@ -901,7 +680,7 @@ void _renderInlineNode2(
   }
 }
 
-/// התכונות ש-[_BlockStyle] כבר כותב בעצמו — כתיבתן שוב מתוך ה-`style` המקורי
+/// התכונות ש-[HtmlBlockStyle] כבר כותב בעצמו — כתיבתן שוב מתוך ה-`style` המקורי
 /// הייתה מכפילה את אותה הצהרה על אותו אלמנט.
 const Set<String> _blockStyleProperties = {'text-align', 'direction'};
 
@@ -938,91 +717,17 @@ void _emit(List<String> output, String html) {
 
 // ── עיצוב ברמת הבלוק ──────────────────────────────────────────────────────
 
-/// היישור והכיווניות של בלוק, אחרי יישוב `style`, מאפיינים מדור קודם
-/// (`align`/`dir`) והתגית עצמה (`<center>`), וירושה מהעוטף.
-class _BlockStyle {
-  const _BlockStyle({this.align, this.direction, this.css});
-
-  final String? align;
-  final String? direction;
-
-  /// שאר הצהרות ה-CSS של הבלוק (מסגרת, ריווח, גופן…). **אינה נורשת**:
-  /// מסגרת של עוטף אינה יכולה להימתח על כמה שורות ספר נפרדות, ולכן היא
-  /// נשמרת רק לבלוק שנפלט כשורה אחת.
-  final String? css;
-
-  _BlockStyle withCss(String? value) =>
-      _BlockStyle(align: align, direction: direction, css: value);
-
-  static _BlockStyle of(
-    dom.Element e,
-    Map<String, String> declarations,
-    _BlockStyle? inherited,
-  ) {
-    final direction =
-        _cssDirection(declarations['direction']) ??
-        _cssDirection(e.attributes['dir']) ??
-        inherited?.direction;
-    final align = e.localName == 'center'
-        ? 'center'
-        : _cssTextAlign(
-            declarations['text-align'] ?? e.attributes['align'],
-            isRtl: direction == 'rtl',
-          );
-    return _BlockStyle(align: align ?? inherited?.align, direction: direction);
-  }
-
-  /// הכיווניות שיש לכתוב בפועל.
-  ///
-  /// `rtl` **אינו** נכתב לעולם: הקורא כולו RTL (locale he_IL), ולכן ההצהרה
-  /// היא no-op — ומסמך עברי מצהיר עליה כמעט על כל אלמנט, כך שכתיבתה הייתה
-  /// עוטפת כל שורה בספר ב-`<div>` מיותר.
-  String? get emittedDirection => direction == 'ltr' ? 'ltr' : null;
-
-  /// עוטף שורת תוכן. `<div>` נכתב רק כשיש מה להצהיר עליו — עטיפה ריקה
-  /// מנפחת כל שורה בספר.
-  String wrap(String html) {
-    final dir = emittedDirection;
-    if (align == null && dir == null && css == null) return html;
-    final attributes = StringBuffer();
-    if (dir != null) attributes.write(' dir="$dir"');
-    final styles = [if (align != null) 'text-align: $align', ?css];
-    if (styles.isNotEmpty) attributes.write(' style="${styles.join('; ')}"');
-    return '<div$attributes>$html</div>';
-  }
-}
-
 /// הכיווניות של `<html>` בלבד — היישור שלו אינו רלוונטי (הוא חל על כל
 /// המסמך ואינו הצהרה על בלוק מסוים).
-_BlockStyle? _rootStyle(dom.Element? root) {
+HtmlBlockStyle? _rootStyle(dom.Element? root) {
   if (root == null) return null;
   final direction =
-      _cssDirection(
+      htmlCssDirection(
         _parseStyleAttribute(root.attributes['style'])['direction'],
       ) ??
-      _cssDirection(root.attributes['dir']);
-  return direction == null ? null : _BlockStyle(direction: direction);
+      htmlCssDirection(root.attributes['dir']);
+  return direction == null ? null : HtmlBlockStyle(direction: direction);
 }
-
-String? _cssDirection(String? value) => switch (value?.trim().toLowerCase()) {
-  'rtl' => 'rtl',
-  'ltr' => 'ltr',
-  _ => null,
-};
-
-/// יישור לערך CSS, לפי **כלל היישור** של חוזה ההמרה: `center` תמיד נכתב,
-/// ערך פיזי נכתב (HTML מצהיר על יישור רק כשהוא מפורש), `justify` נופל
-/// לברירת המחדל של אוצריא, וערך לוגי (`start`/`end`) מדולג בבלוק RTL —
-/// שם המפיקים חלוקים בפירושו, וההכרעה השגויה מיישרת ספר שלם לצד ההפוך.
-String? _cssTextAlign(String? value, {required bool isRtl}) =>
-    switch (value?.trim().toLowerCase()) {
-      'center' => 'center',
-      'left' => 'left',
-      'right' => 'right',
-      'start' => isRtl ? null : 'left',
-      'end' => isRtl ? null : 'right',
-      _ => null,
-    };
 
 // ── רשימות ────────────────────────────────────────────────────────────────
 
@@ -1039,7 +744,7 @@ void _processList(
   required bool ordered,
   required int listDepth,
   required int depth,
-  _BlockStyle? inherited,
+  HtmlBlockStyle? inherited,
 }) {
   if (depth > HtmlLimits.maxNestingDepth) return;
 
@@ -1082,7 +787,7 @@ void _processList(
     if (_isHidden(item, declarations)) continue;
     number = int.tryParse(item.attributes['value'] ?? '') ?? number;
 
-    final style = _BlockStyle.of(item, declarations, inherited).withCss(
+    final style = HtmlBlockStyle.of(item, declarations, inherited).withCss(
       cssStyleFrom(
         declarations,
         blockOnly: true,
@@ -1251,7 +956,7 @@ String? _buildTableHtml(
 
   if (rows.isEmpty && caption.isEmpty) return null;
 
-  final tableDir = _cssDirection(
+  final tableDir = htmlCssDirection(
     _parseStyleAttribute(table.attributes['style'])['direction'] ??
         table.attributes['dir'],
   );
@@ -1313,7 +1018,7 @@ String? _buildTableHtml(
             cell.attributes['valign'],
       );
       if (vAlign != null) styles.add('vertical-align: $vAlign');
-      final align = _cssTextAlign(
+      final align = htmlCssTextAlign(
         declarations['text-align'] ?? cell.attributes['align'],
         isRtl: tableDir == 'rtl',
       );
@@ -1404,7 +1109,7 @@ void _collectCellParts(
 }
 
 String? _sanitizeBackground(String? value) {
-  final color = sanitizeCssColorValue(_contentColor(value));
+  final color = sanitizeCssColorValue(htmlCssContentColor(value));
   if (color == null) return null;
   final lower = color.toLowerCase();
   return lower == '#ffffff' || lower == '#fff' || lower == 'white'
@@ -1637,7 +1342,7 @@ String? _imgHtml(dom.Element e, _HtmlContext ctx) {
 
   // `<b>`/`<i>`/`<u>` מועדפים על ההצהרה המקבילה: הם נתמכים גם במצב הקריאה
   // הרציפה, שבו התכונות המקבילות אינן מוצגות.
-  if (_isBoldDeclaration(_lowerDeclaration(declarations, 'font-weight'))) {
+  if (isHtmlBoldDeclaration(_lowerDeclaration(declarations, 'font-weight'))) {
     opens.add('<b>');
     closes.insert(0, '</b>');
     consumed.add('font-weight');
@@ -1667,16 +1372,16 @@ String? _imgHtml(dom.Element e, _HtmlContext ctx) {
     ]);
     // CSS מחיל סגנון וצבע אחד על **כל** הקווים של ההצהרה, ולכן `double`
     // שנקרא כאן חל גם על הקו התחתי וגם על הקו החוצה.
-    final kind = _underlineKindOf(
+    final kind = htmlUnderlineKindOf(
       _lowerDeclaration(declarations, 'text-decoration-style') ?? decoration,
     );
     // הצבע יכול להיות מוצהר בנפרד או להיות אחד הטוקנים של הקיצור
     // (`text-decoration: underline #00A000`) — בלי הקריאה מהקיצור הוא אבד.
     final color =
         sanitizeCssColorValue(
-          _contentColor(declarations['text-decoration-color']),
+          htmlCssContentColor(declarations['text-decoration-color']),
         ) ??
-        _decorationColorToken(decoration);
+        htmlDecorationColorToken(decoration);
     if (decoration.contains('underline')) {
       wrap(underlineTags(kind: kind, color: color));
     }
@@ -1690,7 +1395,7 @@ String? _imgHtml(dom.Element e, _HtmlContext ctx) {
   // את המצב הכהה) היה נעקף בשקט.
   consumed.addAll(const ['color', 'background-color', 'background']);
 
-  final color = _htmlContentColor(
+  final color = htmlContentColor(
     declarations['color'] ?? (tag == 'font' ? e.attributes['color'] : null),
   );
   if (color != null) wrap(colorTags(color));
@@ -1711,77 +1416,6 @@ String? _imgHtml(dom.Element e, _HtmlContext ctx) {
 
   return (open: opens.join(), close: closes.join());
 }
-
-/// צבע טקסט מתוך מסמך HTML. שחור מנוקה (הוא שובר את המצב הכהה), ומילות
-/// מפתח שאינן צבע מדולגות; שאר הצורות — כולל `rgb()`/`hsl()` — נשמרות.
-String? _htmlContentColor(String? value) {
-  final v = _contentColor(value);
-  if (v == null || v == 'black' || v == '#000' || v == '#000000') return null;
-  return sanitizeCssColorValue(v);
-}
-
-/// הצבע שבתוך הקיצור `text-decoration`, אם יש בו כזה.
-///
-/// טוקן שאינו סוג-קו ואינו סגנון-קו הוא הצבע. בלי הקריאה הזו
-/// `text-decoration: underline #00A000` היה מאבד את הצבע לגמרי.
-String? _decorationColorToken(String declaration) {
-  for (final token in declaration.split(RegExp(r'\s+'))) {
-    if (token.isEmpty) continue;
-    if (const {
-      'underline',
-      'overline',
-      'line-through',
-      'none',
-      'solid',
-      'double',
-      'dotted',
-      'dashed',
-      'wavy',
-    }.contains(token)) {
-      continue;
-    }
-    final color = sanitizeCssColorValue(_contentColor(token));
-    if (color != null) return color;
-  }
-  return null;
-}
-
-/// סוג הקו התחתי מתוך `text-decoration`/`text-decoration-style`.
-///
-/// [underlineKindFromName] מתאים לערך של Word/ODF, שהוא **מילה אחת**;
-/// ב-CSS הסוג יושב באמצע הצהרה מרובת-מילים (`underline dotted red`).
-UnderlineKind _underlineKindOf(String declaration) {
-  if (declaration.contains('wavy')) return UnderlineKind.wavy;
-  if (declaration.contains('dotted')) return UnderlineKind.dotted;
-  if (declaration.contains('dashed')) return UnderlineKind.dashed;
-  if (declaration.contains('double')) return UnderlineKind.double;
-  return UnderlineKind.single;
-}
-
-/// מילות המפתח של CSS שאינן צבע. הן עוברות את [sanitizeCssColor] (הוא מקבל
-/// כל שם צבע), אבל כתיבתן לגוף הספר רק מנפחת כל שורה בלי לצבוע דבר.
-const Set<String> _nonColorKeywords = {
-  'currentcolor',
-  'inherit',
-  'initial',
-  'revert',
-  'transparent',
-  'unset',
-};
-
-String? _contentColor(String? value) {
-  final v = value?.trim().toLowerCase();
-  if (v == null || v.isEmpty || _nonColorKeywords.contains(v)) return null;
-  return v;
-}
-
-/// האם ההצהרה היא בדיוק "מודגש", ולכן ראויה לתגית `<b>` — שנתמכת גם במצב
-/// הקריאה הרציפה, שבו `font-weight` אינו מוצג.
-///
-/// דרגות עובי אחרות (`600` חצי-מודגש, `900` הכבד ביותר) **אינן** מומרות:
-/// הן הצהרה מדויקת של המחבר, והמרתן ל-`<b>` הייתה משטחת את כולן לאותו עובי.
-/// הן עוברות כהצהרת CSS דרך המסנן.
-bool _isBoldDeclaration(String? value) => value == 'bold' || value == '700';
 
 // ── עוגנים, סגנון והסתרה ──────────────────────────────────────────────────
 
@@ -1824,7 +1458,7 @@ bool _isHidden(dom.Element e, Map<String, String> declarations) {
 /// מפרק `style="…"` למפה של הצהרות מנורמלות.
 ///
 /// הערכים כאן **אינם** נכתבים לפלט כמות שהם: כל אחד מהם עובר אימות מוקלד
-/// ([sanitizeCssColor], [cssVerticalAlign], [_cssTextAlign]) לפני שהוא נכנס
+/// ([sanitizeCssColor], [cssVerticalAlign], [htmlCssTextAlign]) לפני שהוא נכנס
 /// ל-`style` שהממיר מייצר. בלי זה, ערך שמכיל גרש נחלץ מהמאפיין ומזריק
 /// תגיות משלו לגוף הספר — ומשם הן מגיעות גם לתוכן העניינים ולאינדקס.
 Map<String, String> _parseStyleAttribute(String? value) {
