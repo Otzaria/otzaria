@@ -984,9 +984,9 @@ void main() {
           .last,
     );
 
-    List<(String, int)> movesOf(_TestWorkspaceBloc bloc) => [
+    List<(String, String, bool)> movesOf(_TestWorkspaceBloc bloc) => [
       for (final m in bloc.addedEvents.whereType<ReorderWorkspaces>())
-        (m.workspaceId, m.newIndex),
+        (m.workspaceId, m.targetWorkspaceId, m.insertAfter),
     ];
 
     /// לוחצים על [start], זזים [early] אחרי [moveAfter], ואחר כך אל [to].
@@ -1025,7 +1025,7 @@ void main() {
       await dragRow(tester, 'גימל', 'אלף');
       await dragRow(tester, 'אלף', 'בית');
 
-      expect(movesOf(bloc), [(ids[2], 0), (ids[0], 1)]);
+      expect(movesOf(bloc), [(ids[2], ids[0], false), (ids[0], ids[1], true)]);
       // אין שארית של הגרירה על המסך.
       for (final name in ['אלף', 'בית', 'גימל']) {
         expect(find.text(name), findsOneWidget, reason: name);
@@ -1140,7 +1140,11 @@ void main() {
           await gesture.up();
           await tester.pumpAndSettle();
           expect(movesOf(bloc), [
-            (bloc.state.workspaces.first.id, names.indexOf(target)),
+            (
+              bloc.state.workspaces.first.id,
+              bloc.state.workspaces[names.indexOf(target)].id,
+              true,
+            ),
           ]);
           expect(names.indexOf(target), greaterThan(5));
         },
@@ -1246,7 +1250,7 @@ void main() {
       await tester.tap(find.text('הזז למטה').last);
       await tester.pumpAndSettle();
 
-      expect(movesOf(bloc), [(ids[1], 0), (ids[1], 2)]);
+      expect(movesOf(bloc), [(ids[1], ids[0], false), (ids[1], ids[2], true)]);
     });
 
     testWidgets('בזמן חיפוש אין גרירה ואין "הזז"', (tester) async {
@@ -1485,7 +1489,7 @@ void main() {
             moveAfter: Duration(milliseconds: ms),
           );
 
-          expect(movesOf(bloc), [(ids[2], 0)]);
+          expect(movesOf(bloc), [(ids[2], ids[0], false)]);
         });
       }
 
@@ -1525,7 +1529,7 @@ void main() {
         );
 
         expect(find.text('הזז למעלה'), findsNothing);
-        expect(movesOf(bloc), [(ids[0], 2)]);
+        expect(movesOf(bloc), [(ids[0], ids[2], true)]);
       });
 
       testWidgets('לחיצה על הידית בלי תזוזה פותחת את השולחן, בעכבר ובמגע', (
@@ -1668,7 +1672,7 @@ void main() {
             Offset(list.right - 1, tester.getCenter(row('שולחן 3')).dy),
             'שולחן 1',
           );
-          expect(movesOf(bloc), [(ids[2], 0)]);
+          expect(movesOf(bloc), [(ids[2], ids[0], false)]);
         },
       );
 

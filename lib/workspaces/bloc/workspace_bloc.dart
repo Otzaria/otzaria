@@ -456,12 +456,16 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
     try {
       final saved = await _repository.mutateWorkspaces((current) {
         final from = current.indexWhere((w) => w.id == event.workspaceId);
-        // שולחן שנמחק בחלון אחר בזמן הגרירה.
-        if (from == -1) return current;
+        final target = current.indexWhere(
+          (w) => w.id == event.targetWorkspaceId,
+        );
+        if (from == -1 || target == -1 || from == target) return current;
+        final destination =
+            target - (from < target ? 1 : 0) + (event.insertAfter ? 1 : 0);
+        if (destination == from) return current;
         final reordered = List.of(current);
         final moved = reordered.removeAt(from);
-        return reordered
-          ..insert(event.newIndex.clamp(0, reordered.length), moved);
+        return reordered..insert(destination, moved);
       });
       emit(state.copyWith(workspaces: saved, clearError: true));
     } catch (e) {

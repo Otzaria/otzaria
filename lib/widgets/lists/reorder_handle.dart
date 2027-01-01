@@ -234,11 +234,11 @@ class ReorderAutoScroll {
         _zone <= 0) {
       return 0;
     }
+    final local = box.globalToLocal(pointer);
+    if (!(Offset.zero & box.size).contains(local)) return 0;
     final position = scrollable.position;
-    final top = box.localToGlobal(Offset.zero).dy;
-    final bottom = top + box.size.height;
-    final up = (top + _zone - pointer.dy).clamp(0.0, _zone);
-    final down = (pointer.dy - (bottom - _zone)).clamp(0.0, _zone);
+    final up = (_zone - local.dy).clamp(0.0, _zone);
+    final down = (local.dy - (box.size.height - _zone)).clamp(0.0, _zone);
     if (up > 0 && position.pixels > position.minScrollExtent) {
       return -_maxSpeed * up / _zone;
     }

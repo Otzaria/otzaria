@@ -66,22 +66,38 @@ void main() {
     addTearDown(bloc.close);
 
     bloc
-      ..add(ReorderWorkspaces(workspaceId: c.id, newIndex: 0))
-      ..add(ReorderWorkspaces(workspaceId: a.id, newIndex: 2))
-      // מזהה שכבר נמחק בחלון אחר — בלי שינוי; מקום מעבר לסוף — לסוף.
-      ..add(const ReorderWorkspaces(workspaceId: 'gone', newIndex: 0))
-      ..add(ReorderWorkspaces(workspaceId: b.id, newIndex: 99));
+      ..add(
+        ReorderWorkspaces(
+          workspaceId: c.id,
+          targetWorkspaceId: a.id,
+          insertAfter: false,
+        ),
+      )
+      ..add(
+        ReorderWorkspaces(
+          workspaceId: a.id,
+          targetWorkspaceId: b.id,
+          insertAfter: true,
+        ),
+      )
+      ..add(
+        ReorderWorkspaces(
+          workspaceId: 'gone',
+          targetWorkspaceId: c.id,
+          insertAfter: false,
+        ),
+      );
     await bloc.stream.firstWhere(
-      (state) => state.workspaces.map((w) => w.name).join() == 'גאב',
+      (state) => state.workspaces.map((w) => w.name).join() == 'גבא',
     );
     await pumpEventQueue();
 
     expect((await repository.loadWorkspaces()).$1.map((w) => w.name), [
       'ג',
-      'א',
       'ב',
+      'א',
     ]);
-    expect(bloc.state.workspaces.map((w) => w.name), ['ג', 'א', 'ב']);
+    expect(bloc.state.workspaces.map((w) => w.name), ['ג', 'ב', 'א']);
     expect(bloc.state.activeWorkspaceId, b.id);
   });
 

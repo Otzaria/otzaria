@@ -1346,6 +1346,35 @@ void main() {
             },
           );
 
+          testWidgets('יציאה מהצד של הרשימה עוצרת את הגלילה', (
+            tester,
+          ) async {
+            final list = await pumpList(
+              tester,
+              testItems: many,
+              onReorder: (_, _) {},
+            );
+            final scrollable = tester.state<ScrollableState>(
+              find
+                  .descendant(
+                    of: find.byType(ScrollablePositionedList),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            );
+            final gesture = await dragFrom(tester, list, 'פריט 0');
+            final y = list.bottom - 6;
+            await gesture.moveTo(Offset(list.center.dx, y));
+            await frames(tester, 10);
+            expect(scrollable.position.pixels, greaterThan(0));
+            await gesture.moveTo(Offset(list.left - 1, y));
+            final offset = scrollable.position.pixels;
+            await frames(tester, 10);
+            expect(scrollable.position.pixels, offset);
+            await gesture.up();
+            await tester.pumpAndSettle();
+          });
+
           testWidgets('ביטול הגרירה (pointer cancel) עוצר את הגלילה מיד', (
             tester,
           ) async {
