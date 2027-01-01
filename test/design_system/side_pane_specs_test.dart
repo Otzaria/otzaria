@@ -18,10 +18,10 @@ void main() {
       paneWidth: 350.0,
       minPaneWidth: 280.0,
       maxPaneWidth: 900.0,
-      maxFittingPaneWidth: 900.0,
     ));
     expect(spec.widthsFor(1200, 2000).paneWidth, 900);
     expect(spec.widthsFor(700, 600).paneWidth, 400);
+    expect(spec.widthsFor(700, 600).maxPaneWidth, 400);
     expect(spec.widthsFor(300, 600).paneWidth, 280);
   });
 
