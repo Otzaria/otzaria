@@ -23,6 +23,7 @@
 // SOFTWARE.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -73,18 +74,24 @@ class SharePreferenceCache extends CacheProvider {
 
   @override
   Future<void> setObject<T>(String key, T? value) async {
+    final preferences = _preferences;
+    if (preferences == null) return;
+    final bool persisted;
     if (T == int || value is int) {
-      await _preferences?.setInt(key, value as int);
+      persisted = await preferences.setInt(key, value as int);
     } else if (T == double || value is double) {
-      await _preferences?.setDouble(key, value as double);
+      persisted = await preferences.setDouble(key, value as double);
     } else if (T == bool || value is bool) {
-      await _preferences?.setBool(key, value as bool);
+      persisted = await preferences.setBool(key, value as bool);
     } else if (T == String || value is String) {
-      await _preferences?.setString(key, value as String);
+      persisted = await preferences.setString(key, value as String);
+    } else if (value is Map) {
+      persisted = await preferences.setString(key, jsonEncode(value));
     } else {
       throw Exception('SharePreferenceCache cannot store type $T');
     }
     _changes.add(key);
+    if (!persisted) throw SettingsWriteException(key);
   }
 
   @override
@@ -95,10 +102,11 @@ class SharePreferenceCache extends CacheProvider {
 
   @override
   Future<void> remove(String key) async {
-    if (containsKey(key)) {
-      await _preferences?.remove(key);
-      _changes.add(key);
-    }
+    final preferences = _preferences;
+    if (preferences == null || !containsKey(key)) return;
+    final persisted = await preferences.remove(key);
+    _changes.add(key);
+    if (!persisted) throw SettingsWriteException(key);
   }
 
   @override
@@ -115,6 +123,15 @@ class SharePreferenceCache extends CacheProvider {
     final value = _preferences?.get(key);
     if (value == null) return defaultValue;
     if (value is T) return value as T;
+    // מפה נשמרת כ-JSON, כי shared_preferences אינו מכיר מפות.
+    if (value is String && const <String, dynamic>{} is T) {
+      try {
+        final decoded = jsonDecode(value);
+        if (decoded is T) return decoded;
+      } on FormatException {
+        return defaultValue;
+      }
+    }
     return defaultValue;
   }
 }

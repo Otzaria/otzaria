@@ -79,6 +79,15 @@ void main() {
     expect(Settings.getValue<String>(key), local);
   });
 
+  test('גיבוי בזמן ששמירה בדרך כולל את כולה, בלי הרישום הפנימי', () async {
+    final saving = Settings.setAll({'key-test-a': '1', 'key-test-b': '1'});
+    final settings = await backupSettingsSection();
+    await saving;
+    expect(settings, containsPair('key-test-a', '1'));
+    expect(settings, containsPair('key-test-b', '1'));
+    expect(settings, isNot(contains(Settings.pendingWriteKey)));
+  });
+
   test('שחזור גיבוי ישן מדלג על תור Google ומחזיר את אירועי הלוח', () async {
     const outbox = SettingsRepository.keyCalendarGoogleOutbox;
     const events = SettingsRepository.keyCalendarEvents;

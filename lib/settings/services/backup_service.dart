@@ -433,6 +433,8 @@ class BackupService {
     SettingsRepository.keySemanticLastVectorsUpdate,
     // דגל פנימי שמסמן שברירות המחדל נכתבו לדיסק.
     'settings_initialized',
+    // רישום פנימי של שמירה שעוד לא הושלמה.
+    Settings.pendingWriteKey,
   };
 
   /// מפתחות ההגדרות שהגיבוי אוסף כשאין גישה ל-Hive box (ראה [_backupSettings]).
@@ -461,6 +463,8 @@ class BackupService {
   static Future<Map<String, dynamic>> _backupSettings(
     List<String> skippedSections,
   ) async {
+    // הגיבוי קורא את ה-box עצמו, ושם שמירה שבדרך עוד לא שלמה.
+    await Settings.settled();
     final attached = await AttachedLibrariesRepository.instance
         .settingsForBackup();
     final settings = <String, dynamic>{};

@@ -14,6 +14,12 @@ class SettingsWrapper {
     return Settings.setValue<T>(key, value);
   }
 
+  /// Writes all of [values] or none of them; `null` removes the key.
+  Future<void> setAll(
+    Map<String, Object?> values, {
+    void Function()? onCommitted,
+  }) => Settings.setAll(values, onCommitted: onCommitted);
+
   /// Removes a value from settings.
   Future<void> remove(String key) {
     return Settings.setValue<String?>(key, null);

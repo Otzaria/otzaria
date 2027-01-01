@@ -15,6 +15,9 @@ class ReadOnlySettingsCache extends CacheProvider {
   final Map<String, dynamic> _values;
 
   @override
+  bool get isReadOnly => true;
+
+  @override
   Future<void> init() async {}
 
   @override
