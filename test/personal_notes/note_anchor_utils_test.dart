@@ -14,6 +14,10 @@ void main() {
         reason: line,
       );
     }
+    // '>' בטקסט עצמו אינו סוף תגית: העוגן לא בולע את המילים שלפניו.
+    const line = '(<i>א ב>שלום) עולם';
+    final range = locateAnchor(rawLine: line, anchorText: '(שלום)')!;
+    expect(line.substring(range.start, range.end), 'שלום)');
   });
 
   group('projectLine', () {
