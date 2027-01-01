@@ -200,8 +200,11 @@ void main() {
     final first = controller.visibleRect.top;
     expect(first, greaterThan(initial));
     expect(first - initial, lessThan(controller.layout.pageLayouts[1].height));
+    // כמו המנוע: בין resumed ל-hidden עוברים דרך inactive.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     await tester.pump(const Duration(hours: 8));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
     final resumed = controller.visibleRect.top;
@@ -626,13 +629,20 @@ void main() {
             );
             await tester.pump();
           }
-          tester.binding.handleAppLifecycleStateChanged(
+          // כמו המנוע: בין resumed ל-hidden עוברים דרך inactive.
+          for (final state in [
+            AppLifecycleState.inactive,
             AppLifecycleState.hidden,
-          );
+          ]) {
+            tester.binding.handleAppLifecycleStateChanged(state);
+          }
           await tester.pump(const Duration(hours: 8));
-          tester.binding.handleAppLifecycleStateChanged(
+          for (final state in [
+            AppLifecycleState.inactive,
             AppLifecycleState.resumed,
-          );
+          ]) {
+            tester.binding.handleAppLifecycleStateChanged(state);
+          }
           await tester.pump();
           final top = controller.visibleRect.top;
           await next.panZoomStart(center);
