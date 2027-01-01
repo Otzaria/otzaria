@@ -1288,6 +1288,19 @@ begin
   RemoveDir(Path);
 end;
 
+// תוצאה של Lowercase ב-Inno שמשורשרת או מועברת ל-Pos עוברת לדף הקוד של
+// ANSI, וב-Windows שאינו עברי כל אות עברית הופכת ל-'?' (נמדד ב-Inno 6.7.1).
+// כאן מקטינים רק A-Z, ושאר התווים נשארים כמו שהם.
+function AsciiLowercase(const S: String): String;
+var
+  I: Integer;
+begin
+  Result := S;
+  for I := 1 to Length(Result) do
+    if (Result[I] >= 'A') and (Result[I] <= 'Z') then
+      Result[I] := Chr(Ord(Result[I]) + 32);
+end;
+
 // בודק האם SearchPath כבר נמצא בערך ה-Path שבמפתח הנתון. מטפל גם בגרסה
 // עם backslash סופי. ההשוואה case-insensitive כי Windows מתייחס ל-PATH ככזה.
 function PathValueContains(RootKey: Integer; const SubKey, SearchPath: String): Boolean;
@@ -1299,9 +1312,9 @@ begin
   if not RegQueryStringValue(RootKey, SubKey, 'Path', CurrentPath) then
     exit;
 
-  Haystack  := ';' + Lowercase(CurrentPath) + ';';
-  Needle1   := ';' + Lowercase(SearchPath) + ';';
-  Needle2   := ';' + Lowercase(SearchPath) + '\;';
+  Haystack  := ';' + AsciiLowercase(CurrentPath) + ';';
+  Needle1   := ';' + AsciiLowercase(SearchPath) + ';';
+  Needle2   := ';' + AsciiLowercase(SearchPath) + '\;';
   Result := (Pos(Needle1, Haystack) > 0) or (Pos(Needle2, Haystack) > 0);
 end;
 
@@ -1336,18 +1349,18 @@ begin
   // נורמליזציה: עוטפים ב-';...' כדי לטפל גם בקצוות.
   CurrentPath := ';' + CurrentPath + ';';
 
-  Needles[0] := ';' + Lowercase(PathToRemove) + ';';
-  Needles[1] := ';' + Lowercase(PathToRemove) + '\;';
+  Needles[0] := ';' + AsciiLowercase(PathToRemove) + ';';
+  Needles[1] := ';' + AsciiLowercase(PathToRemove) + '\;';
 
   for i := 0 to 1 do
   begin
     LowerNeedle := Needles[i];
-    LowerCurrent := Lowercase(CurrentPath);
+    LowerCurrent := AsciiLowercase(CurrentPath);
     P := Pos(LowerNeedle, LowerCurrent);
     while P > 0 do
     begin
       Delete(CurrentPath, P, Length(LowerNeedle) - 1);
-      LowerCurrent := Lowercase(CurrentPath);
+      LowerCurrent := AsciiLowercase(CurrentPath);
       Changed := True;
       P := Pos(LowerNeedle, LowerCurrent);
     end;
