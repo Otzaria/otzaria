@@ -14,8 +14,8 @@
 `ubuntu-26.04`, קונטיינר `debian:bookworm-slim`, ה־SDK המוצמד ב־`.github/otzaria-sdk.json`, Clang 14,
 JDK 17, תלויות GTK3 וה־SDK של WPE 2.48.7 תחת `/opt/wpe-sdk`. הנכס
 `wpe-runtime-2.48.7-linux-x86_64.tar.zst` מה־release
-`wpe-2.48.7-print-to-pdf` נבדק מול
-`ca7e706c0ec2f66623fede2c369e3e13339448843e125f2ccd1553f4a3c4bcaf`.
+`wpe-2.48.7-context-menu-clipboard` נבדק מול
+`aba3c8995830b2f8cd715a9c2d22ff92ecaf4df751fd7721150cc83020e82340`.
 `PKG_CONFIG_PATH`, `LD_LIBRARY_PATH` ו־`LIBRARY_PATH` מפנים ל־SDK הזה.
 `VERSIONS` המקורי נשמר ב־artifact, כולל דגלי הבנייה של ה־SDK. התרחיש אינו
 משנה את ה־SDK, את המנוע הנעול או את מדיניות התוספים של האפליקציה.
