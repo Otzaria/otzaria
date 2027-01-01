@@ -26,6 +26,7 @@ import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
@@ -1219,6 +1220,9 @@ class ErrorReportHelper {
         ? resolvedSource
         : null;
     final libraryVersion = await version;
+    final captured = linkContext.data;
+    final targetBook = captured['targetBook'] as Map<String, dynamic>;
+    final targetFolder = await resolveLinkTargetSourceFolder(targetBook);
     if (!context.mounted) return;
     final sourceDescription = [
       book.title,
@@ -1242,8 +1246,10 @@ class ErrorReportHelper {
       'initialDetails': details,
       'reportKind': DirectErrorReportKind.linkTarget.apiName,
       'linkContext': {
-        ...linkContext.data,
+        ...captured,
         'sourceReference': currentRef,
+        if (targetFolder != null)
+          'targetBook': {...targetBook, 'sourceFolder': targetFolder},
       },
       'contextText': [
         '$sourceLabel: $sourceDescription',
@@ -1265,6 +1271,33 @@ class ErrorReportHelper {
             },
     };
     await _showFrozenReportDialog(context, target);
+  }
+
+  /// The text provider of the target book, in the form of the source's
+  /// 'תיקיית המקור', so the website can send a link of Sefaria to Sefaria
+  /// (#8507). Only an official library book; unknown stays null (Otzaria).
+  static Future<String?> resolveLinkTargetSourceFolder(
+    Map<String, dynamic> targetBook,
+  ) async {
+    final id = targetBook['id'];
+    final title = targetBook['title'];
+    if (targetBook['source'] != BookSource.official.wireKey ||
+        id is! int ||
+        title is! String) {
+      return null;
+    }
+    final ResolvedDbBookRecord? resolved;
+    try {
+      resolved = await BookDatabaseResolver.resolveBookById(id);
+    } catch (error) {
+      debugPrint('Link report target metadata unavailable: $error');
+      return null;
+    }
+    if (resolved == null || resolved.book.title != title) return null;
+    final name = (await readBookSourceName(
+      TextBook(id: id, title: title, categoryId: resolved.book.categoryId),
+    ))?.trim();
+    return name == null || name.isEmpty || name.length > 200 ? null : name;
   }
 
   static Future<void> resumeDraft(
@@ -1545,6 +1578,9 @@ const double _compactReportDialogHeight = 600;
 /// הצעת יעד לקישור כוללת גם שדה הסבר ושדה אימייל חובה; בגובה הקומפקטי שדה
 /// האימייל נשאר מתחת לקפל ונראה כאילו חסר בטופס.
 const double _linkTargetReportDialogHeight = 720;
+
+const _linkReportRecipientNotice =
+    'דיווח על קישור עשוי להישלח לספריא לפי מקורות הקישור. בשליחה לספריא תועבר גם כתובת השולח.';
 
 class _TabbedReportDialogState extends State<TabbedReportDialog> {
   bool _leaving = false;
@@ -2029,10 +2065,10 @@ class _RegularReportTabState extends State<RegularReportTab> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (!_isLinkTarget && widget.isSefariaSource) ...[
+                  if (_isLinkTarget || widget.isSefariaSource) ...[
                     Text(
                       context.settingsText(
-                        'הדיווח יישלח לספריא. דווחו רק על טעות בטקסט עצמו (כתיב, הקלדה, מילה חסרה או מיותרת) — לא על פתיחת ראשי תיבות, מראי מקומות חסרים או עיצוב.',
+                        _isLinkTarget ? _linkReportRecipientNotice : 'הדיווח יישלח לספריא. דווחו רק על טעות בטקסט עצמו (כתיב, הקלדה, מילה חסרה או מיותרת) — לא על פתיחת ראשי תיבות, מראי מקומות חסרים או עיצוב.',
                       ),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -2245,12 +2281,17 @@ class _RegularReportTabState extends State<RegularReportTab> {
     final shouldSend = await showTwoActionsDialog(
       context: context,
       title: context.settingsText('אישור שליחת דיווח'),
-      content: context.settingsText(
-        'לחיצה על שלח דיווח תשלח את השגיאה ישירות ל{target}. יש לבדוק את תקינות הדיווח לפני השליחה.',
-        args: {
-          'target': reportTargetText(context, widget.directReportTargetLabel),
-        },
-      ),
+      content: _isLinkTarget
+          ? context.settingsText(_linkReportRecipientNotice)
+          : context.settingsText(
+              'לחיצה על שלח דיווח תשלח את השגיאה ישירות ל{target}. יש לבדוק את תקינות הדיווח לפני השליחה.',
+              args: {
+                'target': reportTargetText(
+                  context,
+                  widget.directReportTargetLabel,
+                ),
+              },
+            ),
       cancelText: context.settingsText('ביטול'),
       confirmText: context.settingsText('שלח דיווח'),
     );
@@ -2306,15 +2347,19 @@ class _RegularReportTabState extends State<RegularReportTab> {
                     : null,
               ),
             ActionButton.recommended(
-              text: context.settingsText(
-                _offline ? 'שמור בתור ל{target}' : 'שלח ישירות ל{target}',
-                args: {
-                  'target': reportTargetText(
-                    context,
-                    widget.directReportTargetLabel,
-                  ),
-                },
-              ),
+              text: _isLinkTarget
+                  ? context.settingsText(
+                      _offline ? 'שמור לשליחה מאוחרת' : 'שלח דיווח',
+                    )
+                  : context.settingsText(
+                      _offline ? 'שמור בתור ל{target}' : 'שלח ישירות ל{target}',
+                      args: {
+                        'target': reportTargetText(
+                          context,
+                          widget.directReportTargetLabel,
+                        ),
+                      },
+                    ),
               icon: FluentIcons.arrow_upload_24_regular,
               tooltip: ShortcutHelper.formatShortcutForDisplay(_sendShortcut),
               onPressed: _canSubmit ? _confirmAndSendDirect : null,
