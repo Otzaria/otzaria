@@ -2233,6 +2233,7 @@ class _SearchDialogState extends State<SearchDialog> {
           inputFocusNotifier: _advancedControlsHasFocus,
           supportsVocalized: _supportsVocalizedSearch,
           supportsCategorySyntax: true,
+          takesPhraseAlternatives: _phraseAlternatives(state),
         ),
       ),
       SearchMode.fuzzy => null,
@@ -2383,6 +2384,7 @@ class _SearchDialogState extends State<SearchDialog> {
           inputFocus: _advancedControlsHasFocus,
           onSubmit: _performSearch,
           disabledOptionIds: _disabledSearchOptionIds(state),
+          takesPhraseAlternatives: _phraseAlternatives(state),
           trailing: [
             SearchSwitchRow(
               key: const ValueKey('search-saved-alternatives'),
@@ -2471,6 +2473,17 @@ class _SearchDialogState extends State<SearchDialog> {
       }
     });
   }
+
+  /// היכן חלופה של כמה מילים נמצאת כביטוי במקום המילה (#6351).
+  PhraseAlternativesRule _phraseAlternatives(SearchState state) =>
+      (alternatives) => SearchQueryBuilder.takesPhraseAlternatives(
+        state.configuration,
+        wordCount: _words.words.length,
+        customSpacing: SearchQueryBuilder.hasCustomSpacing(
+          _searchTab.spacingValues,
+        ),
+        alternatives: alternatives,
+      );
 
   /// האם מגבלת המרחק וסדר המילים חלים: לא כשדי בחלק מהמילים, ולא בטווח של
   /// פסקה או כותרת.

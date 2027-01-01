@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:otzaria_search/otzaria_text.dart' as engine;
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/search/utils/user_regex_query.dart';
 
 class SearchModeScopedParameters {
@@ -150,6 +151,31 @@ class SearchQueryBuilder {
   /// האם יש בשאילתה יותר ממילת-מנוע אחת — "בכל סדר" חסר משמעות למילה אחת.
   static bool hasMultipleWords(String query) =>
       engine.queryWordSpans(query).length > 1;
+
+  /// האם המנוע מחפש חלופה של כמה מילים ("אחד עשר" במקום 'י"א') כביטוי צמוד
+  /// במקום המילה (#6351): בשאילתה של מילה אחת, או כשכל המילים נדרשות לפי
+  /// הסדר במרווח מוגדר, ועד 64 צירופים של חלופות כאלה. בשאר המקרים חלופה
+  /// כזו נשמטת (`SeforimSearchEngineOperations._multiWordAlternatives`).
+  static bool takesPhraseAlternatives(
+    SearchConfiguration configuration, {
+    required int wordCount,
+    required bool customSpacing,
+    required Iterable<List<String>> alternatives,
+  }) {
+    final c = configuration;
+    final inPlace =
+        c.searchMode == SearchMode.advanced &&
+        c.wordMatchMode == WordMatchMode.all &&
+        c.proximityScope != SearchScope.sameSection &&
+        (wordCount <= 1 ||
+            (c.proximityScope == SearchScope.wordDistance &&
+                (!c.anyOrder || customSpacing)));
+    final variants = alternatives.fold(
+      1,
+      (n, words) => n * (1 + words.where(hasMultipleWords).length),
+    );
+    return inPlace && variants <= 65;
+  }
 
   /// האם מוגדר מרווח ידני כלשהו בין מילים (ערכים ריקים אינם נחשבים).
   static bool hasCustomSpacing(Map<String, String> spacing) =>
