@@ -559,12 +559,13 @@ class ReadingScreenState extends State<ReadingScreen>
     );
   }
 
-  /// מעבר שולחן מחליף את הטאבים לפני שהשולחן החדש נפלט; לכידה כאן הייתה
-  /// נרשמת בשם השולחן הקודם. הטאב נלכד בפעם הבאה שעוברים טאב או סוגרים.
-  /// בהעברת טאב לשולחן אחר הטאב שנשאר הוא אותו מופע, והוא עדיין נלכד.
+  /// מעבר שולחן מחליף את כל הטאבים בעותקים לפני שהשולחן החדש נפלט; לכידה
+  /// כאן הייתה נרשמת בשם השולחן הקודם. הטאב נלכד בפעם הבאה שעוברים טאב או
+  /// סוגרים. בהעברת טאב לשולחן אחר, ובטאב שנפתח בזמן שהמעבר ממתין, נשארים
+  /// טאבים מהרשימה הקודמת, והלכידה נשארת.
   bool _isWorkspaceSwitch(TabsState previous, TabsState current) =>
       (context.read<WorkspaceBloc?>()?.state.isChangingTabs ?? false) &&
-      !previous.tabs.contains(current.currentTab);
+      !current.tabs.any(previous.tabs.contains);
 
   Widget _buildScreen() {
     return MultiBlocListener(
