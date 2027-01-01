@@ -2138,8 +2138,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/window_manager"
-      ref: "529b0a9641f99b60c2fe699dd3ae6fd14483324a"
-      resolved-ref: "529b0a9641f99b60c2fe699dd3ae6fd14483324a"
+      ref: "a318dc7a0fe7eba386aa2862bf4c88e2dfe24454"
+      resolved-ref: "a318dc7a0fe7eba386aa2862bf4c88e2dfe24454"
       url: "https://github.com/Otzaria/window_manager"
     source: git
     version: "0.5.2"
