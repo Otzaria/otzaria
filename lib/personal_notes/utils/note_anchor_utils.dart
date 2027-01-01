@@ -258,10 +258,15 @@ NoteAnchorRange withAnchorEdges(
     end = at + sign.length;
   }
   for (final sign in edges.before.split('').reversed) {
-    if (start < sign.length || !line.startsWith(sign, start - sign.length)) {
-      break;
+    var at = start;
+    // הסימן יכול להיות לפני תגית שנפתחת בתחילת המילה.
+    while (!plainText && at > 0 && line[at - 1] == '>') {
+      final open = line.lastIndexOf('<', at - 1);
+      if (open < 0 || line.startsWith('</', open)) break;
+      at = open;
     }
-    start -= sign.length;
+    if (at < sign.length || !line.startsWith(sign, at - sign.length)) break;
+    start = at - sign.length;
   }
   return NoteAnchorRange(start, end);
 }
