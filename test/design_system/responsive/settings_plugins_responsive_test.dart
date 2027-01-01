@@ -200,7 +200,7 @@ List<InstalledPlugin> _pluginList() => [
     permissions: ['notes.read', 'notes.write', 'network.access'],
   ),
   _plugin('c.disabled', 'תוסף כבוי', enabled: false),
-  _plugin('d.hidden', 'תוסף מוסתר מהכלים', showInTools: false),
+  _plugin('d.hidden', 'תוסף מוסתר מההרחבות', showInTools: false),
   _plugin('e.dev', 'תוסף פיתוח', sourceType: 'development'),
   _plugin('f.headless', 'תוסף רקע', headless: true),
   for (var i = 0; i < 12; i++) _plugin('g.many$i', 'תוסף מספר $i'),
@@ -566,9 +566,9 @@ void main() {
     },
   );
 
-  // ── תוספים והרחבות שאינם בשימוש: הסימון בניהול וההודעה ───────────────────────────
+  // ── תוספים שאינם בשימוש: הסימון בניהול וההודעה ───────────────────────────
 
-  group('תוספים והרחבות שאינם בשימוש', () {
+  group('תוספים שאינם בשימוש', () {
     final idle = [
       usagePlugin('org.long', name: _longName),
       usagePlugin('org.short', name: 'קצר'),

@@ -7,7 +7,7 @@
 - baseline: 489
 - rules: 36
 - strict: 25
-- allows: 49
+- allows: 47
 - path-exclusions: 42
 - pending: 1
 <!-- /ui-lint-status -->

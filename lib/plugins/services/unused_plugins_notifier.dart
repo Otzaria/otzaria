@@ -11,7 +11,7 @@ import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 
-/// מה המשתמש עשה בהודעה על תוספים והרחבות שאינם בשימוש.
+/// מה המשתמש עשה בהודעה על תוספים שאינם בשימוש.
 enum UnusedPluginsChoice { removed, manage, later, never }
 
 /// מזין את [PluginUsageTracker] ומחליט מתי להציג את ההודעה. מופע אחד

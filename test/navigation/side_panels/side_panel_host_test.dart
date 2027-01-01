@@ -28,7 +28,9 @@ import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/tools/view/tools_launcher_panel.dart';
 import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
+import 'package:otzaria/widgets/layout/floating_panel.dart';
 import 'package:otzaria/widgets/layout/resizable_drag_handle.dart';
 import 'package:otzaria/widgets/navigation/nav_rail_item.dart';
 
@@ -189,6 +191,39 @@ void main() {
 
     await settle(tester);
     expect(contents, findsNothing);
+  }, variant: windows);
+
+  testWidgets('"כלים" מסתיימת עם הכלים, ושאר החלוניות בגובה מלא', (
+    tester,
+  ) async {
+    await pumpWindow(tester);
+    final panel = find.descendant(
+      of: overlay,
+      matching: find.byType(FloatingPanel),
+    );
+    final available = tester.getSize(overlay).height - 10 - 12;
+    for (final (name, fits) in [
+      (SidePanel.tools, true),
+      (SidePanel.extensions, false),
+      (SidePanel.library, false),
+      (SidePanel.tools, true),
+      (SidePanel.findRef, false),
+    ]) {
+      testSidePanels.open(name);
+      await settle(tester);
+      final height = tester.getSize(panel).height;
+      expect(
+        height,
+        fits ? lessThan(available * 0.75) : moreOrLessEquals(available),
+        reason: '$name',
+      );
+      if (fits) {
+        expect(
+          tester.getRect(find.byType(ToolTile).last).bottom,
+          moreOrLessEquals(tester.getRect(panel).bottom - AppTokens.spaceMD),
+        );
+      }
+    }
   }, variant: windows);
 
   testWidgets('רוחב שנגרר נשמר במעבר בין החלוניות ואחרי סגירה', (

@@ -353,7 +353,12 @@ class PersonalNotesRepository {
     PdfNoteAnchor? pdfAnchor,
     int? categoryId,
   }) async {
-    final book = await _bookForPlace(bookId, categoryId, pdfAnchor: pdfAnchor);
+    final book = await _bookForPlace(
+      bookId,
+      categoryId,
+      pdfAnchor: pdfAnchor,
+      noteId: noteId,
+    );
     return _service.repositionNote(
       bookId: bookId,
       bookContent: book.content,
@@ -371,7 +376,12 @@ class PersonalNotesRepository {
     PdfNoteAnchor? pdfAnchor,
     int? categoryId,
   }) async {
-    final book = await _bookForPlace(bookId, categoryId, pdfAnchor: pdfAnchor);
+    final book = await _bookForPlace(
+      bookId,
+      categoryId,
+      pdfAnchor: pdfAnchor,
+      noteId: noteId,
+    );
     return _service.moveNote(
       bookId: bookId,
       bookContent: book.content,
@@ -426,15 +436,26 @@ class PersonalNotesRepository {
     return _database.listBooksWithNotes();
   }
 
-  /// הטקסט לקביעת מיקום של הערה. כשהוא לא נקרא, מספר השורה לבדו אינו מיקום,
-  /// וההערה נשארת בעורך.
+  /// הטקסט לקביעת מיקום של הערה. כשהוא לא נקרא, או שהספר אינו זמין, מספר
+  /// השורה לבדו אינו מיקום, וההערה נשארת בעורך עם המיקום השמור שלה.
   Future<NotesBookText> _bookForPlace(
     String bookId,
     int? categoryId, {
     PdfNoteAnchor? pdfAnchor,
+    String? noteId,
   }) async {
-    final book = await _loadBookText(bookId, categoryId: categoryId);
-    if (book.missing == NoteWithheld.loadFailed && pdfAnchor == null) {
+    final evidence =
+        noteId == null ||
+            pdfAnchor != null ||
+            parsePersonalNotesBookKey(bookId).source == null
+        ? null
+        : (await _database.getNote(noteId))?.evidence;
+    final book = await _loadBookText(
+      bookId,
+      categoryId: categoryId,
+      evidence: evidence,
+    );
+    if (book.missing != null && pdfAnchor == null) {
       throw StateError(NotesMessages.bookTextUnavailable);
     }
     return book;
@@ -444,12 +465,18 @@ class PersonalNotesRepository {
     String bookId, {
     int? categoryId,
     bool refresh = false,
+    ParagraphEvidence? evidence,
   }) async {
     if (bookId == PersonalNote.generalBookId) return const NotesBookText('');
     final parsed = parsePersonalNotesBookKey(bookId);
     if (parsed.source case final source?) {
       _lastContent = null;
-      return _loadSourceBookText(parsed.title, source, categoryId);
+      return _loadSourceBookText(
+        parsed.title,
+        source,
+        categoryId,
+        evidence: evidence,
+      );
     }
     BookLocation? location;
     try {
@@ -548,19 +575,36 @@ class PersonalNotesRepository {
   Future<NotesBookText> _loadSourceBookText(
     String title,
     BookSource source,
-    int? categoryId,
-  ) async {
+    int? categoryId, {
+    ParagraphEvidence? evidence,
+  }) async {
     const unavailable = NotesBookText.missing(NoteWithheld.bookUnavailable);
     try {
-      final record = await BookDatabaseResolver.resolveBook(
+      var record = await BookDatabaseResolver.resolveBook(
         title: title,
         categoryId: categoryId,
         preferSource: source,
       );
       if (record == null || record.source != source) return unavailable;
+      String? identity;
+      if (evidence != null && evidence.source.isNotEmpty) {
+        final editions = await _textEditions(record);
+        final match = editions
+            .where(
+              (edition) => evidence.isOf(edition.identity, shared: true),
+            )
+            .firstOrNull;
+        if (match == null) return unavailable;
+        identity = match.identity;
+        record = await BookDatabaseResolver.resolveBookById(
+          match.id,
+          source: source,
+        );
+        if (record == null) return unavailable;
+      }
       final book = record.book, repository = record.repository;
       if (_hasNoText(book.fileType)) return const NotesBookText('');
-      final identity = await _identityOf(record);
+      identity ??= await _identityOf(record);
       if (book.isFileBacked) {
         final path = book.filePath;
         return path == null || !await File(path).exists()
@@ -574,12 +618,14 @@ class PersonalNotesRepository {
               );
       }
       final version = await _versionOf(repository: repository);
-      final content = await DatabaseLibraryProvider.instance.getBookText(
-        title,
-        book.categoryId,
-        book.fileType ?? 'txt',
-        preferSource: source,
-      );
+      final content = evidence != null && evidence.source.isNotEmpty
+          ? await DatabaseLibraryProvider.instance.readResolvedBookText(record)
+          : await DatabaseLibraryProvider.instance.getBookText(
+              title,
+              book.categoryId,
+              book.fileType ?? 'txt',
+              preferSource: source,
+            );
       return content == null
           ? unavailable
           : NotesBookText(

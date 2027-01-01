@@ -12,6 +12,7 @@ import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
 import 'package:otzaria/indexing/bloc/indexing_event.dart';
 import 'package:otzaria/indexing/bloc/indexing_state.dart';
 import 'package:otzaria/indexing/models/index_check_scope.dart';
+import 'package:otzaria/indexing/models/indexing_run_diagnostics.dart';
 import 'package:otzaria/indexing/models/indexing_run_result.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/indexing/services/release_index_builder_cli.dart';
@@ -59,6 +60,19 @@ class _FullDriveRepository extends IndexingRepository {
 
   @override
   Future<int> indexDriveFreeBytes() async => 0;
+}
+
+/// עדכון ספרייה שמתחיל אחרי שהריצה בדקה שהמסד פתוח, ולפני שפתחה את המנוע.
+class _UpdateStartsRepository extends IndexingRepository {
+  _UpdateStartsRepository(super.provider);
+
+  @override
+  Future<void> prepareIndexingResources([
+    IndexingRunDiagnosticsCollector? diagnostics,
+  ]) async {
+    await SqliteDataProvider.instance.closeForExternalWrite();
+    await super.prepareIndexingResources(diagnostics);
+  }
 }
 
 /// חיי האינדקס דרך האפליקציה: פתיחה, בנייה, עדכון ספרייה, עצירה ואיפוס.
@@ -833,10 +847,80 @@ void main() {
     expect(kept.checkKeys, {'id:3'});
   });
 
+  test(
+    'a run the library update catches before the engine opens stops',
+    () async {
+      if (!engine) return markTestSkipped(searchEngineSkipReason);
+      final racing = _UpdateStartsRepository(provider);
+      final books = library.library.getIndexableBooks();
+      try {
+        final run = await racing.runIndexing(
+          library.library,
+          changedBooks: [books[1]],
+          onProgress: (_, _) {},
+        );
+        expect(run.cancelled, isTrue);
+      } finally {
+        await SqliteDataProvider.instance.reopenAfterExternalWrite();
+      }
+      final kept = await PendingReindexStore.forIndex(
+        provider.activeIndexPath,
+      )!.read();
+      expect(kept.keys, {'id:2'});
+      await index();
+      expect(await found('שורה'), linesOf([1, 2, 3, 4]));
+    },
+  );
+
+  test(
+    'an external write during a running build preserves pending work',
+    () async {
+      if (!engine) return markTestSkipped(searchEngineSkipReason);
+      repository.pauseIndexing();
+      final books = library.library.getIndexableBooks();
+      final run = repository.runIndexing(
+        library.library,
+        changedBooks: [books[1]],
+        check: IndexCheckScope.library,
+        onProgress: (_, _) {},
+      );
+      var settled = false;
+      run.whenComplete(() => settled = true).ignore();
+      while (!settled &&
+          backend.collectDiagnostics()['libraryJob'] != 'build') {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(settled, isFalse, reason: 'build never started');
+      try {
+        await SqliteDataProvider.instance.closeForExternalWrite();
+        expect((await run).cancelled, isTrue);
+        PendingReindexStore.resetMemoryForTesting();
+        final kept = await PendingReindexStore.forIndex(
+          provider.activeIndexPath,
+        )!.read();
+        expect(kept.keys, {'id:2'});
+        expect(kept.checkLibrary, isTrue);
+      } finally {
+        await SqliteDataProvider.instance.reopenAfterExternalWrite();
+      }
+    },
+  );
+
   test('an update while the first build runs is built too', () async {
     if (!engine) return markTestSkipped(searchEngineSkipReason);
     repository.pauseIndexing();
-    final run = index();
+    var ended = false;
+    final run = index().whenComplete(() => ended = true);
+    run.ignore(); // The result is awaited below, including an early failure.
+    // the update comes while the build runs: before the build opened the
+    // engine, the open refuses a database that is held for the write
+    while (!ended && backend.collectDiagnostics()['libraryJob'] != 'build') {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    if (ended) {
+      await run;
+      fail('The first build ended before the library update could start.');
+    }
     await library.update(
       (db) => SmallSeforimLibrary.writeBook(db, 1, ['שורה אחרת']),
     );

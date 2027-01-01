@@ -161,6 +161,10 @@ class LineScrollController {
   /// היעד של [goBack] ושל [goForward], או null כשאין לאן.
   ValueListenable<ReadingHistoryEnds> get history => _history;
 
+  /// זהות הכותרת והסעיף של מקום, כשאפשר לזהות אותם בתוכן העניינים.
+  Object? historyEntryFor(ReadingAnchor anchor) =>
+      _historyEntryOf?.call(anchor);
+
   /// צילום לתפריט שנפתח כעת; ערכים זהים במיקומים שונים אינם מאוחדים.
   ReadingBackHistory get backHistory => ReadingBackHistory._(
     _historyOwner,

@@ -41,7 +41,7 @@ Future<void> showSafeModeAfterCrashesDialog(BuildContext context) async {
     content:
         'התוכנה נסגרה באופן לא צפוי פעמיים ברציפות בזמן הפתיחה, ולכן הופעלה '
         'הפעם בלי תוספים. אם תוסף גורם לתקלה, אפשר להשבית אותו בהגדרות ← '
-        'ניהול כלים, ואחר כך להפעיל מחדש כרגיל.',
+        'כלים, ואחר כך להפעיל מחדש כרגיל.',
     cancelText: 'הישאר במצב בטוח',
     confirmText: context.settingsText('הפעל מחדש כרגיל'),
   );

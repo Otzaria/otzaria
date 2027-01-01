@@ -202,6 +202,7 @@ class CommentaryListBase extends StatefulWidget {
   final ValueChanged<List<String>>? onSelectedCommentatorsOverrideChanged;
   final SelectionSyncController? selectionSyncController;
   final ValueListenable<int>? openFilterRequest;
+  final ValueNotifier<bool?>? pendingFilterRequest;
   final ValueNotifier<int>? openFilterNotifier;
   final ValueNotifier<int>? closeFilterNotifier;
   // כאשר מסופק, CommentaryListBase ישתמש בו לחיפוש ולא יציג שורת חיפוש פנימית
@@ -276,6 +277,7 @@ class CommentaryListBase extends StatefulWidget {
     this.onSelectedCommentatorsOverrideChanged,
     this.selectionSyncController,
     this.openFilterRequest,
+    this.pendingFilterRequest,
     this.openFilterNotifier,
     this.closeFilterNotifier,
     this.externalSearchController,
@@ -1074,6 +1076,8 @@ class CommentaryListBaseState extends State<CommentaryListBase>
     widget.selectionSyncController?.addListener(_handleExternalSelectionChange);
     widget.openFilterRequest?.addListener(_handleOpenFilterRequest);
     _lastSeenFilterRequest = widget.openFilterRequest?.value ?? 0;
+    widget.pendingFilterRequest?.addListener(_applyPendingFilterRequest);
+    _applyPendingFilterRequest();
     widget.openFilterNotifier?.addListener(_onOpenFilterRequest);
     widget.closeFilterNotifier?.addListener(_onCloseFilterRequest);
     _searchFocusNode.addListener(_handleSearchFocusChange);
@@ -1177,6 +1181,13 @@ class CommentaryListBaseState extends State<CommentaryListBase>
       oldWidget.openFilterRequest?.removeListener(_handleOpenFilterRequest);
       widget.openFilterRequest?.addListener(_handleOpenFilterRequest);
       _lastSeenFilterRequest = widget.openFilterRequest?.value ?? 0;
+    }
+    if (oldWidget.pendingFilterRequest != widget.pendingFilterRequest) {
+      oldWidget.pendingFilterRequest?.removeListener(
+        _applyPendingFilterRequest,
+      );
+      widget.pendingFilterRequest?.addListener(_applyPendingFilterRequest);
+      _applyPendingFilterRequest();
     }
     if (oldWidget.openFilterNotifier != widget.openFilterNotifier) {
       oldWidget.openFilterNotifier?.removeListener(_onOpenFilterRequest);
@@ -1467,6 +1478,18 @@ class CommentaryListBaseState extends State<CommentaryListBase>
     _openCommentatorsFilter();
   }
 
+  void _applyPendingFilterRequest() {
+    final request = widget.pendingFilterRequest;
+    final showFilter = request?.value;
+    if (showFilter == null) return;
+    request!.value = null;
+    if (showFilter) {
+      _openCommentatorsFilter();
+    } else {
+      _closeCommentatorsFilter();
+    }
+  }
+
   void _closeCommentatorsFilter() {
     setState(() {
       _showCommentatorsFilter = false;
@@ -1526,6 +1549,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
       _handleExternalSelectionChange,
     );
     widget.openFilterRequest?.removeListener(_handleOpenFilterRequest);
+    widget.pendingFilterRequest?.removeListener(_applyPendingFilterRequest);
     widget.openFilterNotifier?.removeListener(_onOpenFilterRequest);
     widget.closeFilterNotifier?.removeListener(_onCloseFilterRequest);
     widget.externalSearchController?.removeListener(_onExternalSearchChanged);

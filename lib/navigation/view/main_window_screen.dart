@@ -464,7 +464,6 @@ class MainWindowScreenState extends State<MainWindowScreen>
       label: 'כלים',
       shortcutKey: 'key-shortcut-open-more',
     ),
-    // התוספים שלא אומתו בלבד.
     (
       screen: null,
       panel: SidePanel.extensions,
@@ -522,25 +521,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
         return true;
       }
     }
-    // גם rebuild כשמשתנה מספר הפלאגינים הגלויים בכלים (לטובת _isAllToolsHidden)
-    final prevVisible = prev is PluginSystemLoaded
-        ? prev.plugins
-              .where(
-                (p) =>
-                    p.enabled &&
-                    p.showInTools &&
-                    p.hasToolPage &&
-                    !p.pinnedToNavRail,
-              )
-              .length
-        : -1;
-    final currVisible = curr.plugins
-        .where(
-          (p) =>
-              p.enabled && p.showInTools && p.hasToolPage && !p.pinnedToNavRail,
-        )
-        .length;
-    return prevVisible != currVisible;
+    return false;
   }
 
   /// מחזיר את רשימת התוספים המוצמדים-לסרגל מתוך ה-state, או רשימה ריקה כשאין.
@@ -553,24 +534,11 @@ class MainWindowScreenState extends State<MainWindowScreen>
     return state.pluginsPinnedToNavRail.filterForOfflineMode(isOfflineMode);
   }
 
-  /// מחזיר `true` כאשר כל הכלים המובנים מוסתרים וגם אין תוסף מותקן ומופעל
-  /// המוצג במסך הכלים. במצב זה אין טעם להציג את פריט "כלים" בסרגל הניווט.
-  static bool _isAllToolsHidden(
-    SettingsState settingsState,
-    PluginSystemState pluginState,
-  ) {
-    final allBuiltInsHidden = kBuiltInToolsCatalog.every(
-      (m) => settingsState.hiddenBuiltInToolIds.contains(m.toolId),
-    );
-    if (!allBuiltInsHidden) return false;
-    if (pluginState is! PluginSystemLoaded) return true;
-    return pluginState.plugins
-        .where(
-          (p) =>
-              p.enabled && p.showInTools && p.hasToolPage && !p.pinnedToNavRail,
-        )
-        .isEmpty;
-  }
+  /// כשכל הכלים המובנים מוסתרים אין טעם להציג את "כלים" בסרגל הניווט.
+  static bool _isAllToolsHidden(SettingsState settingsState) =>
+      kBuiltInToolsCatalog.every(
+        (m) => settingsState.hiddenBuiltInToolIds.contains(m.toolId),
+      );
 
   /// מזהה הכלי שהכרטיסיה הפעילה מציגה, או `null` אם אינה כרטיסיית כלי.
   /// מזין את הדגשת הפריטים המוצמדים בסרגל הניווט.
@@ -4267,7 +4235,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
             buildWhen: (p, c) => _activeToolIdOf(p) != _activeToolIdOf(c),
             builder: (context, tabsState) {
               final activeToolId = _activeToolIdOf(tabsState);
-              final hideTools = _isAllToolsHidden(settingsState, pluginState);
+              final hideTools = _isAllToolsHidden(settingsState);
               final isReaderScreen =
                   state.currentScreen == Screen.reading ||
                   state.currentScreen == Screen.search;
@@ -4335,7 +4303,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
             isOfflineMode: settingsState.isOfflineMode,
             builtInToolsOrder: settingsState.builtInToolsOrder,
           );
-          final hideTools = _isAllToolsHidden(settingsState, pluginState);
+          final hideTools = _isAllToolsHidden(settingsState);
           return BlocBuilder<TabsBloc, TabsState>(
             buildWhen: (p, c) => _activeToolIdOf(p) != _activeToolIdOf(c),
             builder: (context, tabsState) {

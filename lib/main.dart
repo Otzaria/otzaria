@@ -101,6 +101,7 @@ import 'package:otzaria/core/windowing/dock_progress_listener.dart';
 import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/core/windowing/window_opener.dart';
 import 'package:otzaria/core/windowing/window_manager_app_window_controller.dart';
+import 'package:otzaria/core/windowing/windows_system_caret.dart';
 import 'package:otzaria/core/windowing/windows_touch_keyboard.dart';
 import 'package:otzaria/settings/services/backup_service.dart';
 import 'package:otzaria/core/http_client_registry.dart';
@@ -618,6 +619,8 @@ Future<void> _runAppBootstrap() async {
     );
     if (Platform.isWindows) {
       WindowsTouchKeyboard.instance.install();
+      // סמן המערכת אחרי שדה הכתיבה (זכוכית מגדלת "עקוב אחרי סמן הטקסט").
+      WindowsSystemCaret.instance.install();
       // בעלי דיאלוגי הקבצים מהחלון הראשי; בלי קישור — מהחיפוש של הספרייה.
       if (mainHandle != null) {
         DialogOwner.mainWindowHwnd = mainHandle;

@@ -22,14 +22,10 @@ class PluginGroupCatalogEntry extends ToolCatalogEntry {
   @override
   bool get isPlugin => !group.isToolsSection;
 
-  /// תיקיית תוספים מוצגת בכלים רק כשכל חבריה מאומתים; תיקייה מעורבת או ריקה
-  /// מוצגת בהרחבות, יחד עם כל חבריה.
+  /// תיקייה מעורבת או ריקה אינה מאומתת, ולכן מוצגת עם התוספים שלא אושרו.
   @override
-  ToolsLauncherSection get section =>
-      group.isToolsSection ||
-          (members.isNotEmpty && members.every((member) => member.isVerified))
-      ? ToolsLauncherSection.tools
-      : ToolsLauncherSection.extensions;
+  bool get isVerified =>
+      members.isNotEmpty && members.every((member) => member.isVerified);
 }
 
 /// מציב כל קבוצה במקום החבר הראשון, בלי לשנות סדר או לחשוף פריטים מוסתרים.

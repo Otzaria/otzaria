@@ -267,7 +267,7 @@ class SettingsRepository {
   /// (PluginUsageTracker). נשמר במכשיר בלבד.
   static const String keyPluginUsage = 'key-plugin-usage';
 
-  /// האם להציג הודעה על תוספים והרחבות שלא היו בשימוש לאורך זמן.
+  /// האם להציג הודעה על תוספים שלא היו בשימוש לאורך זמן.
   static const String keyUnusedPluginsNotice = 'key-unused-plugins-notice';
 
   /// CSV של מזהי כלים מובנים שהמשתמש הצמיד לסרגל הניווט הראשי.

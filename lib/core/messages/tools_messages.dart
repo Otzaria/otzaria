@@ -7,7 +7,7 @@ abstract class ToolsMessages {
       'התוסף "$pluginName" פועל ברקע בלבד. כדי שיפעל, יש לאשר לו "הפעלה ברקע" '
       'בהגדרות → כלים';
   static String builtInToolHidden(String toolLabel) =>
-      'הכלי "$toolLabel" מוסתר. ניתן להציג אותו דרך הגדרות → ניהול כלים';
+      'הכלי "$toolLabel" מוסתר. ניתן להציג אותו דרך הגדרות → כלים';
   static String toolNotFound(String toolId) => 'הכלי "$toolId" לא נמצא';
   static String pluginInstanceLimitReached(String pluginName, int max) =>
       'התוסף "$pluginName" כבר פתוח ב-$max מופעים. יש לסגור אחד מהם כדי '
