@@ -436,6 +436,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   // Cleared in `_onPdfViewerControllerUpdate` once the controller's spread
   // catches up.
   int? _lastInitiatedTargetPage;
+  // הזום של הצפיין בעדכון הקודם של ה-controller. סרגל הזום מוצג רק כשהזום
+  // עצמו השתנה (גלגלת עם Ctrl, צביטה), ולא כשהמצב רק מתיישר עם ההתאמה לרוחב.
+  double? _lastViewerZoom;
   // Target of the page-turn currently being animated (NOT including queued
   // ones). Set when an animation starts, cleared after its goToPage settles.
   // When we drop the held-key queue, `_lastInitiatedTargetPage` snaps back
@@ -771,11 +774,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       _currentLeftPaneTabIndex = _navTabIndex;
     }
 
-    _leftPaneTabController = TabController(
+    _leftPaneTabController = AppTabController(
       length: _leftPaneTabCount,
       vsync: this,
       initialIndex: _currentLeftPaneTabIndex,
-      animationDuration: AppMotion.tabSwitch,
     );
     // ה-listener נורה רק על שינוי, ובלי סימון מיידי סרגל החיפוש מושבת
     // (issue #1063). לשונית אוטומטית נסמכת ב-didChangeDependencies, שם ידוע הרוחב.
@@ -941,11 +943,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       _hasBookmarks = has;
       final index = wasShowing ? _navTabIndex : previous.index + (has ? 1 : -1);
       previous.removeListener(_leftPaneTabControllerListener);
-      _leftPaneTabController = TabController(
+      _leftPaneTabController = AppTabController(
         length: _leftPaneTabCount,
         vsync: this,
         initialIndex: index.clamp(0, _leftPaneTabCount - 1),
-        animationDuration: AppMotion.tabSwitch,
       )..addListener(_leftPaneTabControllerListener);
       _currentLeftPaneTabIndex = _leftPaneTabController!.index;
       previous.dispose();
@@ -4520,11 +4521,18 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
     // Sync wheel/pinch zoom into BLoC so toolbar buttons start from the
     // current zoom, and show the zoom bar just like the toolbar buttons do.
+    final previousViewerZoom = _lastViewerZoom;
+    _lastViewerZoom = newZoom;
     final currentState = _bloc.state;
     if (currentState is PdfBookLoaded &&
         (currentState.zoom - newZoom).abs() > 0.001) {
       _bloc.add(pdf_events.UpdateZoom(newZoom));
-      _bloc.add(const pdf_events.SetShowZoomBar(true));
+      // המצב נפתח בזום 1.0 ו-pdfrx מתאים לרוחב בזום אחר; בלי הבדיקה הזו
+      // הגלילה הראשונה אחרי הפתיחה הציגה את הסרגל בלי שום זום.
+      if (previousViewerZoom != null &&
+          (previousViewerZoom - newZoom).abs() > 0.001) {
+        _bloc.add(const pdf_events.SetShowZoomBar(true));
+      }
     }
 
     final newPage = widget.tab.pdfViewerController.pageNumber;

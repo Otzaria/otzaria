@@ -340,6 +340,10 @@ class _Harness {
       reporting: pendingReports.last,
     );
     expect(find.byType(TabbedReportDialog), findsNothing);
+    // הודעת "הטיוטה נשמרה" (#8581) נשארת כמה שניות בתחתית החלון, והצעד
+    // הבא כאן פותח מיד טופס נוסף שכפתוריו באותו מקום.
+    UiSnack.hide();
+    await tester.pump();
   }
 
   Future<void> finishPreviewReads() async {
@@ -818,6 +822,8 @@ void main() {
         dialog: find.byType(TabbedReportDialog),
         reporting: harness.pendingReports.last,
       );
+      // #8581: a report that was queued is no longer a draft.
+      expect(find.textContaining('הטיוטה נשמרה'), findsNothing);
       final queued = (await reportIo(
         tester,
         () => DirectErrorReportService().getPendingReports(),

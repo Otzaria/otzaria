@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:ui' show CheckedState;
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -1345,6 +1347,34 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle();
       expect(_selectedTiles(tester), ['בראשית פרק 1']);
+    });
+
+    testWidgets('שורה במצב סימון מגיעה לקורא המסך כתיבת סימון, לא כלחצן', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpMany(tester);
+      SemanticsData row(String text) =>
+          tester.getSemantics(find.text(text)).getSemanticsData();
+
+      // בלי סימון השורה היא לחצן רגיל.
+      expect(row('בראשית פרק 2').flagsCollection.isButton, isTrue);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.tap(find.text('בראשית פרק 2'));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+
+      final checked = row('בראשית פרק 2');
+      final unchecked = row('בראשית פרק 3');
+      for (final d in [checked, unchecked]) {
+        expect(d.flagsCollection.isButton, isFalse);
+        expect(d.flagsCollection.isChecked, isNot(CheckedState.none));
+        expect(d.hasAction(SemanticsAction.tap), isTrue);
+      }
+      expect(checked.flagsCollection.isChecked, CheckedState.isTrue);
+      expect(unchecked.flagsCollection.isChecked, CheckedState.isFalse);
+      handle.dispose();
     });
 
     testWidgets('End בלי Ctrl נשאר לשדה ההקלדה', (tester) async {

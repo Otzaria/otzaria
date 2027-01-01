@@ -3315,10 +3315,15 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     }
 
     unawaited(
-      _scrollOffsetController.animateScroll(
-        offset: delta,
-        duration: AppTokens.animFast,
-        curve: Curves.easeOut,
+      AppMotion.scroll(
+        context,
+        AppTokens.animFast,
+        animate: (duration) => _scrollOffsetController.animateScroll(
+          offset: delta,
+          duration: duration,
+          curve: Curves.easeOut,
+        ),
+        jump: () => _scrollOffsetController.jumpBy(delta),
       ),
     );
   }

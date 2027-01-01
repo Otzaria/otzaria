@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/theme/app_shadows.dart';
+import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
@@ -267,7 +268,7 @@ class _FloatingPaneDragHandleState extends State<FloatingPaneDragHandle> {
                   ignoring: !visible,
                   child: AnimatedOpacity(
                     opacity: visible ? 1 : 0,
-                    duration: AppTokens.animFast,
+                    duration: AppMotion.duration(context, AppTokens.animFast),
                     // רקע משלה: מעל דף של תוסף אין ערובה לניגודיות.
                     child: Material(
                       color: cs.surfaceContainerHigh,

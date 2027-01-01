@@ -350,7 +350,7 @@ class _AppTopBarState extends State<AppTopBar>
     final initial = widget.secondaryRowVisible?.value != false ? 1.0 : 0.0;
     _anim = AnimationController(
       vsync: this,
-      duration: AppTokens.animNormal,
+      duration: AppMotion.controller(AppTokens.animNormal),
       value: initial,
     );
     _progress = CurvedAnimation(parent: _anim, curve: Curves.easeInOut);
@@ -703,7 +703,7 @@ class _AppTopBarLayoutState extends State<AppTopBarLayout>
     with SingleTickerProviderStateMixin {
   late final AnimationController _reveal = AnimationController(
     vsync: this,
-    duration: AppTokens.animFast,
+    duration: AppMotion.controller(AppTokens.animFast),
     value: 1.0,
   );
   final FocusNode _barFocus = FocusNode(

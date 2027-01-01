@@ -189,6 +189,7 @@ class UiSnack {
     VoidCallback? onTap,
   }) {
     message = normalizeFinalPeriod(message);
+    duration = SystemMotion.messageDuration(duration);
     // החלון נקבע פעם אחת, כדי שכל ההמשך (גם אחרי פריים) יוצג באותו חלון.
     final keys = window ?? AppWindowKeys.current;
     final navigator = keys.navigator;

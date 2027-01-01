@@ -129,7 +129,7 @@ dependencies:
   otzaria_report_contract:
     path: packages/otzaria_report_contract
   # Database-backed page view (lib/tzurat_hadaf).
-  tzurat_hadaf: ^0.13.1
+  tzurat_hadaf: ^0.13.2
   seforim_library_updater:
     git:
       url: https://github.com/Otzaria/otzaria_library_updater
@@ -141,7 +141,7 @@ dependencies:
   window_manager:
     git:
       url: https://github.com/Otzaria/window_manager
-      ref: 529b0a9641f99b60c2fe699dd3ae6fd14483324a
+      ref: a318dc7a0fe7eba386aa2862bf4c88e2dfe24454
       path: packages/window_manager
   screen_retriever: ^0.2.2
   # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור ubuntu-flutter-community/flutter_spinbox#102–#114, #116.

@@ -233,7 +233,7 @@ class _BarSplitButtonState<T> extends State<BarSplitButton<T>> {
                 // החץ מתהפך כשהחלון פתוח, סביב מרכז האייקון.
                 child: AnimatedRotation(
                   turns: _menuOpen ? 0.5 : 0,
-                  duration: AppTokens.animFast,
+                  duration: AppMotion.duration(context, AppTokens.animFast),
                   curve: Curves.easeInOut,
                   child: Icon(
                     FluentIcons.chevron_down_16_regular,

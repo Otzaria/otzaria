@@ -1043,7 +1043,7 @@ jobs:
 
       - name: Download prebuilt WPE runtime SDK
         env:
-          WPE_RUNTIME_SHA256: ca7e706c0ec2f66623fede2c369e3e13339448843e125f2ccd1553f4a3c4bcaf
+          WPE_RUNTIME_SHA256: aba3c8995830b2f8cd715a9c2d22ff92ecaf4df751fd7721150cc83020e82340
           WPE_RUNTIME_VERSION: 2.48.7
           GITHUB_TOKEN: ${{ github.token }}
         run: |

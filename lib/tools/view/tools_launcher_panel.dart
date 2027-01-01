@@ -2559,7 +2559,7 @@ class ToolTile extends StatelessWidget {
   }) {
     return AnimatedOpacity(
       opacity: visible ? 1 : 0,
-      duration: Durations.short3,
+      duration: AppMotion.duration(context, Durations.short3),
       child: SizedBox(
         width: menuButtonSize,
         height: menuButtonSize,
@@ -2807,8 +2807,10 @@ class _MovePulse extends StatefulWidget {
 
 class _MovePulseState extends State<_MovePulse>
     with SingleTickerProviderStateMixin {
+  static const _pulseDuration = Duration(milliseconds: 320);
+
   late final AnimationController _controller = AnimationController(
-    duration: AppMotion.controller(const Duration(milliseconds: 320)),
+    duration: AppMotion.controller(_pulseDuration),
     vsync: this,
     value: 1.0,
   );
@@ -2821,6 +2823,7 @@ class _MovePulseState extends State<_MovePulse>
   void didUpdateWidget(covariant _MovePulse oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.nonce != oldWidget.nonce && widget.nonce != 0) {
+      _controller.duration = AppMotion.controller(_pulseDuration);
       _controller.forward(from: 0);
     }
   }

@@ -1938,10 +1938,10 @@ packages:
     dependency: "direct main"
     description:
       name: tzurat_hadaf
-      sha256: "61f93f95bc69823e7833a1e7a5960bc4da01b9559d74ee357ab8ac7ca077f75f"
+      sha256: "37c3d559a33af584f221b851d068fae302825e8cc3671e08396f1e2b303c6d0f"
       url: "https://pub.dev"
     source: hosted
-    version: "0.13.1"
+    version: "0.13.2"
   url_launcher:
     dependency: "direct main"
     description:
@@ -2138,8 +2138,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/window_manager"
-      ref: "529b0a9641f99b60c2fe699dd3ae6fd14483324a"
-      resolved-ref: "529b0a9641f99b60c2fe699dd3ae6fd14483324a"
+      ref: "a318dc7a0fe7eba386aa2862bf4c88e2dfe24454"
+      resolved-ref: "a318dc7a0fe7eba386aa2862bf4c88e2dfe24454"
       url: "https://github.com/Otzaria/window_manager"
     source: git
     version: "0.5.2"

@@ -256,6 +256,7 @@ ReaderLineSpec buildReaderLineSpec(int lineIndex, ReaderLineContext ctx) {
     searchMode: main ? state.searchMode : SearchMode.exact,
     searchDistance: main ? state.searchDistance : 0,
     matchPolicy: main ? state.matchPolicy : SearchMatchPolicy.standard,
+    localLiteralSearch: main && state.searchOrigin == InBookSearchOrigin.inBook,
     partialWordHighlight:
         main &&
         literalPartialWordMatch(

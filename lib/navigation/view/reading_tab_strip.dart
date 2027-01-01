@@ -14,6 +14,7 @@ import 'package:otzaria/navigation/view/tab_visuals.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/view/pane_drop_target.dart';
 import 'package:otzaria/theme/app_shadows.dart';
+import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/misc/app_context_menu.dart';
 import 'package:otzaria/widgets/misc/escape_layers.dart';
@@ -245,9 +246,10 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
       if (target == position.pixels) return;
 
       if (animate) {
-        position.animateTo(
+        AppMotion.scrollPosition(
+          position,
           target,
-          duration: AppTokens.animFast,
+          AppTokens.animFast,
           curve: Curves.easeOut,
         );
       } else {

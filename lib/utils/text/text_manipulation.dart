@@ -26,7 +26,11 @@ import 'package:otzaria/utils/many_listener_value_notifier.dart';
 import 'package:otzaria/search/models/search_match_policy.dart';
 import 'package:otzaria/theme/search_highlight_css.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart'
-    show LiteralEdgeCheck, isOverlongSearchQuery, literalEdgeCheck;
+    show
+        LiteralEdgeCheck,
+        isOverlongSearchQuery,
+        literalEdgeCheck,
+        literalPartialRegularLetter;
 import 'package:otzaria/search/utils/user_regex_query.dart';
 
 export 'find_ref_text_matching.dart';
@@ -1253,6 +1257,8 @@ _CompiledHighlightPattern? _resolveHighlightPattern(
   bool isFuzzy, {
   bool anyOrder = false,
   SearchQuerySemantics querySemantics = SearchQuerySemantics.regular,
+  bool partialWordMatch = false,
+  bool localLiteralSearch = false,
 }) {
   if (!isFuzzy) querySemantics = SearchQuerySemantics.regular;
   final userRegex = UserRegexQuery.matcher(searchQuery);
@@ -1270,10 +1276,10 @@ _CompiledHighlightPattern? _resolveHighlightPattern(
   if (!isFuzzy || querySemantics == SearchQuerySemantics.smart) {
     alternativeWords = withHolyNameAlternatives(searchQuery, alternativeWords);
   }
-  final key = _highlightRequestKey(
+  String keyOf(Map<int, List<String>> alternatives) => _highlightRequestKey(
     searchQuery,
     searchOptions,
-    alternativeWords,
+    alternatives,
     spacingValues,
     searchDistance,
     isFuzzy,
@@ -1281,10 +1287,21 @@ _CompiledHighlightPattern? _resolveHighlightPattern(
     querySemantics,
   );
   // תבנית מבוססת-אינדקס שהוזנה מראש קודמת ל-fallback: היא מדגישה את
-  // הווריאנטים שהחיפוש באמת התאים, לא רק את צורת השאילתה.
-  final primed = _primedHighlightCache[key];
+  // הווריאנטים שהחיפוש באמת התאים, לא רק את צורת השאילתה. היא הוכנה בלי
+  // החלופה של ההתאמה החלקית, ולכן נמצאת לפי המפתח שבלעדיה.
+  var key = keyOf(alternativeWords);
+  final primed = localLiteralSearch && partialWordMatch
+      ? null
+      : _primedHighlightCache[key];
   if (primed != null) {
     return primed;
+  }
+  if (partialWordMatch) {
+    final extended = _withPartialRegularLetter(searchQuery, alternativeWords);
+    if (!identical(extended, alternativeWords)) {
+      alternativeWords = extended;
+      key = keyOf(alternativeWords);
+    }
   }
   if (_highlightCacheValid && key == _highlightCacheKey) {
     return _highlightCacheValue;
@@ -1312,6 +1329,28 @@ _CompiledHighlightPattern? _resolveHighlightPattern(
   _highlightCacheValue = compiled;
   _highlightCacheValid = true;
   return compiled;
+}
+
+/// בהתאמה חלקית המילה האחרונה מתאימה גם בצורה הרגילה של האות הסופית שבסופה,
+/// כמו ברשימת התוצאות של החיפוש בספר ([literalPartialRegularLetter]): "יין"
+/// נמצא בתוך "דהיינו" וצריך להיות מודגש שם.
+Map<int, List<String>> _withPartialRegularLetter(
+  String query,
+  Map<int, List<String>> alternativeWords,
+) {
+  final regular = literalPartialRegularLetter(query);
+  final words = regular == null ? const <String>[] : splitQueryWords(query);
+  if (words.isEmpty) return alternativeWords;
+  final last = words.length - 1;
+  final word = removeVolwels(words[last]);
+  if (literalPartialRegularLetter(word) != regular) return alternativeWords;
+  final alternative = '${word.substring(0, word.length - 1)}$regular';
+  final existing = alternativeWords[last] ?? const <String>[];
+  if (existing.contains(alternative)) return alternativeWords;
+  return {
+    ...alternativeWords,
+    last: [...existing, alternative],
+  };
 }
 
 class _HighlightMatch {
@@ -1732,6 +1771,7 @@ String highLight(
   bool isSearchResultLine = false,
   bool yellowBackground = false,
   bool partialWordMatch = false,
+  bool localLiteralSearch = false,
   bool punctuationHidden = false,
   String? previousLine,
   String? nextLine,
@@ -1767,6 +1807,7 @@ String highLight(
     isSearchResultLine: isSearchResultLine,
     yellowBackground: yellowBackground,
     partialWordMatch: partialWordMatch,
+    localLiteralSearch: localLiteralSearch,
     punctuationHidden: punctuationHidden,
     previousLine: previousLine,
     nextLine: nextLine,
@@ -1791,6 +1832,7 @@ void _visitSearchHighlights(
   bool isSearchResultLine = false,
   bool yellowBackground = false,
   bool partialWordMatch = false,
+  bool localLiteralSearch = false,
   bool punctuationHidden = false,
   String? previousLine,
   String? nextLine,
@@ -1811,6 +1853,8 @@ void _visitSearchHighlights(
     isFuzzy,
     anyOrder: matchPolicy.anyOrder && !isFuzzy,
     querySemantics: matchPolicy.querySemantics,
+    partialWordMatch: partialWordMatch && !yellowBackground,
+    localLiteralSearch: localLiteralSearch && !yellowBackground,
   );
   if (compiled == null) return;
 
@@ -2025,6 +2069,7 @@ List<_HighlightMatch> _computeHighlightMatches(
     isFuzzy,
     anyOrder: (anyOrder ?? matchPolicy.anyOrder) && !isFuzzy,
     querySemantics: matchPolicy.querySemantics,
+    partialWordMatch: partialWordMatch,
   );
   if (compiled == null) return const [];
   return _matchesWithHighlightPattern(
@@ -2185,6 +2230,7 @@ List<_HighlightMatch> _queryMatches(
     const {},
     0,
     false,
+    partialWordMatch: partialWordMatch,
   );
   if (compiled == null) return const [];
   final requireTokenBoundaries = [
