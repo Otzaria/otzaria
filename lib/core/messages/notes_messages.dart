@@ -30,7 +30,7 @@ abstract class NotesMessages {
       'לא ניתן להגיע למיקום ההערה במסמך הזה';
   static const String noteRepositioned = 'מיקום ההערה עודכן';
   static String noteRepositionFailed(Object error) =>
-      'שינוי מיקום ההערה נכשל: $error';
+      'שינוי מיקום ההערה נכשל: ${error is StateError ? error.message : error}';
   static const String noteAnchorUnavailable =
       'אפשר לבחור מילים רק להערה שנמצאת בשורה של ספר טקסט';
   static const String noteLineUnavailable =
