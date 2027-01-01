@@ -38,6 +38,10 @@ class CommentaryPaneController extends ChangeNotifier {
   /// יעד הגלילה ברשימת המפרשים, מלחיצה על עוגן או על מפרש בטקסט הראשי.
   final scrollTarget = ValueNotifier<CommentaryScrollRequest?>(null);
 
+  /// "עבור למפרש" מרשימת בחירת המפרשים כשהמפרשים מוצגים מתחת לפסקה
+  /// (#8126): הכרטיס יושב בקורא, לא בחלונית.
+  final commentatorJumpBelow = ValueNotifier<CommentaryScrollRequest?>(null);
+
   TextBookTab? _tab;
   int _views = 0, _scrollRequestId = 0;
   int _tabIndex = kCommentaryTabIndex;
@@ -161,6 +165,9 @@ class CommentaryPaneController extends ChangeNotifier {
     );
   }
 
+  void jumpToCommentatorBelow(String title) => commentatorJumpBelow.value =
+      CommentaryScrollRequest(title: title, requestId: ++_scrollRequestId);
+
   void showBookNotes() => open(kNotesTabIndex);
 
   /// פותח את לשונית ההערות על [target], למשל הערות של מפרש.
@@ -216,6 +223,7 @@ class CommentaryPaneController extends ChangeNotifier {
     selectionSync.dispose();
     filterRequest.dispose();
     scrollTarget.dispose();
+    commentatorJumpBelow.dispose();
     super.dispose();
   }
 }
