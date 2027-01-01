@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/pdf_book/view/book_view_turn_button.dart';
@@ -509,6 +510,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     selection = _createSelection(() => _cache);
     DivineNamesRepository.instance.generation.addListener(_namesCleared);
     widget.highlights?.addListener(_highlightsChanged);
+    HardwareKeyboard.instance.addHandler(_trackRepeat);
     if (Settings.isInitialized) {
       final saved = _preferenceKey == null
           ? null
@@ -622,11 +624,38 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       length: _ready.pages.length,
       loader: _pageLoader(token),
       style: style,
-      radius: math.max(1, widget.prefetchRadius),
+      // הכפולה הבאה היא שני עמודים, ובלי שניהם הדפדוף מחכה להכנה.
+      radius: math.max(2, widget.prefetchRadius),
+      taskRunner: _prepareSlice,
       maxPages: _pageCap,
     );
     _loadTokens[cache] = token;
     return cache;
+  }
+
+  Future<void> _turnSlices = Future.value();
+
+  /// פרוסת הכנה של עמוד. כשהדף נע רצה אחת לפריים, כי כמה ברצף מעכבות את
+  /// ההנפשה; לפני שהוא נע אין מה לעכב, והוא מחכה לעמודים האלה.
+  Future<void> _prepareSlice(void Function() task) async {
+    if (_bookTurn.isAnimating) {
+      await (_turnSlices = _turnSlices.then((_) => _turnFrame()));
+    }
+    await Future<void>(task);
+  }
+
+  /// סוף הפריים הבא של הדפדוף; בחלון מוסתר אין פריימים, ולכן ההמתנה מוגבלת.
+  Future<void> _turnFrame() async {
+    if (!mounted || !_bookTurn.isAnimating) return;
+    final done = Completer<void>();
+    void complete([Object? _]) {
+      if (!done.isCompleted) done.complete();
+    }
+
+    final limit = Timer(const Duration(milliseconds: 100), complete);
+    unawaited(SchedulerBinding.instance.endOfFrame.then(complete));
+    await done.future;
+    limit.cancel();
   }
 
   /// מבטל את הטעינות של מטמון או בחירה ומשחרר אותם עם העמודים שהוכנו.
@@ -831,6 +860,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_trackRepeat);
     DivineNamesRepository.instance.generation.removeListener(_namesCleared);
     if (widget.focusKey != null) {
       _focusRepository?.unregisterTabContentFocusRequester(widget.focusKey!);
@@ -988,6 +1018,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
 
   void _onState(BuildContext context, TalmudDafState state) {
     if (state is! TalmudDafReady) return;
+    final repeat = _repeatTarget == state.index;
+    _repeatTarget = null;
     final revision = ++_navigationRevision;
     final previous = _ready.index;
     final moved = state.index != previous;
@@ -1004,7 +1036,12 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       _lastStream = null;
       _focusVisibleCache();
       if (_mode != DafBookLayout.single) {
-        await _visibleReady();
+        try {
+          await _visibleReady();
+        } catch (_) {
+          // עמוד שכבר לא מבוקש נזרק מהמטמון, וזו לא תקלה.
+          if (revision == _navigationRevision) rethrow;
+        }
         if (!mounted || revision != _navigationRevision) return;
       }
       _prepared();
@@ -1019,25 +1056,45 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       });
     }
 
-    final previousSpread = _spreadOf(state, previous);
-    final targetSpread = _spreadOf(state, state.index);
-    if (moved &&
-        _mode != DafBookLayout.single &&
-        !listEquals(previousSpread, targetSpread)) {
+    // כל עוד הדף לא נע, הכפולה שרואים היא זו שההיפוך יצא ממנה.
+    if (!_bookTurn.isTurning || _bookTurn.isAnimating) _turnFrom = previous;
+    final from = _turnFrom;
+    final leaves = !listEquals(
+      _spreadOf(state, from),
+      _spreadOf(state, state.index),
+    );
+    void failed(Object error) {
+      if (mounted) UiSnack.showError(CommonMessages.loadFailed);
+    }
+
+    if (moved && _mode != DafBookLayout.single && leaves) {
+      // מחווה שהתחילה לפני ההיפוך כבר הזיזה את הדף, ורק המשכה מנחית אותו.
+      _interactionFrom = _transform.value;
       unawaited(
         _bookTurn
-            .turn(forward: state.index > previous, update: update)
+            .turn(
+              forward: state.index > from,
+              update: update,
+              // מקש מוחזק מדפדף בקצב קבוע, ולכן ההיפוך שלו קצר.
+              duration: repeat ? AppMotion.pageTurn : null,
+              interrupt: true,
+            )
             .then((_) {
               if (mounted && revision == _navigationRevision) _applyFit();
             })
-            .catchError((Object error) {
-              if (mounted) UiSnack.showError(CommonMessages.loadFailed);
-            }),
+            .catchError(failed),
       );
     } else {
-      unawaited(update());
+      // חזרה לכפולה המוצגת לפני שהדף זז: אין לאן להפוך.
+      if (!leaves && !_bookTurn.isAnimating) _bookTurn.finish();
+      unawaited(update().catchError(failed));
     }
   }
+
+  int _turnFrom = 0;
+
+  /// היעד של היפוך שביקש מקש מוחזק.
+  int? _repeatTarget;
 
   void _go(int target, {bool fromScroll = false}) {
     final state = context.read<TalmudDafBloc>().state;
@@ -1053,6 +1110,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       _scrollTarget = _mode == DafBookLayout.single ? target : null;
       _scrollRequests.clear();
     }
+    _repeatTarget = _keyRepeats ? target : null;
     context.read<TalmudDafBloc>().add(TalmudDafPageRequested(target));
   }
 
@@ -1061,13 +1119,31 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     return state is TalmudDafReady ? _spreadOf(state, state.index) : _spread;
   }
 
+  /// בקשה בזמן היפוך: לחיצה כשהדף כבר נע מסיימת אותו ועוברת לבא. לפני כן,
+  /// ובמקש מוחזק, היא נבלעת, כדי שלא יצטברו היפוכים.
+  bool get _turnBlocked =>
+      _mode != DafBookLayout.single &&
+      _bookTurn.isTurning &&
+      (_keyRepeats || !_bookTurn.isAnimating);
+
+  /// הבקשה באה מחזרה של מקש מוחזק. נבדק כאן ולא ב-[_onKey], כי Enter מוחזק
+  /// על לחצן בסרגל מגיע כלחיצות רגילות.
+  bool _keyRepeats = false;
+
+  bool _trackRepeat(KeyEvent event) {
+    _keyRepeats = event is KeyRepeatEvent;
+    // שחרור המקש לא מגיע כשהחלון מאבד פוקוס, ולכן הסימון חי רק באירוע עצמו.
+    if (_keyRepeats) scheduleMicrotask(() => _keyRepeats = false);
+    return false;
+  }
+
   void _next() {
-    if (_mode != DafBookLayout.single && _bookTurn.isTurning) return;
+    if (_turnBlocked) return;
     _go(_navigationSpread.whereType<int>().last + 1);
   }
 
   void _previous() {
-    if (_mode != DafBookLayout.single && _bookTurn.isTurning) return;
+    if (_turnBlocked) return;
     _go(_navigationSpread.whereType<int>().first - 1);
   }
 
@@ -1079,7 +1155,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   }
 
   void _stepBy(int delta) {
-    if (_mode != DafBookLayout.single && _bookTurn.isTurning) return;
+    if (_turnBlocked) return;
     final state = context.read<TalmudDafBloc>().state;
     final index = state is TalmudDafReady ? state.index : _ready.index;
     if (_ready.pages.isEmpty) return;
@@ -1104,6 +1180,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   Future<void> _setMode(DafBookLayout mode) async {
     final latest = context.read<TalmudDafBloc>().state;
     final moved = latest is TalmudDafReady && latest.index != _ready.index;
+    _bookTurn.finish();
     _navigationRevision++;
     _scrollTarget = null;
     _preferredMode = mode;
@@ -1754,6 +1831,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     final box = _readerKey.currentContext?.findRenderObject();
     final global = _dragGlobal;
     if (!_dragging || box is! RenderBox || global == null) return;
+    // הגלילה כבר נמדדת לפי הכפולה הבאה, וכל הזזה תקטע את ההיפוך אליה.
+    if (_mode != DafBookLayout.single && _bookTurn.isTurning) return;
     final p = box.globalToLocal(global);
     final before = _mode == DafBookLayout.single
         ? _continuous.offset
@@ -1793,10 +1872,25 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     final g = _geometry;
     if (g == null) return;
     final t = g.constrain(translation, scale);
+    final before = _transform.value;
     _transform.value = Matrix4.identity()
       ..setTranslationRaw(t.dx, _mode == DafBookLayout.single ? 0 : t.dy, 0)
       ..scaleByDouble(scale, scale, scale, 1);
+    _landIfMoved(before);
   }
+
+  /// הדף המתהפך הוא תמונה, ולכן הזזה או זום לא נראים עד שהוא נוחת.
+  void _landIfMoved(Matrix4 before) {
+    if (!_bookTurn.isAnimating) return;
+    final a = before.storage, b = _transform.value.storage;
+    // הקנה המידה נגזר משורש, ולכן ערך זהה חוזר עם הפרש עיגול.
+    for (var i = 0; i < 16; i++) {
+      if ((a[i] - b[i]).abs() > .001) return _bookTurn.finish();
+    }
+  }
+
+  /// המקום שממנו נמדדת ההזזה של המחווה הנוכחית.
+  Matrix4 _interactionFrom = Matrix4.identity();
 
   void _applyFit() {
     final g = _geometry;
@@ -1980,6 +2074,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
                               controller: _bookTurn,
                               spreadBounds: _bookSpreadBounds,
                               enabled: _mode != DafBookLayout.single,
+                              duration: AppMotion.bookPageTurn,
+                              curve: AppTokens.curveStandard,
                               paper: AppSurfaces.readerBackground(context),
                               shadow: Theme.of(context).colorScheme.shadow,
                               edge: Theme.of(context)
@@ -2181,7 +2277,9 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
               panEnabled: !_dragging && _pressOnSelection == null,
               scaleEnabled: !_dragging && _pressOnSelection == null,
               scaleFactor: double.maxFinite,
+              onInteractionStart: (_) => _interactionFrom = _transform.value,
               onInteractionUpdate: (d) {
+                _landIfMoved(_interactionFrom);
                 if (d.scale == 1) return;
                 _manualZoom = true;
                 _scheduleZoomSave();
