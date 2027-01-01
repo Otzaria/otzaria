@@ -11,6 +11,7 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/book_common/utils/category_settings_utils.dart';
 import 'package:otzaria/book_common/utils/commentary_type_filter.dart';
 import 'package:otzaria/book_common/utils/commentator_group_builder.dart';
+import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
 import 'package:otzaria/text_book/widgets/text_book_state_builder.dart';
 import 'package:otzaria/widgets/lists/commentators_selection_panel.dart';
 
@@ -20,11 +21,20 @@ class CommentatorsListView extends StatefulWidget {
   final Set<String> selectedTypeChips;
   final ValueChanged<Set<String>>? onTypeChipsChanged;
 
+  /// "עבור למפרש" (#8126); null = אין כאן רשימת מפרשים לגלול אליה.
+  final ValueChanged<String>? onJumpToCommentator;
+
+  /// המפרשים שאפשר לעבור אליהם. null = אלה שיש להם קטע בפסקה הנבחרת, שתחתיה
+  /// מוצג כרטיס המפרשים ("מפרשים מתחת").
+  final Set<String>? jumpTargets;
+
   const CommentatorsListView({
     super.key,
     this.typeChipKeys = const [],
     this.selectedTypeChips = const {},
     this.onTypeChipsChanged,
+    this.onJumpToCommentator,
+    this.jumpTargets,
   });
 
   @override
@@ -68,6 +78,16 @@ class CommentatorsListViewState extends State<CommentatorsListView> {
                 state.book,
                 expected: state.activeCommentators,
               ),
+          onJumpToCommentator: widget.onJumpToCommentator,
+          jumpTargets: widget.onJumpToCommentator == null
+              ? const {}
+              : widget.jumpTargets ?? _belowJumpTargets(state),
+          jumpUnavailableReason:
+              widget.onJumpToCommentator != null &&
+                  widget.jumpTargets == null &&
+                  commentatorJumpParagraph(state) == null
+              ? 'יש לבחור פסקה כדי לעבור למפרש'
+              : null,
         );
       },
     );
@@ -83,10 +103,28 @@ class CommentatorsListViewState extends State<CommentatorsListView> {
         previous.commentatorGroups != current.commentatorGroups ||
         !listEquals(previous.activeCommentators, current.activeCommentators) ||
         !setEquals(previous.rareCommentators, current.rareCommentators) ||
+        (widget.onJumpToCommentator != null &&
+            widget.jumpTargets == null &&
+            (commentatorJumpParagraph(previous) !=
+                    commentatorJumpParagraph(current) ||
+                !identical(previous.linksByLine, current.linksByLine) ||
+                !identical(previous.bookNotes, current.bookNotes) ||
+                !identical(
+                  previous.availableCommentators,
+                  current.availableCommentators,
+                ))) ||
         !setEquals(
           _lineRelevantCommentators(previous),
           _lineRelevantCommentators(current),
         );
+  }
+
+  /// המפרשים שבכרטיס שמתחת לפסקה הנבחרת, כמו בתפריט "מפרשים על פסקה זו".
+  Set<String> _belowJumpTargets(TextBookLoaded state) {
+    final paragraph = commentatorJumpParagraph(state);
+    return paragraph == null
+        ? const {}
+        : commentatorJumpTargetsBelow(state, paragraph);
   }
 
   /// אינדקסי השורות הנוכחיים (בחירה מרובה אם יש, אחרת הנראות) שלפיהם מחליטים

@@ -283,6 +283,9 @@ class _ReaderCommentaryPaneState extends State<ReaderCommentaryPane>
       selectionSyncController: _pane.selectionSync,
       filterRequest: _pane.filterRequest,
       commentaryScrollTarget: _pane.scrollTarget,
+      onJumpToCommentator: widget.showSplitView
+          ? null
+          : _pane.jumpToCommentatorBelow,
       commentaryBuilder: widget.commentaryBuilder,
       onOpenPersonalNote: (link, line) => _pane.showNotesOfLink(
         context.read<PersonalNotesBloc>(),

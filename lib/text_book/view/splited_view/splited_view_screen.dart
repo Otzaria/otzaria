@@ -271,6 +271,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen> {
                           line,
                         ),
                     onOpenCommentatorsPane: _pane.showCommentary,
+                    commentatorJumpRequests: _pane.commentatorJumpBelow,
                     onCommentaryPaneScrollRequested:
                         (title, linkKey, sourceLine) =>
                             _pane.scrollToCommentary(
