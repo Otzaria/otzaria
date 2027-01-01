@@ -33,12 +33,7 @@ class ZipExtractorService {
       }
 
       // מציאת כל קבצי ה-ZIP בתיקייה
-      final zipFiles = <File>[];
-      await for (final entity in directory.list()) {
-        if (entity is File && entity.path.toLowerCase().endsWith('.zip')) {
-          zipFiles.add(entity);
-        }
-      }
+      final zipFiles = await _findZipFiles(directory);
 
       // אם אין קבצי ZIP, אין צורך בחילוץ
       if (zipFiles.isEmpty) {
@@ -67,32 +62,7 @@ class ZipExtractorService {
 
       // חילוץ הקובץ באמצעות archive package
       try {
-        // בדיקת גודל הקובץ
-        final fileSize = await zipFile.length();
-        final fileSizeMB = (fileSize / 1024 / 1024).toStringAsFixed(1);
-        _log.info('גודל קובץ ZIP: $fileSize bytes ($fileSizeMB MB)');
-
-        onProgress?.call(
-          0.1,
-          'מתחיל חילוץ (${formatMegabytesLtr(fileSize)})...',
-        );
-
-        // חילוץ בזרימה מהקובץ, בלי לטעון את הארכיון כולו לזיכרון.
-        try {
-          await extractArchiveFileToDisk(zipFile.path, targetDir);
-          _log.info('החילוץ הושלם בהצלחה');
-          onProgress?.call(0.95, 'משלים חילוץ...');
-        } catch (e) {
-          _log.severe('שגיאה בחילוץ בזרימה, מנסה שיטה חלופית', e);
-          onProgress?.call(
-            0.1,
-            'קורא קובץ דחוס (${formatMegabytesLtr(fileSize)})...',
-          );
-          await extractManuallyInIsolate(zipFile.path, targetDir, onProgress);
-        }
-
-        onProgress?.call(0.95, 'משלים חילוץ...');
-        _log.info('החילוץ הושלם בהצלחה');
+        await _extractZip(zipFile, targetDir, onProgress);
       } catch (extractError, extractStackTrace) {
         _log.severe('שגיאה בפעולת החילוץ', extractError, extractStackTrace);
         return ZipExtractionResult(
@@ -102,25 +72,7 @@ class ZipExtractorService {
       }
 
       // מחיקת קובץ ה-ZIP המקורי
-      try {
-        onProgress?.call(0.98, 'משלים...');
-
-        // שאלת המשתמש אם למחוק
-        bool shouldDelete = true;
-        if (onAskDeleteZip != null) {
-          shouldDelete = await onAskDeleteZip();
-        }
-
-        if (shouldDelete) {
-          await zipFile.delete();
-          _log.info('קובץ ה-ZIP המקורי נמחק');
-        } else {
-          _log.info('המשתמש בחר לשמור את קובץ ה-ZIP');
-        }
-      } catch (deleteError) {
-        _log.warning('לא ניתן למחוק את קובץ ה-ZIP המקורי: $deleteError');
-        // לא נכשיל את כל הפעולה בגלל זה
-      }
+      await _deleteZipIfAllowed(zipFile, onProgress, onAskDeleteZip);
 
       onProgress?.call(1.0, 'החילוץ הושלם!');
 
@@ -135,6 +87,76 @@ class ZipExtractorService {
         success: false,
         errorMessage: 'שגיאה בחילוץ הקובץ: ${e.toString()}',
       );
+    }
+  }
+
+  static Future<List<File>> _findZipFiles(Directory directory) async {
+    final zipFiles = <File>[];
+    await for (final entity in directory.list()) {
+      if (entity is File && entity.path.toLowerCase().endsWith('.zip')) {
+        zipFiles.add(entity);
+      }
+    }
+    return zipFiles;
+  }
+
+  static Future<void> _extractZip(
+    File zipFile,
+    String targetDir,
+    Function(double progress, String message)? onProgress,
+  ) async {
+    // בדיקת גודל הקובץ
+    final fileSize = await zipFile.length();
+    final fileSizeMB = (fileSize / 1024 / 1024).toStringAsFixed(1);
+    _log.info('גודל קובץ ZIP: $fileSize bytes ($fileSizeMB MB)');
+
+    onProgress?.call(
+      0.1,
+      'מתחיל חילוץ (${formatMegabytesLtr(fileSize)})...',
+    );
+
+    // חילוץ בזרימה מהקובץ, בלי לטעון את הארכיון כולו לזיכרון.
+    try {
+      await extractArchiveFileToDisk(zipFile.path, targetDir);
+      _log.info('החילוץ הושלם בהצלחה');
+      onProgress?.call(0.95, 'משלים חילוץ...');
+    } catch (e) {
+      _log.severe('שגיאה בחילוץ בזרימה, מנסה שיטה חלופית', e);
+      onProgress?.call(
+        0.1,
+        'קורא קובץ דחוס (${formatMegabytesLtr(fileSize)})...',
+      );
+      await extractManuallyInIsolate(zipFile.path, targetDir, onProgress);
+    }
+
+    onProgress?.call(0.95, 'משלים חילוץ...');
+    _log.info('החילוץ הושלם בהצלחה');
+  }
+
+  /// מוחק את קובץ ה-ZIP המקורי אם המשתמש הסכים. כישלון במחיקה לא מכשיל את החילוץ.
+  static Future<void> _deleteZipIfAllowed(
+    File zipFile,
+    Function(double progress, String message)? onProgress,
+    Future<bool> Function()? onAskDeleteZip,
+  ) async {
+    try {
+      onProgress?.call(0.98, 'משלים...');
+
+      // שאלת המשתמש אם למחוק
+      bool shouldDelete = true;
+      if (onAskDeleteZip != null) {
+        shouldDelete = await onAskDeleteZip();
+      }
+
+      if (shouldDelete) {
+        await zipFile.delete();
+        _log.info('קובץ ה-ZIP המקורי נמחק');
+      } else {
+        _log.info('המשתמש בחר לשמור את קובץ ה-ZIP');
+      }
+    } catch (deleteError) {
+      _log.warning('לא ניתן למחוק את קובץ ה-ZIP המקורי: $deleteError');
+      // לא נכשיל את כל הפעולה בגלל זה
     }
   }
 

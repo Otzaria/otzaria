@@ -42,87 +42,19 @@ class SemanticCatalogProfile {
       throw const FormatException('Invalid catalogue profile');
     }
     final identity = SemanticModelIdentity.parse(raw);
-    const bundledFamilies = {
-      'otzaria/Meivin-Embed-QA491-native256',
-      kCompactPardesModelFamilyId,
-      'ArieLLL123/judaic-semantic-round2-onnx-zayit@1ec8dc68888bcea774ae9f735b2fe7cd9dc7f3ca',
-    };
-    if (bundledFamilies.contains(identity.familyId)) {
-      throw const FormatException(
-        'Catalogue profile must use a new model family',
-      );
-    }
-    final parsedIdentity = jsonDecode(raw) as Map<String, dynamic>;
-    // A new text algorithm still needs a software update. Never reinterpret it.
-    const knownRecipes = {
-      320260894818558297: (1, 2),
-      2685558872390372738: (1, 2),
-      -5112591541559345004: (2, 3),
-      -5976147488481617769: (1, 4),
-      5649720201833056504: (4, 3),
-    };
-    final recipe = knownRecipes[identity.chunkingIdentity];
-    final queryPackage = identity.packageFor(SemanticQuantization.int8);
-    if (recipe == null ||
-        parsedIdentity['normalization_version'] != recipe.$1 ||
-        parsedIdentity['embedding_text_version'] != recipe.$2 ||
-        identity.embeddingDim < 1 ||
-        identity.embeddingDim > 4096 ||
-        parsedIdentity['max_tokens'] != 512 ||
-        parsedIdentity['query_max_tokens'] != 128 ||
-        parsedIdentity['pooling'] != 'in-graph' ||
-        queryPackage == null) {
-      throw const FormatException('Unsupported catalogue model contract');
-    }
+    final queryPackage = _supportedQueryPackage(identity, raw);
     final prefix = json['vectorReleasePrefix'];
     if (prefix is! String ||
         !RegExp(r'^vectors-[a-z0-9][a-z0-9-]*-$').hasMatch(prefix)) {
       throw const FormatException('Invalid vectors release prefix');
     }
     final baseUrl = json['baseUrl'];
-    final uri = baseUrl is String ? Uri.tryParse(baseUrl) : null;
-    if (uri == null ||
-        uri.scheme != 'https' ||
-        uri.host != 'github.com' ||
-        uri.port != 443 ||
-        uri.hasQuery ||
-        uri.hasFragment ||
-        uri.userInfo.isNotEmpty ||
-        uri.pathSegments.length != 5 ||
-        !_modelRepositories.contains(uri.pathSegments.take(2).join('/')) ||
-        uri.pathSegments[2] != 'releases' ||
-        uri.pathSegments[3] != 'download' ||
-        !RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.+-]{0,127}$')
-            .hasMatch(uri.pathSegments.last) ||
-        uri.pathSegments.last.contains('..') ||
-        uri.pathSegments.last == 'latest') {
-      throw const FormatException('Untrusted catalogue artifact origin');
-    }
-    SemanticModelFile file(Object? value) {
-      if (value is! Map<String, dynamic>) {
-        throw const FormatException('Missing catalogue file');
-      }
-      final name = value['name'];
-      final size = value['size'];
-      final hash = value['sha256'];
-      if (name is! String ||
-          !RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$').hasMatch(name) ||
-          name.contains('..') ||
-          size is! int ||
-          size < 1 ||
-          size > 2000000000 ||
-          hash is! String ||
-          !RegExp(r'^[0-9a-f]{64}$').hasMatch(hash)) {
-        throw const FormatException('Invalid catalogue file');
-      }
-      return SemanticModelFile(name: name, size: size, sha256: hash);
-    }
-
-    final graph = file(json['graph']);
-    final tokenizer = file(json['tokenizer']);
-    final identityFile = file(json['identity']);
-    final license = file(json['license']);
-    final notice = json['notice'] == null ? null : file(json['notice']);
+    _checkArtifactOrigin(baseUrl);
+    final graph = _catalogFile(json['graph']);
+    final tokenizer = _catalogFile(json['tokenizer']);
+    final identityFile = _catalogFile(json['identity']);
+    final license = _catalogFile(json['license']);
+    final notice = json['notice'] == null ? null : _catalogFile(json['notice']);
     final modelFiles = [graph, tokenizer]
       ..sort((a, b) => a.name.compareTo(b.name));
     final packageManifest = [
@@ -168,6 +100,88 @@ class SemanticCatalogProfile {
         notice: notice,
       ),
     );
+  }
+
+  /// The model must be new to the app and follow a text recipe that this
+  /// version knows. Returns the int8 query package.
+  static SemanticQueryPackage _supportedQueryPackage(
+    SemanticModelIdentity identity,
+    String raw,
+  ) {
+    const bundledFamilies = {
+      'otzaria/Meivin-Embed-QA491-native256',
+      kCompactPardesModelFamilyId,
+      'ArieLLL123/judaic-semantic-round2-onnx-zayit@1ec8dc68888bcea774ae9f735b2fe7cd9dc7f3ca',
+    };
+    if (bundledFamilies.contains(identity.familyId)) {
+      throw const FormatException(
+        'Catalogue profile must use a new model family',
+      );
+    }
+    final parsedIdentity = jsonDecode(raw) as Map<String, dynamic>;
+    // A new text algorithm still needs a software update. Never reinterpret it.
+    const knownRecipes = {
+      320260894818558297: (1, 2),
+      2685558872390372738: (1, 2),
+      -5112591541559345004: (2, 3),
+      -5976147488481617769: (1, 4),
+      5649720201833056504: (4, 3),
+    };
+    final recipe = knownRecipes[identity.chunkingIdentity];
+    final queryPackage = identity.packageFor(SemanticQuantization.int8);
+    if (recipe == null ||
+        parsedIdentity['normalization_version'] != recipe.$1 ||
+        parsedIdentity['embedding_text_version'] != recipe.$2 ||
+        identity.embeddingDim < 1 ||
+        identity.embeddingDim > 4096 ||
+        parsedIdentity['max_tokens'] != 512 ||
+        parsedIdentity['query_max_tokens'] != 128 ||
+        parsedIdentity['pooling'] != 'in-graph' ||
+        queryPackage == null) {
+      throw const FormatException('Unsupported catalogue model contract');
+    }
+    return queryPackage;
+  }
+
+  static void _checkArtifactOrigin(Object? baseUrl) {
+    final uri = baseUrl is String ? Uri.tryParse(baseUrl) : null;
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host != 'github.com' ||
+        uri.port != 443 ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        uri.userInfo.isNotEmpty ||
+        uri.pathSegments.length != 5 ||
+        !_modelRepositories.contains(uri.pathSegments.take(2).join('/')) ||
+        uri.pathSegments[2] != 'releases' ||
+        uri.pathSegments[3] != 'download' ||
+        !RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.+-]{0,127}$')
+            .hasMatch(uri.pathSegments.last) ||
+        uri.pathSegments.last.contains('..') ||
+        uri.pathSegments.last == 'latest') {
+      throw const FormatException('Untrusted catalogue artifact origin');
+    }
+  }
+
+  static SemanticModelFile _catalogFile(Object? value) {
+    if (value is! Map<String, dynamic>) {
+      throw const FormatException('Missing catalogue file');
+    }
+    final name = value['name'];
+    final size = value['size'];
+    final hash = value['sha256'];
+    if (name is! String ||
+        !RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$').hasMatch(name) ||
+        name.contains('..') ||
+        size is! int ||
+        size < 1 ||
+        size > 2000000000 ||
+        hash is! String ||
+        !RegExp(r'^[0-9a-f]{64}$').hasMatch(hash)) {
+      throw const FormatException('Invalid catalogue file');
+    }
+    return SemanticModelFile(name: name, size: size, sha256: hash);
   }
 }
 

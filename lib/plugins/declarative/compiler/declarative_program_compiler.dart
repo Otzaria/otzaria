@@ -44,29 +44,8 @@ class DeclarativeProgramCompiler {
       'program',
     );
     final id = _requiredIdentifier(json['id'], 'program.id');
-    final version = json['version'];
-    if (version is! int || version < 1) {
-      throw const DeclarativeProgramException(
-        'declarative.invalid_program',
-        'program.version must be a positive integer',
-      );
-    }
-    final triggers = _stringList(json['triggers'], 'program.triggers');
-    if (triggers.isEmpty || triggers.toSet().length != triggers.length) {
-      throw const DeclarativeProgramException(
-        'declarative.invalid_program',
-        'program.triggers must contain unique values',
-      );
-    }
-    final unknownTriggers = triggers
-        .where((trigger) => !supportedTriggers.contains(trigger))
-        .toList();
-    if (unknownTriggers.isNotEmpty) {
-      throw DeclarativeProgramException(
-        'declarative.invalid_trigger',
-        'Unsupported triggers: ${unknownTriggers.join(', ')}',
-      );
-    }
+    final version = _requiredVersion(json['version']);
+    final triggers = _requiredTriggers(json['triggers']);
 
     final outputsByCommand = <String, DeclarativeCommandDefinition>{};
     final budget = _ValueBudget();
@@ -85,69 +64,136 @@ class DeclarativeProgramCompiler {
     final commands = <CompiledDeclarativeCommand>[];
     final requiredPermissions = <String>{};
     for (var index = 0; index < rawCommands.length; index++) {
-      final commandJson = _requiredMap(
-        rawCommands[index],
-        'program.commands[$index]',
-      );
-      assertOnlyKeys(
-        commandJson,
-        const {'id', 'type', 'args'},
-        'program.commands[$index]',
-      );
-      final commandId = _requiredIdentifier(
-        commandJson['id'],
-        'program.commands[$index].id',
-      );
-      if (outputsByCommand.containsKey(commandId)) {
-        throw DeclarativeProgramException(
-          'declarative.duplicate_command',
-          'Duplicate command id "$commandId"',
-        );
-      }
-      final type = _requiredString(
-        commandJson['type'],
-        'program.commands[$index].type',
-      );
-      final definition = DeclarativeCommandRegistry.require(type);
-      if (definition.phase != DeclarativeCommandPhase.computation) {
-        throw DeclarativeProgramException(
-          'declarative.invalid_phase',
-          'Action command "$type" cannot run inside a computation program',
-        );
-      }
-      final permission = definition.requiredPermission;
-      if (permission != null) {
-        if (!declaredPermissions.contains(permission)) {
-          throw DeclarativeProgramException(
-            'declarative.permission_not_declared',
-            'Command "$type" requires permission "$permission"',
-          );
-        }
-        requiredPermissions.add(permission);
-      }
-      final args = _requiredMap(
-        commandJson['args'],
-        'program.commands[$index].args',
-      );
-      _validateCommandArgs(
-        definition,
-        args,
-        outputsByCommand,
-        budget,
-        commandIndex: index,
-      );
       commands.add(
-        CompiledDeclarativeCommand(
-          id: commandId,
-          type: type,
-          args: deepFreeze(args),
-          requiredPermission: permission,
+        _compileCommand(
+          rawCommands[index],
+          index,
+          outputsByCommand,
+          budget,
+          requiredPermissions,
         ),
       );
-      outputsByCommand[commandId] = definition;
     }
 
-    final rawOutputs = _requiredMap(json['outputs'], 'program.outputs');
+    final rawOutputs = _validatedOutputs(
+      json['outputs'],
+      outputsByCommand,
+      budget,
+    );
+
+    return CompiledDeclarativeProgram(
+      id: id,
+      version: version,
+      triggers: List.unmodifiable(triggers),
+      when: deepFreezeValue(when),
+      commands: List.unmodifiable(commands),
+      outputs: deepFreeze(rawOutputs),
+      requiredPermissions: Set.unmodifiable(requiredPermissions),
+    );
+  }
+
+  int _requiredVersion(Object? version) {
+    if (version is! int || version < 1) {
+      throw const DeclarativeProgramException(
+        'declarative.invalid_program',
+        'program.version must be a positive integer',
+      );
+    }
+    return version;
+  }
+
+  List<String> _requiredTriggers(Object? value) {
+    final triggers = _stringList(value, 'program.triggers');
+    if (triggers.isEmpty || triggers.toSet().length != triggers.length) {
+      throw const DeclarativeProgramException(
+        'declarative.invalid_program',
+        'program.triggers must contain unique values',
+      );
+    }
+    final unknownTriggers = triggers
+        .where((trigger) => !supportedTriggers.contains(trigger))
+        .toList();
+    if (unknownTriggers.isNotEmpty) {
+      throw DeclarativeProgramException(
+        'declarative.invalid_trigger',
+        'Unsupported triggers: ${unknownTriggers.join(', ')}',
+      );
+    }
+    return triggers;
+  }
+
+  /// מאמת פקודה אחת, רושם את ההרשאה שלה ואת הפלט שלה, ומחזיר אותה מקומפלת.
+  CompiledDeclarativeCommand _compileCommand(
+    Object? rawCommand,
+    int index,
+    Map<String, DeclarativeCommandDefinition> outputsByCommand,
+    _ValueBudget budget,
+    Set<String> requiredPermissions,
+  ) {
+    final commandJson = _requiredMap(rawCommand, 'program.commands[$index]');
+    assertOnlyKeys(
+      commandJson,
+      const {'id', 'type', 'args'},
+      'program.commands[$index]',
+    );
+    final commandId = _requiredIdentifier(
+      commandJson['id'],
+      'program.commands[$index].id',
+    );
+    if (outputsByCommand.containsKey(commandId)) {
+      throw DeclarativeProgramException(
+        'declarative.duplicate_command',
+        'Duplicate command id "$commandId"',
+      );
+    }
+    final type = _requiredString(
+      commandJson['type'],
+      'program.commands[$index].type',
+    );
+    final definition = DeclarativeCommandRegistry.require(type);
+    if (definition.phase != DeclarativeCommandPhase.computation) {
+      throw DeclarativeProgramException(
+        'declarative.invalid_phase',
+        'Action command "$type" cannot run inside a computation program',
+      );
+    }
+    final permission = definition.requiredPermission;
+    if (permission != null) {
+      if (!declaredPermissions.contains(permission)) {
+        throw DeclarativeProgramException(
+          'declarative.permission_not_declared',
+          'Command "$type" requires permission "$permission"',
+        );
+      }
+      requiredPermissions.add(permission);
+    }
+    final args = _requiredMap(
+      commandJson['args'],
+      'program.commands[$index].args',
+    );
+    _validateCommandArgs(
+      definition,
+      args,
+      outputsByCommand,
+      budget,
+      commandIndex: index,
+    );
+    final command = CompiledDeclarativeCommand(
+      id: commandId,
+      type: type,
+      args: deepFreeze(args),
+      requiredPermission: permission,
+    );
+    outputsByCommand[commandId] = definition;
+    return command;
+  }
+
+  Map<String, dynamic> _validatedOutputs(
+    Object? value,
+    Map<String, DeclarativeCommandDefinition> outputsByCommand,
+    _ValueBudget budget,
+  ) {
+    final rawOutputs = _requiredMap(value, 'program.outputs');
     if (rawOutputs.isEmpty || rawOutputs.length > maxOutputs) {
       throw const DeclarativeProgramException(
         'declarative.invalid_program',
@@ -164,16 +210,7 @@ class DeclarativeProgramCompiler {
         allowRow: false,
       );
     }
-
-    return CompiledDeclarativeProgram(
-      id: id,
-      version: version,
-      triggers: List.unmodifiable(triggers),
-      when: deepFreezeValue(when),
-      commands: List.unmodifiable(commands),
-      outputs: deepFreeze(rawOutputs),
-      requiredPermissions: Set.unmodifiable(requiredPermissions),
-    );
+    return rawOutputs;
   }
 
   void _validateCommandArgs(
@@ -229,29 +266,7 @@ class DeclarativeProgramCompiler {
           allowRow: false,
         );
       case 'data.map':
-        _validateValue(
-          args['items'],
-          previousCommands,
-          budget,
-          depth: 0,
-          allowRow: false,
-          expectedKind: DeclarativeValueKind.list,
-        );
-        final maxItems = args['maxItems'] ?? 20;
-        if (maxItems is! int || maxItems < 1 || maxItems > 20) {
-          throw const DeclarativeProgramException(
-            'declarative.invalid_args',
-            'data.map.maxItems must be an integer between 1 and 20',
-          );
-        }
-        final template = _requiredMap(args['template'], 'data.map.template');
-        _validateValue(
-          template,
-          previousCommands,
-          budget,
-          depth: 0,
-          allowRow: true,
-        );
+        _validateMapArgs(args, previousCommands, budget);
       case 'settings.get':
         final settingKey = _requiredArgKey(args['key'], 'settings.get.key');
         if (!PluginSettingsAccessPolicy.isReadable(settingKey)) {
@@ -274,43 +289,81 @@ class DeclarativeProgramCompiler {
           allowRow: false,
         );
       case 'library.resolveBooks':
-        _validateValue(
-          args['items'],
-          previousCommands,
-          budget,
-          depth: 0,
-          allowRow: false,
-          expectedKind: DeclarativeValueKind.list,
-        );
-        final identity = _requiredMap(
-          args['identity'],
-          'library.resolveBooks.identity',
-        );
-        _validateBookIdentityTemplate(
-          identity,
-          previousCommands,
-          budget,
-          allowRow: true,
-        );
-        final limit = args['limit'] ?? 20;
-        if (limit is! int || limit < 1 || limit > 20) {
-          throw const DeclarativeProgramException(
-            'declarative.invalid_args',
-            'library.resolveBooks.limit must be between 1 and 20',
-          );
-        }
-        final keepInputFields = args['keepInputFields'];
-        if (keepInputFields != null && keepInputFields is! bool) {
-          throw const DeclarativeProgramException(
-            'declarative.invalid_args',
-            'library.resolveBooks.keepInputFields must be a boolean',
-          );
-        }
+        _validateResolveBooksArgs(args, previousCommands, budget);
       default:
         throw DeclarativeProgramException(
           'declarative.invalid_phase',
           'Command "${definition.type}" is not a computation command',
         );
+    }
+  }
+
+  void _validateMapArgs(
+    Map<String, dynamic> args,
+    Map<String, DeclarativeCommandDefinition> previousCommands,
+    _ValueBudget budget,
+  ) {
+    _validateValue(
+      args['items'],
+      previousCommands,
+      budget,
+      depth: 0,
+      allowRow: false,
+      expectedKind: DeclarativeValueKind.list,
+    );
+    final maxItems = args['maxItems'] ?? 20;
+    if (maxItems is! int || maxItems < 1 || maxItems > 20) {
+      throw const DeclarativeProgramException(
+        'declarative.invalid_args',
+        'data.map.maxItems must be an integer between 1 and 20',
+      );
+    }
+    final template = _requiredMap(args['template'], 'data.map.template');
+    _validateValue(
+      template,
+      previousCommands,
+      budget,
+      depth: 0,
+      allowRow: true,
+    );
+  }
+
+  void _validateResolveBooksArgs(
+    Map<String, dynamic> args,
+    Map<String, DeclarativeCommandDefinition> previousCommands,
+    _ValueBudget budget,
+  ) {
+    _validateValue(
+      args['items'],
+      previousCommands,
+      budget,
+      depth: 0,
+      allowRow: false,
+      expectedKind: DeclarativeValueKind.list,
+    );
+    final identity = _requiredMap(
+      args['identity'],
+      'library.resolveBooks.identity',
+    );
+    _validateBookIdentityTemplate(
+      identity,
+      previousCommands,
+      budget,
+      allowRow: true,
+    );
+    final limit = args['limit'] ?? 20;
+    if (limit is! int || limit < 1 || limit > 20) {
+      throw const DeclarativeProgramException(
+        'declarative.invalid_args',
+        'library.resolveBooks.limit must be between 1 and 20',
+      );
+    }
+    final keepInputFields = args['keepInputFields'];
+    if (keepInputFields != null && keepInputFields is! bool) {
+      throw const DeclarativeProgramException(
+        'declarative.invalid_args',
+        'library.resolveBooks.keepInputFields must be a boolean',
+      );
     }
   }
 
