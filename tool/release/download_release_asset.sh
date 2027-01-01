@@ -15,7 +15,14 @@ retry_after() {
         LC_ALL=C date -u -d "$1" +%s 2>/dev/null) || return 1
       printf '%s\n' "$((retry_at - $2))"
       ;;
-    *) printf '%s\n' "$1" ;;
+    *)
+      # Delay-seconds is decimal, including when it has leading zeroes.
+      seconds=$(printf '%s\n' "$1" | sed 's/^0*//')
+      case "$seconds" in
+        ????*) printf '%s\n' 180 ;; # Any larger value is outside the retry window.
+        *) printf '%s\n' "${seconds:-0}" ;;
+      esac
+      ;;
   esac
 }
 
@@ -42,13 +49,9 @@ transfer() {
     wait=$delay
     header=$(printf '%s\n' "$response" | sed -n '2p')
     if seconds=$(retry_after "$header" "$now"); then
-      # An integer bigger than the retry window also covers an oversized header.
-      if [ "$seconds" -ge 180 ] 2>/dev/null; then
-        break
-      elif [ "$seconds" -gt "$wait" ] 2>/dev/null; then
+      [ "$seconds" -lt 180 ] || break
+      if [ "$seconds" -gt "$wait" ]; then
         wait=$seconds
-      elif ! [ "$seconds" -le "$wait" ] 2>/dev/null; then
-        break
       fi
     fi
     [ "$((now - started + wait))" -lt 180 ] || break
