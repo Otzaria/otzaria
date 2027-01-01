@@ -1158,7 +1158,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
         ),
       if (added.plugins > 0)
         context.settingsText(
-          'התוספים שוחזרו מושבתים. יש להפעיל אותם בהגדרות ← ניהול כלים, '
+          'התוספים שוחזרו מושבתים. יש להפעיל אותם בהגדרות ← כלים, '
           'ולתת מחדש גישה לתיקיות אם נדרשת.',
         ),
       context.settingsText('האפליקציה תיטען מחדש כעת.'),
