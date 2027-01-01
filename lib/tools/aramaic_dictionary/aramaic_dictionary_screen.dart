@@ -97,6 +97,10 @@ List<Map<String, String>> buildAramaicRows(
 @visibleForTesting
 void fillHebrewPlain(List<Map<String, String>> rows) {
   for (final row in rows) {
+    assert(() {
+      DictionaryLookupRepository.debugOnHebrewMeaningParse?.call();
+      return true;
+    }());
     row['hebrewPlain'] = removeVolwels(
       AramaicDictionaryEntryPresentation.parse(
         row['hebrew']!,

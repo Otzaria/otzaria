@@ -447,6 +447,10 @@ class DictionaryLookupRepository {
        _loadLaazEntries = loadLaazEntries ?? _defaultLoadLaazEntries,
        _loadLaazLinks = loadLaazLinks ?? _defaultLoadLaazLinks;
 
+  /// נקרא לכל פירוש עברי שמפורק לחיפוש עברית→ארמית (בבדיקות בלבד), כדי
+  /// לספור כמה ערכים מפורקים.
+  static void Function()? debugOnHebrewMeaningParse;
+
   static final DictionaryLookupRepository instance =
       DictionaryLookupRepository();
 
