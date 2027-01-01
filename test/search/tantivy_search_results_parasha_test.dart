@@ -98,6 +98,9 @@ class _LibraryBloc extends Bloc<LibraryEvent, LibraryState>
     state.copyWith(library: Library(categories: const []), isLoading: false),
   );
 
+  void failRefresh() =>
+      emit(state.copyWith(isLoading: false, error: 'refresh failed'));
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -390,6 +393,56 @@ void main() {
       expect(find.text('בראשית ו:ט · פרשת שמות'), findsOneWidget);
     },
   );
+
+  testWidgets('רענון שנכשל: בנייה אחריו טוענת את התוויות פעם אחת', (
+    tester,
+  ) async {
+    var generation = 1;
+    var calls = 0;
+    final harness = await pumpResults(
+      tester,
+      results: [_result(153)],
+      generation: () => generation,
+      loadLabels: (book, indices) async {
+        calls++;
+        return {153: generation == 1 ? 'פרשת נח' : 'פרשת שמות'};
+      },
+    );
+    final loadsBefore = calls;
+    generation++;
+    harness.library.startRefresh();
+    harness.rebuild();
+    await pumpLabels(tester);
+    expect(calls, loadsBefore);
+    // ההורה נבנה מחדש כש-loadedLibrary חוזר לקטלוג הקודם.
+    harness.library.failRefresh();
+    harness.rebuild();
+    await pumpLabels(tester);
+    expect(calls, loadsBefore + 1);
+    expect(find.text('בראשית ו:ט · פרשת שמות'), findsOneWidget);
+  });
+
+  testWidgets('תוצאות חדשות בזמן רענון מקבלות תוויות בסופו', (tester) async {
+    var generation = 1;
+    final harness = await pumpResults(
+      tester,
+      results: [_result(153)],
+      generation: () => generation,
+      loadLabels: (book, indices) async => {
+        for (final i in indices) i: generation == 1 ? 'פרשת נח' : 'פרשת שמות',
+      },
+    );
+    generation++;
+    harness.library.startRefresh();
+    harness.rebuild();
+    await pumpLabels(tester);
+    harness.search.updateResults([_result(152), _result(153)]);
+    await pumpLabels(tester);
+    harness.library.completeRefresh();
+    await pumpLabels(tester);
+    expect(find.textContaining('· פרשת נח'), findsNothing);
+    expect(find.textContaining('· פרשת שמות'), findsNWidgets(2));
+  });
 
   testWidgets('החלפת קטלוג עם אותו results טוענת תווית מעודכנת', (
     tester,
