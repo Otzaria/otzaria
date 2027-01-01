@@ -10,6 +10,8 @@ import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/indexing/models/index_update_mode.dart';
+import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
@@ -283,6 +285,84 @@ void main() {
     );
     await tester.pump();
     verify(() => h.bloc.add(const UpdateFontSize(27))).called(1);
+  });
+
+  testWidgets('שינוי הגדרה שאף ספר לא מציג (גיבוי, עדכונים, כלים) לא בונה מחדש '
+      'את הקורא', (tester) async {
+    final h = await pumpHiddenTab(tester);
+    h.shown.value = true;
+    await tester.pump();
+    await tester.pump();
+    var readerBuilds = 0;
+    var rebuilt = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      // כל רכיב בתוך הטאב: הקורא, השורות וסרגל הכלים.
+      if (element.debugGetCreatorChain(200).contains('TextBookViewerBloc')) {
+        rebuilt++;
+      }
+      if (element.widget is BlocBuilder<SettingsBloc, SettingsState> &&
+          element.debugGetCreatorChain(2).contains('LineScrollScope')) {
+        readerBuilds++;
+      }
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+
+    // כל אחת מאלה נשמרת בלחיצה אחת במסך ההגדרות, בזמן שהספרים פתוחים.
+    final initial = SettingsState.initial();
+    final changes = <SettingsState>[
+      initial.copyWith(autoBackupFrequency: 'daily'),
+      initial.copyWith(backupPath: '/backups'),
+      initial.copyWith(backupRetentionProfile: 'long'),
+      initial.copyWith(backupSections: const {'notes': false}),
+      initial.copyWith(autoSync: !initial.autoSync),
+      initial.copyWith(updateCheckFrequency: 'never'),
+      initial.copyWith(downloadsWifiOnly: !initial.downloadsWifiOnly),
+      initial.copyWith(
+        softwareAndBookUpdatesEnabled: !initial.softwareAndBookUpdatesEnabled,
+      ),
+      initial.copyWith(unusedPluginsNotice: !initial.unusedPluginsNotice),
+      initial.copyWith(indexPdfBooks: !initial.indexPdfBooks),
+      initial.copyWith(
+        indexUpdateMode: IndexUpdateMode.values.firstWhere(
+          (mode) => mode != initial.indexUpdateMode,
+        ),
+      ),
+      initial.copyWith(
+        indexingResourceMode: IndexingResourceMode.values.firstWhere(
+          (mode) => mode != initial.indexingResourceMode,
+        ),
+      ),
+      initial.copyWith(hiddenBuiltInToolIds: const {'gematria'}),
+      initial.copyWith(builtInToolsOrder: const ['calendar', 'gematria']),
+      initial.copyWith(builtInToolsPinnedToNavRail: const {'calendar'}),
+      initial.copyWith(showOtzarHachochma: !initial.showOtzarHachochma),
+      initial.copyWith(showHebrewBooks: !initial.showHebrewBooks),
+      initial.copyWith(showExternalBooks: !initial.showExternalBooks),
+      initial.copyWith(showLocalHebrewBooks: !initial.showLocalHebrewBooks),
+      initial.copyWith(hebrewBooksPath: '/hebrewbooks'),
+      initial.copyWith(
+        mergeUserBooksIntoLibrary: !initial.mergeUserBooksIntoLibrary,
+      ),
+      initial.copyWith(
+        protectedModePasswordSet: !initial.protectedModePasswordSet,
+      ),
+    ];
+    for (final changed in changes) {
+      h.settingsBloc.emitStateForTest(changed);
+      await tester.pump();
+      await tester.pump();
+      h.settingsBloc.emitStateForTest(initial);
+      await tester.pump();
+      await tester.pump();
+    }
+    expect(readerBuilds, 0);
+    expect(rebuilt, 0);
+
+    // הגדרה שהקורא מציג עדיין בונה אותו מחדש.
+    h.settingsBloc.emitStateForTest(initial.copyWith(fontBold: true));
+    await tester.pump();
+    await tester.pump();
+    expect(readerBuilds, 1);
   });
 
   testWidgets('שינוי גודל הגופן הכללי בלבד לא בונה מחדש את הקורא', (
