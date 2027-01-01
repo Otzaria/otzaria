@@ -2043,6 +2043,33 @@ void main() {
       expect(event.onlyIfUnused, isTrue);
     });
 
+    testWidgets('ביטול הסינון בזמן הבחירה: תוסף שבשימוש שנבחר אכן נמחק', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.tap(find.text('הסרה מרוכזת'));
+      await tester.pumpAndSettle();
+      // הסינון מבוטל, הרשימה המלאה חוזרת והבחירה נשארת פעילה
+      await tester.tap(find.text('לא בשימוש (2)'));
+      await tester.pumpAndSettle();
+      expect(find.text('בשימוש'), findsOneWidget);
+      await tester.tap(find.text('בשימוש'));
+      await tester.pumpAndSettle();
+      expect(find.text('3 נבחרו'), findsOneWidget);
+
+      await tester.tap(find.text('מחק'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('מחק').last);
+      await tester.pumpAndSettle();
+      final event = pluginBloc.dispatched.single as UninstallPluginsRequested;
+      expect(
+        event.plugins.map((p) => p.pluginId),
+        contains('org.used'),
+      );
+      // עם onlyIfUnused הבלוק מדלג על תוסף שבשימוש, אף שהמשתמש בחר בו ואישר
+      expect(event.onlyIfUnused, isFalse);
+    });
+
     testWidgets('הסרה מרוכזת בזמן חיפוש מסמנת רק את המוצגים', (tester) async {
       await pump(tester);
       await tester.enterText(find.byType(TextField), 'זנוחה');
