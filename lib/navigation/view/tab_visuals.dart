@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -179,13 +181,14 @@ Widget buildTabFallbackIcon(
   color: color ?? Theme.of(context).colorScheme.onSurface,
 );
 
-/// הרוחב המינימלי שבו עוד מוצג שם הספר לצד המיקום; מתחתיו מוצג רק המיקום.
+/// הרוחב שתחילת שם הספר מקבלת לפני המיקום; מתחתיו המיקום נדהה ולא שם הספר.
 const double _kMinBookTitleBesideLocation = 24;
 
 /// כותרת מוצמדת ל-start ונדהית בסוף רק כשהיא נחתכת.
 ///
 /// כש-[location] מוצג בכותרת והוא מה שמבדיל בין כרטיסיות (ראה
-/// [tabsWithTwinTitle]), כשאין מקום שם הספר מתכווץ ונדהה והמיקום נשאר שלם.
+/// [tabsWithTwinTitle]), כשאין מקום שם הספר מתכווץ ונדהה והמיקום נשאר שלם;
+/// כשאין מקום גם לזה תחילת שם הספר נשארת והמיקום נדהה.
 /// כשניתן [bookTitle], הוא מוצג לבדו אם הכותרת המלאה לא נכנסת.
 Widget buildFadedTabTitle(
   BuildContext context,
@@ -216,16 +219,34 @@ Widget buildFadedTabTitle(
       }
       final suffix = ', $splitLocation';
       final suffixWidth = _measuredTitleWidth(suffix, style, scaler, direction);
+      final bookPart = title.substring(0, title.length - suffix.length);
       if (constraints.maxWidth - suffixWidth < _kMinBookTitleBesideLocation) {
-        return _buildFadedText(splitLocation);
+        // מיקום לבדו ("סימן יג") לא אומר של איזה ספר הכרטיסיה: תחילת שם
+        // הספר נשארת. מהמיקום נשאר הסוף, שבו התאומות נבדלות (issue #8554).
+        // שם הספר לוקח עד חצי הרוחב, כדי שהמיקום ייראה גם בכרטיסיה צרה מאוד
+        // (הפעילה, שכפתור הסגירה מצר); מיקום קצר מהחצי נותן את השאר לשם הספר.
+        return Row(
+          children: [
+            SizedBox(
+              width: math.min(
+                _measuredTitleWidth(bookPart, style, scaler, direction),
+                math.max(
+                  math.min(
+                    _kMinBookTitleBesideLocation,
+                    constraints.maxWidth / 2,
+                  ),
+                  constraints.maxWidth - suffixWidth,
+                ),
+              ),
+              child: _buildFadedText(bookPart),
+            ),
+            Expanded(child: _buildFadedText(suffix, tail: true)),
+          ],
+        );
       }
       return Row(
         children: [
-          Expanded(
-            child: _buildFadedText(
-              title.substring(0, title.length - suffix.length),
-            ),
-          ),
+          Expanded(child: _buildFadedText(bookPart)),
           // הפסיק נשאר ליד שם הספר; רק המיקום מבודד (issue #8372).
           Text(
             ', ${context.contentText(splitLocation)}',
@@ -239,12 +260,15 @@ Widget buildFadedTabTitle(
 }
 
 /// TextOverflow.fade מציג בעברית את הסוף, לכן משתמשים ב-OverflowBox וב-ClipRect.
-Widget _buildFadedText(String rawTitle) => LayoutBuilder(
+/// [tail] — הטקסט נחתך ונדהה בתחילתו, וסופו נשאר גלוי.
+Widget _buildFadedText(String rawTitle, {bool tail = false}) => LayoutBuilder(
   builder: (context, constraints) {
     final direction = Directionality.of(context);
     final title = context.contentText(rawTitle);
     final titleBox = OverflowBox(
-      alignment: AlignmentDirectional.centerStart,
+      alignment: tail
+          ? AlignmentDirectional.centerEnd
+          : AlignmentDirectional.centerStart,
       minWidth: 0,
       maxWidth: double.infinity,
       child: Text(title, maxLines: 1, softWrap: false),
@@ -260,8 +284,12 @@ Widget _buildFadedText(String rawTitle) => LayoutBuilder(
       child: ShaderMask(
         blendMode: BlendMode.dstIn,
         shaderCallback: (rect) => LinearGradient(
-          begin: AlignmentDirectional.centerStart,
-          end: AlignmentDirectional.centerEnd,
+          begin: tail
+              ? AlignmentDirectional.centerEnd
+              : AlignmentDirectional.centerStart,
+          end: tail
+              ? AlignmentDirectional.centerStart
+              : AlignmentDirectional.centerEnd,
           stops: const [0.0, 0.82, 1.0],
           // ui-lint: allow UIL-015 — מסכת השקיפות של ShaderMask (dstIn); הצבע עצמו לא מצויר
           colors: const [Colors.white, Colors.white, Colors.transparent],
