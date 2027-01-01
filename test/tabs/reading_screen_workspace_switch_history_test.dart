@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -225,6 +227,56 @@ void main() {
       [(stays.title, workspaceA.id)],
     );
   });
+
+  testWidgets('טאב שנפתח בשולחן הנוכחי בזמן שהמעבר ממתין לכתיבה עדיין נלכד', (
+    tester,
+  ) async {
+    await pumpWindow(
+      tester,
+      sourceTabs: [_tab('ביצה')],
+      targetTabs: [_tab('שבת')],
+    );
+    final gate = _FakeWorkspaceRepository.ioGate = Completer<void>();
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+      _FakeWorkspaceRepository.ioGate = null;
+    });
+
+    workspaceBloc.add(
+      SwitchToWorkspace(
+        sourceWorkspaceId: workspaceA.id,
+        targetWorkspaceId: workspaceB.id,
+        readCurrentTabs: () => (
+          tabs: tabsBloc.state.tabs,
+          activeTabIndex: tabsBloc.state.currentTabIndex,
+          activePane: tabsBloc.state.activePaneSide,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(workspaceBloc.state.isChangingTabs, isTrue);
+    final opened = _tab('ראש השנה');
+    tabsBloc.add(AddTab(opened));
+    await _settle(tester);
+
+    expect(
+      historyBloc.captures.map((c) => (c.title, c.workspaceId)),
+      [(opened.title, workspaceA.id)],
+      reason: 'טאב חדש בשולחן הנוכחי אינו טאב משוכפל של מעבר שולחן',
+    );
+
+    gate.complete();
+    await _settle(tester);
+    expect(workspaceBloc.state.activeWorkspaceId, workspaceB.id);
+    expect(
+      historyBloc.captures
+          .where((c) => c.workspaceId == workspaceA.id)
+          .map(
+            (c) => c.title,
+          ),
+      [opened.title],
+    );
+  });
 }
 
 PdfCommentatorsTab _tab(String title) {
@@ -287,6 +339,9 @@ class _FakeWorkspaceRepository extends WorkspaceRepository {
   }) : _workspaces = List<Workspace>.from(workspaces);
 
   List<Workspace> _workspaces;
+
+  /// כשהוא מוגדר, הכתיבה ממתינה לו — כמו קובץ איטי.
+  static Completer<void>? ioGate;
   String? _activeWorkspaceId;
 
   @override
@@ -297,6 +352,7 @@ class _FakeWorkspaceRepository extends WorkspaceRepository {
   Future<List<Workspace>> mutateWorkspaces(
     List<Workspace> Function(List<Workspace> current) apply,
   ) async {
+    await ioGate?.future;
     _workspaces = List<Workspace>.from(
       apply(List<Workspace>.from(_workspaces)),
     );
