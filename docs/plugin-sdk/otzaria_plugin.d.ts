@@ -1483,6 +1483,14 @@ export interface BookmarkRemoveArgs extends BookIdentity {
   index?: number;
 }
 
+/** ארגומנטים ל-`history.add` (מ-0.9.99). הספר חייב להימצא בספרייה. */
+export interface HistoryAddArgs extends BookIdentity {
+  /** שורה (0-based) בספר טקסט, עמוד (1-based) ב-PDF. */
+  index: number;
+  /** עד 500 תווים. כשאינו נמסר — מחושב מתוכן העניינים של הספר. */
+  ref?: string;
+}
+
 /** ארגומנטים ל-`history.remove`. החיפושים משותפים לכל השולחנות. */
 export interface HistoryRemoveArgs extends BookIdentity {
   index?: number;
@@ -3322,6 +3330,7 @@ export type OtzariaMethod =
   | 'feedback.hasReporterEmail'
   | 'history.list'
   | 'history.listSearches'
+  | 'history.add'
   | 'history.clear'
   | 'history.remove'
   | 'bookmarks.list'
@@ -3689,6 +3698,12 @@ export interface OtzariaGlobal {
     method: 'feedback.getBookCorrectionStatus',
     payload: GetBookCorrectionStatusParams
   ): Promise<OtzariaResponse<GetBookCorrectionStatusResult>>;
+
+  /** רושם ספר ומקום בהיסטוריית הקריאה; `false` כשהספר לא נמצא. מ-0.9.99. */
+  call(
+    method: 'history.add',
+    payload: HistoryAddArgs
+  ): Promise<OtzariaResponse<boolean>>;
 
   call(
     method: 'history.remove',

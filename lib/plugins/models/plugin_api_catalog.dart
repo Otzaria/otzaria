@@ -538,6 +538,11 @@ const Map<String, PluginApiMethod> pluginApiMethods = {
     '0.9.89',
     hasPermissionHint: true,
   ),
+  'history.add': PluginApiMethod(
+    'history.write',
+    '0.9.99',
+    hasPermissionHint: true,
+  ),
   'history.clear': PluginApiMethod(
     'history.write',
     '0.9.89',
