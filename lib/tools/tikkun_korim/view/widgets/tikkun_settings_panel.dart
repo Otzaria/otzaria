@@ -47,7 +47,7 @@ const String kTikkunDisclaimer =
 /// תוכן חלונית ההגדרות. הגלילה והכותרת מגיעות מהמעטפת (ContextOverlayPanel).
 class TikkunSettingsPanel extends StatelessWidget {
   final TikkunSettings settings;
-  final ValueChanged<TikkunSettings> onChanged;
+  final ValueChanged<TikkunSettingsChange> onChanged;
 
   const TikkunSettingsPanel({
     super.key,
@@ -71,8 +71,9 @@ class TikkunSettingsPanel extends StatelessWidget {
               title: 'גופן סת"ם',
               value: settings.stamFont,
               entries: tikkunStamFontEntries(),
-              onSelected: (value) =>
-                  _emit(settings.copyWith(stamFont: value ?? 'Ashurit')),
+              onSelected: (value) => onChanged(
+                (current) => current.copyWith(stamFont: value ?? 'Ashurit'),
+              ),
             ),
             SettingsDropdownTile<String>(
               icon: OtzariaIcons.alef_niqqud_24_filled,
@@ -80,8 +81,10 @@ class TikkunSettingsPanel extends StatelessWidget {
               title: 'גופן ניקוד',
               value: settings.nikudFont,
               entries: tikkunNikudFontEntries(),
-              onSelected: (value) =>
-                  _emit(settings.copyWith(nikudFont: value ?? 'AshuritNikud')),
+              onSelected: (value) => onChanged(
+                (current) =>
+                    current.copyWith(nikudFont: value ?? 'AshuritNikud'),
+              ),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(
@@ -99,8 +102,8 @@ class TikkunSettingsPanel extends StatelessWidget {
                 max: kTikkunMaxLineSpacing,
                 divisions: 15,
                 valueLabel: settings.lineSpacing.toStringAsFixed(1),
-                onChanged: (value) => _emit(
-                  settings.copyWith(
+                onChanged: (value) => onChanged(
+                  (current) => current.copyWith(
                     lineSpacing: (value * 10).roundToDouble() / 10,
                   ),
                 ),
@@ -113,7 +116,8 @@ class TikkunSettingsPanel extends StatelessWidget {
                   ? 'הטור מוסתר — מצב קריאה'
                   : 'הטור מוצג',
               value: !settings.hideStam,
-              onChanged: (value) => _emit(settings.copyWith(hideStam: !value)),
+              onChanged: (value) =>
+                  onChanged((current) => current.copyWith(hideStam: !value)),
             ),
             SettingsSwitchTile(
               icon: FluentIcons.eye_24_regular,
@@ -122,7 +126,8 @@ class TikkunSettingsPanel extends StatelessWidget {
                   ? 'הטור מוסתר — מצב מבחן לקורא'
                   : 'הטור מוצג',
               value: !settings.hideNikud,
-              onChanged: (value) => _emit(settings.copyWith(hideNikud: !value)),
+              onChanged: (value) =>
+                  onChanged((current) => current.copyWith(hideNikud: !value)),
             ),
             SettingsSegmentedTile<bool>(
               icon: FluentIcons.arrow_swap_24_regular,
@@ -133,7 +138,7 @@ class TikkunSettingsPanel extends StatelessWidget {
               ],
               currentValue: settings.swapColumns,
               onChanged: (value) =>
-                  _emit(settings.copyWith(swapColumns: value)),
+                  onChanged((current) => current.copyWith(swapColumns: value)),
             ),
             SettingsSwitchTile(
               icon: FluentIcons.line_horizontal_1_24_regular,
@@ -142,8 +147,9 @@ class TikkunSettingsPanel extends StatelessWidget {
                   ? 'הקווים לא יוצגו'
                   : 'הקווים יוצגו',
               value: !settings.hideRowBorders,
-              onChanged: (value) =>
-                  _emit(settings.copyWith(hideRowBorders: !value)),
+              onChanged: (value) => onChanged(
+                (current) => current.copyWith(hideRowBorders: !value),
+              ),
             ),
             if (settings.isSingleColumn)
               SettingsSwitchTile(
@@ -153,8 +159,9 @@ class TikkunSettingsPanel extends StatelessWidget {
                     ? 'הטור ממורכז ותופס את רוחב העמוד'
                     : 'הטור נשאר במקומו',
                 value: settings.centerSingleColumn,
-                onChanged: (value) =>
-                    _emit(settings.copyWith(centerSingleColumn: value)),
+                onChanged: (value) => onChanged(
+                  (current) => current.copyWith(centerSingleColumn: value),
+                ),
               ),
           ],
         ),
@@ -164,7 +171,8 @@ class TikkunSettingsPanel extends StatelessWidget {
             TikkunVavKetiaSetting(
               stacked: true,
               value: settings.vavKetia,
-              onChanged: (value) => _emit(settings.copyWith(vavKetia: value)),
+              onChanged: (value) =>
+                  onChanged((current) => current.copyWith(vavKetia: value)),
             ),
             SettingsSegmentedTile<String>(
               icon: FluentIcons.book_open_24_regular,
@@ -175,7 +183,7 @@ class TikkunSettingsPanel extends StatelessWidget {
               ],
               currentValue: settings.startupMode,
               onChanged: (value) =>
-                  _emit(settings.copyWith(startupMode: value)),
+                  onChanged((current) => current.copyWith(startupMode: value)),
             ),
             SettingsSegmentedTile<String>(
               icon: OtzariaIcons.book_24_regular,
@@ -185,7 +193,8 @@ class TikkunSettingsPanel extends StatelessWidget {
                 SegmentOption(value: 'sephard', label: 'ספרדי'),
               ],
               currentValue: settings.nusach,
-              onChanged: (value) => _emit(settings.copyWith(nusach: value)),
+              onChanged: (value) =>
+                  onChanged((current) => current.copyWith(nusach: value)),
             ),
             SettingsSegmentedTile<String>(
               icon: OtzariaIcons.shabbat_candles_24_regular,
@@ -195,7 +204,8 @@ class TikkunSettingsPanel extends StatelessWidget {
                 SegmentOption(value: 'diaspora', label: 'חוץ לארץ'),
               ],
               currentValue: settings.nusachLand,
-              onChanged: (value) => _emit(settings.copyWith(nusachLand: value)),
+              onChanged: (value) =>
+                  onChanged((current) => current.copyWith(nusachLand: value)),
             ),
             SettingsSegmentedTile<TikkunDecalogueTaam>(
               icon: OtzariaIcons.luchot_habrit_24_regular,
@@ -221,8 +231,9 @@ class TikkunSettingsPanel extends StatelessWidget {
                 ),
               ],
               currentValue: settings.decalogueTaam,
-              onChanged: (value) =>
-                  _emit(settings.copyWith(decalogueTaam: value)),
+              onChanged: (value) => onChanged(
+                (current) => current.copyWith(decalogueTaam: value),
+              ),
             ),
             SettingsSwitchTile(
               icon: OtzariaIcons.alef_lock_24_filled,
@@ -231,8 +242,9 @@ class TikkunSettingsPanel extends StatelessWidget {
                   ? 'י-ה-ו-ה יוצג כ-י-ק-ו-ק'
                   : 'שם השם יוצג ככתבו',
               value: settings.hideDivineName,
-              onChanged: (value) =>
-                  _emit(settings.copyWith(hideDivineName: value)),
+              onChanged: (value) => onChanged(
+                (current) => current.copyWith(hideDivineName: value),
+              ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -248,6 +260,4 @@ class TikkunSettingsPanel extends StatelessWidget {
       ],
     );
   }
-
-  void _emit(TikkunSettings updated) => onChanged(updated);
 }

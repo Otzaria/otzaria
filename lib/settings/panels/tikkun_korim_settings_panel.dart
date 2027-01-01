@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter/material.dart';
@@ -71,22 +73,31 @@ class _TikkunKorimSettingsTabState extends State<TikkunKorimSettingsTab> {
   late bool hideDivineName;
   late TikkunVavKetia vavKetia;
 
+  late final StreamSubscription<String> _changes;
+
   @override
   void initState() {
     super.initState();
-    const defaults = TikkunSettings();
-    startupMode =
-        Settings.getValue<String>(TikkunSettingsKeys.startupMode) ??
-        defaults.startupMode;
-    nusach =
-        Settings.getValue<String>(TikkunSettingsKeys.nusach) ?? defaults.nusach;
-    nusachLand = const TikkunSettingsStore().load().nusachLand;
-    vavKetia = TikkunVavKetia.byId(
-      Settings.getValue<String>(TikkunSettingsKeys.vavKetia),
+    _load();
+    // מסך ההגדרות נשאר חי ברקע, והכלי עורך את אותן הגדרות.
+    _changes = const TikkunSettingsStore().changes.listen(
+      (_) => setState(_load),
     );
-    hideDivineName =
-        Settings.getValue<bool>(TikkunSettingsKeys.hideDivineName) ??
-        defaults.hideDivineName;
+  }
+
+  @override
+  void dispose() {
+    _changes.cancel();
+    super.dispose();
+  }
+
+  void _load() {
+    final stored = const TikkunSettingsStore().load();
+    startupMode = stored.startupMode;
+    nusach = stored.nusach;
+    nusachLand = stored.nusachLand;
+    vavKetia = stored.vavKetia;
+    hideDivineName = stored.hideDivineName;
   }
 
   @override
