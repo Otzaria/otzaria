@@ -7,6 +7,7 @@ import 'package:otzaria/plugins/view/webview_environment_holder.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/services/safer_mode_guard.dart';
 import 'package:otzaria/settings/services/settings_reset.dart';
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
 import 'package:otzaria/widgets/misc/restart_widget.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 
@@ -44,6 +45,11 @@ abstract final class SettingsResetFlow {
     );
     if (confirmed != true || !context.mounted) return;
 
+    await ShortcutPreferences.reset(() => _resetPreferences(context));
+  }
+
+  static Future<void> _resetPreferences(BuildContext context) async {
+    if (!context.mounted) return;
     if (!await _backupOrConfirmWithout(context) || !context.mounted) return;
 
     try {

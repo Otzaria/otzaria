@@ -1,3 +1,4 @@
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -83,12 +84,7 @@ void main() {
   String value(String key) => ShortcutTable.read().valueOf(key);
 
   /// כל מה ששמור, לבדיקה שהביטול החזיר בדיוק את המצב.
-  Map<String, Object?> storage() => {
-    for (final key in cache.getKeys())
-      '$key': key == StoredShortcut.centralKey
-          ? Map<Object?, Object?>.of(cache.getValue<Map>('$key')!)
-          : cache.getValue<Object>('$key'),
-  };
+  Map<String, Object?> storage() => ShortcutPreferences.read();
 
   test('שמירה וביטול: המפתח חוזר להיות לא שמור, ולא ריק', () async {
     final change = await save(() => ShortcutChange.assign(_history, 'ctrl+j'));
@@ -98,7 +94,7 @@ void main() {
     expect(await undo(change), isTrue);
     expect(value(_history), 'ctrl+h');
     expect(settings.state.shortcuts[_history], 'ctrl+h');
-    expect(Settings.containsKey(_history), isFalse);
+    expect(ShortcutPreferences.read().containsKey(_history), isFalse);
     expect(StoredShortcut.read(_history), StoredShortcut.unset);
   });
 
@@ -116,24 +112,24 @@ void main() {
     expect(value(_history), isEmpty);
     expect(value(_workspace), 'ctrl+k');
     // "בוטל במפורש" נשאר כזה, ו"לא נשמר" אינו הופך לערך.
-    expect(storage()..remove(StoredShortcut.centralKey), before);
+    expect(storage(), before);
   });
 
   test('הסרה נשמרת כביטול מפורש', () async {
     await save(() => ShortcutChange.clear(_history));
-    expect(Settings.getValue<String>(_history), '');
+    expect(ShortcutPreferences.value(_history), '');
   });
 
   test('ברירת מחדל שנבחרה אחרי שינוי נשמרת, ואיפוס מוחק את מה ששמור', () async {
     await save(() => ShortcutChange.assign(_history, 'ctrl+j'));
     // ערך מפורש, כדי שגיבוי שנעשה עכשיו יחזיר אותו גם אחרי שינוי נוסף.
     await save(() => ShortcutChange.assign(_history, 'ctrl+h'));
-    expect(Settings.getValue<String>(_history), 'ctrl+h');
+    expect(ShortcutPreferences.value(_history), 'ctrl+h');
     expect(ShortcutTable.read().isChanged(_history), isFalse);
 
     await save(() => ShortcutChange.assign(_history, 'ctrl+j'));
     final change = await save(() => ShortcutChange.toDefault(_history));
-    expect(Settings.containsKey(_history), isFalse);
+    expect(ShortcutPreferences.read().containsKey(_history), isFalse);
     expect(settings.state.shortcuts[_history], 'ctrl+h');
 
     expect(await undo(change), isTrue);
@@ -181,9 +177,9 @@ void main() {
       () => ShortcutChange.assign(_history, 'ctrl+j', takenFrom: [plugin]),
     );
     expect(value(plugin), isEmpty);
-    expect(Settings.getValue<String>(plugin), '');
+    expect(ShortcutPreferences.value(plugin), '');
     expect(await undo(change), isTrue);
-    expect(Settings.containsKey(plugin), isFalse);
+    expect(ShortcutPreferences.read().containsKey(plugin), isFalse);
     expect(value(plugin), 'ctrl+j');
   });
 
@@ -192,9 +188,9 @@ void main() {
     const legacy = ShortcutValidator.legacySearchInBookKey;
     await Settings.setValue<String>(legacy, 'ctrl+alt+f');
     final change = await save(() => ShortcutChange.assign(key, 'ctrl+j'));
-    expect(Settings.containsKey(legacy), isFalse);
+    expect(ShortcutPreferences.read().containsKey(legacy), isFalse);
     expect(await undo(change), isTrue);
-    expect(Settings.getValue<String>(legacy), 'ctrl+alt+f');
+    expect(ShortcutPreferences.value(legacy), 'ctrl+alt+f');
     expect(value(key), 'ctrl+alt+f');
   });
 
@@ -327,7 +323,7 @@ void main() {
     final before = storage();
     final reset = await save(() => ShortcutChange.resetAll());
     for (final key in [_history, _workspace, legacy]) {
-      expect(Settings.containsKey(key), isFalse, reason: key);
+      expect(ShortcutPreferences.read().containsKey(key), isFalse, reason: key);
     }
     expect(await undo(reset), isTrue);
     expect(storage(), before);
@@ -466,7 +462,7 @@ void main() {
     test('שמירה שנכשלה: דבר לא השתנה, ואינה נרשמת לביטול', () async {
       await registry().replaceAll(const [_dynamicA]);
       final before = storage();
-      cache.failing.add(Settings.pendingWriteKey);
+      cache.failing.add(ShortcutPreferences.storageKey);
       await expectLater(
         save(
           () => ShortcutChange.assign(
@@ -487,43 +483,29 @@ void main() {
       expect(value(_history), 'ctrl+q', reason: 'התור ממשיך אחרי כישלון');
     });
 
-    for (final failing in [
-      _history,
-      StoredShortcut.centralKey,
-      DynamicShortcutRegistry.settingsKey,
-    ]) {
-      test('$failing לא התעדכן אחרי הרישום: נשמר, גם להפעלה הבאה', () async {
-        await registry().replaceAll(const [_dynamicA]);
-        cache.failing.add(failing);
-        final change = await save(
-          () => ShortcutChange.assign(
-            _history,
-            'ctrl+j',
-            takenFrom: [_dynamicA.settingKey],
-          ),
-        );
-        void expectSaved() {
-          expect(value(_history), 'ctrl+j');
-          expect(SettingsRepository().readShortcuts()[_history], 'ctrl+j');
-          expect(registry().shortcuts, [_dynamicA.copyWith(key: '')]);
-        }
+    test('העברת קיצור דינמי נשמרת יחד גם אחרי הפעלה מחדש', () async {
+      await registry().replaceAll(const [_dynamicA]);
+      final change = await save(
+        () => ShortcutChange.assign(
+          _history,
+          'ctrl+j',
+          takenFrom: [_dynamicA.settingKey],
+        ),
+      );
+      await Settings.init(cacheProvider: cache);
+      registry().reload();
+      expect(value(_history), 'ctrl+j');
+      expect(SettingsRepository().readShortcuts()[_history], 'ctrl+j');
+      expect(registry().shortcuts, [_dynamicA.copyWith(key: '')]);
 
-        expectSaved();
-        cache.failing.clear();
-        await Settings.init(cacheProvider: cache);
-        registry().reload();
-        expectSaved();
-        expect(cache.getString(_history), 'ctrl+j');
-
-        expect(await undo(change), isTrue);
-        expect(value(_history), 'ctrl+h');
-        expect(registry().shortcuts, [_dynamicA]);
-      });
-    }
+      expect(await undo(change), isTrue);
+      expect(value(_history), 'ctrl+h');
+      expect(registry().shortcuts, [_dynamicA]);
+    });
 
     test('ביטול שנכשל בכתיבה נשאר אפשרי', () async {
       await save(() => ShortcutChange.assign(_history, 'ctrl+j'));
-      cache.failing.add(Settings.pendingWriteKey);
+      cache.failing.add(ShortcutPreferences.storageKey);
       await expectLater(
         ShortcutUndoHistory.undoLast(settings),
         throwsStateError,

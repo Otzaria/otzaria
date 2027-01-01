@@ -1,5 +1,5 @@
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
 import 'package:flutter/services.dart';
-import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 
 /// יעד הפעולה של קיצור מקלדת שתוסף הצהיר עליו: התוסף, מזהה הקיצור, תווית
@@ -78,7 +78,7 @@ class ShortcutValidator {
   };
 
   /// מפתח המפה שמרכזת את כל הקיצורים ששונו.
-  static const String centralShortcutsKey = 'shortcuts';
+  static const String centralShortcutsKey = ShortcutPreferences.centralKey;
 
   static const Map<String, List<String>> legacyShortcutAliases = {
     currentWindowSearchKey: [legacySearchInBookKey],
@@ -546,9 +546,14 @@ class ShortcutValidator {
   /// בברירת המחדל שלה.
   static String? storedShortcut(String settingKey) => resolveStoredShortcut(
     settingKey,
-    direct: Settings.getValue<String>,
-    central: () =>
-        Settings.getValue<Map<dynamic, dynamic>>(centralShortcutsKey),
+    direct: (key) => switch (ShortcutPreferences.value(key)) {
+      final String value => value,
+      _ => null,
+    },
+    central: () => switch (ShortcutPreferences.value(centralShortcutsKey)) {
+      final Map value => value,
+      _ => null,
+    },
   );
 
   /// הכלל היחיד לסדר הקדימות: המפתח של הקיצור, מפת הקיצורים (שבה ברירת מחדל

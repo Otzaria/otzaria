@@ -1,3 +1,5 @@
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
 import 'package:otzaria/find_ref/find_ref_preference_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 
@@ -69,6 +71,7 @@ class PluginSettingsAccessPolicy {
     'key-current-workspace-id',
     'key-saved-alternative-words',
     'key-plugin-search-selections',
+    ShortcutPreferences.storageKey,
     FindRefPreferenceStore.scoresKey,
     FindRefPreferenceStore.queriesKey,
     SettingsRepository.keyCustomFolders,
@@ -99,4 +102,19 @@ class PluginSettingsAccessPolicy {
   }
 
   static bool isReadable(String key) => !isBlocked(key);
+
+  static Object? read(String key) {
+    if (!isReadable(key)) return null;
+    final value = ShortcutPreferences.isLegacyKey(key)
+        ? ShortcutPreferences.value(key)
+        : Settings.getValue(key);
+    if (key == ShortcutPreferences.centralKey && value is Map) {
+      return {
+        for (final entry in value.entries)
+          if (entry.key case final String key when isReadable(key))
+            key: entry.value,
+      };
+    }
+    return value;
+  }
 }

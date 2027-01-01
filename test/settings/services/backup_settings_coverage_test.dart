@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
@@ -79,13 +80,38 @@ void main() {
     expect(Settings.getValue<String>(key), local);
   });
 
-  test('גיבוי בזמן ששמירה בדרך כולל את כולה, בלי הרישום הפנימי', () async {
-    final saving = Settings.setAll({'key-test-a': '1', 'key-test-b': '1'});
+  test('גיבוי כולל את הגרסה המאוחדת בפורמט הקודם', () async {
+    const target = 'key-shortcut-open-history';
+    const previous = 'key-shortcut-switch-workspace';
+    await Settings.setValue(previous, 'ctrl+k');
+    await ShortcutPreferences.update((settings) {
+      settings[target] = 'ctrl+k';
+      settings[previous] = '';
+    });
     final settings = await backupSettingsSection();
-    await saving;
-    expect(settings, containsPair('key-test-a', '1'));
-    expect(settings, containsPair('key-test-b', '1'));
-    expect(settings, isNot(contains(Settings.pendingWriteKey)));
+    expect(settings, containsPair(target, 'ctrl+k'));
+    expect(settings, containsPair(previous, ''));
+    expect(settings, isNot(contains(ShortcutPreferences.storageKey)));
+  });
+
+  test('שחזור גיבוי ישן מעדכן קיצורים שכבר נשמרו במפתח המאוחד', () async {
+    const target = 'key-shortcut-open-history';
+    const unrelated = 'key-shortcut-switch-workspace';
+    await ShortcutPreferences.update((settings) {
+      settings[target] = 'ctrl+j';
+      settings[unrelated] = 'ctrl+k';
+    });
+    final file = File(p.join(tempDir.path, 'restore-legacy-shortcuts.json'));
+    await file.writeAsString(
+      jsonEncode({
+        'version': '1.0',
+        'includes': {'settings': true},
+        'settings': {target: 'ctrl+alt+h'},
+      }),
+    );
+    await BackupService.restoreFromBackup(file.path);
+    expect(ShortcutValidator.storedShortcut(target), 'ctrl+alt+h');
+    expect(ShortcutValidator.storedShortcut(unrelated), 'ctrl+k');
   });
 
   test('שחזור גיבוי ישן מדלג על תור Google ומחזיר את אירועי הלוח', () async {
@@ -596,7 +622,7 @@ void main() {
         Settings.getValue<String>(SettingsRepository.keyCustomFolders),
       );
       expect(restored.map((f) => f.path), [folder.path]);
-      expect(Settings.getValue<String>('key-shortcut-add-note'), 'ctrl+alt+n');
+      expect(ShortcutPreferences.value('key-shortcut-add-note'), 'ctrl+alt+n');
       expect(Settings.getValue<int>('key-gematria-max-results'), 7);
     });
 

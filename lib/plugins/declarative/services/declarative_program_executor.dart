@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/plugins/database/plugin_database_service.dart';
 import 'package:otzaria/plugins/declarative/compiler/declarative_value_checks.dart';
 import 'package:otzaria/plugins/declarative/models/declarative_program.dart';
@@ -22,7 +21,8 @@ abstract interface class DeclarativeBookResolver {
 typedef DeclarativeParallelEditionsFinder =
     Future<List<Map<String, dynamic>>> Function(Map<String, dynamic> identity);
 
-Object? _defaultSettingReader(String key) => Settings.getValue(key);
+Object? _defaultSettingReader(String key) =>
+    PluginSettingsAccessPolicy.read(key);
 
 class DeclarativeProgramExecutor {
   final PluginDatabaseService _databaseService;

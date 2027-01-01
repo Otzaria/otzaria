@@ -1,3 +1,5 @@
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -11,7 +13,7 @@ import 'package:otzaria/shortcuts/shortcut_validator.dart';
 /// ומדווחת ל-[ShortcutValidator] כדי שזיהוי הקונפליקטים ומסך הקיצורים
 /// יכירו בה כמו בכל קיצור אחר.
 class DynamicShortcutRegistry extends ChangeNotifier {
-  static const String settingsKey = 'key-dynamic-shortcuts';
+  static const String settingsKey = ShortcutPreferences.dynamicKey;
   static const int maxShortcuts = 64;
 
   static final DynamicShortcutRegistry instance = DynamicShortcutRegistry._();
@@ -57,9 +59,14 @@ class DynamicShortcutRegistry extends ChangeNotifier {
   @visibleForTesting
   Future<void> replaceAll(List<DynamicShortcut> shortcuts) {
     adopt(shortcuts);
-    return persist
-        ? Settings.setValue(settingsKey, encode(shortcuts))
-        : Future.value();
+    if (!persist) return Future.value();
+    final raw = encode(shortcuts);
+    if (!Settings.containsKey(ShortcutPreferences.storageKey)) {
+      return Settings.setValue(settingsKey, raw);
+    }
+    return ShortcutPreferences.update(
+      (preferences) => preferences[settingsKey] = raw,
+    );
   }
 
   @visibleForTesting
@@ -69,7 +76,8 @@ class DynamicShortcutRegistry extends ChangeNotifier {
   String newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36);
 
   /// קורא שוב את מה ששמור, אחרי שההגדרות אופסו או שוחזרו מגיבוי.
-  void reload() => loadFromJson(Settings.getValue<String>(settingsKey) ?? '');
+  void reload() =>
+      loadFromJson(ShortcutPreferences.value(settingsKey) as String? ?? '');
 
   /// טוען מ-JSON גולמי.
   void loadFromJson(String raw) {
@@ -106,7 +114,7 @@ class DynamicShortcutRegistry extends ChangeNotifier {
     _loaded = true;
     if (!persist) return;
     // בלי notifyListeners: הטעינה העצלה קורית בתוך build.
-    _parse(Settings.getValue<String>(settingsKey) ?? '');
+    _parse(ShortcutPreferences.value(settingsKey) as String? ?? '');
   }
 
   void _syncValidator() {

@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 
 /// מה ששמור עבור קיצור אחד, כדי להחזיר אותו בדיוק: מפתח חסר (ברירת המחדל)
@@ -36,15 +36,17 @@ class StoredShortcut extends Equatable {
 
   /// מה ששמור עכשיו עבור [key].
   factory StoredShortcut.read(String key) {
-    final central = Settings.getValue<Map<dynamic, dynamic>>(centralKey);
+    final central = ShortcutPreferences.value(centralKey);
     return StoredShortcut(
       direct: {
         for (final storageKey in storageKeysOf(key))
-          storageKey: ?Settings.getValue<String>(storageKey),
+          if (ShortcutPreferences.value(storageKey) case final String value)
+            storageKey: value,
       },
       central: {
         for (final storageKey in storageKeysOf(key))
-          if (central?[storageKey] case final String value) storageKey: value,
+          if (central is Map)
+            if (central[storageKey] case final String value) storageKey: value,
       },
     );
   }

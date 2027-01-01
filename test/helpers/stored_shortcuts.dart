@@ -1,20 +1,25 @@
-import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/shortcuts/shortcut_change.dart';
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
 import 'package:otzaria/shortcuts/stored_shortcut.dart';
 
 /// שומר את [combo] ל-[key] כמו שהתוכנה שומרת, בלי לעבור דרך ה-bloc: שינוי
 /// שהגיע ממקום אחר.
-Future<void> storeShortcut(String key, String combo) => Settings.setAll({
-  for (final storageKey in StoredShortcut.storageKeysOf(key)) storageKey: null,
-  key: combo,
-  StoredShortcut.centralKey: {
-    ...?Settings.getValue<Map<dynamic, dynamic>>(StoredShortcut.centralKey),
-    key: combo,
-  }.cast<String, String>(),
-});
+Future<void> storeShortcut(String key, String combo) =>
+    ShortcutPreferences.update((preferences) {
+      final stored = StoredShortcut.value(key, combo);
+      final central = Map<String, String>.from(
+        preferences[StoredShortcut.centralKey] as Map? ?? {},
+      );
+      for (final storageKey in StoredShortcut.storageKeysOf(key)) {
+        preferences.remove(storageKey);
+        central.remove(storageKey);
+      }
+      preferences.addAll(stored.direct);
+      preferences[StoredShortcut.centralKey] = central..addAll(stored.central);
+    });
 
 /// [SettingsBloc] אמיתי שזוכר מה נשלח אליו ומה נשמר.
 class RecordingSettingsBloc extends SettingsBloc {

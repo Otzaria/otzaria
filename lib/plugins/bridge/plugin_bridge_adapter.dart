@@ -8356,12 +8356,12 @@ class PluginBridgeAdapter {
             'error.forbidden: setting is not readable by plugins',
           );
         }
-        return Settings.getValue(key);
+        return PluginSettingsAccessPolicy.read(key);
       case 'getMany':
         final keys = (args['keys'] as List?)?.cast<String>() ?? [];
         final Map<String, dynamic> res = {};
         for (final k in keys) {
-          if (isAllowed(k)) res[k] = Settings.getValue(k);
+          if (isAllowed(k)) res[k] = PluginSettingsAccessPolicy.read(k);
         }
         return res;
       default:

@@ -14,6 +14,8 @@ import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
 import 'package:otzaria/settings/services/custom_folders/custom_folder.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
+import 'package:otzaria/shortcuts/shortcut_undo_history.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/bookmarks/repository/bookmark_repository.dart';
 import 'package:otzaria/data/data_providers/hive_data_provider.dart';
@@ -434,7 +436,8 @@ class BackupService {
     // דגל פנימי שמסמן שברירות המחדל נכתבו לדיסק.
     'settings_initialized',
     // רישום פנימי של שמירה שעוד לא הושלמה.
-    Settings.pendingWriteKey,
+    'settings-pending-write',
+    ShortcutPreferences.storageKey,
   };
 
   /// מפתחות ההגדרות שהגיבוי אוסף כשאין גישה ל-Hive box (ראה [_backupSettings]).
@@ -463,8 +466,6 @@ class BackupService {
   static Future<Map<String, dynamic>> _backupSettings(
     List<String> skippedSections,
   ) async {
-    // הגיבוי קורא את ה-box עצמו, ושם שמירה שבדרך עוד לא שלמה.
-    await Settings.settled();
     final attached = await AttachedLibrariesRepository.instance
         .settingsForBackup();
     final settings = <String, dynamic>{};
@@ -478,13 +479,17 @@ class BackupService {
       final box = Hive.box<dynamic>(HiveCache.keyName);
       for (final key in box.keys) {
         final name = key.toString();
-        if (!isPortableSettingKey(name)) continue;
+        if (!isPortableSettingKey(name) ||
+            ShortcutPreferences.isLegacyKey(name)) {
+          continue;
+        }
         final value = box.get(key);
         if (value != null) {
           settings[name] = value;
         }
       }
     }
+    settings.addAll(ShortcutPreferences.read());
     for (final (key, value) in [
       (SettingsRepository.keyAttachedLibraries, attached.libraries),
       (SettingsRepository.keyAttachedLibraryFolders, attached.folders),
@@ -504,7 +509,9 @@ class BackupService {
     final settings = <String, dynamic>{};
     for (final key in keys) {
       if (!isPortableSettingKey(key)) continue;
-      final value = Settings.getValue(key);
+      final value = ShortcutPreferences.isLegacyKey(key)
+          ? ShortcutPreferences.value(key)
+          : Settings.getValue(key);
       if (value != null) {
         settings[key] = value;
       }
@@ -1457,6 +1464,7 @@ class BackupService {
   static Future<void> _restoreSettings(Map<String, dynamic> settings) async {
     // אחרי איפוס, ברירות המחדל חייבות להיכתב לפני שהגיבוי מחליף אותן.
     await SettingsRepository().initializeDefaultsIfNeeded();
+    final shortcuts = <String, Object?>{};
     for (final entry in settings.entries) {
       // קובץ גיבוי ישן או ערוך עשוי להכיל מפתחות שהגיבוי אינו מייצא, כמו אמון
       // החנות בתוספים או נתיב ה-DB של מכשיר אחר; הם אינם משוחזרים לעולם.
@@ -1465,12 +1473,30 @@ class BackupService {
           entry.key == SettingsRepository.keyAttachedLibraryFolders) {
         continue;
       }
-      await Settings.setValue(entry.key, entry.value);
+      if (ShortcutPreferences.isLegacyKey(entry.key)) {
+        shortcuts[entry.key] = entry.value;
+      } else {
+        await Settings.setValue(entry.key, entry.value);
+      }
     }
-    final dynamicShortcuts = settings[DynamicShortcutRegistry.settingsKey];
-    if (dynamicShortcuts is String) {
-      DynamicShortcutRegistry.instance.loadFromJson(dynamicShortcuts);
-    }
+    if (shortcuts.isEmpty) return;
+    // Older manifests contain only the saved overrides. Preserve the existing
+    // merge semantics for preferences whose keys are absent from the backup.
+    await ShortcutPreferences.update(
+      (preferences) {
+        for (final entry in shortcuts.entries) {
+          if (entry.value == null) {
+            preferences.remove(entry.key);
+          } else {
+            preferences[entry.key] = entry.value;
+          }
+        }
+      },
+      onSaved: () {
+        DynamicShortcutRegistry.instance.reload();
+        ShortcutUndoHistory.clear();
+      },
+    );
   }
 
   /// Restore bookmarks. [counts] לא ריק = ייבוא ממזג, והסימניות מתווספות.
@@ -2267,7 +2293,9 @@ class BackupService {
     final backedUpSettings = backupData['settings'] as Map<String, dynamic>?;
     if (backedUpSettings == null) return false;
     for (final entry in backedUpSettings.entries) {
-      final current = Settings.getValue(entry.key);
+      final current = ShortcutPreferences.isLegacyKey(entry.key)
+          ? ShortcutPreferences.value(entry.key)
+          : Settings.getValue(entry.key);
       if (current?.toString() != entry.value?.toString()) return true;
     }
     return false;

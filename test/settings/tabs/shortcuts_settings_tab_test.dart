@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -53,7 +54,7 @@ class _FailingCache extends MemorySettingsCache {
 
   @override
   Future<void> setObject<T>(String key, T? value) async {
-    if (isFailing && key == Settings.pendingWriteKey) {
+    if (isFailing && key == ShortcutPreferences.storageKey) {
       throw StateError('disk full');
     }
     await super.setObject<T>(key, value);
@@ -336,7 +337,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(shownKeys(_history, 'ctrl+h'), findsOneWidget);
       expect(find.text('השינוי בוטל: "היסטוריה"'), findsOneWidget);
-      expect(Settings.containsKey(_history), isFalse);
+      expect(ShortcutPreferences.read().containsKey(_history), isFalse);
       await drainSnack(tester);
     });
 
@@ -517,7 +518,7 @@ void main() {
       expect(find.textContaining('נשמר: '), findsNothing);
       expect(find.text('בטל'), findsNothing);
       expect(shownKeys(_history, 'ctrl+h'), findsOneWidget);
-      expect(Settings.containsKey(_history), isFalse);
+      expect(ShortcutPreferences.read().containsKey(_history), isFalse);
       await drainSnack(tester);
     });
 

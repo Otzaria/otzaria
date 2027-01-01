@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -486,12 +487,8 @@ void main() {
     expect(settings.savedValues, [
       {advancedSearch: StoredShortcut.value(advancedSearch, 'ctrl+alt+q')},
     ]);
-    expect(cache.writes.toSet(), {
-      Settings.pendingWriteKey,
-      advancedSearch,
-      StoredShortcut.centralKey,
-    });
-    expect(Settings.getValue<String>(advancedSearch), 'ctrl+alt+q');
+    expect(cache.writes, [ShortcutPreferences.storageKey]);
+    expect(ShortcutPreferences.value(advancedSearch), 'ctrl+alt+q');
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('בשני חלונות: התוצאה נפתחת רק בחלון שבו חיפשו', (tester) async {
@@ -859,7 +856,7 @@ void main() {
       await press(tester, LogicalKeyboardKey.keyJ, [
         LogicalKeyboardKey.controlLeft,
       ]);
-      expect(Settings.getValue<String>(advancedSearch), 'ctrl+j');
+      expect(ShortcutPreferences.value(advancedSearch), 'ctrl+j');
 
       await press(tester, LogicalKeyboardKey.escape);
       expect(find.byType(ShortcutSearchResults), findsNothing);

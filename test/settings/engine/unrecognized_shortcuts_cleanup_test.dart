@@ -1,3 +1,4 @@
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
@@ -39,8 +40,7 @@ void main() {
   }
 
   Map<String, String> storedMap() => Map<String, String>.from(
-    (cache.getValue<Map<dynamic, dynamic>>('shortcuts') ?? <dynamic, dynamic>{})
-        .cast<String, String>(),
+    ShortcutPreferences.value('shortcuts') as Map? ?? {},
   );
 
   group('removeUnrecognizedShortcuts', () {
@@ -49,7 +49,7 @@ void main() {
 
       await repository.removeUnrecognizedShortcuts();
 
-      expect(cache.getString(newSearchKey), isNull);
+      expect(ShortcutPreferences.value(newSearchKey), isNull);
       expect(storedMap(), isNot(contains(newSearchKey)));
 
       final shortcuts = repository.readShortcuts();
@@ -62,7 +62,7 @@ void main() {
 
       await repository.removeUnrecognizedShortcuts();
 
-      expect(cache.getString(newSearchKey), isNull);
+      expect(ShortcutPreferences.value(newSearchKey), isNull);
       expect(repository.readShortcuts()[newSearchKey], 'ctrl+shift+f');
     });
 
@@ -71,7 +71,7 @@ void main() {
 
       await repository.removeUnrecognizedShortcuts();
 
-      expect(cache.getString(newSearchKey), 'ctrl+shift+d');
+      expect(ShortcutPreferences.value(newSearchKey), 'ctrl+shift+d');
       expect(storedMap()[newSearchKey], 'ctrl+shift+d');
       expect(repository.readShortcuts()[newSearchKey], 'ctrl+shift+d');
     });
@@ -122,7 +122,10 @@ void main() {
 
       await repository.removeUnrecognizedShortcuts();
 
-      expect(cache.getString(ShortcutValidator.legacySearchInBookKey), isNull);
+      expect(
+        ShortcutPreferences.value(ShortcutValidator.legacySearchInBookKey),
+        isNull,
+      );
       expect(
         repository.readShortcuts()[ShortcutValidator.currentWindowSearchKey],
         'ctrl+f',
@@ -135,7 +138,7 @@ void main() {
 
       await repository.removeUnrecognizedShortcuts();
 
-      expect(cache.getString(pluginKey), isNull);
+      expect(ShortcutPreferences.value(pluginKey), isNull);
       expect(storedMap(), isNot(contains(pluginKey)));
     });
 
@@ -168,7 +171,7 @@ void main() {
 
       final shortcuts = settings['shortcuts'] as Map<String, String>;
       expect(shortcuts[newSearchKey], 'ctrl+shift+f');
-      expect(cache.getString(newSearchKey), isNull);
+      expect(ShortcutPreferences.value(newSearchKey), isNull);
     });
 
     test('הקיצורים שנותרו לאחר הניקוי כולם ניתנים לזיהוי', () async {

@@ -1,3 +1,4 @@
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
 import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
 import 'package:flutter/foundation.dart'
@@ -1290,10 +1291,18 @@ class SettingsRepository {
   }
 
   Map<String, String> readShortcuts() {
-    final central = _settings.getValue<Map<dynamic, dynamic>>(
-      ShortcutValidator.centralShortcutsKey,
-      defaultValue: <dynamic, dynamic>{},
+    final preferences = ShortcutPreferences.readFrom(
+      (key) => key == ShortcutPreferences.centralKey
+          ? _settings.getValue<Map<dynamic, dynamic>>(key, defaultValue: {})
+          : _settings.getValue<String?>(key, defaultValue: null),
+      [
+        ...ShortcutValidator.shortcutKeys,
+        ...ShortcutValidator.legacyShortcutAliases.values.expand(
+          (keys) => keys,
+        ),
+      ],
     );
+    final central = preferences[ShortcutPreferences.centralKey] as Map? ?? {};
     final shortcuts = <String, String>{
       ...ShortcutValidator.defaultShortcuts,
       for (final entry in central.entries)
@@ -1303,7 +1312,8 @@ class SettingsRepository {
     for (final key in ShortcutValidator.shortcutKeys) {
       final stored = ShortcutValidator.resolveStoredShortcut(
         key,
-        direct: (key) => _settings.getValue<String?>(key, defaultValue: null),
+        direct: (key) =>
+            preferences[key] is String ? preferences[key] as String : null,
         central: () => central,
       );
       if (stored != null) shortcuts[key] = stored;
@@ -1312,35 +1322,32 @@ class SettingsRepository {
     return Map<String, String>.unmodifiable(shortcuts);
   }
 
-  /// מוחק קיצורים שמורים שלעולם לא ייתפסו, כך שהפעולה חוזרת לקיצור ברירת
-  /// המחדל שעובד: מקש שאינו מוכר (`ctrl+shift+כ` שהוקלט בפריסה לא-לטינית
-  /// לפני שההקלטה נורמלה), וב-Mac גם מקש שתפריט המערכת בולע.
+  /// מוחק קיצורים שמורים שאינם ניתנים להפעלה.
   Future<void> removeUnrecognizedShortcuts() async {
-    final storedRaw = _settings.getValue<Map<dynamic, dynamic>>(
-      ShortcutValidator.centralShortcutsKey,
-      defaultValue: <dynamic, dynamic>{},
-    );
-    final stored = Map<String, dynamic>.from(storedRaw).cast<String, String>();
-
-    final keysToCheck = <String>{
-      ...ShortcutValidator.shortcutKeys,
-      ...ShortcutValidator.legacyShortcutAliases.values.expand((keys) => keys),
-      ...stored.keys,
-    };
-
-    final cleaned = Map<String, String>.from(stored)
-      ..removeWhere((_, value) => !_isUsableShortcut(value));
-    final writes = <String, Object?>{
-      for (final key in keysToCheck)
-        if (_settings.getValue<String?>(key, defaultValue: null)
-            case final value? when !_isUsableShortcut(value))
-          key: null,
-      if (cleaned.length != stored.length)
-        ShortcutValidator.centralShortcutsKey: cleaned,
-    };
-    if (writes.isEmpty) return;
+    bool unusable(Object? value) =>
+        value is String && !_isUsableShortcut(value);
+    final preferences = ShortcutPreferences.read();
+    final stored = preferences[ShortcutPreferences.centralKey] as Map? ?? {};
+    if (!stored.values.any(unusable) &&
+        !preferences.entries.any(
+          (entry) =>
+              entry.key != ShortcutPreferences.dynamicKey &&
+              unusable(entry.value),
+        )) {
+      return;
+    }
     try {
-      await _settings.setAll(writes);
+      await ShortcutPreferences.update((preferences) {
+        preferences.removeWhere(
+          (key, value) =>
+              key != ShortcutPreferences.dynamicKey && unusable(value),
+        );
+        final central = preferences[ShortcutPreferences.centralKey];
+        if (central is Map) {
+          preferences[ShortcutPreferences.centralKey] = Map.of(central)
+            ..removeWhere((_, value) => unusable(value));
+        }
+      });
     } catch (error) {
       // הניקוי יחזור בטעינה הבאה, ואינו סיבה לא לטעון את שאר ההגדרות.
       debugPrint('Removing unusable shortcuts failed: $error');
@@ -1354,40 +1361,35 @@ class SettingsRepository {
     return !ShortcutValidator.macReservedShortcuts.contains(normalized);
   }
 
-  /// שומר את [change] כולו, או זורק ולא משנה דבר.
-  Future<void> saveShortcutChange(ShortcutChange change) {
-    final central = Map<String, String>.from(
-      _settings.getValue<Map<dynamic, dynamic>>(
-        ShortcutValidator.centralShortcutsKey,
-        defaultValue: <dynamic, dynamic>{},
-      ),
-    );
-    final writes = <String, Object?>{};
-    for (final MapEntry(:key, value: stored) in change.after.entries) {
-      for (final storageKey in StoredShortcut.storageKeysOf(key)) {
-        writes[storageKey] = stored.direct[storageKey];
-        central.remove(storageKey);
-      }
-      central.addAll(stored.central);
-    }
+  /// שומר שינוי בקיצורים בכתיבה אחת.
+  Future<void> saveShortcutChange(ShortcutChange change) async {
     final dynamicShortcuts = change.dynamicAfter;
-    return _settings.setAll(
-      {
-        ...writes,
-        if (writes.isNotEmpty)
-          ShortcutValidator.centralShortcutsKey: central.isEmpty
-              ? null
-              : central,
-        if (dynamicShortcuts != null)
-          DynamicShortcutRegistry.settingsKey: DynamicShortcutRegistry.encode(
-            dynamicShortcuts,
-          ),
-      },
-      onCommitted: () {
+    await ShortcutPreferences.update(
+      (preferences) {
+        final central = Map<String, String>.from(
+          preferences[ShortcutPreferences.centralKey] as Map? ?? {},
+        );
+        for (final MapEntry(:key, value: stored) in change.after.entries) {
+          for (final storageKey in StoredShortcut.storageKeysOf(key)) {
+            preferences.remove(storageKey);
+            central.remove(storageKey);
+          }
+          preferences.addAll(stored.direct);
+          central.addAll(stored.central);
+        }
+        if (central.isEmpty) {
+          preferences.remove(ShortcutPreferences.centralKey);
+        } else {
+          preferences[ShortcutPreferences.centralKey] = central;
+        }
         if (dynamicShortcuts != null) {
-          DynamicShortcutRegistry.instance.adopt(dynamicShortcuts);
+          preferences[ShortcutPreferences.dynamicKey] =
+              DynamicShortcutRegistry.encode(dynamicShortcuts);
         }
       },
+      onSaved: dynamicShortcuts == null
+          ? null
+          : () => DynamicShortcutRegistry.instance.adopt(dynamicShortcuts),
     );
   }
 
