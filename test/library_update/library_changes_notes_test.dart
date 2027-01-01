@@ -275,6 +275,29 @@ void main() {
     },
   );
 
+  test('חלון שהתפרק בזמן הסיור: ההערות ממתינות לסיור של החלון החדש', () async {
+    await store.writePending('v34', '# חדש');
+    final oldWindowGone = Completer<void>();
+    final newTour = Completer<void>();
+    final shown = <String>[];
+    final notes = LibraryChangesNotes(
+      store: store,
+      contextProvider: () => _Context(),
+      showDialog: (_, list) async =>
+          shown.addAll(list.map((n) => n.releaseTag)),
+    )..beforeAutoShow = () => oldWindowGone.future;
+    final pending = notes.showPending();
+    // RestartWidget: החלון החדש רושם את ההמתנה שלו, והישן מתפרק.
+    notes.beforeAutoShow = () => newTour.future;
+    oldWindowGone.complete();
+    await pumpEventQueue();
+
+    expect(shown, isEmpty);
+    newTour.complete();
+    await pending;
+    expect(shown, ['v34']);
+  });
+
   test('במצב מנותק מוצגות הערות מהמעדכן הלא-מקוון ללא הורדה', () async {
     await store.writePending('v34', '# חדש');
     final shown = <String>[];
