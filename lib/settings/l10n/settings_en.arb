@@ -1651,6 +1651,7 @@
   "מתקין את נתוני החיפוש": "Installing the search data",
   "בודק את הקבצים שהוכנו מראש": "Checking the prepared files",
   "נמצאו נתוני {name} שהוכנו מראש. יש להתקין אותם כדי להשתמש בו.": "Prepared data for {name} was found. Install it to use {name}.",
+  "נתוני {name} הם של גרסה קודמת של התוכנה. יש להוריד אותם מחדש כדי להשתמש בו.": "The {name} data is from an earlier version of the app. Download it again to use {name}.",
   "התקן": "Install",
   "הנתונים יימחקו מהכונן. כדי להשתמש שוב ב{name} יהיה צורך להוריד אותם מחדש.": "The data will be deleted from disk. Using {name} again will require downloading it again.",
   "הורדת הנתונים, הרישיון ומחיקת הנתונים": "Download the data, the license and delete the data",

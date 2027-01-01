@@ -179,6 +179,12 @@ class _SemanticDataCard extends StatelessWidget {
           SemanticSearchMessages.stagedDataFound,
           args: _nameArgs(context),
         ),
+      SemanticAvailabilityPhase.needsDownload
+          when availability.previousFormatDataFound =>
+        context.settingsText(
+          SemanticSearchMessages.previousFormatData,
+          args: _nameArgs(context),
+        ),
       SemanticAvailabilityPhase.needsDownload => context.settingsText(
         'הנתונים עוד לא הורדו',
       ),

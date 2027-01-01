@@ -1728,6 +1728,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'נשמר: {keys} ל{action}': 'Saved: {keys} for {action}',
     'נשמרו {count} דיווחים שנשלחו': '{count} sent reports saved',
     'נתוני {name}': '{name} Data',
+    'נתוני {name} הם של גרסה קודמת של התוכנה. יש להוריד אותם מחדש כדי להשתמש בו.': 'The {name} data is from an earlier version of the app. Download it again to use {name}.',
     'נתוני {name} מתעדכנים כרגע. הניסיון יחזור מעצמו בעוד כמה דקות.': 'The {name} data is being updated right now. It will retry by itself in a few minutes.',
     'נתוני {name} עוד לא הותקנו.': 'The {name} data has not been installed yet.',
     'נתוני {name} פגומים או אינם תואמים לגרסה זו. יש להוריד אותם מחדש.': 'The {name} data is damaged or does not match this version. Download it again.',

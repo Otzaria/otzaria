@@ -924,6 +924,7 @@ class SemanticSearchRepository {
       SemanticHiddenReason? hiddenReason,
       SemanticFailure? failure,
       bool stagedDataFound = false,
+      bool previousFormatDataFound = false,
     }) => SemanticAvailability(
       phase: phase,
       consentGranted: consentGranted,
@@ -933,6 +934,7 @@ class SemanticSearchRepository {
       unpublishedLibraryVersion: _unpublishedVersion,
       pausedByUser: _settings.downloadPaused,
       stagedDataFound: stagedDataFound,
+      previousFormatDataFound: previousFormatDataFound,
       installedDataUsable: installedDataUsable,
       catalogRevision: _catalog?.current?.revision,
     );
@@ -979,6 +981,9 @@ class SemanticSearchRepository {
       stagedDataFound: _vectorsUpdate == null
           ? await _staged.hasData()
           : await _preparedMirror(verify: false) != null,
+      previousFormatDataFound: await _previousFormat(
+        (await _basePaths()).vectorsDirectory,
+      ),
     );
   }
 
@@ -988,6 +993,14 @@ class SemanticSearchRepository {
   Future<bool> _engineManaged(String dir) async {
     final backend = _backend;
     return backend is RoutingSemanticBackend && await backend.isKeyed(dir);
+  }
+
+  /// The vectors folder holds a set of the earlier format, which the engine
+  /// does not open ([RoutingSemanticBackend.isPreviousFormat]).
+  Future<bool> _previousFormat(String dir) async {
+    final backend = _backend;
+    return backend is RoutingSemanticBackend &&
+        await backend.isPreviousFormat(dir);
   }
 
   Future<bool> _isInstalled() async {

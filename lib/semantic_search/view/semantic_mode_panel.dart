@@ -249,6 +249,12 @@ class SemanticModeNotices extends StatelessWidget {
           SemanticSearchMessages.stagedDataFound,
           args: name,
         ),
+      SemanticAvailabilityPhase.needsDownload
+          when availability.previousFormatDataFound =>
+        context.settingsText(
+          SemanticSearchMessages.previousFormatData,
+          args: name,
+        ),
       SemanticAvailabilityPhase.needsDownload => context.settingsText(
         'כדי להשתמש ב{name} יש להוריד תחילה את הנתונים שלו (כ-3GB).',
         args: name,

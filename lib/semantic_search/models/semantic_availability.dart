@@ -132,6 +132,10 @@ class SemanticAvailability extends Equatable {
   /// ב-[SemanticAvailabilityPhase.needsDownload]: נמצאו נתונים שהוכנו מראש.
   final bool stagedDataFound;
 
+  /// ב-[SemanticAvailabilityPhase.needsDownload]: בתיקייה יש סט בפורמט של
+  /// גרסה קודמת של התוכנה, שהמנוע אינו פותח.
+  final bool previousFormatDataFound;
+
   /// סט תואם קיים נשאר שמיש במהלך הורדה, אך לא בזמן החלפת הקבצים.
   final bool installedDataUsable;
   final int? catalogRevision;
@@ -145,6 +149,7 @@ class SemanticAvailability extends Equatable {
     this.unpublishedLibraryVersion,
     this.pausedByUser = false,
     this.stagedDataFound = false,
+    this.previousFormatDataFound = false,
     this.installedDataUsable = false,
     this.catalogRevision,
   });
@@ -188,6 +193,7 @@ class SemanticAvailability extends Equatable {
     unpublishedLibraryVersion,
     pausedByUser,
     stagedDataFound,
+    previousFormatDataFound,
     installedDataUsable,
     catalogRevision,
   ];

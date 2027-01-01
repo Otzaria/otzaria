@@ -59,6 +59,8 @@ abstract class SemanticSearchMessages {
   static const String checkingStagedFiles = 'בודק את הקבצים שהוכנו מראש';
   static const String stagedDataFound =
       'נמצאו נתוני {name} שהוכנו מראש. יש להתקין אותם כדי להשתמש בו.';
+  static const String previousFormatData =
+      'נתוני {name} הם של גרסה קודמת של התוכנה. יש להוריד אותם מחדש כדי להשתמש בו.';
   static const String install = 'התקן';
   static const String percentTemplate = '{label} ({percent}%)';
 
