@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/core/diagnostics/diagnostics_launch_mode.dart';
 import 'package:otzaria/core/diagnostics/process_tree_sampler.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/diagnostics/smart_text_render_stats.dart';
@@ -17,34 +18,13 @@ import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:path/path.dart' as p;
 import 'package:positioned_sliver_list/positioned_list.dart';
 
-/// How diagnostics were requested at launch.
-enum DiagnosticsLaunchMode { off, panel, logOnly }
-
-const String devDiagnosticsFlag = 'dev-diagnostics';
-const String devDiagnosticsEnv = 'OTZARIA_DEV_DIAGNOSTICS';
-const String devDiagnosticsOutEnv = 'OTZARIA_DEV_DIAGNOSTICS_OUT';
-
-/// Reads `--dev-diagnostics[=log]` from [args], falling back to the
-/// `OTZARIA_DEV_DIAGNOSTICS` environment variable (`1`, `panel` or `log`).
-DiagnosticsLaunchMode parseDiagnosticsLaunchMode(
-  List<String> args,
-  Map<String, String> environment,
-) {
-  for (final raw in args) {
-    final arg = raw
-        .trim()
-        .toLowerCase()
-        .replaceFirst(RegExp(r'^(--|/)'), '')
-        .replaceAll('_', '-');
-    if (arg == devDiagnosticsFlag) return DiagnosticsLaunchMode.panel;
-    if (arg == '$devDiagnosticsFlag=log') return DiagnosticsLaunchMode.logOnly;
-  }
-  return switch (environment[devDiagnosticsEnv]?.trim().toLowerCase()) {
-    '1' || 'true' || 'panel' => DiagnosticsLaunchMode.panel,
-    'log' => DiagnosticsLaunchMode.logOnly,
-    _ => DiagnosticsLaunchMode.off,
-  };
-}
+export 'package:otzaria/core/diagnostics/diagnostics_launch_mode.dart'
+    show
+        DiagnosticsLaunchMode,
+        devDiagnosticsEnv,
+        devDiagnosticsFlag,
+        devDiagnosticsOutEnv,
+        parseDiagnosticsLaunchMode;
 
 /// One presented frame, in milliseconds.
 @immutable
