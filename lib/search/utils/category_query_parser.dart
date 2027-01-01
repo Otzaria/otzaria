@@ -203,19 +203,8 @@ class _CategoryQueryResolver {
     }
 
     // כותרת ספר מדויקת מכריעה לפני בדיקת כינויים או התאמות חלקיות.
-    final exact = <String>[
-      for (final book in books)
-        if (book.title == normalizedName && inScope(book.facet)) book.facet,
-    ];
-    if (exact.isNotEmpty) {
-      for (final category in categories) {
-        if (category.title == normalizedName &&
-            (scopes == null || inScope(category.path))) {
-          exact.add(category.facet);
-        }
-      }
-      return (titles: exact, authors: const []);
-    }
+    final exact = _exactTitleMatches(normalizedName, scopes, inScope);
+    if (exact.isNotEmpty) return (titles: exact, authors: const []);
 
     final tiers = [<String>[], <String>[]];
 
@@ -317,6 +306,41 @@ class _CategoryQueryResolver {
     }
     if (exactAuthor != null) return withAuthor(const []);
 
+    return withAuthor(
+      _fuzzyMatches(normalizedName, bookTitles, bookFacets, categoryTitles),
+    );
+  }
+
+  /// הספרים (ואחריהם הקטגוריות) שכותרתם זהה ל-[normalizedName], בתוך התחום.
+  /// הקטגוריות נבדקות רק כשנמצא ספר כזה; ריק כשאין.
+  List<String> _exactTitleMatches(
+    String normalizedName,
+    List<String>? scopes,
+    bool Function(String facet) inScope,
+  ) {
+    final exact = <String>[
+      for (final book in books)
+        if (book.title == normalizedName && inScope(book.facet)) book.facet,
+    ];
+    if (exact.isNotEmpty) {
+      for (final category in categories) {
+        if (category.title == normalizedName &&
+            (scopes == null || inScope(category.path))) {
+          exact.add(category.facet);
+        }
+      }
+    }
+    return exact;
+  }
+
+  /// התאמה בשגיאות כתיב לכותרות שהמעבר הראשון השאיר לבדיקה ב-[bookTitles]
+  /// וב-[categoryTitles] (null = לא לבדוק).
+  List<String> _fuzzyMatches(
+    String normalizedName,
+    List<String?> bookTitles,
+    List<String?>? bookFacets,
+    List<String?> categoryTitles,
+  ) {
     // שומרים את הנרמול והתחום מהמעבר הראשון, בלי לחשב אותם שוב ב-fallback.
     final nameWords = normalizedName.split(' ');
     bool matchesFuzzy(String title, [List<String> acronyms = const []]) {
@@ -348,7 +372,7 @@ class _CategoryQueryResolver {
         fuzzyMatches.add(categories[i].facet);
       }
     }
-    return withAuthor(fuzzyMatches);
+    return fuzzyMatches;
   }
 }
 
