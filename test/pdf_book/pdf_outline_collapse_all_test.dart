@@ -139,4 +139,44 @@ void main() {
     expect(find.text('ילד אחר'), findsOneWidget);
     expect(find.byTooltip('כווץ הכל'), findsOneWidget);
   });
+
+  // ש"ס PDF: מסכת > פרק > דף. דפדוף בתוך אותו דף אינו פותח שוב את מה שכֻווץ,
+  // כמו בעץ של שתי רמות; מעבר לדף אחר כן פותח את השרשרת.
+  testWidgets('שלוש רמות: "כווץ הכל" נשמר בדפדוף בתוך אותו ערך', (
+    tester,
+  ) async {
+    final controller = _PageController();
+    final focusNode = FocusNode();
+    addTearDown(focusNode.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: OutlineView(
+              outline: [
+                _node('ברכות', 1, [
+                  _node('פרק א', 1, [_node('דף ב', 1), _node('דף ג', 5)]),
+                ]),
+                _node('שבת', 10),
+              ],
+              controller: controller,
+              focusNode: focusNode,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('כווץ הכל'));
+    await tester.pumpAndSettle();
+    expect(find.text('דף ב'), findsNothing);
+    controller.setPage(2);
+    await tester.pumpAndSettle();
+    expect(find.text('דף ב'), findsNothing);
+    expect(find.byTooltip('הרחב הכל'), findsOneWidget);
+    controller.setPage(5);
+    await tester.pumpAndSettle();
+    expect(find.text('דף ג'), findsOneWidget);
+  });
 }
