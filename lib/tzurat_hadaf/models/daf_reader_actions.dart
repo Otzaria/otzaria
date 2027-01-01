@@ -169,6 +169,9 @@ class DafReaderCommands extends ChangeNotifier {
   /// המקורות המאומתים של הבחירה, או של הנקודה שנלחצה כשאין בחירה.
   Future<List<DafTextSource>> Function()? verifiedSources;
 
+  /// מקורות הבחירה לדיווח, רק כשכל הטקסט ממופה.
+  Future<List<DafTextSource>> Function()? completeReportSources;
+
   void attachSelectionPrint(Future<bool> Function() action) =>
       _printSelection = action;
 
