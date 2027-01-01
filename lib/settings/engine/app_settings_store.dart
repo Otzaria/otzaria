@@ -110,7 +110,7 @@ class Settings {
     _assertInitialized();
     if (_unconfirmed.containsKey(key)) {
       final value = _unconfirmed[key];
-      return value != null && value is T ? value : defaultValue;
+      return value != null && value is T ? value as T : defaultValue;
     }
     final provider = _cacheProvider;
     if (provider == null || !provider.containsKey(key)) return defaultValue;
