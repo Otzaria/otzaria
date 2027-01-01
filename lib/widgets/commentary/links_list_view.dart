@@ -1064,6 +1064,7 @@ class _LinksListViewState extends State<LinksListView> {
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
       title: BlocBuilder<SettingsBloc, SettingsState>(
+        buildWhen: SettingsState.changedForReader,
         builder: (context, settingsState) {
           String displayTitle = utils.getTitleFromPath(link.path2);
           if (settingsState.replaceHolyNames) {
@@ -1088,6 +1089,7 @@ class _LinksListViewState extends State<LinksListView> {
         },
       ),
       subtitle: BlocBuilder<SettingsBloc, SettingsState>(
+        buildWhen: SettingsState.changedForReader,
         builder: (context, settingsState) {
           // קישור עם עוגן-מילה: אות הסימון שבגוף הטקסט מוצגת לפני ההפניה.
           final marker = widget.showAnchorMarkers && link.anchorStart != null
@@ -1184,6 +1186,7 @@ class _LinksListViewState extends State<LinksListView> {
               ),
               errorBuilder: (context, error) =>
                   BlocBuilder<SettingsBloc, SettingsState>(
+                    buildWhen: SettingsState.changedForReader,
                     builder: (context, settingsState) {
                       return Text(
                         'שגיאה בטעינת התוכן: $error',
@@ -1219,6 +1222,7 @@ class _LinksListViewState extends State<LinksListView> {
   Widget _buildLinkContent(String content, Link link, FocusNode focusNode) {
     if (content.isEmpty) {
       return BlocBuilder<SettingsBloc, SettingsState>(
+        buildWhen: SettingsState.changedForReader,
         builder: (context, settingsState) {
           return Text(
             'אין תוכן זמין',
@@ -1392,6 +1396,7 @@ class _LinksListViewState extends State<LinksListView> {
 
   Widget _buildHighlightedText(String content, Link link, GlobalKey bodyKey) {
     return BlocBuilder<SettingsBloc, SettingsState>(
+      buildWhen: SettingsState.changedForReader,
       builder: (context, settingsState) {
         // חיפוש בתוכן - בדיקה אם הקישור הזה מכיל תוצאות
         String searchText = '';
