@@ -853,7 +853,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         // הפתיחה, כדי שטור/אונבורדינג ידע שהמשתמש השתמש במפרשים.
         _recordCommentaryOpenedIfNeeded();
       }
-      setState(() => _rightPaneInitialTabIndex = _currentRightPaneTabIndex);
+      // הפתיחה בונה את החלונית מחדש, והיא קוראת את הלשונית מכאן.
+      _rightPaneInitialTabIndex = _currentRightPaneTabIndex;
       _setRightPaneVisibility(true);
     };
     widget.tab.toggleCommentatorsPaneNotifier.addListener(
