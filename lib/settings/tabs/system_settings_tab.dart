@@ -637,6 +637,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<SettingsBloc, SettingsState>(
+      buildWhen: SettingsState.changedBesidesPaneLayout,
       builder: (context, state) {
         return BlocListener<LibraryBloc, LibraryState>(
           // הספרייה נטענת מחדש אחרי עדכון/החלפת מיקום — בלי ריענון כאן

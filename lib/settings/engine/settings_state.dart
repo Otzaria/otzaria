@@ -268,6 +268,22 @@ class SettingsState extends Equatable {
     );
   }
 
+  /// האם השתנה משהו מלבד רוחבי החלוניות וקיפול עמודת הכרטיסיות. אלה נשמרים
+  /// בסוף גרירה במסך הקריאה, ואף לשונית הגדרות אינה מציגה אותם; מסך ההגדרות
+  /// נשאר חי ברקע אחרי הביקור הראשון, ובלי הבדיקה הלשונית שלו נבנית מחדש.
+  static bool changedBesidesPaneLayout(
+    SettingsState previous,
+    SettingsState current,
+  ) =>
+      previous.copyWith(
+        sidebarWidth: current.sidebarWidth,
+        facetFilteringWidth: current.facetFilteringWidth,
+        commentaryPaneWidth: current.commentaryPaneWidth,
+        readingTabsColumnWidth: current.readingTabsColumnWidth,
+        readingTabsColumnCollapsed: current.readingTabsColumnCollapsed,
+      ) !=
+      current;
+
   SettingsState copyWith({
     bool? isDarkMode,
     bool? followSystemTheme,

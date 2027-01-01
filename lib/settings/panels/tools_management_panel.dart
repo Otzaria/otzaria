@@ -374,6 +374,7 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
     return BlocBuilder<PluginSystemBloc, PluginSystemState>(
       builder: (context, pluginState) {
         return BlocBuilder<SettingsBloc, SettingsState>(
+          buildWhen: SettingsState.changedBesidesPaneLayout,
           builder: (context, settingsState) {
             final plugins = _installedPlugins(pluginState);
             _pruneStaleSelection(plugins);
