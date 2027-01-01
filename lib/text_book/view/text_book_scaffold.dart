@@ -23,7 +23,6 @@ class TextBookScaffold extends StatelessWidget {
   final Key? pageShapeKey; // מפתח עבור PageShapeScreen
   final Key? splitViewKey;
   final GlobalKey? pageShapePrintBoundaryKey; // מפתח עבור צילום למסמך הדפסה
-  final ValueNotifier<int?>? pageShapeSidebarTabNotifier;
 
   /// בקשה לפתיחת דיאלוג הגדרות צורת הדף מתוך PageShapeScreen (עדכון חי)
   final ValueNotifier<int>? pageShapeOpenSettingsNotifier;
@@ -44,7 +43,6 @@ class TextBookScaffold extends StatelessWidget {
     this.pageShapeKey,
     this.splitViewKey,
     this.pageShapePrintBoundaryKey,
-    this.pageShapeSidebarTabNotifier,
     this.pageShapeOpenSettingsNotifier,
     this.openSearch,
     this.onSidebarTabChanged,
@@ -72,7 +70,6 @@ class TextBookScaffold extends StatelessWidget {
           pageShapeKey: pageShapeKey,
           splitViewKey: splitViewKey,
           pageShapePrintBoundaryKey: pageShapePrintBoundaryKey,
-          pageShapeSidebarTabNotifier: pageShapeSidebarTabNotifier,
           pageShapeOpenSettingsNotifier: pageShapeOpenSettingsNotifier,
           openSearch: openSearch,
           onSidebarTabChanged: onSidebarTabChanged,

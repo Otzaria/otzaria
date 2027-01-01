@@ -72,7 +72,7 @@ class GematriaSettingsTab extends StatefulWidget {
     SettingsSearchEntry(
       id: 'tools.gematria.kolel',
       title: 'עם הכולל',
-      subtitle: 'הוספת מספר האותיות לסכום',
+      subtitle: 'הוספת מספר המילים לסכום',
       tab: SettingsTab.tools,
       cardId: 'tools.gematria',
       keywords: ['גימטריה', 'כולל', 'עם הכולל', 'מופעל', 'לא מופעל'],
@@ -186,7 +186,7 @@ class _GematriaSettingsTabState extends State<GematriaSettingsTab> {
               title: context.settingsText('חיפוש בתורה בלבד'),
               subtitle: torahOnly
                   ? context.settingsText('חיפוש רק בחמישה חומשי תורה')
-                  : context.settingsText('חיפוש בכל הספרים'),
+                  : context.settingsText('חיפוש בכל התנ"ך'),
               value: torahOnly,
               onChanged: (value) {
                 setState(() => torahOnly = value);
@@ -242,7 +242,7 @@ class _GematriaSettingsTabState extends State<GematriaSettingsTab> {
             SettingsSwitchTile(
               icon: OtzariaIcons.text_font_number_hebrew_24_filled,
               title: context.settingsText('עם הכולל'),
-              subtitle: context.settingsText('הוספת מספר האותיות לסכום'),
+              subtitle: context.settingsText('הוספת מספר המילים לסכום'),
               value: useWithKolel,
               onChanged: (value) {
                 setState(() => useWithKolel = value);

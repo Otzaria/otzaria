@@ -4,6 +4,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/migration/models/toc_entry.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/settings/l10n/settings_text_scope.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
@@ -11,9 +12,12 @@ import 'package:otzaria/book_common/view/reading_history_tooltip.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/bar_split_button.dart';
 
-LineScrollController _controller() {
+LineScrollController _controller({
+  Object? Function(ReadingAnchor)? historyEntryOf,
+}) {
   final lines = LineScrollController(
     initialAnchor: const ReadingAnchor(line: 5),
+    historyEntryOf: historyEntryOf,
   );
   addTearDown(lines.dispose);
   return lines;
@@ -157,18 +161,77 @@ void main() {
     expect(lines.captureAnchor()!.line, 20);
   });
 
-  testWidgets('repeated places keep their occurrence', (tester) async {
-    final lines = _controller();
-    await _visit(lines, [20, 5, 40]);
-    await _mount(tester, lines);
+  testWidgets(
+    'a repeated place is listed once, at its newest occurrence (issue #8331)',
+    (
+      tester,
+    ) async {
+      final lines = _controller();
+      await _visit(lines, [20, 5, 40]);
+      await _mount(tester, lines);
+      await tester.tap(_arrow());
+      await tester.pumpAndSettle();
+      expect(find.text('מיקום 5'), findsOneWidget);
+      expect(find.text('מיקום 20'), findsOneWidget);
+      await tester.tap(find.text('מיקום 5'));
+      await tester.pumpAndSettle();
+      expect(lines.captureAnchor()!.line, 5);
+      // החזרה צעד אחר צעד לא מאבדת אף נקודה.
+      await lines.goBack();
+      expect(lines.captureAnchor()!.line, 20);
+      await lines.goBack();
+      expect(lines.captureAnchor()!.line, 5);
+      expect(lines.backHistory.anchors, isEmpty);
+    },
+  );
+
+  testWidgets('places that look the same are listed once (issue #8331)', (
+    tester,
+  ) async {
+    var identify = false;
+    final lines = _controller(
+      historyEntryOf: (anchor) => identify ? (anchor.line < 30 ? 1 : 2) : null,
+    );
+    // 5, 10 ו-20 בפרק א, 40 בפרק ב: א, ב, א וגם א, א צמודים.
+    await _visit(lines, [10, 40, 20, 50]);
+    identify = true;
+    await _mount(
+      tester,
+      lines,
+      describe: (anchor) => anchor.line < 30 ? 'פרק א' : 'פרק ב',
+    );
     await tester.tap(_arrow());
     await tester.pumpAndSettle();
-    expect(find.text('מיקום 5'), findsNWidgets(2));
-    await tester.tap(find.text('מיקום 5').last);
+    expect(find.text('פרק א'), findsOneWidget);
+    expect(find.text('פרק ב'), findsOneWidget);
+    await tester.tap(find.text('פרק ב'));
     await tester.pumpAndSettle();
-    expect(lines.captureAnchor()!.line, 5);
-    expect(lines.backHistory.anchors, isEmpty);
-    await lines.goForward();
+    expect(lines.captureAnchor()!.line, 40);
+    for (final expected in [10, 5]) {
+      await lines.goBack();
+      expect(lines.captureAnchor()!.line, expected);
+    }
+    for (final expected in [10, 40, 20, 50]) {
+      await lines.goForward();
+      expect(lines.captureAnchor()!.line, expected);
+    }
+  });
+
+  testWidgets('distinct headings with the same text remain selectable', (
+    tester,
+  ) async {
+    const first = TocEntry(id: 1, bookId: 1, text: 'פרק א', level: 1);
+    const second = TocEntry(id: 2, bookId: 1, text: 'פרק א', level: 1);
+    final lines = _controller(
+      historyEntryOf: (anchor) => anchor.line < 30 ? first : second,
+    );
+    await _visit(lines, [20, 40, 60]);
+    await _mount(tester, lines, describe: (_) => 'פרק א');
+    await tester.tap(_arrow());
+    await tester.pumpAndSettle();
+    expect(find.text('פרק א'), findsNWidgets(2));
+    await tester.tap(find.text('פרק א').last);
+    await tester.pumpAndSettle();
     expect(lines.captureAnchor()!.line, 20);
   });
 

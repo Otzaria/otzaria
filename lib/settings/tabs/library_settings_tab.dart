@@ -132,11 +132,11 @@ class LibrarySettingsTab extends StatefulWidget {
     ),
     SettingsSearchEntry(
       id: 'library.custom_folders',
-      title: 'תיקיות מותאמות אישית',
+      title: 'ספרים אישיים',
       subtitle: 'הוסף תיקיות ספרים נוספות',
       tab: SettingsTab.library,
       cardId: 'library.custom_folders',
-      keywords: ['תיקיות', 'מותאם'],
+      keywords: ['תיקיות מותאמות אישית', 'תיקיות', 'מותאם'],
       isShown: _customFoldersShown,
     ),
     SettingsSearchEntry(

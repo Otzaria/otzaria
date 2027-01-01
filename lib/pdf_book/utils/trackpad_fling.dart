@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -14,6 +16,27 @@ class TrackpadFling {
   final VoidCallback onInterrupt;
 
   Ticker? _ticker;
+
+  /// מהירות שההחלקה בה עוברת בכל ציר לכל היותר את [maxDistance] באותו ציר.
+  static Offset limitVelocity(Offset velocity, Offset maxDistance) => Offset(
+    _limitAxis(velocity.dx, maxDistance.dx.abs()),
+    _limitAxis(velocity.dy, maxDistance.dy.abs()),
+  );
+
+  static double _limitAxis(double velocity, double maxDistance) {
+    final distance = flingDistance(velocity);
+    if (distance <= maxDistance) return velocity;
+    // מרחק ההחלקה הוא חזקה קבועה של המהירות.
+    final exponent =
+        math.log(flingDistance(2 * velocity) / distance) / math.ln2;
+    return velocity * math.pow(maxDistance / distance, 1 / exponent);
+  }
+
+  /// המרחק שהחלקה במהירות [velocity] עוברת עד שהיא נעצרת.
+  static double flingDistance(double velocity) => ClampingScrollSimulation(
+    position: 0,
+    velocity: velocity,
+  ).x(double.infinity).abs();
 
   /// מתחיל החלקה במהירות [velocity] (פיקסלים לשנייה, בכיוון האצבעות).
   void start(TickerProvider vsync, Offset velocity) {

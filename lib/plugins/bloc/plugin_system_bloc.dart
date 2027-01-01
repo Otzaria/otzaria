@@ -944,6 +944,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
   ) async {
     final removed = <String>[];
     final skipped = <String>[];
+    var skippedWithUsageCheck = false;
     final unfinished = <String>[];
     final failed = <String, Object>{};
     for (final plugin in event.plugins) {
@@ -954,7 +955,11 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
               ? _detachDevelopment(plugin.pluginId)
               : _uninstall(plugin, event),
         );
-        if (result != null) (result ? removed : skipped).add(plugin.name);
+        if (result == true) removed.add(plugin.name);
+        if (result == false) {
+          skipped.add(plugin.name);
+          skippedWithUsageCheck |= event.requiresUnused(plugin.pluginId);
+        }
       } on PluginRemovalUnfinished {
         removed.add(plugin.name);
         unfinished.add(plugin.name);
@@ -985,7 +990,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
         if (skipped.isNotEmpty)
           PluginMessages.pluginsUninstallSkipped(
             skipped,
-            becauseUsed: event.onlyIfUnused,
+            becauseUsed: skippedWithUsageCheck,
           ),
       ].join('\n'),
     );
@@ -1003,7 +1008,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
     return _installerService.uninstallPlugin(
       plugin.pluginId,
       approved: current,
-      isStillApproved: event.onlyIfUnused
+      isStillApproved: event.requiresUnused(plugin.pluginId)
           ? () => PluginUsageTracker.instance.isStillUnused(current)
           : null,
       deleteCorrectionDrafts: event.deleteCorrectionDrafts,

@@ -276,6 +276,44 @@ void main() {
       expect(panEndVelocities.single.dx, closeTo(8000 / 129, 0.001));
     });
 
+    // #8664: עדכון אחד של 40px ב-24ms נתן מהירות שזרקה את הדף 470px.
+    for (final (pans, atMs, endMs) in [
+      ([-40.0], [16], 24),
+      ([-512.0], [120], 150),
+      ([-2.0, -128.0], [40, 90], 129),
+      ([-20.0, -40.0, -60.0], [16, 32, 48], 64),
+    ]) {
+      testWidgets(
+        'החלקה אחרי מחווה קצרה עוברת לכל היותר את מרחק האצבעות: $pans',
+        (tester) async {
+          await tester.pumpWidget(buildHarness());
+          await flick(tester, pans: pans, atMs: atMs, endMs: endMs);
+
+          final velocity = panEndVelocities.single.dy;
+          expect(velocity, lessThan(0));
+          expect(
+            ClampingScrollSimulation(
+              position: 0,
+              velocity: velocity,
+            ).x(double.infinity).abs(),
+            lessThanOrEqualTo(-pans.last + 0.01),
+          );
+        },
+      );
+    }
+
+    testWidgets('מחווה רציפה שומרת על מהירות ההרמה המחושבת', (tester) async {
+      await tester.pumpWidget(buildHarness());
+      await flick(
+        tester,
+        pans: [-20, -40, -60, -80],
+        atMs: [16, 32, 48, 64],
+        endMs: 80,
+      );
+
+      expect(panEndVelocities.single.dy, closeTo(-1250, 0.01));
+    });
+
     testWidgets('מחווה ארוכה עם עצירה לפני ההרמה אינה נחשבת החלקה', (
       tester,
     ) async {

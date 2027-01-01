@@ -609,6 +609,9 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
           ? null
           : _menuMark,
     );
+    widget.commands?.completeReportSources = () => _selectedSources(
+      requireComplete: true,
+    );
     _loadTokens[selection] = token;
     return selection;
   }
@@ -771,7 +774,10 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     });
   }
 
-  Future<List<DafTextSource>> _selectedSources({(int, DafHit)? pointer}) {
+  Future<List<DafTextSource>> _selectedSources({
+    (int, DafHit)? pointer,
+    bool requireComplete = false,
+  }) {
     if (!widget.requireCoveredSources) return selection.selectedSources();
     final source = _ready.source;
     final coverage = source is DafSourceIndexedPages
@@ -785,6 +791,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       fixedPageSnapshotLoader(source, _ready.pages),
       coverage,
       pointer: pointer,
+      requireComplete: requireComplete,
     );
   }
 
@@ -838,6 +845,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     _contextMenu.remove();
     widget.commands?.detachSelection(selection);
     widget.commands?.verifiedSources = null;
+    widget.commands?.completeReportSources = null;
     selection.removeListener(_selectionChanged);
     widget.highlights?.removeListener(_highlightsChanged);
     _discard(selection);

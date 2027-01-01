@@ -20,10 +20,22 @@ class StoppablePdfScrollPhysicsProvider
   /// ה-delegate שאליו מועברת העבודה בפועל.
   final PdfViewerScrollInteractionDelegateProvider inner;
   _PdfToolbarZoomDelegate? _delegate;
+  bool _followsFingers = false;
 
   @override
-  PdfViewerScrollInteractionDelegate create() =>
-      _delegate = _PdfToolbarZoomDelegate(inner.create());
+  PdfViewerScrollInteractionDelegate create() => _delegate =
+      _PdfToolbarZoomDelegate(inner.create(), () => _followsFingers);
+
+  /// בזמן [action] גלילה מזיזה את הדף מיד באותו מרחק, בלי ההחלקה של הגלגלת:
+  /// pan של לוח מגע זז עם האצבעות, כמו בקורא הטקסט (#8664).
+  void followFingers(VoidCallback action) {
+    _followsFingers = true;
+    try {
+      action();
+    } finally {
+      _followsFingers = false;
+    }
+  }
 
   /// יעד הזום של פעולת סרגל שבדרך, או null.
   double? get zoomTarget => _delegate?.zoomTarget;
@@ -55,10 +67,11 @@ class StoppablePdfScrollPhysicsProvider
 }
 
 class _PdfToolbarZoomDelegate implements PdfViewerScrollInteractionDelegate {
-  _PdfToolbarZoomDelegate(this._inner);
+  _PdfToolbarZoomDelegate(this._inner, this._followsFingers);
 
   static const _duration = Duration(milliseconds: 150);
   final PdfViewerScrollInteractionDelegate _inner;
+  final bool Function() _followsFingers;
   PdfViewerController? _controller;
   TickerProvider? _vsync;
   Ticker? _zoomTicker;
@@ -146,7 +159,24 @@ class _PdfToolbarZoomDelegate implements PdfViewerScrollInteractionDelegate {
   @override
   void pan(Offset delta, PdfViewerLayoutMetrics layoutMetrics) {
     _stopZoom();
-    _inner.pan(delta, layoutMetrics);
+    if (!_followsFingers()) {
+      _inner.pan(delta, layoutMetrics);
+      return;
+    }
+    final controller = _controller;
+    if (controller == null || !controller.isReady) return;
+    _inner.stop();
+    final translation = controller.value.getTranslation();
+    final matrix = controller.value.clone()
+      ..setTranslationRaw(
+        translation.x + delta.dx,
+        translation.y + delta.dy,
+        translation.z,
+      );
+    controller.value = controller.makeMatrixInSafeRange(
+      matrix,
+      forceClamp: true,
+    );
   }
 
   @override

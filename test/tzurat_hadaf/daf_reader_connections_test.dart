@@ -40,6 +40,7 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/view/reader_print_actions.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/commentary_list_base.dart';
+import 'package:otzaria/text_book/view/commentary_pane/commentary_pane_controller.dart';
 import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
 import 'package:otzaria/widgets/layout/resizable_drag_handle.dart';
 import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
@@ -205,6 +206,18 @@ class HostTab extends Fake implements TextBookTab {
   final toggleCommentatorsPaneNotifier = ValueNotifier<int>(0);
   @override
   final dynamicCopyRequestNotifier = ValueNotifier<DynamicCopyRequest?>(null);
+  @override
+  final openNotesTabNotifier = ValueNotifier<int>(0);
+  @override
+  final commentaryPaneRequest = ValueNotifier<bool>(false);
+  @override
+  CommentaryPaneController? commentaryPane;
+  @override
+  bool? commentaryPaneOpen;
+  @override
+  String get title => 'ברכות';
+  @override
+  bool takeNotesTabRequest() => false;
 
   @override
   TalmudDafRef? lastFixedPage;
@@ -791,12 +804,21 @@ void main() {
         hasLength(1),
       );
       final dragged = t.getSize(pane).width;
+      expect(tab.commentaryPaneOpen, isTrue);
       tab.toggleCommentatorsPaneNotifier.value++;
       await settle(t);
       expect(find.byType(PanelOpenHandle), findsOneWidget);
+      expect(tab.commentaryPaneOpen, isFalse);
       tab.toggleCommentatorsPaneNotifier.value++;
       await settle(t);
       expect(t.getSize(pane).width, dragged);
+
+      // פתיחה מקישור מחזירה ללשונית המפרשים, כמו ב"מפרשים בצד".
+      tab.commentaryPane!.selectTab(kLinksTabIndex);
+      tab.commentaryPaneRequest.value = true;
+      await settle(t);
+      expect(tab.commentaryPaneRequest.value, isFalse);
+      expect(tab.commentaryPane!.isShowing(kCommentaryTabIndex), isTrue);
       brightness.value = Brightness.dark;
       await settle(t);
       await settle(t);
@@ -811,6 +833,7 @@ void main() {
           .whereType<UpdateCommentaryPaneWidth>()
           .single
           .commentaryPaneWidth;
+      expect(savedWidth, dragged);
       settings.emit(settings.state.copyWith(commentaryPaneWidth: savedWidth));
       await t.pumpWidget(host(book));
       for (var i = 0; i < 20 && !ReaderPrintDelegate.hasDelegate(tab); i++) {
@@ -819,8 +842,9 @@ void main() {
         );
         await t.pump();
       }
-      await t.tap(find.byType(PanelOpenHandle));
       await settle(t);
+      // החלונית נשארה פתוחה בכרטיסייה, ולכן היא משוחזרת בלי לחיצה על הידית.
+      expect(find.byType(PanelOpenHandle), findsNothing);
       expect(t.getSize(pane).width, dragged);
       await t.pumpWidget(const SizedBox());
       await settle(t);

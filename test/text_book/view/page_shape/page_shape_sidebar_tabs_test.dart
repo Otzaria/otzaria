@@ -54,7 +54,6 @@ void main() {
 
   Future<TextBookTab> pumpScreen(
     WidgetTester tester, {
-    ValueNotifier<int?>? sidebarTabNotifier,
     List<String> availableCommentators = const [],
     List<String> activeCommentators = const [],
     List<CommentatorGroup> commentatorGroups = const [],
@@ -114,7 +113,6 @@ void main() {
             child: PageShapeScreen(
               openBookCallback: (_) {},
               tab: tab,
-              sidebarTabNotifier: sidebarTabNotifier,
             ),
           ),
         ),
@@ -176,13 +174,9 @@ void main() {
   testWidgets('בקשה חיצונית לפתיחת ההערות נוחתת על לשונית ההערות', (
     tester,
   ) async {
-    // המיפוי השתנה (הערות עברו מ-1 ל-2); זה המסלול שנשבר בשקט אם מישהו
-    // יחזיר ליטרל.
-    final notifier = ValueNotifier<int?>(null);
-    addTearDown(notifier.dispose);
-    await pumpScreen(tester, sidebarTabNotifier: notifier);
+    final tab = await pumpScreen(tester);
 
-    notifier.value = kNotesTabIndex;
+    tab.openNotesTabNotifier.value++;
     await tester.pumpAndSettle();
 
     expect(activeTabIndex(tester), kNotesTabIndex);
@@ -205,17 +199,6 @@ void main() {
 
     expect(find.byType(TabbedCommentaryPanel), findsOneWidget);
     expect(activeTabIndex(tester), kNotesTabIndex);
-  });
-
-  testWidgets('בקשה לאינדקס מחוץ לתחום נחתכת ללשונית האחרונה', (tester) async {
-    final notifier = ValueNotifier<int?>(null);
-    addTearDown(notifier.dispose);
-    await pumpScreen(tester, sidebarTabNotifier: notifier);
-
-    notifier.value = 5;
-    await tester.pumpAndSettle();
-
-    expect(activeTabIndex(tester), kSidebarTabCount - 1);
   });
 
   testWidgets('הקיצור Ctrl+Shift+C פותח את לשונית המפרשים וסוגר בשנייה', (

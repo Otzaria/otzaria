@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:otzaria/pdf_book/utils/trackpad_fling.dart';
 
 /// מנתב pan לנעילת הציר החכמה, ומשאיר pinch במסלול המקורי של pdfrx.
 /// [onPanZoomEvent] מאפשר להעביר גם מחווה שהופכת מ-pan ל-pinch בהמשכה.
@@ -144,25 +145,32 @@ class TrackpadPanRecognizer extends OneSequenceGestureRecognizer {
     var velocity = _velocity.getVelocity();
     final elapsed = endTime - _startTime;
     final lastUpdate = _lastUpdate;
-    if (velocity == Velocity.zero &&
-        _updateCount <= _sparseUpdateCount &&
+    if (_updateCount <= _sparseUpdateCount &&
         elapsed <= _sparseGestureMaxDuration &&
         lastUpdate != null &&
         endTime >= lastUpdate.timeStamp &&
         endTime - lastUpdate.timeStamp <= _sparseUpdateMaxAge) {
-      final window = elapsed < _sparseGestureMinDuration
-          ? _sparseGestureMinDuration
-          : elapsed;
       final pan = lastUpdate.pan;
-      final delta = lastUpdate.panDelta;
-      final continuingPan = Offset(
-        pan.dx * delta.dx > 0 ? pan.dx : 0,
-        pan.dy * delta.dy > 0 ? pan.dy : 0,
-      );
+      if (velocity == Velocity.zero) {
+        final window = elapsed < _sparseGestureMinDuration
+            ? _sparseGestureMinDuration
+            : elapsed;
+        final delta = lastUpdate.panDelta;
+        final continuingPan = Offset(
+          pan.dx * delta.dx > 0 ? pan.dx : 0,
+          pan.dy * delta.dy > 0 ? pan.dy : 0,
+        );
+        velocity = Velocity(
+          pixelsPerSecond:
+              continuingPan *
+              (Duration.microsecondsPerSecond / window.inMicroseconds),
+        );
+      }
       velocity = Velocity(
-        pixelsPerSecond:
-            continuingPan *
-            (Duration.microsecondsPerSecond / window.inMicroseconds),
+        pixelsPerSecond: TrackpadFling.limitVelocity(
+          velocity.pixelsPerSecond,
+          pan,
+        ),
       );
     }
     return velocity.clampMagnitude(0, kMaxFlingVelocity).pixelsPerSecond;

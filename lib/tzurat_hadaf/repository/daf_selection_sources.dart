@@ -26,6 +26,7 @@ Future<List<DafCoveredTextSource>> coveredDafSelectionSources(
   (int, DafHit)? pointer,
   DafSourceProtectionResolver? resolve,
   DafSelectionRefLoader? getRef,
+  bool requireComplete = false,
 }) async {
   final ends = selection.ordered;
   if (pointer == null && ends == null) return const [];
@@ -114,7 +115,13 @@ Future<List<DafCoveredTextSource>> coveredDafSelectionSources(
         final entry = byRun[(e, r)];
         if (entry == null) throw StateError('Missing selected run coverage');
         final source = entry.source;
-        if (source == null) continue; // כותרת/עיטור שאין לו שורת מקור.
+        if (source == null) {
+          if (requireComplete &&
+              !page.elements[e].runs[r].flags.contains('mk')) {
+            throw StateError('Selected text has no covered source');
+          }
+          continue; // כותרת/עיטור שאין לו שורת מקור.
+        }
         final identity = (
           source.bookId,
           source.title,

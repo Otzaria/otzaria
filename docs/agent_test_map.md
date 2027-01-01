@@ -19,6 +19,8 @@
 | דיבורי-המתחיל כמבנה מסונתז בלשונית 'כותרות' (בניית הערכים, קיצור מילים, הערך הפעיל) | `test/text_book/utils/dibburim_structure_test.dart`, `test/text_book/view/alt_toc_sidebar_dibburim_test.dart` |
 | Combined view helpers (shouldShow…) | `test/text_book/view/combined_view/combined_book_screen_test.dart` |
 | TabbedCommentaryPanel tab switching / onTabChanged | `test/text_book/view/tabbed_commentary_panel_test.dart` |
+| חלונית המפרשים המשותפת לתצוגות הטקסט (מצב, לשוניות, בקשות פתיחה) | `test/text_book/view/commentary_pane/commentary_pane_controller_test.dart` |
+| מפרשים לפי עמוד או לפי קטע בצורת הדף | `test/tzurat_hadaf/daf_commentary_scope_test.dart` |
 | Page shape commentary selection | `test/text_book/view/page_shape_commentary_selection_test.dart` |
 | התאמת מפרשי צורת הדף בין ספרים (היקף קטגוריה) | `test/text_book/view/page_shape/page_shape_category_commentator_matching_test.dart` |
 | הסתרת טורים בצורת הדף — נשמרת לצד בחירת המפרשים (קטגוריה/ספר/שולחן עבודה) | `test/text_book/view/page_shape/page_shape_column_visibility_scope_test.dart` |

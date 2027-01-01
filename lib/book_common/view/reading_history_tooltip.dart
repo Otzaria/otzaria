@@ -92,9 +92,15 @@ class ReaderBackButton extends StatefulWidget {
        onBack = (() => unawaited(lines.goBack())),
        previous = ((context) {
          final snapshot = lines.backHistory;
+         final shown = <Object>{};
+         // מקום שחוזר מוצג פעם אחת, במופע הקרוב.
+         final places = [
+           for (final (index, anchor) in snapshot.anchors.indexed)
+             if (shown.add(lines.historyEntryFor(anchor) ?? anchor.line)) index,
+         ];
          return (
            labels: [
-             for (final anchor in snapshot.anchors)
+             for (final anchor in places.map((i) => snapshot.anchors[i]))
                switch (describe?.call(anchor).trim() ?? '') {
                  '' => context.settingsText(
                    'פסקה {number}',
@@ -103,7 +109,7 @@ class ReaderBackButton extends StatefulWidget {
                  final described => described,
                },
            ],
-           go: (index) => unawaited(lines.goBackTo(snapshot, index)),
+           go: (item) => unawaited(lines.goBackTo(snapshot, places[item])),
          );
        });
 
