@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,6 +89,9 @@ void main() {
         reason: 'משתמש חדש בלי ספרייה מקבל שגיאה שאינה אומרת לו מה חסר',
       );
       expect(find.textContaining('ספרייה'), findsWidgets);
+      // מצב ולא תקלה, כמו באיתור: בלי סמל השגיאה, לא במסך ולא ברשימה בצד.
+      expect(find.byIcon(FluentIcons.error_circle_24_regular), findsNothing);
+      expect(find.byIcon(FluentIcons.library_24_regular), findsWidgets);
     },
   );
 }
