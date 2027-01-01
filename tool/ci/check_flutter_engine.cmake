@@ -1,5 +1,5 @@
 # Warns when a Release build bundles a flutter_windows.dll other than the pinned patched engine
-# (stock crashes in GPU drivers, #7061). Inputs: OTZARIA_ENGINE_{DLL,MANIFEST,ARCH,CONFIG}.
+# (stock lacks accessibility and text input crash fixes). Inputs: OTZARIA_ENGINE_{DLL,MANIFEST,ARCH,CONFIG}.
 
 if(NOT OTZARIA_ENGINE_CONFIG STREQUAL "Release")
   return()
@@ -29,6 +29,6 @@ else()
   # from MSBuild output (WARNING would wrap it and hide the rest).
   message(NOTICE
     "otzaria: warning OTZENGINE: flutter_windows.dll is not the pinned patched engine "
-    "(SHA-256 ${_otzaria_actual}, expected ${_otzaria_expected}). This build can crash in "
-    "GPU drivers (#7061) - do not distribute it. Build with the patched SDK: see AGENTS.md.")
+    "(SHA-256 ${_otzaria_actual}, expected ${_otzaria_expected}). This build lacks "
+    "Windows crash fixes - do not distribute it. Build with the patched SDK: see AGENTS.md.")
 endif()

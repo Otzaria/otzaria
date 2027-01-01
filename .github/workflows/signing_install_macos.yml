@@ -358,7 +358,7 @@ jobs:
       # cannot resolve pubspec.lock, so this uses the same composite action as every other job.
       - uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
       - name: Dependencies
         run: |
           flutter pub get --enforce-lockfile
