@@ -10,13 +10,18 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/http_client_registry.dart';
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
+import 'package:otzaria/search_feedback/search_feedback_consent_persistence.dart';
 import 'package:otzaria/search_feedback/search_feedback_events.dart';
 import 'package:otzaria/search_feedback/search_feedback_identity.dart';
+import 'package:otzaria/search_feedback/search_feedback_network_block.dart';
 import 'package:otzaria/search_feedback/search_feedback_queue.dart';
 import 'package:otzaria/search_feedback/search_feedback_sender.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:path/path.dart' as p;
+
+export 'package:otzaria/search_feedback/search_feedback_consent_persistence.dart';
+export 'package:otzaria/search_feedback/search_feedback_network_block.dart';
 
 /// גרסת נוסח ההסכמה. הסכמה שנשמרה לגרסה ישנה נקראת כ-`unknown`.
 const int kSearchFeedbackConsentVersion = 1;
@@ -30,84 +35,6 @@ typedef SearchFeedbackTimerFactory = Timer Function(
   Duration duration,
   void Function() callback,
 );
-
-/// אחסון מצב ההסכמה.
-abstract interface class SearchFeedbackConsentPersistence {
-  String? readState();
-  int? readVersion();
-  Future<void> write(String state, int version);
-}
-
-/// אחסון ההסכמה בהגדרות האפליקציה.
-class SettingsSearchFeedbackConsentPersistence
-    implements SearchFeedbackConsentPersistence {
-  const SettingsSearchFeedbackConsentPersistence();
-
-  @override
-  String? readState() =>
-      Settings.getValue<String>(SettingsRepository.keySearchFeedbackConsent);
-
-  @override
-  int? readVersion() => Settings.getValue<int>(
-    SettingsRepository.keySearchFeedbackConsentVersion,
-  );
-
-  @override
-  Future<void> write(String state, int version) async {
-    await Settings.setValue<String>(
-      SettingsRepository.keySearchFeedbackConsent,
-      state,
-    );
-    await Settings.setValue<int>(
-      SettingsRepository.keySearchFeedbackConsentVersion,
-      version,
-    );
-  }
-}
-
-/// חסימת השליחה על ידי ספק או מסנן ברשת: מתי נראתה לראשונה ולאחרונה,
-/// ומתי מותר לנסות שוב. נשמרת בדיסק ומתאפסת בשליחה המוצלחת הראשונה.
-@immutable
-class SearchFeedbackNetworkBlock {
-  const SearchFeedbackNetworkBlock({
-    required this.firstSeen,
-    required this.lastSeen,
-    required this.retryAt,
-  });
-
-  final DateTime firstSeen;
-  final DateTime lastSeen;
-  final DateTime retryAt;
-
-  Map<String, Object?> toJson() => {
-    'firstSeen': firstSeen.toUtc().toIso8601String(),
-    'lastSeen': lastSeen.toUtc().toIso8601String(),
-    'retryAt': retryAt.toUtc().toIso8601String(),
-  };
-
-  static SearchFeedbackNetworkBlock? fromJson(Object? json) {
-    if (json is! Map) return null;
-    final firstSeen = DateTime.tryParse('${json['firstSeen']}');
-    final lastSeen = DateTime.tryParse('${json['lastSeen']}');
-    final retryAt = DateTime.tryParse('${json['retryAt']}');
-    if (firstSeen == null || lastSeen == null || retryAt == null) return null;
-    return SearchFeedbackNetworkBlock(
-      firstSeen: firstSeen,
-      lastSeen: lastSeen,
-      retryAt: retryAt,
-    );
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      other is SearchFeedbackNetworkBlock &&
-      other.firstSeen == firstSeen &&
-      other.lastSeen == lastSeen &&
-      other.retryAt == retryAt;
-
-  @override
-  int get hashCode => Object.hash(firstSeen, lastSeen, retryAt);
-}
 
 /// ערוץ המשוב האנונימי של החיפוש הסמנטי: הסכמה, תור מתמשך ושליחה חתומה.
 /// הבנאי אינו מבצע I/O; הכול נטען בשימוש הראשון ולא בעליית התוכנה.

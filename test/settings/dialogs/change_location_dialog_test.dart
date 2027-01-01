@@ -251,14 +251,22 @@ void main() {
       'lib/settings/dialogs/change_location_dialog.dart',
     ).readAsStringSync();
     final saveLibraryPath = source.indexOf(
-      'SettingsRepository.keyLibraryPath,\n      newLibrary,',
+      'SettingsRepository.keyLibraryPath,\n    newLibrary,',
     );
     final recordLibraryPath = source.indexOf(
       'await AppPaths.recordLibraryPathForUninstaller();',
+      saveLibraryPath,
     );
 
     expect(saveLibraryPath, greaterThanOrEqualTo(0));
     expect(recordLibraryPath, greaterThan(saveLibraryPath));
+    // הכתיבה והרישום נמצאים במתודת עזר: היא חייבת להיקרא מתוך ההעברה עצמה.
+    final moveStart = source.indexOf('Future<void> performLibraryMove({');
+    final moveEnd = source.indexOf('\n}\n', moveStart);
+    expect(
+      source.substring(moveStart, moveEnd),
+      contains('await _saveMovedLocationSettings('),
+    );
   });
 
   group('remapMovedFileBookPaths', () {

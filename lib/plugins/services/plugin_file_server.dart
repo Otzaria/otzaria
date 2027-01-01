@@ -520,26 +520,7 @@ class PluginFileServer {
   Future<void> _handleRequest(HttpRequest request) async {
     final response = request.response;
     try {
-      // ה-WebView של תוסף רץ מ-origin file:// (Origin: null) או משרת פיתוח
-      // מקומי. משקפים רק את אלה — כדי שדף אינטרנט לא יוכל לקרוא את הקובץ.
-      final requestOrigin = request.headers.value('origin');
-      if (requestOrigin != null && isAllowedOrigin(requestOrigin)) {
-        response.headers.set('Access-Control-Allow-Origin', requestOrigin);
-        response.headers.set('Vary', 'Origin');
-      }
-      // PUT ו-Content-Type נדרשים ל-preflight של העלאה.
-      response.headers.set(
-        'Access-Control-Allow-Methods',
-        'GET, HEAD, PUT, OPTIONS',
-      );
-      response.headers.set(
-        'Access-Control-Allow-Headers',
-        'Range, Content-Type',
-      );
-      response.headers.set(
-        'Access-Control-Expose-Headers',
-        'Content-Range, Accept-Ranges, Content-Length',
-      );
+      _setCorsHeaders(request);
 
       if (request.method == 'OPTIONS') {
         response.statusCode = HttpStatus.noContent;
@@ -574,56 +555,7 @@ class PluginFileServer {
         response.statusCode = HttpStatus.notFound;
         return;
       }
-      final file = File(grant.canonicalPath);
-      if (!await file.exists()) {
-        response.statusCode = HttpStatus.notFound;
-        return;
-      }
-
-      final length = await file.length();
-      response.headers.set('Accept-Ranges', 'bytes');
-      final contentType = contentTypeForPath(grant.canonicalPath);
-      response.headers.contentType = contentType;
-      response.headers.set('X-Content-Type-Options', 'nosniff');
-      // Dart שולח כברירת מחדל X-Frame-Options: SAMEORIGIN, וזה חוסם גם את דף
-      // התוסף (file:// או otzaria-plugin://, תמיד origin אחר מהשרת). את ההטמעה
-      // מגבילה frame-ancestors לדפי התוסף שהקובץ הוענק לו.
-      response.headers.removeAll('x-frame-options');
-      final policy = [
-        // תוסף שמנווט למסמך כזה יוצא מה-CSP של הדף שלו; בלי סקריפט ורשת הוא
-        // אינו יכול להוציא דרכו נתונים.
-        if (_activeDocumentTypes.contains(contentType.mimeType))
-          "sandbox; default-src 'none'; img-src data: blob:; "
-              "media-src data: blob:; font-src data:; style-src 'unsafe-inline'",
-        pluginFrameAncestorsDirective(
-          grant.pluginId,
-          origin: grant.frameAncestorOrigin,
-        ),
-      ];
-      response.headers.set('Content-Security-Policy', policy.join('; '));
-
-      final rangeHeader = request.headers.value('range');
-      if (rangeHeader == null) {
-        response.headers.contentLength = length;
-        if (request.method == 'HEAD') return;
-        await response.addStream(file.openRead());
-        return;
-      }
-
-      final range = _parseRange(rangeHeader, length);
-      if (range == null) {
-        response.statusCode = HttpStatus.requestedRangeNotSatisfiable;
-        response.headers.set('Content-Range', 'bytes */$length');
-        return;
-      }
-      response.statusCode = HttpStatus.partialContent;
-      response.headers.set(
-        'Content-Range',
-        'bytes ${range.start}-${range.end}/$length',
-      );
-      response.headers.contentLength = range.end - range.start + 1;
-      if (request.method == 'HEAD') return;
-      await response.addStream(file.openRead(range.start, range.end + 1));
+      await _serveGrantedFile(request, grant);
     } catch (_) {
       // הזרם נקטע (ניווט/ביטול בצד התוסף) או שגיאת IO — אין מה לעשות מעבר לסגירה.
     } finally {
@@ -633,6 +565,86 @@ class PluginFileServer {
         // התשובה כבר נסגרה (דחיית העלאה מנתקת את ה-socket), או שהלקוח נעלם.
       }
     }
+  }
+
+  /// כותרות ה-CORS של כל תשובה, כולל preflight.
+  static void _setCorsHeaders(HttpRequest request) {
+    final response = request.response;
+    // ה-WebView של תוסף רץ מ-origin file:// (Origin: null) או משרת פיתוח
+    // מקומי. משקפים רק את אלה — כדי שדף אינטרנט לא יוכל לקרוא את הקובץ.
+    final requestOrigin = request.headers.value('origin');
+    if (requestOrigin != null && isAllowedOrigin(requestOrigin)) {
+      response.headers.set('Access-Control-Allow-Origin', requestOrigin);
+      response.headers.set('Vary', 'Origin');
+    }
+    // PUT ו-Content-Type נדרשים ל-preflight של העלאה.
+    response.headers.set(
+      'Access-Control-Allow-Methods',
+      'GET, HEAD, PUT, OPTIONS',
+    );
+    response.headers.set('Access-Control-Allow-Headers', 'Range, Content-Type');
+    response.headers.set(
+      'Access-Control-Expose-Headers',
+      'Content-Range, Accept-Ranges, Content-Length',
+    );
+  }
+
+  /// GET/HEAD של קובץ שהוענק לתוסף, שלם או לפי Range.
+  Future<void> _serveGrantedFile(
+    HttpRequest request,
+    PluginFileGrant grant,
+  ) async {
+    final response = request.response;
+    final file = File(grant.canonicalPath);
+    if (!await file.exists()) {
+      response.statusCode = HttpStatus.notFound;
+      return;
+    }
+
+    final length = await file.length();
+    response.headers.set('Accept-Ranges', 'bytes');
+    final contentType = contentTypeForPath(grant.canonicalPath);
+    response.headers.contentType = contentType;
+    response.headers.set('X-Content-Type-Options', 'nosniff');
+    // Dart שולח כברירת מחדל X-Frame-Options: SAMEORIGIN, וזה חוסם גם את דף
+    // התוסף (file:// או otzaria-plugin://, תמיד origin אחר מהשרת). את ההטמעה
+    // מגבילה frame-ancestors לדפי התוסף שהקובץ הוענק לו.
+    response.headers.removeAll('x-frame-options');
+    final policy = [
+      // תוסף שמנווט למסמך כזה יוצא מה-CSP של הדף שלו; בלי סקריפט ורשת הוא
+      // אינו יכול להוציא דרכו נתונים.
+      if (_activeDocumentTypes.contains(contentType.mimeType))
+        "sandbox; default-src 'none'; img-src data: blob:; "
+            "media-src data: blob:; font-src data:; style-src 'unsafe-inline'",
+      pluginFrameAncestorsDirective(
+        grant.pluginId,
+        origin: grant.frameAncestorOrigin,
+      ),
+    ];
+    response.headers.set('Content-Security-Policy', policy.join('; '));
+
+    final rangeHeader = request.headers.value('range');
+    if (rangeHeader == null) {
+      response.headers.contentLength = length;
+      if (request.method == 'HEAD') return;
+      await response.addStream(file.openRead());
+      return;
+    }
+
+    final range = _parseRange(rangeHeader, length);
+    if (range == null) {
+      response.statusCode = HttpStatus.requestedRangeNotSatisfiable;
+      response.headers.set('Content-Range', 'bytes */$length');
+      return;
+    }
+    response.statusCode = HttpStatus.partialContent;
+    response.headers.set(
+      'Content-Range',
+      'bytes ${range.start}-${range.end}/$length',
+    );
+    response.headers.contentLength = range.end - range.start + 1;
+    if (request.method == 'HEAD') return;
+    await response.addStream(file.openRead(range.start, range.end + 1));
   }
 
   Future<void> _handleFont(HttpRequest request, List<String> segments) async {

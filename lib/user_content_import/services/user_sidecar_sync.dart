@@ -152,70 +152,7 @@ class UserSidecarSync {
     final content = await readTextFileSmart(file);
 
     if (kind == _SidecarKind.versions) {
-      final parsed = UserImportParser.parseVersions(content);
-      _collectParseErrors(name, parsed.errors, errors);
-      final records = <UserBookVersionRecord>[];
-      final signature = StringBuffer(await _fileStamp(file));
-      final booksByPath = <String, Future<_UserBookFile?>>{};
-      final directory = p.dirname(file.path);
-      Future<_UserBookFile?> bookAt(String relativePath) {
-        final path = p.normalize(
-          p.join(directory, relativePath.replaceAll('\\', '/')),
-        );
-        return booksByPath.putIfAbsent(path, () => _bookAt(repo, path));
-      }
-
-      for (final row in parsed.rows) {
-        if (!row.primarySource.isUser) {
-          final version = await bookAt(row.version);
-          if (version == null) {
-            errors.add(
-              '$name שורה ${row.rowNumber}: הספר "${row.version}" לא נמצא',
-            );
-            continue;
-          }
-          signature.write(
-            '|${row.primarySource.wireKey}:${row.primary}:'
-            '${row.primaryCategoryPath ?? ''}:${version.id}',
-          );
-          records.add(
-            UserBookVersionRecord.ofCatalogBook(
-              versionBookId: version.id,
-              primarySource: row.primarySource,
-              primaryTitle: row.primary,
-              primaryCategoryPath: row.primaryCategoryPath,
-              versionTitle:
-                  row.label ?? p.basenameWithoutExtension(row.version),
-              versionNotes: row.notes,
-              priority: row.priority,
-            ),
-          );
-          continue;
-        }
-        final primary = await bookAt(row.primary);
-        final version = await bookAt(row.version);
-        if (primary == null || version == null) {
-          errors.add(
-            '$name שורה ${row.rowNumber}: הספר '
-            '"${primary == null ? row.primary : row.version}" לא נמצא',
-          );
-          continue;
-        }
-        signature.write('|${primary.id}:${version.id}');
-        records.add(
-          UserBookVersionRecord(
-            versionBookId: version.id,
-            primaryBookId: primary.id,
-            versionTitle: row.label ?? p.basenameWithoutExtension(row.version),
-            versionNotes: row.notes,
-            priority: row.priority,
-          ),
-        );
-      }
-      if (await _isUnchanged(repo, file.path, signature.toString())) return;
-      if (await repo.replaceVersions(records, source: file.path)) {
-        await repo.setSidecarSignature(file.path, signature.toString());
-      }
+      await _applyVersions(repo, file, name, content, errors);
       return;
     }
 
@@ -327,6 +264,79 @@ class UserSidecarSync {
       );
     }
     await repo.setSidecarSignature(file.path, signature.toString());
+  }
+
+  /// קובץ גרסאות: כל שורה מצמידה גרסה לספר הראשי שלה.
+  static Future<void> _applyVersions(
+    UserContentRepository repo,
+    File file,
+    String name,
+    String content,
+    List<String> errors,
+  ) async {
+    final parsed = UserImportParser.parseVersions(content);
+    _collectParseErrors(name, parsed.errors, errors);
+    final records = <UserBookVersionRecord>[];
+    final signature = StringBuffer(await _fileStamp(file));
+    final booksByPath = <String, Future<_UserBookFile?>>{};
+    final directory = p.dirname(file.path);
+    Future<_UserBookFile?> bookAt(String relativePath) {
+      final path = p.normalize(
+        p.join(directory, relativePath.replaceAll('\\', '/')),
+      );
+      return booksByPath.putIfAbsent(path, () => _bookAt(repo, path));
+    }
+
+    for (final row in parsed.rows) {
+      if (!row.primarySource.isUser) {
+        final version = await bookAt(row.version);
+        if (version == null) {
+          errors.add(
+            '$name שורה ${row.rowNumber}: הספר "${row.version}" לא נמצא',
+          );
+          continue;
+        }
+        signature.write(
+          '|${row.primarySource.wireKey}:${row.primary}:'
+          '${row.primaryCategoryPath ?? ''}:${version.id}',
+        );
+        records.add(
+          UserBookVersionRecord.ofCatalogBook(
+            versionBookId: version.id,
+            primarySource: row.primarySource,
+            primaryTitle: row.primary,
+            primaryCategoryPath: row.primaryCategoryPath,
+            versionTitle: row.label ?? p.basenameWithoutExtension(row.version),
+            versionNotes: row.notes,
+            priority: row.priority,
+          ),
+        );
+        continue;
+      }
+      final primary = await bookAt(row.primary);
+      final version = await bookAt(row.version);
+      if (primary == null || version == null) {
+        errors.add(
+          '$name שורה ${row.rowNumber}: הספר '
+          '"${primary == null ? row.primary : row.version}" לא נמצא',
+        );
+        continue;
+      }
+      signature.write('|${primary.id}:${version.id}');
+      records.add(
+        UserBookVersionRecord(
+          versionBookId: version.id,
+          primaryBookId: primary.id,
+          versionTitle: row.label ?? p.basenameWithoutExtension(row.version),
+          versionNotes: row.notes,
+          priority: row.priority,
+        ),
+      );
+    }
+    if (await _isUnchanged(repo, file.path, signature.toString())) return;
+    if (await repo.replaceVersions(records, source: file.path)) {
+      await repo.setSidecarSignature(file.path, signature.toString());
+    }
   }
 
   /// קולט קובץ קישורים מהתיקייה עם נתיבו כ-source. ⚠️ חתימה רק כשאין שגיאות:

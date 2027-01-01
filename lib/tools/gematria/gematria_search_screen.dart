@@ -299,60 +299,13 @@ class GematriaSearchScreenState extends State<GematriaSearchScreen>
 
       // סינון כפילויות אם נדרש
       if (filterDuplicates) {
-        final seen = <String>{};
-        finalResults = finalResults.where((result) {
-          // הסרת ניקוד וטעמים לפני השוואה
-          final key = utils.removeVolwels(result.text);
-          if (seen.contains(key)) {
-            return false;
-          }
-          seen.add(key);
-          return true;
-        }).toList();
+        finalResults = _withoutDuplicates(finalResults);
       }
 
       // המרת התוצאות לפורמט של המסך
       setState(() {
         _hasMoreResults = hasMoreResults;
-        _searchResults = finalResults.map((result) {
-          // חילוץ שם הקובץ
-          final relativePath = result.file
-              .replaceFirst(libraryPath, '')
-              .replaceAll('\\', '/');
-          final fileName = _bookNameWithoutTextExtension(
-            relativePath.split('/').last,
-          );
-
-          // בניית הנתיב עם מספר הפסוק
-          String displayPath = result.path.isNotEmpty ? result.path : fileName;
-
-          if (result.verseNumber.isNotEmpty) {
-            displayPath = '$displayPath, פסוק ${result.verseNumber}';
-          } else if (result.path.isEmpty) {
-            displayPath = '$displayPath, שורה ${result.line}';
-          }
-
-          return GematriaSearchResult(
-            bookTitle: fileName,
-            internalPath: displayPath,
-            preview: result.text,
-            data: result,
-          );
-        }).toList();
-
-        // מיון התוצאות לפי סדר התנ"ך
-        _searchResults.sort((a, b) {
-          final aOrder = _getBookOrder(a.bookTitle);
-          final bOrder = _getBookOrder(b.bookTitle);
-          if (aOrder != bOrder) {
-            return aOrder.compareTo(bOrder);
-          }
-          // אם אותו ספר, מיין לפי מספר השורה
-          final aResult = a.data;
-          final bResult = b.data;
-          return aResult.line.compareTo(bResult.line);
-        });
-
+        _searchResults = _screenResults(finalResults, libraryPath);
         _isSearching = false;
       });
     } catch (e) {
@@ -363,6 +316,66 @@ class GematriaSearchScreenState extends State<GematriaSearchScreen>
       });
       UiSnack.showError(ToolsMessages.gematriaSearchError(e));
     }
+  }
+
+  /// הופעה ראשונה של כל טקסט, בהשוואה בלי ניקוד וטעמים.
+  static List<SearchResult> _withoutDuplicates(List<SearchResult> results) {
+    final seen = <String>{};
+    return results.where((result) {
+      // הסרת ניקוד וטעמים לפני השוואה
+      final key = utils.removeVolwels(result.text);
+      if (seen.contains(key)) {
+        return false;
+      }
+      seen.add(key);
+      return true;
+    }).toList();
+  }
+
+  /// שורות המסך לתוצאות החיפוש, ממוינות לפי סדר התנ"ך ואז לפי שורה.
+  List<GematriaSearchResult> _screenResults(
+    List<SearchResult> results,
+    String libraryPath,
+  ) {
+    final screenResults = results.map((result) {
+      // חילוץ שם הקובץ
+      final relativePath = result.file
+          .replaceFirst(libraryPath, '')
+          .replaceAll('\\', '/');
+      final fileName = _bookNameWithoutTextExtension(
+        relativePath.split('/').last,
+      );
+
+      // בניית הנתיב עם מספר הפסוק
+      String displayPath = result.path.isNotEmpty ? result.path : fileName;
+
+      if (result.verseNumber.isNotEmpty) {
+        displayPath = '$displayPath, פסוק ${result.verseNumber}';
+      } else if (result.path.isEmpty) {
+        displayPath = '$displayPath, שורה ${result.line}';
+      }
+
+      return GematriaSearchResult(
+        bookTitle: fileName,
+        internalPath: displayPath,
+        preview: result.text,
+        data: result,
+      );
+    }).toList();
+
+    // מיון התוצאות לפי סדר התנ"ך
+    screenResults.sort((a, b) {
+      final aOrder = _getBookOrder(a.bookTitle);
+      final bOrder = _getBookOrder(b.bookTitle);
+      if (aOrder != bOrder) {
+        return aOrder.compareTo(bOrder);
+      }
+      // אם אותו ספר, מיין לפי מספר השורה
+      final aResult = a.data;
+      final bResult = b.data;
+      return aResult.line.compareTo(bResult.line);
+    });
+    return screenResults;
   }
 
   @override

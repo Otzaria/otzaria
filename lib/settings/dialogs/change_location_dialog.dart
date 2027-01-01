@@ -552,33 +552,13 @@ Future<void> performLibraryMove({
     }
     // 2. עדכון הגדרות המיקום, כדי שקריאות חדשות יפנו ליעד לאחר שחרור המסד.
     settingsUpdated = true;
-    await Settings.setValue<String>(
-      SettingsRepository.keyLibraryPath,
-      newLibrary,
+    await _saveMovedLocationSettings(
+      newLibrary: newLibrary,
+      to: to,
+      newIndex: newIndex,
+      newDatabases: newDatabases,
+      indexNeedsMove: indexNeedsMove,
     );
-    await Settings.setValue<String>(
-      SettingsRepository.keyLibraryFolderName,
-      '',
-    );
-    await Settings.setValue<String>(SettingsRepository.keyDbEffectivePath, '');
-    if (indexNeedsMove) {
-      // בזמן אינדוקס פעיל לא מעתיקים אינדקס חי; הרענון יפתח/יבנה אינדקס חדש.
-      await Settings.setValue<String>(
-        SettingsRepository.keyIndexPath,
-        newIndex,
-      );
-    }
-    await Settings.setValue<String>(
-      SettingsRepository.keyDatabasesPath,
-      newDatabases,
-    );
-    if (Platform.isAndroid) {
-      await Settings.setValue<String>(
-        SettingsRepository.keyAndroidLibraryRoot,
-        to,
-      );
-    }
-    await AppPaths.recordLibraryPathForUninstaller();
     // 3. שומרים נתיבי ספרים רק אחרי השחרור, כדי שביטול לא יפנה ליעד שנמחק.
     await resetRuntimeStateForAppRestart(
       correctionStorageMoveRequestId: moveId,
@@ -678,42 +658,104 @@ Future<void> performLibraryMove({
       await WebViewEnvironmentHolder.disposeForAppRestart();
       // המתנה קצרה לשחרור מלא של file-handles של הספרים שנסגרו, לפני המחיקה.
       await Future<void>.delayed(const Duration(milliseconds: 800));
-      final leftover = await deleteMovedEntries(from, includeOnly: include);
-      var indexDeleteFailed = false;
-      var databasesDeleteFailed = false;
-      var vectorsDeleteFailed = false;
-      if (indexNeedsMove && await Directory(oldIndex).exists()) {
-        try {
-          await Directory(oldIndex).delete(recursive: true);
-        } catch (_) {
-          indexDeleteFailed = true;
-        }
-      }
-      if (databasesNeedsMove && await Directory(oldDatabases).exists()) {
-        try {
-          await Directory(oldDatabases).delete(recursive: true);
-        } catch (_) {
-          databasesDeleteFailed = true;
-        }
-      }
-      try {
-        if (vectorsNeedsMove) await deleteSemanticOwnedDirectory(vectors.from);
-        // הורדה חלקית של ~1.2GB לא נשארת יתומה במיקום הישן.
-        await deleteSemanticOwnedDirectory(
-          SemanticPaths(from).vectorsDownloadDirectory,
-        );
-      } catch (_) {
-        vectorsDeleteFailed = true;
-      }
-      SemanticSearchRepository.instance.finishLibraryMove();
-      if (leftover != null ||
-          indexDeleteFailed ||
-          databasesDeleteFailed ||
-          vectorsDeleteFailed) {
-        UiSnack.showWarning(SettingsMessages.libraryMovedOldFilesLeft);
-      }
+      await _deleteOldLocationAfterMove(
+        from: from,
+        include: include,
+        oldIndex: oldIndex,
+        oldDatabases: oldDatabases,
+        oldVectors: vectors.from,
+        indexNeedsMove: indexNeedsMove,
+        databasesNeedsMove: databasesNeedsMove,
+        vectorsNeedsMove: vectorsNeedsMove,
+      );
     },
   );
+}
+
+/// שלב 2 של [performLibraryMove]: כותב את הגדרות המיקום החדש, כדי שקריאות
+/// חדשות יפנו ליעד.
+Future<void> _saveMovedLocationSettings({
+  required String newLibrary,
+  required String to,
+  required String newIndex,
+  required String newDatabases,
+  required bool indexNeedsMove,
+}) async {
+  await Settings.setValue<String>(
+    SettingsRepository.keyLibraryPath,
+    newLibrary,
+  );
+  await Settings.setValue<String>(
+    SettingsRepository.keyLibraryFolderName,
+    '',
+  );
+  await Settings.setValue<String>(SettingsRepository.keyDbEffectivePath, '');
+  if (indexNeedsMove) {
+    // בזמן אינדוקס פעיל לא מעתיקים אינדקס חי; הרענון יפתח/יבנה אינדקס חדש.
+    await Settings.setValue<String>(
+      SettingsRepository.keyIndexPath,
+      newIndex,
+    );
+  }
+  await Settings.setValue<String>(
+    SettingsRepository.keyDatabasesPath,
+    newDatabases,
+  );
+  if (Platform.isAndroid) {
+    await Settings.setValue<String>(
+      SettingsRepository.keyAndroidLibraryRoot,
+      to,
+    );
+  }
+  await AppPaths.recordLibraryPathForUninstaller();
+}
+
+/// אחרי הרענון של [performLibraryMove]: מוחק את המקור, האינדקס, מסדי
+/// הנתונים והווקטורים במיקום הישן, ומזהיר אם משהו נשאר.
+Future<void> _deleteOldLocationAfterMove({
+  required String from,
+  required Set<String> include,
+  required String oldIndex,
+  required String oldDatabases,
+  required String oldVectors,
+  required bool indexNeedsMove,
+  required bool databasesNeedsMove,
+  required bool vectorsNeedsMove,
+}) async {
+  final leftover = await deleteMovedEntries(from, includeOnly: include);
+  var indexDeleteFailed = false;
+  var databasesDeleteFailed = false;
+  var vectorsDeleteFailed = false;
+  if (indexNeedsMove && await Directory(oldIndex).exists()) {
+    try {
+      await Directory(oldIndex).delete(recursive: true);
+    } catch (_) {
+      indexDeleteFailed = true;
+    }
+  }
+  if (databasesNeedsMove && await Directory(oldDatabases).exists()) {
+    try {
+      await Directory(oldDatabases).delete(recursive: true);
+    } catch (_) {
+      databasesDeleteFailed = true;
+    }
+  }
+  try {
+    if (vectorsNeedsMove) await deleteSemanticOwnedDirectory(oldVectors);
+    // הורדה חלקית של ~1.2GB לא נשארת יתומה במיקום הישן.
+    await deleteSemanticOwnedDirectory(
+      SemanticPaths(from).vectorsDownloadDirectory,
+    );
+  } catch (_) {
+    vectorsDeleteFailed = true;
+  }
+  SemanticSearchRepository.instance.finishLibraryMove();
+  if (leftover != null ||
+      indexDeleteFailed ||
+      databasesDeleteFailed ||
+      vectorsDeleteFailed) {
+    UiSnack.showWarning(SettingsMessages.libraryMovedOldFilesLeft);
+  }
 }
 
 Future<ChangeLocationResult?> showChangeLocationDialog({

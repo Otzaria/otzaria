@@ -93,7 +93,7 @@
 
 > **הערה:** מרווח מותאם אישית בין מילים, מילים חילופיות ואפשרויות per-word חלים רק ב-`advanced`. אם עוברים ל-`exact` או `fuzzy`, רק המרווח הכללי ממשיך להשפיע.
 
-**קובץ:** `lib/search/view/full_text_settings_widgets.dart` — `FuzzyDistance`  
+**קובץ:** `lib/search/view/fuzzy_distance.dart` — `FuzzyDistance`  
 **שמירה:** לא נשמר בין הפעלות
 
 ---

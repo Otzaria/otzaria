@@ -228,101 +228,14 @@ class UpdatePackageManifest {
     var payload = 0;
 
     for (final raw in rawEntries) {
-      if (raw is! Map) _invalid('an entry is not a JSON object');
-      final path = raw['path'];
-      if (path is! String) _invalid('an entry has no path');
-      final pathError = managedApplicationPathError(path);
-      if (pathError != null) _invalid('entry $path: $pathError');
-      if (!paths.add(path)) _invalid('entry $path: duplicate path');
-
-      final entryName = raw['entry'];
-      if (entryName is! String ||
-          !entryName.startsWith('files/') ||
-          managedPathError(entryName) != null) {
-        _invalid('entry $path: the payload name must be files/<name>');
-      }
-      if (!entryNames.add(entryName)) {
-        _invalid('entry $path: duplicate payload name');
-      }
-
-      final entrySize = raw['entrySize'];
-      if (entrySize is! int || entrySize < 0) {
-        _invalid('entry $path: entrySize must be a non-negative integer');
-      }
-      payload += entrySize;
-
-      final newSize = raw['newSize'];
-      if (newSize is! int || newSize < 0) {
-        _invalid('entry $path: newSize must be a non-negative integer');
-      }
-      final entrySha = raw['entrySha256'];
-      final newSha = raw['newSha256'];
-      if (entrySha is! String || !_sha256Pattern.hasMatch(entrySha)) {
-        _invalid('entry $path: entrySha256 must be 64 hex characters');
-      }
-      if (newSha is! String || !_sha256Pattern.hasMatch(newSha)) {
-        _invalid('entry $path: newSha256 must be 64 hex characters');
-      }
-
-      final method = raw['method'];
-      final compression = raw['compression'];
-      final oldSha = raw['oldSha256'];
-      final oldSize = raw['oldSize'];
-      if (kind == UpdatePackageKind.full && method != 'full') {
-        _invalid('entry $path: a full package carries full files only');
-      }
-      if (method == 'patch') {
-        if (oldSha is! String || !_sha256Pattern.hasMatch(oldSha)) {
-          _invalid('entry $path: a patch must record oldSha256');
-        }
-        if (oldSize is! int) _invalid('entry $path: a patch records oldSize');
-        if (compression != 'zstd-patch-from') {
-          _invalid('entry $path: a patch must use zstd-patch-from');
-        }
-      } else if (method == 'full') {
-        if (oldSha != null) _invalid('entry $path: a full file has no base');
-        if (compression != 'zstd') {
-          _invalid('entry $path: a full file must use zstd');
-        }
-      } else {
-        _invalid('entry $path: method must be patch or full');
-      }
-
-      entries.add(
-        UpdatePackageEntry(
-          path: path,
-          method: method as String,
-          compression: compression as String,
-          entryName: entryName,
-          entrySize: entrySize,
-          entrySha256: entrySha,
-          newSize: newSize,
-          newSha256: newSha,
-          oldSize: oldSize is int ? oldSize : null,
-          oldSha256: oldSha is String ? oldSha : null,
-        ),
-      );
+      final entry = _parseEntry(raw, kind, paths, entryNames);
+      payload += entry.entrySize;
+      entries.add(entry);
     }
 
-    final removals = <ManagedRemoval>[];
-    for (final raw in rawRemovals) {
-      if (raw is! Map) _invalid('a removal is not a JSON object');
-      final path = raw['path'];
-      if (path is! String) _invalid('a removal has no path');
-      final pathError = managedApplicationPathError(path);
-      if (pathError != null) _invalid('removal $path: $pathError');
-      if (paths.contains(path)) {
-        _invalid('removal $path: the path is also written');
-      }
-      final oldSha = raw['oldSha256'];
-      if (oldSha is! String || !_sha256Pattern.hasMatch(oldSha)) {
-        _invalid('removal $path: oldSha256 must be 64 hex characters');
-      }
-      final oldSize = raw['oldSize'];
-      removals.add(
-        ManagedRemoval._(path, oldSha, oldSize is int ? oldSize : null),
-      );
-    }
+    final removals = <ManagedRemoval>[
+      for (final raw in rawRemovals) _parseRemoval(raw, paths),
+    ];
 
     final payloadSize = manifest['payloadSize'];
     if (payloadSize is! int || payloadSize != payload) {
@@ -347,6 +260,104 @@ class UpdatePackageManifest {
       links: treePart?.$2 ?? const {},
       linkRemovals: treePart?.$3 ?? const [],
     );
+  }
+
+  /// רשומת קובץ אחת של המניפסט. [paths] ו-[entryNames] אוספים את מה שכבר
+  /// נקרא, לזיהוי כפילויות.
+  static UpdatePackageEntry _parseEntry(
+    Object? raw,
+    UpdatePackageKind kind,
+    Set<String> paths,
+    Set<String> entryNames,
+  ) {
+    if (raw is! Map) _invalid('an entry is not a JSON object');
+    final path = raw['path'];
+    if (path is! String) _invalid('an entry has no path');
+    final pathError = managedApplicationPathError(path);
+    if (pathError != null) _invalid('entry $path: $pathError');
+    if (!paths.add(path)) _invalid('entry $path: duplicate path');
+
+    final entryName = raw['entry'];
+    if (entryName is! String ||
+        !entryName.startsWith('files/') ||
+        managedPathError(entryName) != null) {
+      _invalid('entry $path: the payload name must be files/<name>');
+    }
+    if (!entryNames.add(entryName)) {
+      _invalid('entry $path: duplicate payload name');
+    }
+
+    final entrySize = raw['entrySize'];
+    if (entrySize is! int || entrySize < 0) {
+      _invalid('entry $path: entrySize must be a non-negative integer');
+    }
+    final newSize = raw['newSize'];
+    if (newSize is! int || newSize < 0) {
+      _invalid('entry $path: newSize must be a non-negative integer');
+    }
+    final entrySha = raw['entrySha256'];
+    final newSha = raw['newSha256'];
+    if (entrySha is! String || !_sha256Pattern.hasMatch(entrySha)) {
+      _invalid('entry $path: entrySha256 must be 64 hex characters');
+    }
+    if (newSha is! String || !_sha256Pattern.hasMatch(newSha)) {
+      _invalid('entry $path: newSha256 must be 64 hex characters');
+    }
+
+    final method = raw['method'];
+    final compression = raw['compression'];
+    final oldSha = raw['oldSha256'];
+    final oldSize = raw['oldSize'];
+    if (kind == UpdatePackageKind.full && method != 'full') {
+      _invalid('entry $path: a full package carries full files only');
+    }
+    if (method == 'patch') {
+      if (oldSha is! String || !_sha256Pattern.hasMatch(oldSha)) {
+        _invalid('entry $path: a patch must record oldSha256');
+      }
+      if (oldSize is! int) _invalid('entry $path: a patch records oldSize');
+      if (compression != 'zstd-patch-from') {
+        _invalid('entry $path: a patch must use zstd-patch-from');
+      }
+    } else if (method == 'full') {
+      if (oldSha != null) _invalid('entry $path: a full file has no base');
+      if (compression != 'zstd') {
+        _invalid('entry $path: a full file must use zstd');
+      }
+    } else {
+      _invalid('entry $path: method must be patch or full');
+    }
+
+    return UpdatePackageEntry(
+      path: path,
+      method: method as String,
+      compression: compression as String,
+      entryName: entryName,
+      entrySize: entrySize,
+      entrySha256: entrySha,
+      newSize: newSize,
+      newSha256: newSha,
+      oldSize: oldSize is int ? oldSize : null,
+      oldSha256: oldSha is String ? oldSha : null,
+    );
+  }
+
+  /// הסרה אחת של המניפסט; נתיב שגם נכתב ([paths]) אסור.
+  static ManagedRemoval _parseRemoval(Object? raw, Set<String> paths) {
+    if (raw is! Map) _invalid('a removal is not a JSON object');
+    final path = raw['path'];
+    if (path is! String) _invalid('a removal has no path');
+    final pathError = managedApplicationPathError(path);
+    if (pathError != null) _invalid('removal $path: $pathError');
+    if (paths.contains(path)) {
+      _invalid('removal $path: the path is also written');
+    }
+    final oldSha = raw['oldSha256'];
+    if (oldSha is! String || !_sha256Pattern.hasMatch(oldSha)) {
+      _invalid('removal $path: oldSha256 must be 64 hex characters');
+    }
+    final oldSize = raw['oldSize'];
+    return ManagedRemoval._(path, oldSha, oldSize is int ? oldSize : null);
   }
 
   static (TreeManifest, Map<String, String>, List<String>) _parseTree(

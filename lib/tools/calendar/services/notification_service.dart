@@ -188,137 +188,151 @@ class NotificationService {
           >();
 
       if (androidPlugin != null) {
-        try {
-          bool notificationGranted = true;
-          bool exactAlarmGranted = true;
-
-          // First, check if we can schedule exact notifications (this checks the permission)
-          final canScheduleExact = await androidPlugin
-              .canScheduleExactNotifications();
-          if (kDebugMode) {
-            debugPrint('Can schedule exact notifications: $canScheduleExact');
-          }
-
-          // Request notification permission for Android 13+ only if needed
-          try {
-            final notificationResult = await androidPlugin
-                .requestNotificationsPermission();
-            notificationGranted = notificationResult ?? true;
-
-            if (kDebugMode) {
-              debugPrint('Notification permission: $notificationGranted');
-            }
-          } catch (e) {
-            if (kDebugMode) {
-              debugPrint('Error requesting notification permission: $e');
-            }
-            notificationGranted = false;
-          }
-
-          // Add a small delay between permission requests to avoid conflicts
-          await Future.delayed(const Duration(milliseconds: 500));
-
-          // Request exact alarm permission for Android 12+ only if not already granted
-          if (canScheduleExact != true) {
-            try {
-              final exactAlarmResult = await androidPlugin
-                  .requestExactAlarmsPermission();
-              exactAlarmGranted = exactAlarmResult ?? true;
-
-              if (kDebugMode) {
-                debugPrint('Exact alarm permission: $exactAlarmGranted');
-              }
-            } catch (e) {
-              if (kDebugMode) {
-                debugPrint('Error requesting exact alarm permission: $e');
-              }
-              exactAlarmGranted = false;
-            }
-          } else {
-            exactAlarmGranted = true;
-            if (kDebugMode) {
-              debugPrint('Exact alarm permission already granted');
-            }
-          }
-
-          _permissionsGranted = notificationGranted && exactAlarmGranted;
-
-          if (kDebugMode) {
-            debugPrint('All permissions granted: $_permissionsGranted');
-          }
-
-          return _permissionsGranted;
-        } catch (e) {
-          if (kDebugMode) {
-            debugPrint('Error requesting Android permissions: $e');
-          }
-          _permissionsGranted = false;
-          return false;
-        }
+        return _requestAndroidPermissions(androidPlugin);
       }
     } else if (Platform.isIOS || Platform.isMacOS) {
-      try {
-        final iosPlugin = flutterLocalNotificationsPlugin
-            .resolvePlatformSpecificImplementation<
-              IOSFlutterLocalNotificationsPlugin
-            >();
-
-        if (iosPlugin != null) {
-          if (kDebugMode) {
-            debugPrint('Requesting iOS/macOS notification permissions...');
-          }
-
-          final granted = await iosPlugin.requestPermissions(
-            alert: true,
-            badge: true,
-            sound: true,
-          );
-
-          _permissionsGranted = granted ?? false;
-
-          if (kDebugMode) {
-            debugPrint(
-              'iOS/macOS notification permissions granted: $_permissionsGranted',
-            );
-          }
-
-          // On macOS, sometimes we need to wait a bit and check again
-          if (Platform.isMacOS && !_permissionsGranted) {
-            if (kDebugMode) {
-              debugPrint(
-                'macOS permissions denied, waiting and trying again...',
-              );
-            }
-
-            await Future.delayed(const Duration(seconds: 1));
-
-            final secondTry = await iosPlugin.requestPermissions(
-              alert: true,
-              badge: true,
-              sound: true,
-            );
-
-            _permissionsGranted = secondTry ?? false;
-
-            if (kDebugMode) {
-              debugPrint('macOS second attempt result: $_permissionsGranted');
-            }
-          }
-
-          return _permissionsGranted;
-        }
-      } catch (e) {
-        if (kDebugMode) {
-          debugPrint('Error requesting iOS/macOS permissions: $e');
-        }
-        _permissionsGranted = false;
-        return false;
-      }
+      final granted = await _requestApplePermissions();
+      if (granted != null) return granted;
     }
 
     // Windows and Linux don't require permissions
     _permissionsGranted = true;
     return true;
+  }
+
+  /// הרשאת ההתראות ואחריה הרשאת השעון המעורר, כל אחת בנפרד.
+  Future<bool> _requestAndroidPermissions(
+    AndroidFlutterLocalNotificationsPlugin androidPlugin,
+  ) async {
+    try {
+      bool notificationGranted = true;
+      bool exactAlarmGranted = true;
+
+      // First, check if we can schedule exact notifications (this checks the permission)
+      final canScheduleExact = await androidPlugin
+          .canScheduleExactNotifications();
+      if (kDebugMode) {
+        debugPrint('Can schedule exact notifications: $canScheduleExact');
+      }
+
+      // Request notification permission for Android 13+ only if needed
+      try {
+        final notificationResult = await androidPlugin
+            .requestNotificationsPermission();
+        notificationGranted = notificationResult ?? true;
+
+        if (kDebugMode) {
+          debugPrint('Notification permission: $notificationGranted');
+        }
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('Error requesting notification permission: $e');
+        }
+        notificationGranted = false;
+      }
+
+      // Add a small delay between permission requests to avoid conflicts
+      await Future.delayed(const Duration(milliseconds: 500));
+
+      // Request exact alarm permission for Android 12+ only if not already granted
+      if (canScheduleExact != true) {
+        try {
+          final exactAlarmResult = await androidPlugin
+              .requestExactAlarmsPermission();
+          exactAlarmGranted = exactAlarmResult ?? true;
+
+          if (kDebugMode) {
+            debugPrint('Exact alarm permission: $exactAlarmGranted');
+          }
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint('Error requesting exact alarm permission: $e');
+          }
+          exactAlarmGranted = false;
+        }
+      } else {
+        exactAlarmGranted = true;
+        if (kDebugMode) {
+          debugPrint('Exact alarm permission already granted');
+        }
+      }
+
+      _permissionsGranted = notificationGranted && exactAlarmGranted;
+
+      if (kDebugMode) {
+        debugPrint('All permissions granted: $_permissionsGranted');
+      }
+
+      return _permissionsGranted;
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('Error requesting Android permissions: $e');
+      }
+      _permissionsGranted = false;
+      return false;
+    }
+  }
+
+  /// הרשאות ההתראות ב-iOS וב-macOS; null כשאין מימוש לפלטפורמה.
+  Future<bool?> _requestApplePermissions() async {
+    try {
+      final iosPlugin = flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >();
+
+      if (iosPlugin != null) {
+        if (kDebugMode) {
+          debugPrint('Requesting iOS/macOS notification permissions...');
+        }
+
+        final granted = await iosPlugin.requestPermissions(
+          alert: true,
+          badge: true,
+          sound: true,
+        );
+
+        _permissionsGranted = granted ?? false;
+
+        if (kDebugMode) {
+          debugPrint(
+            'iOS/macOS notification permissions granted: $_permissionsGranted',
+          );
+        }
+
+        // On macOS, sometimes we need to wait a bit and check again
+        if (Platform.isMacOS && !_permissionsGranted) {
+          if (kDebugMode) {
+            debugPrint(
+              'macOS permissions denied, waiting and trying again...',
+            );
+          }
+
+          await Future.delayed(const Duration(seconds: 1));
+
+          final secondTry = await iosPlugin.requestPermissions(
+            alert: true,
+            badge: true,
+            sound: true,
+          );
+
+          _permissionsGranted = secondTry ?? false;
+
+          if (kDebugMode) {
+            debugPrint('macOS second attempt result: $_permissionsGranted');
+          }
+        }
+
+        return _permissionsGranted;
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('Error requesting iOS/macOS permissions: $e');
+      }
+      _permissionsGranted = false;
+      return false;
+    }
+    return null;
   }
 
   bool get hasPermissions => _permissionsGranted;

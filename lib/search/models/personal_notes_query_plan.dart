@@ -52,6 +52,25 @@ Future<PersonalNotesQueryPlan> planPersonalNotesQuery(
           searchOptions: input.negativeSearchOptions,
         )
       : const SearchModeScopedParameters();
+  final unsupported = _unsupportedOptions(
+    input,
+    positive,
+    negative,
+    advanced: advanced,
+  );
+  if (unsupported.isNotEmpty) {
+    return PersonalNotesQueryPlan(unsupported: List.unmodifiable(unsupported));
+  }
+  return _supportedPlan(input, positive, negative, advanced: advanced);
+}
+
+/// אפשרויות שהחיפוש בהערות אינו יודע לכבד, ומילים שהמצב השמור אינו תואם להן.
+Set<String> _unsupportedOptions(
+  SearchQuerySnapshot input,
+  SearchModeScopedParameters positive,
+  SearchModeScopedParameters negative, {
+  required bool advanced,
+}) {
   final unsupported = <String>{
     for (final parameters in [positive, negative]) ...[
       for (final options in parameters.searchOptions.values)
@@ -77,9 +96,17 @@ Future<PersonalNotesQueryPlan> planPersonalNotesQuery(
       )) {
     unsupported.add('אפשרויות שאינן תואמות למילות החיפוש');
   }
-  if (unsupported.isNotEmpty) {
-    return PersonalNotesQueryPlan(unsupported: List.unmodifiable(unsupported));
-  }
+  return unsupported;
+}
+
+/// התוכנית לשאילתה שכל האפשרויות שלה נתמכות.
+PersonalNotesQueryPlan _supportedPlan(
+  SearchQuerySnapshot input,
+  SearchModeScopedParameters positive,
+  SearchModeScopedParameters negative, {
+  required bool advanced,
+}) {
+  final configuration = input.configuration;
   final policy = configuration.matchPolicyWithSpacing(
     positive.customSpacing,
     query: input.query,

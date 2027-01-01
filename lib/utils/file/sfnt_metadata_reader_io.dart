@@ -66,102 +66,12 @@ Uint8List? readMetadataSync(String path) {
     final faces = <_FaceDirectory>[];
     final tableEnds = <int, int>{};
     for (final base in bases) {
-      final offsetTable = _readAt(raf, base.offset, 12);
-      if (offsetTable == null) continue;
-      final numTables = offsetTable.sfntU16(4);
-      if (numTables <= 0) continue;
-      final directoryLength = 12 + numTables * 16;
-      final directory = _readAt(raf, base.offset, directoryLength);
-      if (directory == null) continue;
-
-      final tables = <_TableReference>[];
-      for (var i = 0; i < numTables; i++) {
-        final record = 12 + i * 16;
-        final tag = directory.sfntTag(record);
-        final sourceOffset = directory.sfntU32(record + 8);
-        // היסט של טבלה שלא הועתקה חייב להישאר מחוץ למטא־דאטה הקומפקטי.
-        _writeU32(directory, record + 8, 0xFFFFFFFF);
-        if (!_metadataTags.contains(tag)) continue;
-        final declaredLength = directory.sfntU32(record + 12);
-        final minimumLength = _minTableLength[tag] ?? 0;
-        var length = declaredLength > minimumLength
-            ? declaredLength
-            : minimumLength;
-        if (tag == 'post') {
-          if (declaredLength < _fixedPitchHeaderLength ||
-              sourceOffset + _fixedPitchHeaderLength > fileLength) {
-            continue;
-          }
-          length = _fixedPitchHeaderLength;
-          _writeU32(directory, record + 12, length);
-        }
-        if (sourceOffset < 0 || length <= 0 || sourceOffset >= fileLength) {
-          continue;
-        }
-        final end = sourceOffset + length > fileLength
-            ? fileLength
-            : sourceOffset + length;
-        if (end <= sourceOffset) continue;
-        final previousEnd = tableEnds[sourceOffset];
-        if (previousEnd == null || end > previousEnd) {
-          tableEnds[sourceOffset] = end;
-        }
-        tables.add(_TableReference(record, sourceOffset));
-      }
-      faces.add(
-        _FaceDirectory(
-          ttcIndex: base.ttcIndex,
-          bytes: directory,
-          tables: tables,
-        ),
-      );
+      final face = _readFaceDirectory(raf, base, fileLength, tableEnds);
+      if (face != null) faces.add(face);
     }
     if (faces.isEmpty) return null;
 
-    final sourceOffsets = tableEnds.keys.toList()..sort();
-    var outputLength =
-        (ttcHeader?.length ?? 0) +
-        faces.fold<int>(0, (sum, face) => sum + face.bytes.length);
-    for (final sourceOffset in sourceOffsets) {
-      outputLength += tableEnds[sourceOffset]! - sourceOffset;
-    }
-
-    final buffer = Uint8List(outputLength);
-    var cursor = 0;
-    if (ttcHeader != null) {
-      buffer.setRange(0, ttcHeader.length, ttcHeader);
-      cursor = ttcHeader.length;
-    }
-    for (final face in faces) {
-      face.outputOffset = cursor;
-      buffer.setRange(cursor, cursor + face.bytes.length, face.bytes);
-      cursor += face.bytes.length;
-      final ttcIndex = face.ttcIndex;
-      if (ttcIndex != null) {
-        _writeU32(buffer, 12 + ttcIndex * 4, face.outputOffset);
-      }
-    }
-
-    final compactOffsets = <int, int>{};
-    for (final sourceOffset in sourceOffsets) {
-      compactOffsets[sourceOffset] = cursor;
-      final end = tableEnds[sourceOffset]!;
-      raf.setPositionSync(sourceOffset);
-      // readIntoSync מחזיק את החוצץ בזמן גישה לדיסק ומעכב GC בכל ה-isolates.
-      final table = raf.readSync(end - sourceOffset);
-      buffer.setRange(cursor, cursor + table.length, table);
-      cursor += end - sourceOffset;
-    }
-    for (final face in faces) {
-      for (final table in face.tables) {
-        _writeU32(
-          buffer,
-          face.outputOffset + table.recordOffset + 8,
-          compactOffsets[table.sourceOffset]!,
-        );
-      }
-    }
-    return buffer;
+    return _compactMetadata(raf, ttcHeader, faces, tableEnds);
   } catch (_) {
     return null;
   } finally {
@@ -169,6 +79,117 @@ Uint8List? readMetadataSync(String path) {
       raf?.closeSync();
     } catch (_) {}
   }
+}
+
+/// רשומות הטבלאות של פנים אחד, או null כשאין לו ספריית טבלאות תקינה.
+/// מרחיב ב-[tableEnds] את קצה כל טבלת מטא־דאטה שצריך להעתיק.
+_FaceDirectory? _readFaceDirectory(
+  RandomAccessFile raf,
+  ({int offset, int? ttcIndex}) base,
+  int fileLength,
+  Map<int, int> tableEnds,
+) {
+  final offsetTable = _readAt(raf, base.offset, 12);
+  if (offsetTable == null) return null;
+  final numTables = offsetTable.sfntU16(4);
+  if (numTables <= 0) return null;
+  final directoryLength = 12 + numTables * 16;
+  final directory = _readAt(raf, base.offset, directoryLength);
+  if (directory == null) return null;
+
+  final tables = <_TableReference>[];
+  for (var i = 0; i < numTables; i++) {
+    final record = 12 + i * 16;
+    final tag = directory.sfntTag(record);
+    final sourceOffset = directory.sfntU32(record + 8);
+    // היסט של טבלה שלא הועתקה חייב להישאר מחוץ למטא־דאטה הקומפקטי.
+    _writeU32(directory, record + 8, 0xFFFFFFFF);
+    if (!_metadataTags.contains(tag)) continue;
+    final declaredLength = directory.sfntU32(record + 12);
+    final minimumLength = _minTableLength[tag] ?? 0;
+    var length = declaredLength > minimumLength
+        ? declaredLength
+        : minimumLength;
+    if (tag == 'post') {
+      if (declaredLength < _fixedPitchHeaderLength ||
+          sourceOffset + _fixedPitchHeaderLength > fileLength) {
+        continue;
+      }
+      length = _fixedPitchHeaderLength;
+      _writeU32(directory, record + 12, length);
+    }
+    if (sourceOffset < 0 || length <= 0 || sourceOffset >= fileLength) {
+      continue;
+    }
+    final end = sourceOffset + length > fileLength
+        ? fileLength
+        : sourceOffset + length;
+    if (end <= sourceOffset) continue;
+    final previousEnd = tableEnds[sourceOffset];
+    if (previousEnd == null || end > previousEnd) {
+      tableEnds[sourceOffset] = end;
+    }
+    tables.add(_TableReference(record, sourceOffset));
+  }
+  return _FaceDirectory(
+    ttcIndex: base.ttcIndex,
+    bytes: directory,
+    tables: tables,
+  );
+}
+
+/// הקובץ הקומפקטי: כותרת ה-TTC, ספריות הפנים וטבלאות המטא־דאטה, עם היסטים
+/// מעודכנים.
+Uint8List _compactMetadata(
+  RandomAccessFile raf,
+  Uint8List? ttcHeader,
+  List<_FaceDirectory> faces,
+  Map<int, int> tableEnds,
+) {
+  final sourceOffsets = tableEnds.keys.toList()..sort();
+  var outputLength =
+      (ttcHeader?.length ?? 0) +
+      faces.fold<int>(0, (sum, face) => sum + face.bytes.length);
+  for (final sourceOffset in sourceOffsets) {
+    outputLength += tableEnds[sourceOffset]! - sourceOffset;
+  }
+
+  final buffer = Uint8List(outputLength);
+  var cursor = 0;
+  if (ttcHeader != null) {
+    buffer.setRange(0, ttcHeader.length, ttcHeader);
+    cursor = ttcHeader.length;
+  }
+  for (final face in faces) {
+    face.outputOffset = cursor;
+    buffer.setRange(cursor, cursor + face.bytes.length, face.bytes);
+    cursor += face.bytes.length;
+    final ttcIndex = face.ttcIndex;
+    if (ttcIndex != null) {
+      _writeU32(buffer, 12 + ttcIndex * 4, face.outputOffset);
+    }
+  }
+
+  final compactOffsets = <int, int>{};
+  for (final sourceOffset in sourceOffsets) {
+    compactOffsets[sourceOffset] = cursor;
+    final end = tableEnds[sourceOffset]!;
+    raf.setPositionSync(sourceOffset);
+    // readIntoSync מחזיק את החוצץ בזמן גישה לדיסק ומעכב GC בכל ה-isolates.
+    final table = raf.readSync(end - sourceOffset);
+    buffer.setRange(cursor, cursor + table.length, table);
+    cursor += end - sourceOffset;
+  }
+  for (final face in faces) {
+    for (final table in face.tables) {
+      _writeU32(
+        buffer,
+        face.outputOffset + table.recordOffset + 8,
+        compactOffsets[table.sourceOffset]!,
+      );
+    }
+  }
+  return buffer;
 }
 
 Uint8List? _readAt(RandomAccessFile raf, int offset, int length) {

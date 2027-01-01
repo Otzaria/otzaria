@@ -714,104 +714,11 @@ class ExternalUriRouter {
     final firstLower = segments.first.toLowerCase();
 
     if (firstLower == 'tab' && segments.length <= 2) {
-      final window = queryParameters['window']?.trim();
-      final rawKey = queryParameters['key']?.trim();
-      final key = rawKey == null || rawKey.isEmpty ? null : rawKey;
-      final windowId = window == null || window.isEmpty
-          ? null
-          : AppWindowId(window);
-      if (segments.length == 1) {
-        return windowId == null || key == null
-            ? null
-            : SwitchToTabAction(null, window: windowId, key: key);
-      }
-      final index = int.tryParse(segments[1].trim());
-      return index == null || index < 0
-          ? null
-          : SwitchToTabAction(index, window: windowId, key: key);
+      return _parseTab(segments, queryParameters);
     }
 
     if (segments.length == 1) {
-      // search?q=<text> מקבל טיפול מיוחד — יוצר לשונית ומפעיל חיפוש.
-      if (firstLower == 'search') {
-        final rawQuery = queryParameters['q']?.trim();
-        if (rawQuery != null && rawQuery.isNotEmpty) {
-          final rawMode = queryParameters['mode']?.trim().toLowerCase();
-          return RunSearchAction(
-            rawQuery,
-            mode: _searchModeAliases[rawMode],
-            smart: rawMode == 'smart',
-          );
-        }
-      }
-
-      // detection?q=<text> — פותח חלונית איתור מקורות עם טקסט מילוי-מראש.
-      // ללא q — פותח חלונית איתור ריקה.
-      if (firstLower == 'detection') {
-        final rawQuery = queryParameters['q']?.trim() ?? '';
-        return RunDetectionAction(rawQuery);
-      }
-
-      // inspection — פותח מסך עיון בספר האחרון.
-      if (firstLower == 'inspection') {
-        return const OpenInspectionAction();
-      }
-
-      // sdk — פותח דיאלוג ניהול תוספים.
-      if (firstLower == 'sdk') {
-        return const OpenSdkAction();
-      }
-
-      // daily_page — פותח את ספר ה-PDF של התלמוד בדף הנכון ליום.
-      if (firstLower == 'daily_page') {
-        return const OpenDailyPageAction();
-      }
-
-      if (firstLower == 'report') {
-        return const OpenAppReportAction();
-      }
-
-      if (firstLower == 'reports') {
-        return const OpenReportsManagementAction();
-      }
-
-      if (firstLower == 'donate' || firstLower == 'nedarim') {
-        return const OpenDonationAction();
-      }
-
-      // settings בלי sub-tab — פותח הגדרות ללא ניווט לטאב ספציפי.
-      if (firstLower == 'settings') {
-        return const OpenSettingsTabAction();
-      }
-
-      // history — פותח דיאלוג היסטוריה.
-      if (firstLower == 'history') {
-        return const OpenHistoryAction();
-      }
-
-      // bookmarks — פותח דיאלוג סימניות.
-      if (firstLower == 'bookmarks') {
-        return const OpenBookmarksAction();
-      }
-
-      final toolId = _toolAliases[firstLower];
-      if (toolId != null) {
-        return OpenToolAction(
-          toolId,
-          query: _toolQueryOf(toolId, queryParameters, uri),
-        );
-      }
-      if (firstLower == 'tools') {
-        return const OpenToolsLauncherAction();
-      }
-      if (firstLower == 'library') {
-        return const OpenLibraryAction();
-      }
-      final screen = _screenAliases[firstLower];
-      if (screen != null) {
-        return OpenScreenAction(screen);
-      }
-      return null;
+      return _parseSingleSegment(firstLower, queryParameters, uri);
     }
 
     if (segments.length == 3 &&
@@ -853,77 +760,201 @@ class ExternalUriRouter {
     }
 
     if (segments.length == 2 && firstLower == 'book') {
-      final bookId = int.tryParse(segments[1].trim());
-      if (bookId == null || bookId <= 0) {
-        return null;
-      }
-
-      // מסד מצורף שאינו מוכר עדיין נפתח כ"לא נמצא" בשלב האיתור.
-      final source = parseBookLinkSourceParam(queryParameters['source']);
-      if (source == null) return null;
-
-      final indexParam = queryParameters['index']?.trim();
-      final parsedIndex = indexParam == null || indexParam.isEmpty
-          ? null
-          : int.tryParse(indexParam);
-      final index = (parsedIndex != null && parsedIndex >= 0)
-          ? parsedIndex
-          : null;
-
-      final rawQuery = queryParameters['q']?.trim();
-      final rawSearchQuery = (rawQuery == null || rawQuery.isEmpty)
-          ? null
-          : rawQuery;
-
-      // mark — דגל בוליאני: קיים ב-queryParameters גם ללא ערך (?mark) וגם עם ערך ריק (?mark=)
-      final markSection = queryParameters.containsKey('mark');
-
-      // m — טקסט ספציפי לסימון; מתעלמים מערך ריק או רווחים בלבד
-      final rawMark = queryParameters['m']?.trim();
-      final markText = (rawMark == null || rawMark.isEmpty) ? null : rawMark;
-
-      final selectLine = index != null && queryParameters.containsKey('select');
-
-      // אכיפת עדיפות m > mark > q: אם יש סימון מקומי (m או mark), q מתעלם
-      // לחלוטין כדי שלא תיפתח לשונית חיפוש כללית במקביל. כך הקישור מתנהג
-      // כפי שמתואר בתיעוד והקריאה ל-API חד-משמעית.
-      final searchQuery = (markText != null || markSection)
-          ? null
-          : rawSearchQuery;
-
-      return OpenBookAction(
-        bookId,
-        source: source,
-        index: index,
-        searchQuery: searchQuery,
-        markSection: markSection,
-        markText: markText,
-        markRange: markText == null
-            ? null
-            : TextHighlightRange.fromQueryParameters(queryParameters),
-        selectLine: selectLine,
-      );
+      return _parseBook(segments, queryParameters);
     }
 
     if (segments.length == 2 && firstLower == 'pdf') {
-      final bookId = int.tryParse(segments[1].trim());
-      if (bookId == null || bookId <= 0) {
-        return null;
-      }
-
-      // מסד מצורף שאינו מוכר עדיין נפתח כ"לא נמצא" בשלב האיתור.
-      final source = parseBookLinkSourceParam(queryParameters['source']);
-      if (source == null) return null;
-
-      final indexParam = queryParameters['index']?.trim();
-      final parsedIndex = int.tryParse(indexParam ?? '');
-      final page = (parsedIndex != null && parsedIndex >= 1)
-          ? parsedIndex
-          : null;
-
-      return OpenPdfBookAction(bookId, source: source, page: page);
+      return _parsePdf(segments, queryParameters);
     }
 
     return null;
+  }
+
+  /// `tab/<index>` או `tab?window=&key=`: מעבר ללשונית.
+  static ExternalUriAction? _parseTab(
+    List<String> segments,
+    Map<String, String> queryParameters,
+  ) {
+    final window = queryParameters['window']?.trim();
+    final rawKey = queryParameters['key']?.trim();
+    final key = rawKey == null || rawKey.isEmpty ? null : rawKey;
+    final windowId = window == null || window.isEmpty
+        ? null
+        : AppWindowId(window);
+    if (segments.length == 1) {
+      return windowId == null || key == null
+          ? null
+          : SwitchToTabAction(null, window: windowId, key: key);
+    }
+    final index = int.tryParse(segments[1].trim());
+    return index == null || index < 0
+        ? null
+        : SwitchToTabAction(index, window: windowId, key: key);
+  }
+
+  /// כתובת של מקטע אחד: חיפוש, איתור, מסכים, כלים ודיאלוגים.
+  static ExternalUriAction? _parseSingleSegment(
+    String firstLower,
+    Map<String, String> queryParameters,
+    Uri uri,
+  ) {
+    // search?q=<text> מקבל טיפול מיוחד — יוצר לשונית ומפעיל חיפוש.
+    if (firstLower == 'search') {
+      final rawQuery = queryParameters['q']?.trim();
+      if (rawQuery != null && rawQuery.isNotEmpty) {
+        final rawMode = queryParameters['mode']?.trim().toLowerCase();
+        return RunSearchAction(
+          rawQuery,
+          mode: _searchModeAliases[rawMode],
+          smart: rawMode == 'smart',
+        );
+      }
+    }
+
+    // detection?q=<text> — פותח חלונית איתור מקורות עם טקסט מילוי-מראש.
+    // ללא q — פותח חלונית איתור ריקה.
+    if (firstLower == 'detection') {
+      final rawQuery = queryParameters['q']?.trim() ?? '';
+      return RunDetectionAction(rawQuery);
+    }
+
+    // inspection — פותח מסך עיון בספר האחרון.
+    if (firstLower == 'inspection') {
+      return const OpenInspectionAction();
+    }
+
+    // sdk — פותח דיאלוג ניהול תוספים.
+    if (firstLower == 'sdk') {
+      return const OpenSdkAction();
+    }
+
+    // daily_page — פותח את ספר ה-PDF של התלמוד בדף הנכון ליום.
+    if (firstLower == 'daily_page') {
+      return const OpenDailyPageAction();
+    }
+
+    if (firstLower == 'report') {
+      return const OpenAppReportAction();
+    }
+
+    if (firstLower == 'reports') {
+      return const OpenReportsManagementAction();
+    }
+
+    if (firstLower == 'donate' || firstLower == 'nedarim') {
+      return const OpenDonationAction();
+    }
+
+    // settings בלי sub-tab — פותח הגדרות ללא ניווט לטאב ספציפי.
+    if (firstLower == 'settings') {
+      return const OpenSettingsTabAction();
+    }
+
+    // history — פותח דיאלוג היסטוריה.
+    if (firstLower == 'history') {
+      return const OpenHistoryAction();
+    }
+
+    // bookmarks — פותח דיאלוג סימניות.
+    if (firstLower == 'bookmarks') {
+      return const OpenBookmarksAction();
+    }
+
+    final toolId = _toolAliases[firstLower];
+    if (toolId != null) {
+      return OpenToolAction(
+        toolId,
+        query: _toolQueryOf(toolId, queryParameters, uri),
+      );
+    }
+    if (firstLower == 'tools') {
+      return const OpenToolsLauncherAction();
+    }
+    if (firstLower == 'library') {
+      return const OpenLibraryAction();
+    }
+    final screen = _screenAliases[firstLower];
+    if (screen != null) {
+      return OpenScreenAction(screen);
+    }
+    return null;
+  }
+
+  /// `book/<id>`: פתיחת ספר טקסט, עם מיקום, חיפוש וסימון.
+  static ExternalUriAction? _parseBook(
+    List<String> segments,
+    Map<String, String> queryParameters,
+  ) {
+    final bookId = int.tryParse(segments[1].trim());
+    if (bookId == null || bookId <= 0) {
+      return null;
+    }
+
+    // מסד מצורף שאינו מוכר עדיין נפתח כ"לא נמצא" בשלב האיתור.
+    final source = parseBookLinkSourceParam(queryParameters['source']);
+    if (source == null) return null;
+
+    final indexParam = queryParameters['index']?.trim();
+    final parsedIndex = indexParam == null || indexParam.isEmpty
+        ? null
+        : int.tryParse(indexParam);
+    final index = (parsedIndex != null && parsedIndex >= 0)
+        ? parsedIndex
+        : null;
+
+    final rawQuery = queryParameters['q']?.trim();
+    final rawSearchQuery = (rawQuery == null || rawQuery.isEmpty)
+        ? null
+        : rawQuery;
+
+    // mark — דגל בוליאני: קיים ב-queryParameters גם ללא ערך (?mark) וגם עם ערך ריק (?mark=)
+    final markSection = queryParameters.containsKey('mark');
+
+    // m — טקסט ספציפי לסימון; מתעלמים מערך ריק או רווחים בלבד
+    final rawMark = queryParameters['m']?.trim();
+    final markText = (rawMark == null || rawMark.isEmpty) ? null : rawMark;
+
+    final selectLine = index != null && queryParameters.containsKey('select');
+
+    // אכיפת עדיפות m > mark > q: אם יש סימון מקומי (m או mark), q מתעלם
+    // לחלוטין כדי שלא תיפתח לשונית חיפוש כללית במקביל. כך הקישור מתנהג
+    // כפי שמתואר בתיעוד והקריאה ל-API חד-משמעית.
+    final searchQuery = (markText != null || markSection)
+        ? null
+        : rawSearchQuery;
+
+    return OpenBookAction(
+      bookId,
+      source: source,
+      index: index,
+      searchQuery: searchQuery,
+      markSection: markSection,
+      markText: markText,
+      markRange: markText == null
+          ? null
+          : TextHighlightRange.fromQueryParameters(queryParameters),
+      selectLine: selectLine,
+    );
+  }
+
+  /// `pdf/<id>`: פתיחת ספר PDF בעמוד.
+  static ExternalUriAction? _parsePdf(
+    List<String> segments,
+    Map<String, String> queryParameters,
+  ) {
+    final bookId = int.tryParse(segments[1].trim());
+    if (bookId == null || bookId <= 0) {
+      return null;
+    }
+
+    // מסד מצורף שאינו מוכר עדיין נפתח כ"לא נמצא" בשלב האיתור.
+    final source = parseBookLinkSourceParam(queryParameters['source']);
+    if (source == null) return null;
+
+    final indexParam = queryParameters['index']?.trim();
+    final parsedIndex = int.tryParse(indexParam ?? '');
+    final page = (parsedIndex != null && parsedIndex >= 1) ? parsedIndex : null;
+
+    return OpenPdfBookAction(bookId, source: source, page: page);
   }
 }

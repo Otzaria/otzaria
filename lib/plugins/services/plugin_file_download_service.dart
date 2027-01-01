@@ -268,25 +268,16 @@ class PluginFileDownloadService {
       final contentRange = response.headers['content-range'];
 
       if (response.statusCode == 416) {
-        await _abandonBody(response);
-        final total = _unsatisfiedRangeTotal(contentRange);
-        if (hasResumeState && total == existingBytes) {
-          await _reportProgress(
-            existingBytes,
-            total,
-            cancellation,
-            onProgress,
-          );
-          cancellation?.complete();
-          await _deleteResumeState(resumeFile);
-          return PluginFileDownloadResult(
-            outFile.path,
-            p.basename(outFile.path),
-          );
-        }
-        if (await outFile.exists()) await outFile.delete();
-        await _deleteResumeState(resumeFile);
-        throw Exception('שגיאה בהורדת הקובץ (416)');
+        return await _finishUnsatisfiedRange(
+          response,
+          outFile,
+          resumeFile,
+          contentRange: contentRange,
+          hasResumeState: hasResumeState,
+          existingBytes: existingBytes,
+          cancellation: cancellation,
+          onProgress: onProgress,
+        );
       }
 
       final FileMode writeMode;
@@ -353,35 +344,14 @@ class PluginFileDownloadService {
         receivedBefore: bytesBeforeResponse,
         totalBytes: expectedTotal,
       );
-      final finalBytes = await outFile.length();
-      final receivedBytes = finalBytes - bytesBeforeResponse;
-      if (expectedBodyBytes != null && receivedBytes != expectedBodyBytes) {
-        final resumableShortRead =
-            hasResumeState &&
-            receivedBytes >= 0 &&
-            receivedBytes < expectedBodyBytes;
-        if (!resumableShortRead) {
-          await outFile.delete();
-          await _deleteResumeState(resumeFile);
-        }
-        throw Exception(
-          'שגיאה בהורדת הקובץ (הטווח הצהיר $expectedBodyBytes בייטים, התקבלו $receivedBytes)',
-        );
-      }
-
-      if (expectedTotal != null) {
-        if (finalBytes != expectedTotal) {
-          final resumableShortRead =
-              hasResumeState && finalBytes < expectedTotal;
-          if (!resumableShortRead && await outFile.exists()) {
-            await outFile.delete();
-            await _deleteResumeState(resumeFile);
-          }
-          throw Exception(
-            'שגיאה בהורדת הקובץ (התקבלו $finalBytes מתוך $expectedTotal בייטים)',
-          );
-        }
-      }
+      await _verifyDownloadedLength(
+        outFile,
+        resumeFile,
+        hasResumeState: hasResumeState,
+        bytesBeforeResponse: bytesBeforeResponse,
+        expectedBodyBytes: expectedBodyBytes,
+        expectedTotal: expectedTotal,
+      );
 
       cancellation?.complete();
       await _deleteResumeState(resumeFile);
@@ -391,26 +361,116 @@ class PluginFileDownloadService {
         await sink?.close();
       } catch (_) {}
       if (sink != null) {
-        final partialBytes = await outFile.exists()
-            ? await outFile.length()
-            : null;
-        final receivedBytes = partialBytes == null
-            ? null
-            : partialBytes - bytesBeforeResponse;
-        final safePartial =
-            hasResumeState &&
-            partialBytes != null &&
-            receivedBytes != null &&
-            receivedBytes >= 0 &&
-            (expectedBodyBytes == null || receivedBytes <= expectedBodyBytes) &&
-            (expectedTotal == null || partialBytes <= expectedTotal);
-        if (!safePartial && await outFile.exists()) await outFile.delete();
-        if (!await outFile.exists()) await _deleteResumeState(resumeFile);
+        await _discardUnsafePartial(
+          outFile,
+          resumeFile,
+          hasResumeState: hasResumeState,
+          bytesBeforeResponse: bytesBeforeResponse,
+          expectedBodyBytes: expectedBodyBytes,
+          expectedTotal: expectedTotal,
+        );
       }
       rethrow;
     } finally {
       await body.close(_stallTimeout);
     }
+  }
+
+  /// תשובת 416 להמשך הורדה: אם כל הקובץ כבר אצלנו מסיימים בהצלחה, אחרת
+  /// מוחקים את הקובץ החלקי ונכשלים.
+  Future<PluginFileDownloadResult> _finishUnsatisfiedRange(
+    http.StreamedResponse response,
+    File outFile,
+    File resumeFile, {
+    required String? contentRange,
+    required bool hasResumeState,
+    required int existingBytes,
+    required PluginDownloadCancellation? cancellation,
+    required PluginDownloadProgress? onProgress,
+  }) async {
+    await _abandonBody(response);
+    final total = _unsatisfiedRangeTotal(contentRange);
+    if (hasResumeState && total == existingBytes) {
+      await _reportProgress(
+        existingBytes,
+        total,
+        cancellation,
+        onProgress,
+      );
+      cancellation?.complete();
+      await _deleteResumeState(resumeFile);
+      return PluginFileDownloadResult(
+        outFile.path,
+        p.basename(outFile.path),
+      );
+    }
+    if (await outFile.exists()) await outFile.delete();
+    await _deleteResumeState(resumeFile);
+    throw Exception('שגיאה בהורדת הקובץ (416)');
+  }
+
+  /// בודק שהגיעו בדיוק הבייטים שהשרת הצהיר עליהם. קובץ קצר שאפשר להמשיך
+  /// ממנו נשמר; כל קובץ אחר נמחק.
+  Future<void> _verifyDownloadedLength(
+    File outFile,
+    File resumeFile, {
+    required bool hasResumeState,
+    required int bytesBeforeResponse,
+    required int? expectedBodyBytes,
+    required int? expectedTotal,
+  }) async {
+    final finalBytes = await outFile.length();
+    final receivedBytes = finalBytes - bytesBeforeResponse;
+    if (expectedBodyBytes != null && receivedBytes != expectedBodyBytes) {
+      final resumableShortRead =
+          hasResumeState &&
+          receivedBytes >= 0 &&
+          receivedBytes < expectedBodyBytes;
+      if (!resumableShortRead) {
+        await outFile.delete();
+        await _deleteResumeState(resumeFile);
+      }
+      throw Exception(
+        'שגיאה בהורדת הקובץ (הטווח הצהיר $expectedBodyBytes בייטים, התקבלו $receivedBytes)',
+      );
+    }
+
+    if (expectedTotal != null) {
+      if (finalBytes != expectedTotal) {
+        final resumableShortRead = hasResumeState && finalBytes < expectedTotal;
+        if (!resumableShortRead && await outFile.exists()) {
+          await outFile.delete();
+          await _deleteResumeState(resumeFile);
+        }
+        throw Exception(
+          'שגיאה בהורדת הקובץ (התקבלו $finalBytes מתוך $expectedTotal בייטים)',
+        );
+      }
+    }
+  }
+
+  /// אחרי כשל באמצע הכתיבה: משאיר קובץ חלקי רק אם אפשר להמשיך ממנו בבטחה.
+  Future<void> _discardUnsafePartial(
+    File outFile,
+    File resumeFile, {
+    required bool hasResumeState,
+    required int bytesBeforeResponse,
+    required int? expectedBodyBytes,
+    required int? expectedTotal,
+  }) async {
+    final partialBytes = await outFile.exists() ? await outFile.length() : null;
+    final receivedBytes = partialBytes == null
+        ? null
+        : partialBytes - bytesBeforeResponse;
+    final safePartial =
+        hasResumeState &&
+        partialBytes != null &&
+        receivedBytes != null &&
+        receivedBytes >= 0 &&
+        (expectedBodyBytes == null || receivedBytes <= expectedBodyBytes) &&
+        (expectedTotal == null || partialBytes <= expectedTotal);
+    if (!safePartial && await outFile.exists()) await outFile.delete();
+    if (!await outFile.exists()) await _deleteResumeState(resumeFile);
   }
 
   Future<void> _writeDownload(

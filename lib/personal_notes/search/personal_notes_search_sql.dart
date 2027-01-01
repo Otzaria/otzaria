@@ -213,68 +213,17 @@ Future<PersonalNotesSqlPage> _readPage(
   final textMatcher = request.textQuery == null
       ? null
       : PersonalNotesTextMatcher(request.text, request.textQuery!);
-  if (textMatcher != null) {
-    db.createFunction(
-      functionName: 'personal_notes_matches',
-      argumentCount: const AllowedArgumentCount(1),
-      deterministic: true,
-      directOnly: true,
-      function: (args) => textMatcher.matches(args[0] as String) ? 1 : 0,
-    );
-    clauses.add('personal_notes_matches(content_plain) = 1');
-  } else if (rawQuery.isNotEmpty) {
-    final textClauses = <String>[];
-    if (hasNormalizedQuery) {
-      textClauses.add(
-        "instr(COALESCE(NULLIF(content_search, ''), personal_notes_normalize(content_plain)), ?) > 0",
-      );
-      args.add(request.normalizedText);
-    }
-    // החיפוש הליטרלי משמר גם פיסוק או כתיב שנעלמו בנרמול.
-    textClauses.addAll([
-      'instr(personal_notes_lower(book_id), ?) > 0',
-      'instr(CAST(line_number AS TEXT), ?) > 0',
-      'instr(personal_notes_lower(content_plain), ?) > 0',
-    ]);
-    args.addAll(List.filled(3, rawQuery));
-    clauses.add('(${textClauses.join(' OR ')})');
-  }
-  String? encodedBooks;
-  if (request.bookFilter case final books?) {
-    final keys =
-        books
-            .where(
-              (key) =>
-                  options.allowGeneralBookFilter ||
-                  key != PersonalNote.generalBookId,
-            )
-            .toSet()
-            .toList()
-          ..sort();
-    encodedBooks = jsonEncode(keys);
-  }
-  if (options.missingOnly) {
-    clauses.add(_missing);
-  } else if (!options.includeMissing) {
-    clauses.add(
-      "($_bookScope OR (status = 'located' AND line_number IS NOT NULL))",
-    );
-  }
-  final tagKey = options.tag == null ? '' : personalNoteTagKey(options.tag!);
-  if (tagKey.isNotEmpty) {
-    clauses.add(
-      'EXISTS (SELECT 1 FROM json_each(tags) WHERE personal_notes_tag_key(value) = ?)',
-    );
-    args.add(tagKey);
-  }
-  if (options.updatedFrom case final from?) {
-    clauses.add('personal_notes_day(updated_at) >= ?');
-    args.add(_day(from));
-  }
-  if (options.updatedThrough case final through?) {
-    clauses.add('personal_notes_day(updated_at) <= ?');
-    args.add(_day(through));
-  }
+  _addTextClauses(
+    db,
+    request,
+    textMatcher,
+    rawQuery,
+    hasNormalizedQuery,
+    clauses,
+    args,
+  );
+  final encodedBooks = _encodedBookFilter(request);
+  _addOptionClauses(options, clauses, args);
   String where(List<String> clauses) =>
       clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}';
 
@@ -322,6 +271,118 @@ Future<PersonalNotesSqlPage> _readPage(
   ''',
     [...scopedArgs, request.limit, request.offset],
   );
+  final hits = await _readHits(
+    rows,
+    request,
+    textMatcher,
+    rawQuery,
+    hasNormalizedQuery,
+    checkpoint,
+  );
+  return (
+    hits: hits,
+    total: total,
+    totalWithoutBookFilter: totalWithoutBookFilter,
+  );
+}
+
+/// תנאי הטקסט של השאילתה: פונקציית ההתאמה של מנוע החיפוש, או חיפוש בטקסט
+/// המנורמל ובטקסט הליטרלי.
+void _addTextClauses(
+  Database db,
+  PersonalNotesReadRequest request,
+  PersonalNotesTextMatcher? textMatcher,
+  String rawQuery,
+  bool hasNormalizedQuery,
+  List<String> clauses,
+  List<Object?> args,
+) {
+  if (textMatcher != null) {
+    db.createFunction(
+      functionName: 'personal_notes_matches',
+      argumentCount: const AllowedArgumentCount(1),
+      deterministic: true,
+      directOnly: true,
+      function: (args) => textMatcher.matches(args[0] as String) ? 1 : 0,
+    );
+    clauses.add('personal_notes_matches(content_plain) = 1');
+  } else if (rawQuery.isNotEmpty) {
+    final textClauses = <String>[];
+    if (hasNormalizedQuery) {
+      textClauses.add(
+        "instr(COALESCE(NULLIF(content_search, ''), personal_notes_normalize(content_plain)), ?) > 0",
+      );
+      args.add(request.normalizedText);
+    }
+    // החיפוש הליטרלי משמר גם פיסוק או כתיב שנעלמו בנרמול.
+    textClauses.addAll([
+      'instr(personal_notes_lower(book_id), ?) > 0',
+      'instr(CAST(line_number AS TEXT), ?) > 0',
+      'instr(personal_notes_lower(content_plain), ?) > 0',
+    ]);
+    args.addAll(List.filled(3, rawQuery));
+    clauses.add('(${textClauses.join(' OR ')})');
+  }
+}
+
+/// תנאי האפשרויות: הערות חסרות, תגית וטווח תאריכי העדכון.
+void _addOptionClauses(
+  PersonalNotesSearchOptions options,
+  List<String> clauses,
+  List<Object?> args,
+) {
+  if (options.missingOnly) {
+    clauses.add(_missing);
+  } else if (!options.includeMissing) {
+    clauses.add(
+      "($_bookScope OR (status = 'located' AND line_number IS NOT NULL))",
+    );
+  }
+  final tagKey = options.tag == null ? '' : personalNoteTagKey(options.tag!);
+  if (tagKey.isNotEmpty) {
+    clauses.add(
+      'EXISTS (SELECT 1 FROM json_each(tags) WHERE personal_notes_tag_key(value) = ?)',
+    );
+    args.add(tagKey);
+  }
+  if (options.updatedFrom case final from?) {
+    clauses.add('personal_notes_day(updated_at) >= ?');
+    args.add(_day(from));
+  }
+  if (options.updatedThrough case final through?) {
+    clauses.add('personal_notes_day(updated_at) <= ?');
+    args.add(_day(through));
+  }
+}
+
+/// מפתחות הספרים של המסנן, ממוינים ובלי כפילויות, כ-JSON; null בלי מסנן.
+String? _encodedBookFilter(PersonalNotesReadRequest request) {
+  final options = request.options;
+  if (request.bookFilter case final books?) {
+    final keys =
+        books
+            .where(
+              (key) =>
+                  options.allowGeneralBookFilter ||
+                  key != PersonalNote.generalBookId,
+            )
+            .toSet()
+            .toList()
+          ..sort();
+    return jsonEncode(keys);
+  }
+  return null;
+}
+
+/// ההערות של העמוד עם הקטע המודגש של כל אחת.
+Future<List<PersonalNotesSearchHit>> _readHits(
+  ResultSet rows,
+  PersonalNotesReadRequest request,
+  PersonalNotesTextMatcher? textMatcher,
+  String rawQuery,
+  bool hasNormalizedQuery,
+  Future<void> Function() checkpoint,
+) async {
   final pattern = request.snippetPattern == null
       ? null
       : RegExp(request.snippetPattern!, caseSensitive: false, unicode: true);
@@ -357,11 +418,7 @@ Future<PersonalNotesSqlPage> _readPage(
       ),
     );
   }
-  return (
-    hits: hits,
-    total: total,
-    totalWithoutBookFilter: totalWithoutBookFilter,
-  );
+  return hits;
 }
 
 final _snippetWhitespace = RegExp(r'\s+');

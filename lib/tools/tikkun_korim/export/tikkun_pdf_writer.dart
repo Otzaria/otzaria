@@ -231,102 +231,124 @@ class TikkunVectorPdfWriter {
         scale: scale,
       );
       previous = op;
-      final fontSize = op.fontSize * scale;
-      final x = originX + op.left * scale;
-      final y = top - op.baseline * scale;
-
-      g.saveContext();
-      final clip = op.clip;
-      if (clip != null) {
-        g.drawRect(
-          originX + clip.left * scale,
-          top - clip.bottom * scale,
-          clip.width * scale,
-          clip.height * scale,
-        );
-        g.clipPath();
-      }
-      if (op.artifact) g.markContentBegin(const PdfName('/Artifact'));
-      final mirror = op.mirrorCenter;
-      if (mirror != null) {
-        final cx = originX + mirror * scale;
-        g.setTransform(
-          Matrix4(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2 * cx, 0, 0, 1),
-        );
-      }
-      if (op.italic) {
-        g.setTransform(
-          Matrix4(
-            1,
-            0,
-            0,
-            0, //
-            _kItalicSkew,
-            1,
-            0,
-            0, //
-            0,
-            0,
-            1,
-            0, //
-            -_kItalicSkew * y,
-            0,
-            0,
-            1,
-          ),
-        );
-      }
-      final stretch = op.horizontalScale;
-      if (stretch != 1) {
-        g.setTransform(
-          Matrix4(
-            stretch,
-            0,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            0,
-            1,
-            0,
-            x * (1 - stretch),
-            0,
-            0,
-            1,
-          ),
-        );
-      }
-      final color = PdfColor.fromInt(op.color.toARGB32());
-      g.setFillColor(color);
-      var mode = PdfTextRenderingMode.fill;
-      if (syntheticBold) {
-        g.setStrokeColor(color);
-        g.setLineWidth(fontSize * _kSyntheticBoldStroke);
-        mode = PdfTextRenderingMode.fillAndStroke;
-      }
-      font.pdfFont.drawShapedRun(
+      _writeTextOp(
         g,
+        font,
         run,
-        x: x,
-        y: y,
-        fontSize: fontSize,
-        mode: mode,
+        op,
+        syntheticBold: syntheticBold,
+        originX: originX,
+        top: top,
+        scale: scale,
       );
-      if (op.underline) {
-        g.drawRect(
-          x,
-          y - fontSize * 0.15,
-          run.advanceAt(fontSize),
-          fontSize * 0.05,
-        );
-        g.fillPath();
-      }
-      if (op.artifact) g.markContentEnd();
-      g.restoreContext();
     }
+  }
+
+  void _writeTextOp(
+    PdfGraphics g,
+    _ExportFont font,
+    ShapedRun run,
+    TikkunTextOp op, {
+    required bool syntheticBold,
+    required double originX,
+    required double top,
+    required double scale,
+  }) {
+    final fontSize = op.fontSize * scale;
+    final x = originX + op.left * scale;
+    final y = top - op.baseline * scale;
+
+    g.saveContext();
+    final clip = op.clip;
+    if (clip != null) {
+      g.drawRect(
+        originX + clip.left * scale,
+        top - clip.bottom * scale,
+        clip.width * scale,
+        clip.height * scale,
+      );
+      g.clipPath();
+    }
+    if (op.artifact) g.markContentBegin(const PdfName('/Artifact'));
+    final mirror = op.mirrorCenter;
+    if (mirror != null) {
+      final cx = originX + mirror * scale;
+      g.setTransform(
+        Matrix4(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2 * cx, 0, 0, 1),
+      );
+    }
+    if (op.italic) {
+      g.setTransform(
+        Matrix4(
+          1,
+          0,
+          0,
+          0, //
+          _kItalicSkew,
+          1,
+          0,
+          0, //
+          0,
+          0,
+          1,
+          0, //
+          -_kItalicSkew * y,
+          0,
+          0,
+          1,
+        ),
+      );
+    }
+    final stretch = op.horizontalScale;
+    if (stretch != 1) {
+      g.setTransform(
+        Matrix4(
+          stretch,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          x * (1 - stretch),
+          0,
+          0,
+          1,
+        ),
+      );
+    }
+    final color = PdfColor.fromInt(op.color.toARGB32());
+    g.setFillColor(color);
+    var mode = PdfTextRenderingMode.fill;
+    if (syntheticBold) {
+      g.setStrokeColor(color);
+      g.setLineWidth(fontSize * _kSyntheticBoldStroke);
+      mode = PdfTextRenderingMode.fillAndStroke;
+    }
+    font.pdfFont.drawShapedRun(
+      g,
+      run,
+      x: x,
+      y: y,
+      fontSize: fontSize,
+      mode: mode,
+    );
+    if (op.underline) {
+      g.drawRect(
+        x,
+        y - fontSize * 0.15,
+        run.advanceAt(fontSize),
+        fontSize * 0.05,
+      );
+      g.fillPath();
+    }
+    if (op.artifact) g.markContentEnd();
+    g.restoreContext();
   }
 
   /// כותב גליף רווח בין [op] לשכנתה בשורה.

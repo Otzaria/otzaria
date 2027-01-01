@@ -159,124 +159,7 @@ class PluginStartupContributionsService {
         repository,
       );
 
-      final legacyToolbarItems = startup.toolbarItems
-          .where(
-            (item) => !DeclarativeToolbarTemplateCompiler.isDeclarative(item),
-          )
-          .toList();
-      if (legacyToolbarItems.isNotEmpty && granted.contains('reader.toolbar')) {
-        _applyItems(
-          plugin.pluginId,
-          legacyToolbarItems,
-          applied: _appliedToolbar,
-          register: (id, item) => _toolbar.registerPayload(id, item),
-          removeItem: _toolbar.remove,
-        );
-      } else {
-        _removeApplied(plugin.pluginId, _appliedToolbar, _toolbar.remove);
-      }
-
-      if (startup.contextMenuItems.isNotEmpty &&
-          granted.contains('reader.context_menu')) {
-        _applyItems(
-          plugin.pluginId,
-          startup.contextMenuItems,
-          applied: _appliedContextMenu,
-          register: (id, item) => _contextMenu.registerPayload(id, item),
-          removeItem: _contextMenu.remove,
-        );
-      } else {
-        _removeApplied(
-          plugin.pluginId,
-          _appliedContextMenu,
-          _contextMenu.remove,
-        );
-      }
-
-      // קיצורי מקלדת דקלרטיביים — דורשים את הרשאת `app.shortcuts`.
-      if (startup.shortcuts.isNotEmpty && granted.contains('app.shortcuts')) {
-        _applyItems(
-          plugin.pluginId,
-          startup.shortcuts,
-          applied: _appliedShortcuts,
-          register: (id, item) => _shortcuts.registerPayload(id, item),
-          removeItem: _shortcuts.remove,
-        );
-      } else {
-        _removeApplied(plugin.pluginId, _appliedShortcuts, _shortcuts.remove);
-      }
-
-      if (startup.searchDialogItems.isNotEmpty &&
-          granted.contains('search.dialog')) {
-        _applyItems(
-          plugin.pluginId,
-          startup.searchDialogItems,
-          applied: _appliedSearchDialog,
-          register: (id, item) => _searchDialog.registerPayload(id, item),
-          removeItem: _searchDialog.remove,
-        );
-      } else {
-        _removeApplied(
-          plugin.pluginId,
-          _appliedSearchDialog,
-          _searchDialog.remove,
-        );
-      }
-
-      if (startup.searchFieldActions.isNotEmpty &&
-          granted.contains(pluginSearchFieldActionsPermission)) {
-        _applyItems(
-          plugin.pluginId,
-          startup.searchFieldActions,
-          applied: _appliedSearchFieldActions,
-          register: _searchFieldActions.registerPayload,
-          removeItem: _removeSearchFieldAction,
-        );
-      } else {
-        _removeSearchFieldActions(plugin.pluginId);
-      }
-
-      // תרומת מהדורות חיצוניות משתמשת ב-DB של התוסף ובפתרון ספרים —
-      // דורשת את שתי ההרשאות שהמנוע הגנרי נשען עליהן.
-      if (startup.externalEditions.isNotEmpty &&
-          granted.contains('database.read') &&
-          granted.contains('library.books.read')) {
-        _applyItems(
-          plugin.pluginId,
-          startup.externalEditions,
-          applied: _appliedExternalEditions,
-          register: (_, item) =>
-              _externalEditions.registerPayload(plugin, item),
-          removeItem: _externalEditions.remove,
-        );
-      } else {
-        _removeApplied(
-          plugin.pluginId,
-          _appliedExternalEditions,
-          _externalEditions.remove,
-        );
-      }
-
-      if (startup.libraryBooks.isNotEmpty &&
-          granted.contains(pluginLibraryBooksProvidePermission)) {
-        _applyItems(
-          plugin.pluginId,
-          startup.libraryBooks,
-          applied: _appliedLibraryBooks,
-          register: (id, item) => _libraryBooks.registerPayload(
-            id,
-            item,
-            fallbackIconName: plugin.manifest.toolTabIconName,
-          ),
-          removeItem: _libraryBooks.remove,
-        );
-      } else {
-        _removeApplied(
-          plugin.pluginId,
-          _appliedLibraryBooks,
-          _libraryBooks.remove,
-        );
-      }
+      _applyRegistrations(plugin, startup, granted);
 
       if (startup.publishedData.isNotEmpty &&
           granted.contains('published_data.write')) {
@@ -289,45 +172,7 @@ class PluginStartupContributionsService {
         await _removeSeededData(plugin.pluginId, repository);
       }
 
-      // כל הדלקת מנוע שלא דרך כניסה לדף התוסף (לחיצה, אירוע, app.startup)
-      // דורשת את ההרשאה הרגישה הכבויה כברירת מחדל. בלעדיה הרישומים עדיין
-      // חלים, ולחיצה נופלת לפתיחת דף התוסף (ראו PluginRuntimeDispatcher).
-      if (!granted.contains(pluginRunOnStartupPermission)) {
-        _lazyActivation.removePlugin(plugin.pluginId);
-        continue;
-      }
-      if (!startup.hasBackgroundActivationTrigger) {
-        _lazyActivation.removePlugin(plugin.pluginId);
-        continue;
-      }
-      final broadcastTopics = <String>{};
-      final activationConditions = <String, PluginWhenCondition>{};
-      var scheduleStartup = false;
-      for (final topic in startup.activationEvents) {
-        final condition = startup.activationConditions[topic];
-        if (topic == PluginStartupContributions.startupActivationTopic) {
-          scheduleStartup = true;
-          if (condition != null) activationConditions[topic] = condition;
-          continue;
-        }
-        // נושא שהוגדרה לו הרשאת subscribe מכובד רק אם ההרשאה הוענקה.
-        final permission = 'events.subscribe:$topic';
-        if (!pluginValidPermissions.contains(permission) ||
-            granted.contains(permission)) {
-          broadcastTopics.add(topic);
-          if (condition != null) activationConditions[topic] = condition;
-        }
-      }
-      _lazyActivation.syncPlugin(
-        plugin.pluginId,
-        version: plugin.version,
-        broadcastTopics: broadcastTopics,
-        scheduleStartup: scheduleStartup,
-        activationConditions: activationConditions,
-        keepAlive:
-            startup.keepAlive &&
-            granted.contains(pluginBackgroundKeepAlivePermission),
-      );
+      _syncActivation(plugin, startup, granted);
     }
 
     final knownIds = <String>{..._managedPlugins};
@@ -336,6 +181,178 @@ class PluginStartupContributionsService {
         await _removePlugin(pluginId, repository);
       }
     }
+  }
+
+  /// רישומי הקורא, החיפוש והספרייה של תוסף, כל אחד רק עם ההרשאה שלו.
+  void _applyRegistrations(
+    InstalledPlugin plugin,
+    PluginStartupContributions startup,
+    Set<String> granted,
+  ) {
+    final legacyToolbarItems = startup.toolbarItems
+        .where(
+          (item) => !DeclarativeToolbarTemplateCompiler.isDeclarative(item),
+        )
+        .toList();
+    if (legacyToolbarItems.isNotEmpty && granted.contains('reader.toolbar')) {
+      _applyItems(
+        plugin.pluginId,
+        legacyToolbarItems,
+        applied: _appliedToolbar,
+        register: (id, item) => _toolbar.registerPayload(id, item),
+        removeItem: _toolbar.remove,
+      );
+    } else {
+      _removeApplied(plugin.pluginId, _appliedToolbar, _toolbar.remove);
+    }
+
+    if (startup.contextMenuItems.isNotEmpty &&
+        granted.contains('reader.context_menu')) {
+      _applyItems(
+        plugin.pluginId,
+        startup.contextMenuItems,
+        applied: _appliedContextMenu,
+        register: (id, item) => _contextMenu.registerPayload(id, item),
+        removeItem: _contextMenu.remove,
+      );
+    } else {
+      _removeApplied(
+        plugin.pluginId,
+        _appliedContextMenu,
+        _contextMenu.remove,
+      );
+    }
+
+    // קיצורי מקלדת דקלרטיביים — דורשים את הרשאת `app.shortcuts`.
+    if (startup.shortcuts.isNotEmpty && granted.contains('app.shortcuts')) {
+      _applyItems(
+        plugin.pluginId,
+        startup.shortcuts,
+        applied: _appliedShortcuts,
+        register: (id, item) => _shortcuts.registerPayload(id, item),
+        removeItem: _shortcuts.remove,
+      );
+    } else {
+      _removeApplied(plugin.pluginId, _appliedShortcuts, _shortcuts.remove);
+    }
+
+    if (startup.searchDialogItems.isNotEmpty &&
+        granted.contains('search.dialog')) {
+      _applyItems(
+        plugin.pluginId,
+        startup.searchDialogItems,
+        applied: _appliedSearchDialog,
+        register: (id, item) => _searchDialog.registerPayload(id, item),
+        removeItem: _searchDialog.remove,
+      );
+    } else {
+      _removeApplied(
+        plugin.pluginId,
+        _appliedSearchDialog,
+        _searchDialog.remove,
+      );
+    }
+
+    if (startup.searchFieldActions.isNotEmpty &&
+        granted.contains(pluginSearchFieldActionsPermission)) {
+      _applyItems(
+        plugin.pluginId,
+        startup.searchFieldActions,
+        applied: _appliedSearchFieldActions,
+        register: _searchFieldActions.registerPayload,
+        removeItem: _removeSearchFieldAction,
+      );
+    } else {
+      _removeSearchFieldActions(plugin.pluginId);
+    }
+
+    // תרומת מהדורות חיצוניות משתמשת ב-DB של התוסף ובפתרון ספרים —
+    // דורשת את שתי ההרשאות שהמנוע הגנרי נשען עליהן.
+    if (startup.externalEditions.isNotEmpty &&
+        granted.contains('database.read') &&
+        granted.contains('library.books.read')) {
+      _applyItems(
+        plugin.pluginId,
+        startup.externalEditions,
+        applied: _appliedExternalEditions,
+        register: (_, item) => _externalEditions.registerPayload(plugin, item),
+        removeItem: _externalEditions.remove,
+      );
+    } else {
+      _removeApplied(
+        plugin.pluginId,
+        _appliedExternalEditions,
+        _externalEditions.remove,
+      );
+    }
+
+    if (startup.libraryBooks.isNotEmpty &&
+        granted.contains(pluginLibraryBooksProvidePermission)) {
+      _applyItems(
+        plugin.pluginId,
+        startup.libraryBooks,
+        applied: _appliedLibraryBooks,
+        register: (id, item) => _libraryBooks.registerPayload(
+          id,
+          item,
+          fallbackIconName: plugin.manifest.toolTabIconName,
+        ),
+        removeItem: _libraryBooks.remove,
+      );
+    } else {
+      _removeApplied(
+        plugin.pluginId,
+        _appliedLibraryBooks,
+        _libraryBooks.remove,
+      );
+    }
+  }
+
+  /// הדלקת המנוע ברקע (אירועים, app.startup) לפי ההרשאות שהוענקו.
+  void _syncActivation(
+    InstalledPlugin plugin,
+    PluginStartupContributions startup,
+    Set<String> granted,
+  ) {
+    // כל הדלקת מנוע שלא דרך כניסה לדף התוסף (לחיצה, אירוע, app.startup)
+    // דורשת את ההרשאה הרגישה הכבויה כברירת מחדל. בלעדיה הרישומים עדיין
+    // חלים, ולחיצה נופלת לפתיחת דף התוסף (ראו PluginRuntimeDispatcher).
+    if (!granted.contains(pluginRunOnStartupPermission)) {
+      _lazyActivation.removePlugin(plugin.pluginId);
+      return;
+    }
+    if (!startup.hasBackgroundActivationTrigger) {
+      _lazyActivation.removePlugin(plugin.pluginId);
+      return;
+    }
+    final broadcastTopics = <String>{};
+    final activationConditions = <String, PluginWhenCondition>{};
+    var scheduleStartup = false;
+    for (final topic in startup.activationEvents) {
+      final condition = startup.activationConditions[topic];
+      if (topic == PluginStartupContributions.startupActivationTopic) {
+        scheduleStartup = true;
+        if (condition != null) activationConditions[topic] = condition;
+        continue;
+      }
+      // נושא שהוגדרה לו הרשאת subscribe מכובד רק אם ההרשאה הוענקה.
+      final permission = 'events.subscribe:$topic';
+      if (!pluginValidPermissions.contains(permission) ||
+          granted.contains(permission)) {
+        broadcastTopics.add(topic);
+        if (condition != null) activationConditions[topic] = condition;
+      }
+    }
+    _lazyActivation.syncPlugin(
+      plugin.pluginId,
+      version: plugin.version,
+      broadcastTopics: broadcastTopics,
+      scheduleStartup: scheduleStartup,
+      activationConditions: activationConditions,
+      keepAlive:
+          startup.keepAlive &&
+          granted.contains(pluginBackgroundKeepAlivePermission),
+    );
   }
 
   /// רושם מחדש את הרישומים הדקלרטיביים של תוסף — אחרי ש-reloadPlugin ניקה
