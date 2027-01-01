@@ -1046,7 +1046,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
         context.read<NavigationBloc>().add(
           const NavigateToScreen(Screen.settings),
         );
-        SettingsSearchRegistry.instance.navigateToEntry(
+        SettingsSearchRegistry.of(context).navigateToEntry(
           ToolsManagementPanel.unusedPluginsTarget,
         );
       },

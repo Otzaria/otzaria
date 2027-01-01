@@ -1,6 +1,7 @@
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/external_uri_router.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
@@ -567,6 +568,41 @@ void main() {
         expect(ShortcutValidator.getShortcutValue(key), isNull);
       },
     );
+  });
+
+  group('מה ששמור הוא גם מה שמופעל וגם מה שמוצג', () {
+    const history = 'key-shortcut-open-history';
+    const search = ShortcutValidator.currentWindowSearchKey;
+    const legacy = ShortcutValidator.legacySearchInBookKey;
+
+    void expectBoth(String key, String combo) {
+      expect(ShortcutValidator.getShortcutValue(key) ?? '', combo);
+      expect(SettingsRepository().readShortcuts()[key], combo);
+    }
+
+    Future<void> storeMap(Map<String, String> shortcuts) =>
+        Settings.setValue(ShortcutValidator.centralShortcutsKey, shortcuts);
+
+    test('קיצור שנמצא רק במפה, כמו מגיבוי', () async {
+      await storeMap({history: 'ctrl+j', 'key-shortcut-close-tab': ''});
+      expectBoth(history, 'ctrl+j');
+      expectBoth('key-shortcut-close-tab', '');
+    });
+
+    test('המפתח של הקיצור גובר על המפה', () async {
+      await storeMap({history: 'ctrl+j'});
+      await Settings.setValue<String>(history, 'ctrl+q');
+      expectBoth(history, 'ctrl+q');
+      await Settings.setValue<String>(history, '');
+      expectBoth(history, '');
+    });
+
+    test('ברירת מחדל שנכתבה במפה אינה גוברת על מפתח ישן', () async {
+      await storeMap({search: 'ctrl+f', legacy: 'ctrl+alt+f'});
+      expectBoth(search, 'ctrl+alt+f');
+      await Settings.setValue<String>(search, 'ctrl+f');
+      expectBoth(search, 'ctrl+f');
+    });
   });
 
   group('canShareShortcut', () {

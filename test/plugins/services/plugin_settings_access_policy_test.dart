@@ -1,12 +1,45 @@
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/find_ref/find_ref_preference_store.dart';
 import 'package:otzaria/plugins/services/plugin_settings_access_policy.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 
+import '../../helpers/memory_settings_cache.dart';
+
 /// מדיניות ה-blocklist של `settings.read`: כל הגדרה קריאה, למעט סודות, נתיבים,
 /// פרטים מזהים ותוכן אישי. הבדיקה מגנה על שני הכיוונים — שסוד לא ייפתח, ושמפתח
 /// תצוגה חדש לא ייחסם בטעות (זו כל מטרת המעבר מ-allowlist).
 void main() {
+  test(
+    'הגדרות קיצור ישנות נשארות קריאות בלי לחשוף קיצורי פתיחת תוסף',
+    () async {
+      const public = 'key-shortcut-open-history';
+      const blocked = 'key-shortcut-open-plugin-example';
+      await Settings.init(cacheProvider: MemorySettingsCache());
+      await ShortcutPreferences.update((prefs) {
+        prefs[public] = 'ctrl+j';
+        prefs[ShortcutPreferences.centralKey] = {
+          public: 'ctrl+j',
+          blocked: 'ctrl+k',
+        };
+      });
+      expect(
+        PluginSettingsAccessPolicy.isReadable(ShortcutPreferences.storageKey),
+        isFalse,
+      );
+      expect(
+        PluginSettingsAccessPolicy.read(ShortcutPreferences.storageKey),
+        isNull,
+      );
+      expect(PluginSettingsAccessPolicy.read(public), 'ctrl+j');
+      expect(PluginSettingsAccessPolicy.read(ShortcutPreferences.centralKey), {
+        public: 'ctrl+j',
+      });
+      expect(PluginSettingsAccessPolicy.read(blocked), isNull);
+    },
+  );
+
   group('חסום', () {
     const secrets = [
       SettingsRepository.keyProtectedModePasswordHash,

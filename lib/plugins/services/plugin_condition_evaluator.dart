@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/plugins/models/plugin_when_condition.dart';
 import 'package:otzaria/plugins/plugin_constants.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
@@ -13,7 +12,7 @@ typedef PluginSettingReader = Object? Function(String key);
 /// Settings שטרם אותחל (בדיקות widget, עלייה מוקדמת) זורק — ואז אין ערך.
 Object? _defaultSettingReader(String key) {
   try {
-    return Settings.getValue(key);
+    return PluginSettingsAccessPolicy.read(key);
   } catch (_) {
     return null;
   }

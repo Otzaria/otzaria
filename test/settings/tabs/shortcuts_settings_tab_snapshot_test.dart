@@ -1,63 +1,21 @@
 import 'dart:convert';
 
-import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/core/ui_snack.dart';
-import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
-import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
-import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
-import 'package:otzaria/settings/tabs/shortcuts_settings_tab.dart';
+import 'package:otzaria/settings/shortcuts/shortcut_row_tile.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
+import 'package:otzaria/shortcuts/shortcut_change.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
-import 'package:otzaria/shortcuts/view/shortcut_dropdown_tile.dart';
-import 'package:otzaria/widgets/misc/app_dropdown_field.dart';
+import 'package:otzaria/widgets/feedback/app_info_banner.dart';
 
 import '../../helpers/memory_settings_cache.dart';
-
-class _PluginBloc extends MockBloc<PluginSystemEvent, PluginSystemState>
-    implements PluginSystemBloc {}
-
-Widget _buildTab(SettingsBloc settings) {
-  final plugins = _PluginBloc();
-  whenListen(
-    plugins,
-    const Stream<PluginSystemState>.empty(),
-    initialState: PluginSystemInitial(),
-  );
-  return MaterialApp(
-    navigatorKey: navigatorKey,
-    locale: const Locale('he'),
-    home: Scaffold(
-      body: MultiBlocProvider(
-        providers: [
-          BlocProvider<SettingsBloc>.value(value: settings),
-          BlocProvider<PluginSystemBloc>.value(value: plugins),
-        ],
-        child: const ShortcutsSettingsTab(),
-      ),
-    ),
-  );
-}
-
-AppDropdownField<String> _fieldFor(WidgetTester tester, String settingKey) {
-  final tile = find.byWidgetPredicate(
-    (widget) =>
-        widget is ShortcutDropDownTile && widget.settingKey == settingKey,
-  );
-  return tester.widget<AppDropdownField<String>>(
-    find.descendant(of: tile, matching: find.byType(AppDropdownField<String>)),
-  );
-}
-
-Iterable<String> _entries(WidgetTester tester, String settingKey) =>
-    _fieldFor(tester, settingKey).entries.map((entry) => entry.value);
+import '../../helpers/shortcuts_tab_harness.dart';
 
 Future<void> _changeShortcut(
   WidgetTester tester,
@@ -70,6 +28,20 @@ Future<void> _changeShortcut(
     await changed;
   });
   await tester.pumpAndSettle();
+}
+
+/// מי שמוצג כמשתמש ב-[combo] כשמנסים לתת אותו ל-[id]; ריק = פנוי.
+Future<List<String>> _holders(
+  WidgetTester tester,
+  String id,
+  String combo,
+) async {
+  await showShortcutRow(tester, id);
+  return tester
+      .widget<ShortcutRowTile>(shortcutRow(id))
+      .model
+      .table
+      .holdersOf(combo, forKey: id);
 }
 
 void main() {
@@ -85,10 +57,11 @@ void main() {
     await settings.close();
   });
 
+  const libraryKey = 'key-shortcut-open-library-browser';
+  const findRefKey = 'key-shortcut-open-find-ref';
+
   // הקובץ נפרד כדי שה-singleton יתחיל ללא טעינה בבדיקה הראשונה.
-  testWidgets('פתיחה ראשונה מסננת קיצור דינמי שמור בכל האריחים', (
-    tester,
-  ) async {
+  testWidgets('פתיחה ראשונה מכירה קיצור דינמי שמור כתפוס', (tester) async {
     const shortcut = DynamicShortcut(
       id: 'saved',
       key: 'ctrl+q',
@@ -106,78 +79,81 @@ void main() {
       isEmpty,
     );
 
-    await tester.pumpWidget(_buildTab(settings));
+    await tester.pumpWidget(buildShortcutsTab(settings));
+    expect(ShortcutValidator.shortcutKeys, contains(shortcut.settingKey));
+    expect(await _holders(tester, libraryKey, 'ctrl+q'), [shortcut.settingKey]);
+
+    await openShortcutRecorder(tester, libraryKey);
+    await pressShortcut(
+      tester,
+      LogicalKeyboardKey.keyQ,
+      modifiers: [LogicalKeyboardKey.controlLeft],
+    );
     expect(
-      ShortcutValidator.shortcutKeys,
-      contains(shortcut.settingKey),
+      tester.widget<AppInfoBanner>(find.byType(AppInfoBanner)).message,
+      contains('הסתר ניקוד'),
     );
-    final tiles = tester.widgetList<ShortcutDropDownTile>(
-      find.byType(ShortcutDropDownTile),
-    );
-    expect(tiles, isNotEmpty);
-    for (final tile in tiles) {
-      expect(
-        _entries(tester, tile.settingKey),
-        isNot(contains(shortcut.key)),
-        reason: tile.settingKey,
-      );
-    }
-
-    const libraryKey = 'key-shortcut-open-library-browser';
-    _fieldFor(tester, libraryKey).onSelected?.call(shortcut.key);
-    await tester.pump();
     expect(settings.state.shortcuts, isEmpty);
-    expect(find.textContaining('הסתר ניקוד'), findsAtLeastNWidgets(1));
-    await tester.pump(const Duration(seconds: 6));
-    await tester.pumpAndSettle();
+    await pressShortcut(tester, LogicalKeyboardKey.escape);
 
-    expect(_entries(tester, libraryKey), contains('ctrl+u'));
-    DynamicShortcutRegistry.instance.put(shortcut.copyWith(key: 'ctrl+u'));
+    expect(await _holders(tester, libraryKey, 'ctrl+u'), isEmpty);
+    DynamicShortcutRegistry.instance.replaceAll([
+      shortcut.copyWith(key: 'ctrl+u'),
+    ]);
     await tester.pumpAndSettle();
-    expect(_entries(tester, libraryKey), contains('ctrl+q'));
-    expect(_entries(tester, libraryKey), isNot(contains('ctrl+u')));
+    expect(await _holders(tester, libraryKey, 'ctrl+q'), isEmpty);
+    expect(await _holders(tester, libraryKey, 'ctrl+u'), isNotEmpty);
 
-    DynamicShortcutRegistry.instance.remove(shortcut.id);
+    DynamicShortcutRegistry.instance.replaceAll(const []);
     await tester.pumpAndSettle();
-    expect(_entries(tester, libraryKey), contains('ctrl+u'));
+    expect(await _holders(tester, libraryKey, 'ctrl+u'), isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets('שינוי, ביטול ואיפוס מרעננים את הצירופים המוצעים', (
+  testWidgets('שינוי, ביטול ואיפוס מרעננים את השורות ואת מה שתפוס', (
     tester,
   ) async {
-    const libraryKey = 'key-shortcut-open-library-browser';
-    const otherKey = 'key-shortcut-open-find-ref';
-    await tester.pumpWidget(_buildTab(settings));
-    expect(_entries(tester, otherKey), isNot(contains('ctrl+l')));
+    await tester.pumpWidget(buildShortcutsTab(settings));
+    expect(await _holders(tester, findRefKey, 'ctrl+l'), isNotEmpty);
 
     await _changeShortcut(
       tester,
       settings,
-      () => _fieldFor(tester, libraryKey).onSelected?.call('ctrl+q'),
+      () => settings.add(
+        ChangeShortcuts(() => ShortcutChange.assign(libraryKey, 'ctrl+q')),
+      ),
     );
     expect(settings.state.shortcuts[libraryKey], 'ctrl+q');
-    expect(_fieldFor(tester, libraryKey).value, 'ctrl+q');
-    expect(_entries(tester, otherKey), contains('ctrl+l'));
-    expect(_entries(tester, otherKey), isNot(contains('ctrl+q')));
+    expect(await _holders(tester, findRefKey, 'ctrl+l'), isEmpty);
+    expect(await _holders(tester, findRefKey, 'ctrl+q'), isNotEmpty);
+    await showShortcutRow(tester, libraryKey);
+    expect(shownKeys(libraryKey, 'ctrl+q'), findsOneWidget);
 
     await _changeShortcut(
       tester,
       settings,
-      () => _fieldFor(tester, libraryKey).onSelected?.call('__clear__'),
+      () => settings.add(
+        ChangeShortcuts(() => ShortcutChange.clear(libraryKey)),
+      ),
     );
     expect(settings.state.shortcuts[libraryKey], '');
-    expect(find.text('ספרייה'), findsNothing);
-    expect(_entries(tester, otherKey), contains('ctrl+q'));
+    expect(
+      find.descendant(
+        of: shortcutRow(libraryKey),
+        matching: find.text('הוסף קיצור'),
+      ),
+      findsOneWidget,
+      reason: 'פעולה בלי קיצור נשארת במקומה ברשימה',
+    );
 
     await _changeShortcut(
       tester,
       settings,
-      () => settings.add(ResetShortcuts()),
+      () => settings.add(ChangeShortcuts(ShortcutChange.resetAll)),
     );
-    expect(_fieldFor(tester, libraryKey).value, 'ctrl+l');
-    expect(_entries(tester, otherKey), isNot(contains('ctrl+l')));
-    expect(_entries(tester, otherKey), contains('ctrl+q'));
+    expect(shownKeys(libraryKey, 'ctrl+l'), findsOneWidget);
+    expect(await _holders(tester, findRefKey, 'ctrl+l'), isNotEmpty);
+    expect(await _holders(tester, findRefKey, 'ctrl+q'), isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }

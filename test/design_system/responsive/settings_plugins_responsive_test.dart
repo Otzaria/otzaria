@@ -46,6 +46,8 @@ import 'package:otzaria/settings/dialogs/color_picker_dialog.dart';
 import 'package:otzaria/settings/dialogs/offline_donation_dialog.dart';
 import 'package:otzaria/settings/dialogs/safer_mode_password_dialog.dart';
 import 'package:otzaria/settings/shortcuts/dynamic_shortcut_dialog.dart';
+import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut.dart';
+import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -718,10 +720,49 @@ void main() {
   testResponsive(
     'showDynamicShortcutDialog',
     viewports: _matrix(),
-    build: (_) => opener((context) => showDynamicShortcutDialog(context)),
+    build: (_) => opener(
+      (context) => showDynamicShortcutDialog(
+        context,
+        onSave: (_, {required base, required takenFrom}) async =>
+            DynamicSaveResult.saved,
+      ),
+    ),
     act: (tester, run) => openDialog(tester),
     verify: (tester, run) async {
       expectInsideViewport(tester, run, find.byType(Dialog), name: 'הדיאלוג');
+    },
+  );
+
+  const dynamicShortcut = DynamicShortcut(
+    id: 'edited',
+    key: 'ctrl+shift+alt+f12',
+    kind: DynamicShortcutKind.setTextDisplay,
+    change: DynamicDisplayChange(nikud: DynamicMarkChange.hide),
+  );
+  testResponsive(
+    'showDynamicShortcutDialog: הקיצור השתנה בחלון אחר',
+    viewports: _matrix(),
+    build: (_) => opener((context) {
+      DynamicShortcutRegistry.instance.replaceAll(const [dynamicShortcut]);
+      return showDynamicShortcutDialog(
+        context,
+        initial: dynamicShortcut,
+        onSave: (_, {required base, required takenFrom}) async =>
+            DynamicSaveResult.changedMeanwhile,
+      );
+    }),
+    act: (tester, run) async {
+      await openDialog(tester);
+      await tester.tap(find.text('שמור'));
+      await tester.pumpAndSettle();
+    },
+    verify: (tester, run) async {
+      expectInsideViewport(tester, run, find.byType(Dialog), name: 'הדיאלוג');
+      for (final text in ['הצג את השינוי', 'שמור בכל זאת', 'ביטול']) {
+        expectVisible(tester, run, find.text(text), name: text);
+      }
+      // הטופס נשאר שמיש גם כשהאזהרה תופסת חלק מהמקום.
+      expectVisible(tester, run, find.text('פעולה'), name: 'השדה הראשון');
     },
   );
 

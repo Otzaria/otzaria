@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
@@ -14,6 +16,18 @@ import 'package:otzaria/settings/services/backup_service.dart';
 import 'package:otzaria/settings/services/custom_folders/custom_folder.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:path/path.dart' as p;
+
+class _DelayedShortcutWrite extends HiveCache {
+  final writing = Completer<void>();
+  final finish = Completer<void>();
+
+  @override
+  Future<void> setConfirmedString(String key, String value) async {
+    writing.complete();
+    await finish.future;
+    throw StateError('disk write failed');
+  }
+}
 
 /// גיבוי ההגדרות אחרי המעבר מרשימת-היתר לסריקת ה-Hive box:
 /// כל מפתח מגובה למעט [BackupService.nonPortableSettingsKeys], ותיקיות ספרים
@@ -77,6 +91,64 @@ void main() {
     );
     await BackupService.restoreFromBackup(file.path);
     expect(Settings.getValue<String>(key), local);
+  });
+
+  test('גיבוי בזמן שכשל כתיבה ממתין קורא את כל המצב הקודם', () async {
+    const target = 'key-shortcut-open-history';
+    const previous = 'key-shortcut-switch-workspace';
+    final cache = _DelayedShortcutWrite();
+    await Settings.init(cacheProvider: cache);
+    await Settings.setValue(previous, 'ctrl+k');
+
+    final saving = ShortcutPreferences.update((settings) {
+      settings[target] = 'ctrl+k';
+      settings[previous] = '';
+    });
+    final failed = expectLater(saving, throwsStateError);
+    await cache.writing.future;
+    try {
+      final settings = await backupSettingsSection();
+      expect(settings, containsPair(previous, 'ctrl+k'));
+      expect(settings, isNot(contains(target)));
+      expect(settings, isNot(contains(ShortcutPreferences.storageKey)));
+    } finally {
+      cache.finish.complete();
+      await failed;
+    }
+  });
+
+  test('גיבוי כולל את הגרסה המאוחדת בפורמט הקודם', () async {
+    const target = 'key-shortcut-open-history';
+    const previous = 'key-shortcut-switch-workspace';
+    await Settings.setValue(previous, 'ctrl+k');
+    await ShortcutPreferences.update((settings) {
+      settings[target] = 'ctrl+k';
+      settings[previous] = '';
+    });
+    final settings = await backupSettingsSection();
+    expect(settings, containsPair(target, 'ctrl+k'));
+    expect(settings, containsPair(previous, ''));
+    expect(settings, isNot(contains(ShortcutPreferences.storageKey)));
+  });
+
+  test('שחזור גיבוי ישן מעדכן קיצורים שכבר נשמרו במפתח המאוחד', () async {
+    const target = 'key-shortcut-open-history';
+    const unrelated = 'key-shortcut-switch-workspace';
+    await ShortcutPreferences.update((settings) {
+      settings[target] = 'ctrl+j';
+      settings[unrelated] = 'ctrl+k';
+    });
+    final file = File(p.join(tempDir.path, 'restore-legacy-shortcuts.json'));
+    await file.writeAsString(
+      jsonEncode({
+        'version': '1.0',
+        'includes': {'settings': true},
+        'settings': {target: 'ctrl+alt+h'},
+      }),
+    );
+    await BackupService.restoreFromBackup(file.path);
+    expect(ShortcutValidator.storedShortcut(target), 'ctrl+alt+h');
+    expect(ShortcutValidator.storedShortcut(unrelated), 'ctrl+k');
   });
 
   test('שחזור גיבוי ישן מדלג על תור Google ומחזיר את אירועי הלוח', () async {
@@ -587,7 +659,7 @@ void main() {
         Settings.getValue<String>(SettingsRepository.keyCustomFolders),
       );
       expect(restored.map((f) => f.path), [folder.path]);
-      expect(Settings.getValue<String>('key-shortcut-add-note'), 'ctrl+alt+n');
+      expect(ShortcutPreferences.value('key-shortcut-add-note'), 'ctrl+alt+n');
       expect(Settings.getValue<int>('key-gematria-max-results'), 7);
     });
 

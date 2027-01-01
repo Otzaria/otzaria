@@ -31,6 +31,7 @@ import 'package:otzaria/settings/dialogs/settings_reset_flow.dart';
 import 'package:otzaria/settings/services/backup_service.dart';
 import 'package:otzaria/settings/services/settings_reset.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
 import 'package:otzaria/settings/tabs/system_settings_tab.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
@@ -374,7 +375,10 @@ void main() {
       'plugins',
     ]);
     for (final MapEntry(:key, :value) in preferences.entries) {
-      expect(box().get(key), value.$1, reason: key);
+      final restored = ShortcutPreferences.isLegacyKey(key)
+          ? ShortcutPreferences.value(key)
+          : box().get(key);
+      expect(restored, value.$1, reason: key);
     }
     expect(stored(data.keys), data);
     expect(DynamicShortcutRegistry.instance.shortcuts.single.id, 'a');

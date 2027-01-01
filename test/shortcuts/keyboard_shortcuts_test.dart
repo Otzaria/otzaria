@@ -47,6 +47,7 @@ import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
 import 'package:otzaria/shortcuts/keyboard_shortcuts.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
+import 'package:otzaria/shortcuts/view/shortcut_recorder.dart';
 import 'package:otzaria/tools/tools_launcher_controller.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
@@ -2477,16 +2478,18 @@ void main() {
         await pressCtrlC();
         expect(builtInCopies, 1, reason: 'בלי קיצור דינמי נשארת ההעתקה הרגילה');
 
-        DynamicShortcutRegistry.instance.put(
-          const DynamicShortcut(
+        DynamicShortcutRegistry.instance.replaceAll(const [
+          DynamicShortcut(
             id: 'issue2380',
             key: 'ctrl+c',
             kind: DynamicShortcutKind.copySelectionWith,
             change: DynamicDisplayChange(nikud: DynamicMarkChange.hide),
             plainTextOnly: true,
           ),
+        ]);
+        addTearDown(
+          () => DynamicShortcutRegistry.instance.replaceAll(const []),
         );
-        addTearDown(() => DynamicShortcutRegistry.instance.remove('issue2380'));
         // גם החזרות של מקש מוחזק אינן מגיעות להעתקה המובנית.
         await pressCtrlC(hold: true);
 
@@ -2530,17 +2533,16 @@ void main() {
           );
           final controller = TextEditingController(text: 'טקסט בשדה');
           addTearDown(controller.dispose);
-          DynamicShortcutRegistry.instance.put(
-            const DynamicShortcut(
+          DynamicShortcutRegistry.instance.replaceAll(const [
+            DynamicShortcut(
               id: 'editing-dialog-copy',
               key: 'ctrl+c',
               kind: DynamicShortcutKind.copySelectionWith,
               change: DynamicDisplayChange(nikud: DynamicMarkChange.hide),
             ),
-          );
+          ]);
           addTearDown(
-            () =>
-                DynamicShortcutRegistry.instance.remove('editing-dialog-copy'),
+            () => DynamicShortcutRegistry.instance.replaceAll(const []),
           );
           await pumpWithTab(
             tester,
@@ -2764,6 +2766,7 @@ void main() {
       WidgetTester tester, {
       bool blocked = false,
       VoidCallback? onCancel,
+      Widget? body,
     }) async {
       final tabsBloc = TabsBloc(repository: _FakeTabsRepository());
       final historyBloc = _StubHistoryBloc();
@@ -2799,7 +2802,7 @@ void main() {
                   onNewSearchRequested: () => navigationBloc.add(
                     const NavigateToScreen(Screen.search),
                   ),
-                  child: const SizedBox(width: 100, height: 100),
+                  child: body ?? const SizedBox(width: 100, height: 100),
                 ),
               ),
             ),
@@ -2808,6 +2811,11 @@ void main() {
       );
       await tester.pump();
 
+      final blocs = (tabsBloc: tabsBloc, navigationBloc: navigationBloc);
+      if (body != null) {
+        await tester.pumpAndSettle();
+        return blocs;
+      }
       showDialog(
         context: tester.element(find.byType(KeyboardShortcuts)),
         builder: (_) => blocked
@@ -2832,7 +2840,7 @@ void main() {
         findsOneWidget,
       );
 
-      return (tabsBloc: tabsBloc, navigationBloc: navigationBloc);
+      return blocs;
     }
 
     Future<void> sendCtrl(WidgetTester tester, LogicalKeyboardKey key) async {
@@ -2855,6 +2863,62 @@ void main() {
       expect(testSidePanels.panel, SidePanel.library);
 
       await tester.pump(const Duration(milliseconds: 400));
+    });
+
+    testWidgets('בזמן הקלטת קיצור שום קיצור של התוכנה אינו פועל', (
+      tester,
+    ) async {
+      final blocs = await pumpWithDialog(
+        tester,
+        body: ShortcutRecorder(
+          settingKey: ShortcutValidator.openAppReportKey,
+          actionName: 'דיווח',
+          onChosen: (_) async => true,
+          onDone: () {},
+          onLeave: () {},
+          builder: (_, keyBox, details) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [keyBox, details],
+          ),
+        ),
+      );
+      void expectStillRecording(String reason) {
+        expect(
+          find.byType(ShortcutRecorder),
+          findsOneWidget,
+          reason: reason,
+        );
+        expect(testSidePanels.isOpen, isFalse, reason: reason);
+        expect(blocs.navigationBloc.events, isEmpty, reason: reason);
+        expect(blocs.tabsBloc.state.tabs, hasLength(2), reason: reason);
+      }
+
+      for (final key in [
+        LogicalKeyboardKey.keyL,
+        LogicalKeyboardKey.keyW,
+        LogicalKeyboardKey.comma,
+        LogicalKeyboardKey.keyH,
+        LogicalKeyboardKey.tab,
+        LogicalKeyboardKey.digit1,
+      ]) {
+        await sendCtrl(tester, key);
+        await tester.pumpAndSettle();
+        expectStillRecording('Ctrl+${key.keyLabel}');
+      }
+      for (final key in [
+        LogicalKeyboardKey.f11,
+        LogicalKeyboardKey.f3,
+        LogicalKeyboardKey.enter,
+        LogicalKeyboardKey.arrowDown,
+      ]) {
+        // אחרי צירוף תפוס Enter מאשר העברה; אחרי קיצור קבוע אין מה לאשר.
+        if (key == LogicalKeyboardKey.enter) {
+          await sendCtrl(tester, LogicalKeyboardKey.tab);
+        }
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        expectStillRecording(key.keyLabel);
+      }
     });
 
     for (final extraRoute in [false, true]) {

@@ -124,6 +124,18 @@ class HiveCache extends CacheProvider {
   }
 
   @override
+  Future<void> setConfirmedString(String key, String value) async {
+    final box = _preferences!;
+    try {
+      await box.put(key, value);
+    } catch (_) {
+      // Hive rolls back a failed append. Auto-compaction runs after the
+      // append has committed and can independently fail.
+      if (box.get(key) != value) rethrow;
+    }
+  }
+
+  @override
   bool containsKey(String key) {
     return _preferences?.containsKey(key) ?? false;
   }

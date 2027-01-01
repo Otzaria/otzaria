@@ -227,15 +227,15 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
 
   // הרחבה אוטומטית בניווט מחיפוש לכלים המובנים.
   late final ValueListenable<bool> _builtInFlash;
+  late final _registry = SettingsSearchRegistry.of(context);
 
   @override
   void initState() {
     super.initState();
-    final registry = SettingsSearchRegistry.instance;
-    _builtInFlash = registry.flashNotifierFor(_builtInCardId);
+    _builtInFlash = _registry.flashNotifierFor(_builtInCardId);
     _builtInFlash.addListener(_onBuiltInFlash);
-    registry.registerSectionOpener(_builtInCardId, _openSearchResult);
-    registry.registerSectionOpener(_pluginsCardId, _openSearchResult);
+    _registry.registerSectionOpener(_builtInCardId, _openSearchResult);
+    _registry.registerSectionOpener(_pluginsCardId, _openSearchResult);
     widget.selection.addListener(_onSelectionChanged);
     _usageChanges = PluginUsageTracker.instance.changes.listen((_) {
       if (mounted) setState(_deselectUsedAgain);
@@ -314,9 +314,8 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
   @override
   void dispose() {
     _builtInFlash.removeListener(_onBuiltInFlash);
-    final registry = SettingsSearchRegistry.instance;
-    registry.unregisterSectionOpener(_builtInCardId, _openSearchResult);
-    registry.unregisterSectionOpener(_pluginsCardId, _openSearchResult);
+    _registry.unregisterSectionOpener(_builtInCardId, _openSearchResult);
+    _registry.unregisterSectionOpener(_pluginsCardId, _openSearchResult);
     widget.selection.removeListener(_onSelectionChanged);
     unawaited(_usageChanges.cancel());
     _search.dispose();

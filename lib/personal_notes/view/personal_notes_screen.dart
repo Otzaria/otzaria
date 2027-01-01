@@ -408,7 +408,7 @@ class _PersonalNotesManagerScreenState
 
     return CallbackShortcuts(
       bindings: {
-        currentWindowSearchActivator(context): () {
+        ?currentWindowSearchActivator(context): () {
           _focusSearchField();
         },
       },

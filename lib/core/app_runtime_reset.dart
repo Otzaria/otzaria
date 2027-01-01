@@ -30,6 +30,8 @@ import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/services/plugin_correction_session_service.dart';
 import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/services/target_line_links_service.dart';
+import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
+import 'package:otzaria/shortcuts/shortcut_undo_history.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_owner.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
 
@@ -60,6 +62,9 @@ Future<void> resetRuntimeStateForAppRestart({
   // תיקיות אישיות ששוחזרו מגיבוי צריכות להיסרק שוב לאחר הבנייה מחדש.
   BackgroundSyncInitializer.resetForAppRestart();
   TocExpansionSettings.reload();
+  // שמירה מהרשימה הישנה הייתה דורסת את הקיצורים ששוחזרו.
+  DynamicShortcutRegistry.instance.reload();
+  ShortcutUndoHistory.clear();
 });
 
 /// מאפס משאבים תלויי מקור ומטמוני ספרייה, בלי לסגור מסדי משתמש עצמאיים.

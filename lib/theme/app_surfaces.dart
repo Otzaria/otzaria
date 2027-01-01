@@ -299,6 +299,10 @@ class AppSurfaces {
   static Color semanticPassageHighlight(ColorScheme cs) =>
       cs.error.withValues(alpha: 0.12);
 
+  /// רקע החלק שמתאים לחיפוש בשם של הגדרה או של פעולה: 20% primary.
+  static Color settingsSearchMatch(ColorScheme cs) =>
+      cs.primary.withValues(alpha: 0.2);
+
   /// מילוי חיווי ההפלה של חלונית קריאה — המלבן שמסמן היכן תיפול החלונית.
   ///
   /// 16% primary — קריא מעל תוכן ספר, ועדיין שקוף מספיק כדי לראות
