@@ -505,7 +505,10 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
               : 'הצעת יעד מדויק לקישור',
         ),
         report.currentRef,
-        link.proposedTarget ?? context.settingsText(LinkProblem.of(link).label),
+        if (link.proposedTarget case final target?)
+          target
+        else if (!link.isMissingLink)
+          context.settingsText(LinkProblem.of(link).label),
         if (report.rejectionReason != null)
           reportFeedbackText(context, report.rejectionReason!),
       ].join(' · ');
