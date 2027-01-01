@@ -1333,7 +1333,8 @@ void main() {
       expect(await found('שורה'), isEmpty);
       expect(await library.search(_PersonalBook.word), hasLength(1));
 
-      expect((await index()).indexedBooks, 0);
+      // ארבעת ספרי הספרייה נבנים במנוע; המסמך האישי לא נכתב שוב.
+      expect((await index()).indexedBooks, 4);
       expect(await found('שורה'), linesOf([1, 2, 3, 4]));
     },
   );

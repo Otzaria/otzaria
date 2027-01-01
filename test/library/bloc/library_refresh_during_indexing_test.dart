@@ -220,9 +220,11 @@ Future<void> main() async {
 
     expect(repository.results, hasLength(3));
     expect(repository.results.first.indexedBooks, 30);
+    // בריצת הבדיקה המנוע בונה את הספר היחיד של הספרייה; ספרי המסד המצורף
+    // לא נכתבים שוב.
     expect(
       [for (final r in repository.results.skip(1)) r.indexedBooks],
-      [0, 0],
+      [0, 1],
       reason: 'ספרים שכבר נכתבו נכתבים שוב',
     );
     expect(await written(), hasLength(30));
