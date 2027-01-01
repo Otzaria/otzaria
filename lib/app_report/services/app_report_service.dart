@@ -13,6 +13,7 @@ import 'package:otzaria/reports/repository/sent_report_history.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:otzaria/app_report/models/app_report_draft.dart';
+import 'package:otzaria/app_report/services/app_report_delivery_result.dart';
 import 'package:otzaria/core/http_client_registry.dart';
 import 'package:otzaria/core/user_state/pending_report_store.dart';
 import 'package:otzaria/services/offline_report_script_builder.dart';
@@ -20,57 +21,13 @@ import 'package:otzaria/services/sent_reports_counter.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
+export 'package:otzaria/app_report/services/app_report_delivery_result.dart'
+    show
+        AppReportDeliveryResult,
+        AppReportDeliveryStatus,
+        AppReportFailureReason;
 export 'package:otzaria/services/offline_report_script_builder.dart'
     show OfflineSendScript, OfflineSendScriptTarget;
-
-enum AppReportDeliveryStatus { sent, queued, failed }
-
-/// סיבת כשל קבוע במסירה.
-enum AppReportFailureReason {
-  /// מצב לא-מקוון והתור האוטומטי כבוי בהגדרות.
-  offlineQueueDisabled,
-
-  /// השרת דחה את התוכן (400/413/422) — אין טעם לנסות שוב.
-  rejected,
-
-  /// הדיווח דורש את המכסות המורחבות, שהשרת עדיין אינו מקבל.
-  serverUpgradeRequired,
-
-  /// השרת החזיק תוכן אחר באותו מזהה גם אחרי החלפת המזהה.
-  idConflict,
-}
-
-/// תוצאת שליחת דיווח על התוכנה.
-class AppReportDeliveryResult {
-  const AppReportDeliveryResult({
-    required this.status,
-    required this.report,
-    this.failureReason,
-    this.httpStatus,
-    this.rejectedField,
-  });
-
-  final AppReportDeliveryStatus status;
-
-  /// הרשומה כפי שנשמרה (עם מזהה חדש אחרי 409, ומספר ה-issue אחרי שליחה).
-  final AppReport report;
-  final AppReportFailureReason? failureReason;
-  final int? httpStatus;
-
-  /// שם השדה שהשרת דחה ב-422, אם החזיר.
-  final String? rejectedField;
-
-  bool get isSent => status == AppReportDeliveryStatus.sent;
-  bool get isQueued => status == AppReportDeliveryStatus.queued;
-
-  int? get issueNumber => report.issueNumber;
-
-  /// נוסף כתגובה ל-issue פתוח עם אותה חתימה.
-  bool get merged => report.merged;
-
-  /// נשמר בשרת, ה-issue ייפתח מאוחר יותר.
-  bool get issuePending => report.issuePending;
-}
 
 /// שליחת דיווחים על התוכנה לאתר, שפותח מהם issue ב-GitHub.
 ///
