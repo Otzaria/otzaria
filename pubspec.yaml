@@ -134,16 +134,16 @@ dependencies:
     git:
       url: https://github.com/Otzaria/otzaria_library_updater
       ref: e81763be15f0a515f5d5cca3ab15b0ae67760b0d
-  # הפורק מסנן הודעות חלון לפי HWND, כדי שמצב החלון הראשי לא יחול על חלונות
-  # נוספים, ומקבע את קצוות שינוי הגודל לפי המסך תחת RTL (#3187).
-  # תיקוני כפתורי הכותרת (ציור, ריחוף, נגישות ומטמון אייקונים) נשארים על 0.5.2.
-  # TODO: לעבור לגרסה הרשמית 0.7 מ-pub.dev (שכתוב ריבוי החלונות; משימה נפרדת).
+  # 0.7 מבוסס על nativeapi: ה-API של 0.5 עבר ל-legacy.dart, והחלון הראשי נקשר
+  # במפורש ל-HWND/GtkWindow/NSWindow של ה-runner (main_window_binding.dart).
+  # TODO: לעבור ל-pub.dev בגרסה שאחרי 0.7.2: המסגרת בלינוקס בלי הזזת התוכן (#613) מוזגה וטרם שוחררה.
   window_manager:
     git:
-      url: https://github.com/Otzaria/window_manager
-      ref: 529b0a9641f99b60c2fe699dd3ae6fd14483324a
-      path: packages/window_manager
-  screen_retriever: ^0.2.2
+      url: https://github.com/leanflutter/window_manager
+      ref: 780abc3b6f0f4c22e96eb9c56f0fbc5b1b48c382
+  # 0.6.4: Window.focus לא נתקע כשחלון החזית של תוכנה אחרת אינו מגיב.
+  nativeapi: ^0.6.4
+  screen_retriever: ^0.4.2
   # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור ubuntu-flutter-community/flutter_spinbox#102–#114, #116.
   # תיקוני סקירה חייבים להישמר גם בענף המשולב (main של הפורק) וגם בענפי ה-PRים באפסטרים.
   flutter_spinbox:
@@ -182,6 +182,12 @@ dependencies:
   share_plus: ^13.3.1
 
 dependency_overrides:
+  # TODO: להסיר בגרסה שאחרי 0.6.4: קצות החלון מחוץ לעץ הנגישות (nativeapi#264) מוזג וטרם שוחרר.
+  nativeapi_flutter:
+    git:
+      url: https://github.com/libnativeapi/nativeapi
+      ref: fee6cd94ce559b0c4268f30c82312d2c09d0bd5f
+      path: bindings/dart/nativeapi_flutter
   # TODO: לחזור לגרסה רשמית הכוללת את dart-lang/labs#390 ונתוני ה-tz העדכניים.
   timezone:
     git:
@@ -475,6 +481,13 @@ flutter:
     - family: SefardiStam
       fonts:
         - asset: fonts/tikkun_korim/Sefardi-Stam.ttf
+
+# בנייד אין קריאה ל-nativeapi (window_manager/screen_retriever בדסקטופ בלבד):
+# בלי זה ה-hook היה בונה את cnativeapi גם ל-Android ול-iOS.
+hooks:
+  user_defines:
+    cnativeapi:
+      skip_platforms: [android, ios]
 
 sentry:
   upload_debug_symbols: true

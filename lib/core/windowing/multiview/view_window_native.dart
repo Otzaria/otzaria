@@ -173,6 +173,57 @@ class Win32ViewWindowNative implements ViewWindowNative {
     }
   }
 
+  /// כל המסכים בפיקסלים פיזיים: המסך כולו, אזור העבודה וקנה המידה.
+  static List<({Rect screen, Rect workArea, double scale})> monitors() {
+    final found = _monitors = [];
+    try {
+      EnumDisplayMonitors(
+        null,
+        null,
+        Pointer.fromFunction<MONITORENUMPROC>(_collectMonitor, 0),
+        const LPARAM(0),
+      );
+      return found;
+    } finally {
+      _monitors = null;
+    }
+  }
+
+  // נאסף בזמן קריאה סינכרונית אחת ל-EnumDisplayMonitors.
+  static List<({Rect screen, Rect workArea, double scale})>? _monitors;
+
+  static int _collectMonitor(
+    Pointer monitor,
+    Pointer hdc,
+    Pointer<RECT> clip,
+    int data,
+  ) {
+    final handle = HMONITOR(monitor);
+    final info = calloc<MONITORINFO>()..ref.cbSize = sizeOf<MONITORINFO>();
+    final dpiX = calloc<Uint32>();
+    final dpiY = calloc<Uint32>();
+    try {
+      if (!GetMonitorInfo(handle, info)) return TRUE;
+      var scale = 1.0;
+      try {
+        GetDpiForMonitor(handle, MDT_EFFECTIVE_DPI, dpiX, dpiY);
+        if (dpiX.value > 0) scale = dpiX.value / 96;
+      } on WindowsException {
+        // בלי DPI ידוע נשאר 1; משמש רק לסבולת ההתאמה מעל שורת המשימות.
+      }
+      _monitors?.add((
+        screen: _rect(info.ref.rcMonitor),
+        workArea: _rect(info.ref.rcWork),
+        scale: scale,
+      ));
+      return TRUE;
+    } finally {
+      calloc.free(info);
+      calloc.free(dpiX);
+      calloc.free(dpiY);
+    }
+  }
+
   @override
   int? foregroundWindow() {
     final hwnd = GetForegroundWindow().address;

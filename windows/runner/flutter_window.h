@@ -57,6 +57,8 @@ class FlutterWindow : public Win32Window {
   bool headless_ = false;
   // המשתמש סגר את החלון: הוא מוסתר ולא נהרס. להבדיל מחלון שטרם נחשף.
   bool closed_by_user_ = false;
+  // Dart קיבל את הסגירה (setCloseGuard): WM_CLOSE מדווח לו במקום להסתיר.
+  bool close_guard_ = false;
   HWND attention_flash_target_ = nullptr;
 
   // The Flutter instance hosted by this window.

@@ -23,8 +23,9 @@ POLICY = WIN / "components.json"
 PUBLISHED = Path(__file__).parent / "fixtures" / "windows_published_pe_files.json"
 WORKFLOW = ROOT / ".github" / "workflows" / "build-and-announce.yml"
 STAGE_VC_RUNTIME = ROOT / "tool" / "windows" / "stage_vc_runtime.ps1"
-# In the published trees, but no longer built: seforim_search_native.dll took its place.
-REMOVED_SINCE_PUBLISHED = {"search_engine.dll"}
+# In the published trees, but no longer built: seforim_search_native.dll took the place of
+# search_engine.dll, and cnativeapi.dll that of the two window plugins.
+REMOVED_SINCE_PUBLISHED = {"search_engine.dll", "window_manager_plugin.dll", "screen_retriever_windows_plugin.dll"}
 PWSH = shutil.which("pwsh")
 FAKE_FINGERPRINT = "AB" * 32
 VENDOR_EXE = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "whoami.exe"
@@ -137,7 +138,7 @@ class PolicyFileTest(unittest.TestCase):
                 self.assertNotIn(entry["path"], published[arch], f"{entry['path']} is in the published tree: drop the flag")
         self.assertEqual(
             sorted(flagged),
-            ["otzaria_crash_wer.dll", "seforim_search_native.dll", "share_plus_plugin.dll",
+            ["cnativeapi.dll", "otzaria_crash_wer.dll", "seforim_search_native.dll", "share_plus_plugin.dll",
              "super_native_extensions_native.dll", "vcomp140.dll"],
         )
 

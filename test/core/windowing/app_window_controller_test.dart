@@ -1,210 +1,159 @@
 import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/core/windowing/window_manager_app_window_controller.dart';
 import 'package:window_manager/window_manager.dart' show TitleBarStyle;
 
-/// מיירטים את הערוצים ומאמתים שהפעולה מגיעה למימוש המתאים.
-/// רצף הקריאות הפנימי תלוי בפלטפורמה ובמצב החלון.
-const Map<String, dynamic> _display = <String, dynamic>{
-  'id': 'display-1',
-  'name': 'מסך בדיקה',
-  'size': <String, dynamic>{'width': 1920.0, 'height': 1080.0},
-  'visiblePosition': <String, dynamic>{'dx': 0.0, 'dy': 0.0},
-  'visibleSize': <String, dynamic>{'width': 1920.0, 'height': 1040.0},
-  'scaleFactor': 1.0,
-};
+import '../../test_helpers/fake_native_window.dart';
 
+/// החלון הנייטיבי מדומה (`windowManager.debugBindWindow`), ומאמתים שהפעולה
+/// מגיעה למימוש המתאים. רצף הקריאות הפנימי תלוי בפלטפורמה ובמצב החלון.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late List<MethodCall> calls;
-  late Map<String, bool> boolResponses;
+  late List<String> runnerCalls;
+  late FakeNativeWindow window;
 
   setUp(() {
-    calls = [];
+    runnerCalls = [];
     // ברירת המחדל היא חלון רגיל: לא ממוזער ולא במסך מלא. שני אלה משנים
     // את מסלול הביצוע של show() ו-startDragging().
-    boolResponses = {
-      'isVisible': true,
-      'isMaximized': true,
-      'isMinimized': false,
-      'isFullScreen': false,
-    };
-
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('window_manager'), (
-          call,
-        ) async {
-          calls.add(call);
-          // כל getter מפרש את התשובה בטיפוס אחר: השאילתות הבוליאניות
-          // מצפות ל-bool, ו-getBounds למפה. תשובה אחידה נופלת ב-cast.
-          if (boolResponses.containsKey(call.method)) {
-            return boolResponses[call.method];
-          }
-          if (call.method == 'getBounds') {
-            return <String, dynamic>{
-              'x': 1.0,
-              'y': 2.0,
-              'width': 3.0,
-              'height': 4.0,
-            };
-          }
-          return null;
-        });
+    window = bindFakeNativeWindow()
+      ..visible = true
+      ..maximized = true
+      ..rect = const nativeapi.Rectangle(x: 1, y: 2, width: 3, height: 4);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(RunnerWindowChannel.channel, (call) async {
-          calls.add(call);
+          runnerCalls.add(call.method);
           return null;
         });
-
-    // `center()` שואל שלוש שאלות ברצף: היכן הסמן, מהם כל המסכים, ומהו
-    // הראשי — לכל אחת צורת תשובה משלה, ורשימת מסכים ריקה זורקת.
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          const MethodChannel('dev.leanflutter.plugins/screen_retriever'),
-          (call) async => switch (call.method) {
-            'getCursorScreenPoint' => <String, dynamic>{'dx': 0.0, 'dy': 0.0},
-            'getAllDisplays' => <String, dynamic>{
-              'displays': <dynamic>[_display],
-            },
-            _ => _display,
-          },
-        );
   });
 
   tearDown(() {
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(
-      const MethodChannel('window_manager'),
-      null,
-    );
-    messenger.setMockMethodCallHandler(RunnerWindowChannel.channel, null);
-    messenger.setMockMethodCallHandler(
-      const MethodChannel('dev.leanflutter.plugins/screen_retriever'),
-      null,
-    );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(RunnerWindowChannel.channel, null);
   });
 
   const controller = WindowManagerAppWindowController();
 
-  Future<void> expectReachesChannel(
+  Future<void> expectReaches(
     Future<void> Function() action,
-    String channelMethod,
+    String method,
   ) async {
-    calls.clear();
+    runnerCalls.clear();
+    window.calls.clear();
     await action();
     expect(
-      calls.map((c) => c.method),
-      contains(channelMethod),
-      reason: 'הפעולה לא הגיעה לערוץ כ-$channelMethod',
+      [...runnerCalls, ...window.calls],
+      contains(method),
+      reason: 'הפעולה לא הגיעה לחלון כ-$method',
     );
   }
 
-  test('כל פעולה מגיעה לערוץ', () async {
-    await expectReachesChannel(controller.show, 'show');
-    await expectReachesChannel(controller.focus, 'focus');
-    await expectReachesChannel(controller.minimize, 'minimize');
-    await expectReachesChannel(controller.maximize, 'maximize');
-    await expectReachesChannel(controller.unmaximize, 'unmaximize');
-    await expectReachesChannel(controller.startDragging, 'startDragging');
-    await expectReachesChannel(controller.close, 'close');
-    // שם המתודה בערוץ נשאר `destroy` — זו הספרייה. השם אצלנו שונה כי הוא
-    // מסיים את התוכנה, וההטעיה כבר עלתה בקריסת יציאה בייצור.
-    await expectReachesChannel(controller.quitApplication, 'destroy');
+  test('כל פעולה מגיעה לחלון', () async {
+    await expectReaches(controller.show, 'show');
+    await expectReaches(controller.focus, 'focus');
+    await expectReaches(controller.minimize, 'minimize');
+    await expectReaches(controller.maximize, 'maximize');
+    await expectReaches(controller.unmaximize, 'unmaximize');
+    await expectReaches(controller.startDragging, 'startDragging');
+    await expectReaches(controller.close, 'close');
+    // מחוץ ל-macOS `destroy` של 0.7 סוגר את החלון גם כשהסגירה מוגנת.
+    await expectReaches(controller.quitApplication, 'close');
     // ב-Windows ה-runner ממרכז בפיקסלים פיזיים; בשאר המערכות הספרייה מטפלת בכך.
-    await expectReachesChannel(
+    await expectReaches(
       controller.center,
-      Platform.isWindows ? 'centerMainWindow' : 'setBounds',
+      Platform.isWindows ? 'centerMainWindow' : 'setPosition',
     );
+  });
+
+  test('quitApplication ב-macOS מסיים את האפליקציה ולא רק סוגר חלון', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    final previous = WindowManagerAppWindowController.terminateMacOSApplication;
+    var terminated = 0;
+    WindowManagerAppWindowController.terminateMacOSApplication = () =>
+        terminated++;
+    addTearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      WindowManagerAppWindowController.terminateMacOSApplication = previous;
+    });
+    window.calls.clear();
+
+    await controller.quitApplication();
+
+    expect(terminated, 1);
+    expect(window.calls, isNot(contains('close')));
   });
 
   test('show משחזר חלון ממוזער לפני שהוא מציג אותו', () async {
-    boolResponses['isMinimized'] = true;
-    calls.clear();
+    window
+      ..minimized = true
+      ..visible = false
+      ..calls.clear();
 
     await controller.show();
 
-    final methods = calls.map((c) => c.method).toList();
-    expect(methods, containsAllInOrder(['restore', 'show']));
+    expect(window.calls, containsAllInOrder(['restore', 'show']));
   });
 
-  test('startDragging במסך מלא — no-op ב-Windows בלבד', () async {
-    // התנהגות של הספרייה שכדאי להכיר לפני שמעבירים אליה קוראים: גרירה
-    // מסרגל הכותרת פשוט לא תקרה במסך מלא.
-    //
-    // ⚠️ **הבדיקה מגודרת בפלטפורמה, כי ההתנהגות עצמה מגודרת בה.** המקור
-    // הוא `if (Platform.isWindows && await isFullScreen()) return;`
-    // ב-`window_manager`, ולכן הצפייה ההפוכה — שהקריאה כן מגיעה לערוץ —
-    // היא הנכונה בכל שאר הפלטפורמות. ניסוח שבדק רק את צד Windows היה
-    // ירוק על מכונת המפתח ואדום ב-CI שרץ על ubuntu.
-    boolResponses['isFullScreen'] = true;
-    calls.clear();
+  test('startDragging במסך מלא מגיע לחלון', () async {
+    // ב-0.5.x הספרייה בלעה ב-Windows גרירה במסך מלא; ב-0.7 ההחלטה נייטיבית.
+    window
+      ..fullScreen = true
+      ..calls.clear();
 
     await controller.startDragging();
 
-    expect(
-      calls.map((c) => c.method),
-      Platform.isWindows
-          ? isNot(contains('startDragging'))
-          : contains(
-              'startDragging',
-            ),
-      reason: Platform.isWindows
-          ? 'ב-Windows הספרייה בולעת את הגרירה במסך מלא'
-          : 'מחוץ ל-Windows אין גידור, והגרירה חייבת להגיע לערוץ',
-    );
+    expect(window.calls, contains('startDragging'));
   });
 
-  test('השאילתות מחזירות את תשובת הערוץ', () async {
-    boolResponses
-      ..['isMinimized'] = true
-      ..['isFullScreen'] = true;
+  test('השאילתות מחזירות את מצב החלון', () async {
+    window
+      ..minimized = true
+      ..fullScreen = true;
 
     expect(await controller.isVisible(), isTrue);
     expect(await controller.isMaximized(), isTrue);
     expect(await controller.isMinimized(), isTrue);
     expect(await controller.isFullScreen(), isTrue);
 
-    boolResponses['isVisible'] = false;
+    window.visible = false;
     expect(await controller.isVisible(), isFalse);
   });
 
   test('setTitleBarStyle מעביר את windowButtonVisibility הלאה', () async {
     // שלושת אתרי הקריאה באפליקציה מעבירים false; אילו הערך היה נבלע,
     // כפתורי המערכת היו חוזרים לצד הכפתורים המותאמים.
-    calls.clear();
+    window.calls.clear();
     await controller.setTitleBarStyle(
       TitleBarStyle.hidden,
       windowButtonVisibility: false,
     );
 
-    final call = calls.single;
-    expect(call.method, 'setTitleBarStyle');
-    expect((call.arguments as Map)['windowButtonVisibility'], isFalse);
+    expect(window.calls, ['setTitleBarStyle']);
+    expect(window.lastTitleBarStyle, TitleBarStyle.hidden);
+    expect(window.lastWindowButtonVisibility, isFalse);
   });
 
-  test('הגאומטריה מגיעה לערוץ', () async {
-    await expectReachesChannel(
+  test('הגאומטריה מגיעה לחלון', () async {
+    await expectReaches(
       () => controller.setBounds(const Rect.fromLTWH(1, 2, 3, 4)),
       'setBounds',
     );
-    await expectReachesChannel(
+    await expectReaches(
       () => controller.setSize(const Size(300, 400)),
-      // setSize מיושם ב-window_manager דרך setBounds.
-      'setBounds',
+      'setSize',
     );
-    await expectReachesChannel(
+    await expectReaches(
       () => controller.setMinimumSize(const Size(100, 200)),
       'setMinimumSize',
     );
-    await expectReachesChannel(
-      () => controller.setFullScreen(true),
-      'setFullScreen',
-    );
-    await expectReachesChannel(controller.getBounds, 'getBounds');
+    await expectReaches(() => controller.setFullScreen(true), 'setFullScreen');
+    window.rect = const nativeapi.Rectangle(x: 1, y: 2, width: 3, height: 4);
+    expect(await controller.getBounds(), const Rect.fromLTWH(1, 2, 3, 4));
   });
 }
