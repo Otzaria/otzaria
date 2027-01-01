@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/view/commentary_search_pane.dart';
+import 'package:otzaria/book_common/view/commentators_tab_top_bar.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
@@ -1414,4 +1415,51 @@ void main() {
       expect(shown, isNot(contains(lastLineOfPreviousAmud)));
     },
   );
+
+  testWidgets('מעבר כרטיסייה אינו בונה מחדש את כרטיסיית מפרשי ה-PDF '
+      'כשחלונית הניווט פתוחה', (tester) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final sourceTab = PdfBookTab(
+      book: PdfBook(title: 'PDF בדיקה', path: '/tmp/book.pdf'),
+      pageNumber: 1,
+    );
+    addTearDown(sourceTab.dispose);
+    final tab = PdfCommentatorsTab(sourceTab: sourceTab);
+    // מה ש-ReadingScreen עושה לכרטיסייה שעוברת לרקע וחוזרת.
+    final visible = ValueNotifier<bool>(true);
+    addTearDown(visible.dispose);
+    await tester.pumpWidget(
+      _wrap(
+        ValueListenableBuilder<bool>(
+          valueListenable: visible,
+          child: PdfCommentatorsTabScreen(tab: tab),
+          builder: (context, enabled, child) =>
+              TickerMode(enabled: enabled, child: child!),
+        ),
+      ),
+    );
+    await _settle(tester);
+    tester
+        .widget<CommentatorsTabTopBar>(find.byType(CommentatorsTabTopBar))
+        .onToggleNavPane();
+    await _settle(tester);
+    expect(find.byType(NavPanelTabHeader), findsOneWidget);
+
+    var screenBuilds = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is PdfCommentatorsTabScreen) screenBuilds++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    for (var i = 0; i < 2; i++) {
+      visible.value = false;
+      await tester.pump();
+      visible.value = true;
+      await tester.pump();
+    }
+    debugOnRebuildDirtyWidget = null;
+    expect(screenBuilds, 0);
+  });
 }
