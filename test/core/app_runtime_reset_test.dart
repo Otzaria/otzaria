@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/text_book/view/toc_expansion_settings.dart';
@@ -25,6 +23,7 @@ import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
 import 'package:otzaria/shortcuts/shortcut_change.dart';
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
 import 'package:otzaria/shortcuts/shortcut_undo_history.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
@@ -194,10 +193,13 @@ void main() {
       () => ShortcutChange.removeDynamic(shortcut('old')),
     );
 
-    await Settings.setValue(
-      DynamicShortcutRegistry.settingsKey,
-      jsonEncode([shortcut('restored').toJson()]),
-    );
+    await ShortcutPreferences.update((preferences) {
+      preferences[DynamicShortcutRegistry.settingsKey] =
+          DynamicShortcutRegistry.encode([shortcut('restored')]);
+    });
+    expect(registry.shortcuts, isEmpty);
+    expect(ShortcutUndoHistory.isEmpty, isFalse);
+
     await resetRuntimeStateAfterSettingsReset();
 
     expect([for (final item in registry.shortcuts) item.id], ['restored']);
