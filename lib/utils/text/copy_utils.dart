@@ -79,10 +79,7 @@ class CopyUtils {
       return (plainText: processedPlainText, htmlText: processedPlainText);
     }
 
-    final (
-      html: processedHtmlText,
-      visibleText: htmlVisibleText,
-    ) = _applyCopyPreferencesToHtml(
+    final processedHtml = _applyCopyPreferencesToHtml(
       htmlText: profile?.showAnchorMarkers == false && htmlText != plainText
           ? removeFootnoteMarkers(htmlText)
           : htmlText,
@@ -93,7 +90,7 @@ class CopyUtils {
     );
 
     final normalizedPlainText = _normalizeCopiedText(processedPlainText);
-    final normalizedHtmlText = _normalizeCopiedText(htmlVisibleText);
+    final normalizedHtmlText = _normalizeCopiedText(processedHtml.visibleText);
 
     if (normalizedHtmlText != normalizedPlainText) {
       return (
@@ -102,10 +99,7 @@ class CopyUtils {
       );
     }
 
-    return (
-      plainText: processedPlainText,
-      htmlText: processedHtmlText,
-    );
+    return (plainText: processedPlainText, htmlText: processedHtml.html);
   }
 
   /// מחלץ את שם הספר
@@ -446,7 +440,6 @@ class CopyUtils {
     return noTags.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
-  /// [visibleText] נלקח מהעץ שכבר פוענח, במקום לפענח שוב את המחרוזת.
   static ({String html, String visibleText}) _applyCopyPreferencesToHtml({
     required String htmlText,
     required bool replaceHolyNames,
@@ -464,9 +457,7 @@ class CopyUtils {
       profile: profile,
     );
     final container = html_dom.Element.tag('div')..nodes.addAll(fragment.nodes);
-    final visibleText = StringBuffer();
-    _writeVisibleText(container.nodes, visibleText);
-    return (html: container.innerHtml, visibleText: visibleText.toString());
+    return (html: container.innerHtml, visibleText: _visibleText(container));
   }
 
   static void _applyPreferencesToTextNodes(
@@ -501,21 +492,13 @@ class CopyUtils {
     }
   }
 
-  /// `<br>` בלי תכונות נספר כרווח — אחרת אינו תורם תו, וההשוואה מול
-  /// ה-plain text נכשלת על כל מעבר שורה ומפילה את ה-HTML.
-  static void _writeVisibleText(List<html_dom.Node> nodes, StringBuffer out) {
-    for (final node in nodes) {
-      if (node is html_dom.Text) {
-        out.write(node.data);
-      } else if (node is html_dom.Element) {
-        if (node.localName == 'br' && node.attributes.isEmpty) {
-          out.write(' ');
-        } else {
-          _writeVisibleText(node.nodes, out);
-        }
-      }
-    }
-  }
+  /// הטקסט הגלוי מהעץ שכבר פוענח. `<br>` בלי תכונות נספר כרווח — אחרת
+  /// אינו תורם תו, וההשוואה מול ה-plain text נכשלת על כל מעבר שורה.
+  static String _visibleText(html_dom.Node node) => switch (node) {
+    html_dom.Text(:final data) => data,
+    html_dom.Element(localName: 'br', attributes: Map(isEmpty: true)) => ' ',
+    _ => node.nodes.map(_visibleText).join(),
+  };
 
   /// לולאה ולא RegExp: הבדיקה רצה על כל הבחירה, ו-RegExp איטי ממנה פי 4.
   static bool _hasHtmlSensitiveChar(String s) {
