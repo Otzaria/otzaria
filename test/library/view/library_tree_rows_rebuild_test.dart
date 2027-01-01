@@ -3,6 +3,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/library/view/library_branch_surface.dart';
 import 'package:otzaria/library/view/library_rows.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -105,6 +106,25 @@ void main() {
           before.contains(title) && title != 'תיקייה 0' && title != 'ספר 0',
     );
     expect(unchanged, isEmpty, reason: 'rebuilt: $rebuilt');
+  });
+
+  testWidgets('יציאה מעץ הספרייה משחררת את מטמון השורות שלו', (
+    tester,
+  ) async {
+    final harness = await pumpTree(tester);
+    LibraryBranchSurface categorySurface() => tester.widget(
+      find.ancestor(
+        of: panelRow('שו״ת'),
+        matching: find.byType(LibraryBranchSurface),
+      ),
+    );
+    final first = categorySurface();
+
+    await harness.search(tester, 'תשובה');
+    expect(panelTree, findsNothing);
+    await harness.search(tester, '');
+    expect(panelTree, findsOneWidget);
+    expect(categorySurface(), isNot(same(first)));
   });
 
   testWidgets('חץ למטה בונה מחדש רק את שתי השורות שהסימון עובר ביניהן', (

@@ -177,7 +177,6 @@ class TextBookSearchViewState extends State<TextBookSearchView>
 
   // שורת תוצאה נבנית מחדש רק כשמשהו שהיא מציגה השתנה. סימון "מחפש" בכל אות
   // מציג עד שהתוצאות החדשות מגיעות את אותן תוצאות, ואינו חותך ומדגיש שוב.
-  // הגדרות החיפוש אינן במפתח: הן משתנות יחד עם חיפוש שמחליף את התוצאות.
   final _resultRows = Expando<(Object, Widget)>();
 
   bool _searchOptionsEqual(
@@ -1027,6 +1026,18 @@ class TextBookSearchViewState extends State<TextBookSearchView>
       );
     });
 
+    // תוצאות קודמות נשארות גלויות גם כשחיפוש עם הגדרות אחרות כבר התחיל.
+    final snippetSearchKey = _isSimpleSearch
+        ? (_wholeWord,)
+        : (
+            _searchMode,
+            _searchDistance,
+            _matchPolicy,
+            _searchOptions,
+            _alternativeWords,
+            _spacingValues,
+          );
+
     // יצירת רשימה מקובצת - כותרת מופיעה רק כשהיא משתנה
     final List<_GroupedResultItem> items = [];
     String? lastAddress;
@@ -1112,6 +1123,7 @@ class TextBookSearchViewState extends State<TextBookSearchView>
                   final rowKey = (
                     settingsState,
                     hiddenMarks,
+                    snippetSearchKey,
                     Theme.of(context),
                     MediaQuery.textScalerOf(context),
                     utils.highlightPatternRevision.value,

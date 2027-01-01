@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/search/in_book_search_preferences.dart';
 import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -16,6 +19,7 @@ import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.d
 import 'package:otzaria/text_book/view/text_book_search_screen.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
+import 'package:otzaria_icons/otzaria_icons.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
@@ -39,6 +43,9 @@ Future<void> main() async {
   testWidgets('שורת תוצאה שמורה מתעדכנת בכל שינוי של מה שהיא מציגה', (
     tester,
   ) async {
+    await InBookSearchPreferences.saveWholeWord(false);
+    addTearDown(() => InBookSearchPreferences.saveWholeWord(false));
+
     final textBookBloc = EmittingStubTextBookBloc(_loadedState());
     final settingsBloc = StubSettingsBloc(SettingsState.initial());
     final focusNode = FocusNode();
@@ -49,16 +56,20 @@ Future<void> main() async {
     addTearDown(scale.dispose);
     addTearDown(resetSectionSearchWorkerForTesting);
 
-    Future<List<TextSearchResult>> runner(List<String> c, String q) async => [
-      for (var i = 0; i < 3; i++)
-        TextSearchResult(
-          snippet: 'שׁוּלְחָן $i',
-          index: i * 10,
-          query: q,
-          address: 'סימן $i',
-          matchOffset: 0,
-        ),
-    ];
+    Completer<List<TextSearchResult>>? pendingSearch;
+    Future<List<TextSearchResult>> runner(List<String> c, String q) async {
+      if (pendingSearch case final search?) return search.future;
+      return [
+        for (var i = 0; i < 3; i++)
+          TextSearchResult(
+            snippet: 'שׁוּלְחָן $i ושולחן',
+            index: i * 10,
+            query: q,
+            address: 'סימן $i',
+            matchOffset: 0,
+          ),
+      ];
+    }
 
     await tester.pumpWidget(
       ValueListenableBuilder<double>(
@@ -154,6 +165,20 @@ Future<void> main() async {
     settingsBloc.emit(SettingsState.initial().copyWith(fontFamily: 'QaFont'));
     await tester.pumpAndSettle();
     expect(rowBuilds, 0);
+
+    // התוצאות הקודמות נשארות גלויות בזמן שחיפוש במילים שלמות ממתין.
+    int highlightedMatches() => (firstRow().text as TextSpan).children!
+        .whereType<TextSpan>()
+        .where((span) => span.style?.fontWeight == FontWeight.bold)
+        .length;
+    expect(highlightedMatches(), 2);
+    final heldSearch = Completer<List<TextSearchResult>>();
+    pendingSearch = heldSearch;
+    await tester.tap(find.byIcon(OtzariaIcons.alef_mix_24_regular));
+    await tester.pump();
+    expect(highlightedMatches(), 1);
+    heldSearch.complete([]);
+    await tester.pumpAndSettle();
   });
 }
 
