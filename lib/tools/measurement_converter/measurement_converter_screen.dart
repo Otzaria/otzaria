@@ -96,8 +96,9 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
   final FocusNode _inputFocusNode = FocusNode();
   final FocusNode _screenFocusNode = FocusNode();
 
-  // sidebar state: wide=toggle, narrow=auto panel
-  bool _sidebarVisible = true;
+  // סרגל הקטגוריות מכווץ לאייקונים ואינו נעלם. בחלון צר הוא מכווץ כברירת
+  // מחדל, והרחבתו נפתחת מעל התוכן.
+  bool _sidebarExpanded = true;
   bool _narrowShowCategories = false;
   double _categoriesPaneWidth = 170.0;
 
@@ -532,7 +533,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
               builder: (context, barConstraints) {
                 final isWideBar = barConstraints.maxWidth >= _wideMinWidth;
                 final sidebarOpen = isWideBar
-                    ? _sidebarVisible
+                    ? _sidebarExpanded
                     : _narrowShowCategories;
                 return AppTopBar(
                   leadingItems: [
@@ -563,10 +564,12 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
                             size: AppTokens.iconLG,
                           ),
                         ),
-                        tooltip: sidebarOpen ? 'הסתר קטגוריות' : 'הצג קטגוריות',
+                        tooltip: sidebarOpen
+                            ? 'כווץ קטגוריות'
+                            : 'הרחב קטגוריות',
                         onPressed: () => setState(() {
                           if (isWideBar) {
-                            _sidebarVisible = !_sidebarVisible;
+                            _sidebarExpanded = !_sidebarExpanded;
                           } else {
                             _narrowShowCategories = !_narrowShowCategories;
                           }
@@ -638,29 +641,27 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
   //  אדפטיבי: AdaptiveSidePane
   // ════════════════════════════════════════════════════════════════════════════
 
+  /// רוחב עמודת האייקונים: שוליים רק בצד החיצוני, כדי שהתוכן יהיה קרוב.
+  static const double _railWidth =
+      SidebarNavItem.iconOnlyWidth + AppTokens.spaceSM;
+
   Widget _buildAdaptiveContent({required bool isWide}) {
+    final collapsed = isWide && !_sidebarExpanded;
     return AdaptiveSidePane(
-      isOpen: isWide ? _sidebarVisible : _narrowShowCategories,
+      isOpen: isWide || _narrowShowCategories,
       alignment:
           AlignmentDirectional.centerEnd, // ימין בעברית (RTL) - סרגל ניווט
-      paneWidth: _categoriesPaneWidth,
-      minMainContentWidth:
-          SidePaneSpecs.measurementConverter.minMainContentWidth,
+      paneWidth: collapsed ? _railWidth : _categoriesPaneWidth,
+      // בחלון צר עמודת האייקונים כבר לצד התוכן, ולכן ההרחבה תמיד מעליו.
+      minMainContentWidth: isWide
+          ? SidePaneSpecs.measurementConverter.minMainContentWidth
+          : double.infinity,
       onClose: () {
         setState(() {
           if (isWide) {
-            _sidebarVisible = false;
+            _sidebarExpanded = false;
           } else {
             _narrowShowCategories = false;
-          }
-        });
-      },
-      onOpen: () {
-        setState(() {
-          if (isWide) {
-            _sidebarVisible = true;
-          } else {
-            _narrowShowCategories = true;
           }
         });
       },
@@ -669,57 +670,101 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
       maxPaneWidth: SidePaneSpecs.measurementConverter.maxPaneWidth,
       onPaneWidthChanged: (nextWidth) {
         _categoriesPaneWidth = nextWidth;
+        // גרירת הידית של הסרגל המכווץ מרחיבה אותו.
+        if (collapsed) setState(() => _sidebarExpanded = true);
       },
       framelessInWideLayout: true,
-      mainContent: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppTokens.spaceMD),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildInputCard(),
-                const SizedBox(height: AppTokens.spaceMD),
-                _buildResultCard(),
-                const SizedBox(height: AppTokens.spaceMD),
-                _buildUnitColumns(),
-              ],
+      mainContent: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!isWide)
+            SizedBox(
+              width: _railWidth,
+              child: _buildCategoriesPane(
+                closeOnSelect: true,
+                iconsOnly: true,
+                verticalPadding: AppTokens.spaceSMD,
+              ),
+            ),
+          Expanded(
+            // המפתח שומר את התוכן ואת המיקוד בשדה כשהחלון עובר בין צר לרחב.
+            key: const ValueKey('measurement-content'),
+            child: SingleChildScrollView(
+              // ליד הסרגל המכווץ כבר יש רווח של ידית הגרירה.
+              padding: EdgeInsetsDirectional.fromSTEB(
+                collapsed
+                    ? AppTokens.spaceXS
+                    : isWide
+                    ? AppTokens.spaceMD
+                    : AppTokens.spaceSM,
+                AppTokens.spaceMD,
+                AppTokens.spaceMD,
+                AppTokens.spaceMD,
+              ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildInputCard(),
+                      const SizedBox(height: AppTokens.spaceMD),
+                      _buildResultCard(),
+                      const SizedBox(height: AppTokens.spaceMD),
+                      _buildUnitColumns(),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
+        ],
       ),
-      paneContent: _buildCategoriesPane(closeOnSelect: !isWide),
+      paneContent: _buildCategoriesPane(
+        closeOnSelect: !isWide,
+        iconsOnly: collapsed,
+      ),
     );
   }
 
-  Widget _buildCategoriesPane({required bool closeOnSelect}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: AppTokens.spaceMD,
-        horizontal: AppTokens.spaceSM,
-      ),
-      child: Column(
-        children: _categories.map((cat) {
-          final isSelected = _selectedCategory == cat;
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceXS),
-            child: SidebarNavItem(
-              icon: _getCategoryIcon(cat),
-              iconFilled: _getCategoryIconFilled(cat),
-              label: cat,
-              isSelected: isSelected,
-              onTap: () {
-                _selectCategory(cat, closeOnSelect: closeOnSelect);
-                WidgetsBinding.instance.addPostFrameCallback(
-                  (_) => _screenFocusNode.requestFocus(),
-                );
-              },
-              verticalPadding: 0,
-            ),
-          );
-        }).toList(),
+  Widget _buildCategoriesPane({
+    required bool closeOnSelect,
+    required bool iconsOnly,
+    double verticalPadding = AppTokens.spaceMD,
+  }) {
+    // בלי גובה מלא החלונית ממרכזת את הרשימה לגובה המסך.
+    return SizedBox(
+      height: double.infinity,
+      child: SingleChildScrollView(
+        padding: EdgeInsetsDirectional.fromSTEB(
+          AppTokens.spaceSM,
+          verticalPadding,
+          iconsOnly ? 0 : AppTokens.spaceSM,
+          verticalPadding,
+        ),
+        child: Column(
+          children: _categories.map((cat) {
+            final isSelected = _selectedCategory == cat;
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppTokens.spaceXS),
+              child: SidebarNavItem(
+                icon: _getCategoryIcon(cat),
+                iconFilled: _getCategoryIconFilled(cat),
+                label: cat,
+                iconOnly: iconsOnly,
+                isSelected: isSelected,
+                onTap: () {
+                  _selectCategory(cat, closeOnSelect: closeOnSelect);
+                  WidgetsBinding.instance.addPostFrameCallback(
+                    (_) => _screenFocusNode.requestFocus(),
+                  );
+                },
+                verticalPadding: 0,
+              ),
+            );
+          }).toList(),
+        ),
       ),
     );
   }
@@ -859,7 +904,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
         return _sectionCard(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              const rowMinWidth = 520.0;
+              const rowMinWidth = 472.0;
               if (constraints.maxWidth >= rowMinWidth) {
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -906,6 +951,35 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
   }
 
   // ── תוצאה ─────────────────────────────────────────────────────────────────
+  /// מקטין את התוצאה כדי שהמספר והיחידה יישארו בשורה אחת. מתחת ל-
+  /// [_minResultScale] היא יורדת לשורה שנייה, כדי שתישאר קריאה.
+  static const double _minResultScale = 0.625;
+
+  TextScaler _singleLineScaler(
+    BuildContext context,
+    String text,
+    TextStyle style,
+    double maxWidth,
+  ) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    if (width <= maxWidth) return scaler;
+    // פיקסל אחד עודף: רוחב האותיות אינו קטן ביחס מדויק לגודל הגופן.
+    final fit = ((maxWidth - 1) / width).clamp(_minResultScale, 1.0);
+    final fontSize = style.fontSize!;
+    return TextScaler.linear(scaler.scale(fontSize) / fontSize * fit);
+  }
+
   Widget _buildResultCard() {
     final cs = Theme.of(context).colorScheme;
     final text = _resultController.text;
@@ -916,6 +990,16 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
         '${_inputController.text} $_selectedFromUnit = '
         '$text $_selectedToUnit';
     final onColor = cs.onPrimaryContainer;
+    final resultText = !hasResult
+        ? '—'
+        : isNumber
+        ? '$text $_selectedToUnit'
+        : text;
+    final resultStyle = TextStyle(
+      fontSize: isNumber || !hasResult ? 32 : AppTokens.fontXL,
+      fontWeight: FontWeight.w700,
+      color: hasResult ? onColor : onColor.withValues(alpha: 0.3),
+    );
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -940,20 +1024,20 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
                     ),
                   ),
                   const SizedBox(height: AppTokens.spaceXS),
-                  Text(
-                    !hasResult
-                        ? '—'
-                        : isNumber
-                        ? '$text $_selectedToUnit'
-                        : text,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: isNumber || !hasResult ? 32 : AppTokens.fontXL,
-                      fontWeight: FontWeight.w700,
-                      color: hasResult
-                          ? onColor
-                          : onColor.withValues(alpha: 0.3),
+                  LayoutBuilder(
+                    builder: (context, constraints) => Text(
+                      resultText,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textScaler: isNumber
+                          ? _singleLineScaler(
+                              context,
+                              resultText,
+                              resultStyle,
+                              constraints.maxWidth,
+                            )
+                          : null,
+                      style: resultStyle,
                     ),
                   ),
                 ],
@@ -1048,7 +1132,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const rowMinWidth = 560.0;
+        const rowMinWidth = 512.0;
         if (constraints.maxWidth >= rowMinWidth) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
