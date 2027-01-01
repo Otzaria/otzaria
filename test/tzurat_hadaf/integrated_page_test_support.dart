@@ -61,6 +61,11 @@ class IntegratedPageFixture {
   late final String path;
   late final Database db;
 
+  /// האינדקס של סדר הקריאה, כמו בסכמה של הספרייה.
+  void readOrderIndex() => db.execute(
+    'CREATE INDEX idx_fixed_page_read_order ON fixed_page_page(editionId,volume,ordinal)',
+  );
+
   /// [requiredRenderer] נכתב ל-`reviewedArtifact.requiredRenderer`; null משמיט אותו.
   /// [presentation] נכתב כמות שהוא, גם כשהוא פגום; null משמיט אותו.
   void edition(
