@@ -266,29 +266,7 @@ class DeclarativeProgramCompiler {
           allowRow: false,
         );
       case 'data.map':
-        _validateValue(
-          args['items'],
-          previousCommands,
-          budget,
-          depth: 0,
-          allowRow: false,
-          expectedKind: DeclarativeValueKind.list,
-        );
-        final maxItems = args['maxItems'] ?? 20;
-        if (maxItems is! int || maxItems < 1 || maxItems > 20) {
-          throw const DeclarativeProgramException(
-            'declarative.invalid_args',
-            'data.map.maxItems must be an integer between 1 and 20',
-          );
-        }
-        final template = _requiredMap(args['template'], 'data.map.template');
-        _validateValue(
-          template,
-          previousCommands,
-          budget,
-          depth: 0,
-          allowRow: true,
-        );
+        _validateMapArgs(args, previousCommands, budget);
       case 'settings.get':
         final settingKey = _requiredArgKey(args['key'], 'settings.get.key');
         if (!PluginSettingsAccessPolicy.isReadable(settingKey)) {
@@ -311,43 +289,81 @@ class DeclarativeProgramCompiler {
           allowRow: false,
         );
       case 'library.resolveBooks':
-        _validateValue(
-          args['items'],
-          previousCommands,
-          budget,
-          depth: 0,
-          allowRow: false,
-          expectedKind: DeclarativeValueKind.list,
-        );
-        final identity = _requiredMap(
-          args['identity'],
-          'library.resolveBooks.identity',
-        );
-        _validateBookIdentityTemplate(
-          identity,
-          previousCommands,
-          budget,
-          allowRow: true,
-        );
-        final limit = args['limit'] ?? 20;
-        if (limit is! int || limit < 1 || limit > 20) {
-          throw const DeclarativeProgramException(
-            'declarative.invalid_args',
-            'library.resolveBooks.limit must be between 1 and 20',
-          );
-        }
-        final keepInputFields = args['keepInputFields'];
-        if (keepInputFields != null && keepInputFields is! bool) {
-          throw const DeclarativeProgramException(
-            'declarative.invalid_args',
-            'library.resolveBooks.keepInputFields must be a boolean',
-          );
-        }
+        _validateResolveBooksArgs(args, previousCommands, budget);
       default:
         throw DeclarativeProgramException(
           'declarative.invalid_phase',
           'Command "${definition.type}" is not a computation command',
         );
+    }
+  }
+
+  void _validateMapArgs(
+    Map<String, dynamic> args,
+    Map<String, DeclarativeCommandDefinition> previousCommands,
+    _ValueBudget budget,
+  ) {
+    _validateValue(
+      args['items'],
+      previousCommands,
+      budget,
+      depth: 0,
+      allowRow: false,
+      expectedKind: DeclarativeValueKind.list,
+    );
+    final maxItems = args['maxItems'] ?? 20;
+    if (maxItems is! int || maxItems < 1 || maxItems > 20) {
+      throw const DeclarativeProgramException(
+        'declarative.invalid_args',
+        'data.map.maxItems must be an integer between 1 and 20',
+      );
+    }
+    final template = _requiredMap(args['template'], 'data.map.template');
+    _validateValue(
+      template,
+      previousCommands,
+      budget,
+      depth: 0,
+      allowRow: true,
+    );
+  }
+
+  void _validateResolveBooksArgs(
+    Map<String, dynamic> args,
+    Map<String, DeclarativeCommandDefinition> previousCommands,
+    _ValueBudget budget,
+  ) {
+    _validateValue(
+      args['items'],
+      previousCommands,
+      budget,
+      depth: 0,
+      allowRow: false,
+      expectedKind: DeclarativeValueKind.list,
+    );
+    final identity = _requiredMap(
+      args['identity'],
+      'library.resolveBooks.identity',
+    );
+    _validateBookIdentityTemplate(
+      identity,
+      previousCommands,
+      budget,
+      allowRow: true,
+    );
+    final limit = args['limit'] ?? 20;
+    if (limit is! int || limit < 1 || limit > 20) {
+      throw const DeclarativeProgramException(
+        'declarative.invalid_args',
+        'library.resolveBooks.limit must be between 1 and 20',
+      );
+    }
+    final keepInputFields = args['keepInputFields'];
+    if (keepInputFields != null && keepInputFields is! bool) {
+      throw const DeclarativeProgramException(
+        'declarative.invalid_args',
+        'library.resolveBooks.keepInputFields must be a boolean',
+      );
     }
   }
 
