@@ -1855,6 +1855,7 @@
   "יש למלא כתובת דואר אלקטרוני תקינה — בלעדיה לא נוכל לחזור אליכם.": "Enter a valid email address so we can contact you.",
   "כתובת הדואר האלקטרוני אינה תקינה.": "The email address is invalid.",
   "הטיוטה נשמרה. היא תיפתח שוב בפעם הבאה שתפתחו את טופס הדיווח.": "The draft was saved. It will reopen next time you open the report form.",
+  "הטיוטה נשמרה. אפשר להמשיך אותה בהגדרות › מערכת › דיווחים.": "The draft was saved. You can continue it in Settings › System › Reports.",
   "הטיוטה נמחקה.": "The draft was discarded.",
   "לא ניתן לפתוח את הדיווח בדפדפן.": "The report could not be opened in the browser.",
   "לא ניתן היה לקרוא את התמונה.": "The image could not be read.",

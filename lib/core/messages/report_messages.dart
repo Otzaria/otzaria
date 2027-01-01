@@ -219,6 +219,10 @@ abstract class ReportMessages {
       'כתובת הדואר האלקטרוני אינה תקינה.';
   static const String appReportDraftSaved =
       'הטיוטה נשמרה. היא תיפתח שוב בפעם הבאה שתפתחו את טופס הדיווח.';
+
+  /// טיוטת דיווח על טעות בספר נפתחת שוב רק מההגדרות, לכן ההודעה אומרת היכן.
+  static const String bookReportDraftSaved =
+      'הטיוטה נשמרה. אפשר להמשיך אותה בהגדרות › מערכת › דיווחים.';
   static const String appReportDraftDiscarded = 'הטיוטה נמחקה.';
   static const String appReportCannotOpenIssue =
       'לא ניתן לפתוח את הדיווח בדפדפן.';

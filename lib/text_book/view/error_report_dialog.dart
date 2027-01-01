@@ -1676,7 +1676,14 @@ class _TabbedReportDialogState extends State<TabbedReportDialog> {
     setState(() => _leaving = true);
     try {
       await widget.draft?.flush();
-      if (mounted) Navigator.of(context).pop(result);
+      if (!mounted) return;
+      // טיוטה שנשמרה נפתחת שוב רק מההגדרות; בלי ההודעה אין דרך לדעת שהיא שם.
+      final keptDraft = result == null && (widget.draft?.hasContent ?? false);
+      final savedText = context.settingsText(
+        ReportMessages.bookReportDraftSaved,
+      );
+      Navigator.of(context).pop(result);
+      if (keptDraft) UiSnack.showSuccess(savedText);
     } catch (_) {
       if (mounted) {
         UiSnack.showError(

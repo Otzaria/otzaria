@@ -605,6 +605,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'החלפת הספרייה בספרייה אחרת': 'Replace Library with a Different One',
     'הטופס נטען מטיוטה שמורה': 'Restored from a saved draft',
     'הטיוטה נמחקה.': 'The draft was discarded.',
+    'הטיוטה נשמרה. אפשר להמשיך אותה בהגדרות › מערכת › דיווחים.': 'The draft was saved. You can continue it in Settings › System › Reports.',
     'הטיוטה נשמרה. היא תיפתח שוב בפעם הבאה שתפתחו את טופס הדיווח.': 'The draft was saved. It will reopen next time you open the report form.',
     'הטיוטות נשמרות במחשב הזה בלבד ואינן נשלחות או מיוצאות.': 'Drafts stay on this computer and are not sent or exported.',
     'הטקסט הועתק': 'Text copied',
