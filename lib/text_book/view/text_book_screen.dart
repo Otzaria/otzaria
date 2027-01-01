@@ -266,7 +266,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   /// בקשת הפוקוס לתוכן מהבנייה האחרונה של הספר הטעון.
   void Function(Duration)? _focusContentAfterFrame;
   bool _pendingTextDisplayPolicyReload = false;
-  bool _pendingFontFamilyReload = false;
   bool _pendingNikudSettingsReload = false;
   bool _pendingPunctuationSettingsReload = false;
   int? _sidebarTabIndex; // אינדקס הכרטיסייה בסרגל הצדי
@@ -469,7 +468,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     // שמירת הגדרות נוכחיות כדי לזהות שינויים
     final settingsBloc = context.read<SettingsBloc>();
     final textBookBloc = context.read<TextBookBloc>();
-    String previousFontFamily = settingsBloc.state.fontFamily;
     SettingsState previousSettingsState = settingsBloc.state;
 
     _settingsSub = settingsBloc.stream.listen((state) {
@@ -493,7 +491,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         applyBookFontDefaults(textBookBloc, previousSettingsState, state);
       }
 
-      // משפחת הגופן או כל חריץ בתצוגת הטקסט (גם העתקה וייצוא) — טעינה מחדש
+      // כל חריץ בתצוגת הטקסט (גם העתקה וייצוא) — טעינה מחדש. משפחת הגופן לא:
+      // הקורא קורא אותה מההגדרות בבנייה.
       final isNikudSettingsChange = shouldReloadForNikudSettingsChange(
         previous: previousSettingsState,
         current: state,
@@ -503,11 +502,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
             previous: previousSettingsState,
             current: state,
           );
-      final isFontFamilyChange = state.fontFamily != previousFontFamily;
       final isTextDisplayPolicyChange =
           state.textDisplayPolicy != previousSettingsState.textDisplayPolicy;
-      if (isFontFamilyChange || isTextDisplayPolicyChange) {
-        previousFontFamily = state.fontFamily;
+      if (isTextDisplayPolicyChange) {
         previousSettingsState = state;
 
         if (!mounted) return;
@@ -522,7 +519,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
             punctuationSettingsChanged: isPunctuationSettingsChange,
           );
         } else {
-          _pendingFontFamilyReload |= isFontFamilyChange;
           _pendingTextDisplayPolicyReload |= isTextDisplayPolicyChange;
           _pendingNikudSettingsReload |= isNikudSettingsChange;
           _pendingPunctuationSettingsReload |= isPunctuationSettingsChange;
@@ -546,7 +542,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       final policyIsStale =
           _pendingTextDisplayPolicyReload &&
           state.displayPolicy != latestSettings.textDisplayPolicy;
-      if (!_pendingFontFamilyReload && !policyIsStale) {
+      if (!policyIsStale) {
         _clearPendingTextSettingsReload();
         return;
       }
@@ -566,7 +562,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
   void _clearPendingTextSettingsReload() {
     _pendingTextDisplayPolicyReload = false;
-    _pendingFontFamilyReload = false;
     _pendingNikudSettingsReload = false;
     _pendingPunctuationSettingsReload = false;
   }
