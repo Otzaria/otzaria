@@ -863,7 +863,7 @@ void main() {
       await press(tester, LogicalKeyboardKey.keyZ, [
         LogicalKeyboardKey.controlLeft,
       ]);
-      expect(Settings.containsKey(advancedSearch), isFalse);
+      expect(ShortcutPreferences.read().containsKey(advancedSearch), isFalse);
       await tester.pump(const Duration(seconds: 8));
       await tester.pumpAndSettle();
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));

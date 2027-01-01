@@ -10,7 +10,6 @@ class ShortcutPreferences {
   static const centralKey = 'shortcuts';
   static const dynamicKey = 'key-dynamic-shortcuts';
 
-  static Future<void> _lastWrite = Future.value();
   static String? _lastJson;
   static Map<String, Object?>? _lastDecoded;
   static bool _resetting = false;
@@ -70,7 +69,7 @@ class ShortcutPreferences {
     if (_resetting) {
       return Future.error(StateError('Shortcut settings are being reset'));
     }
-    final write = _lastWrite.then((_) async {
+    return Settings.runConfirmedWrite(() async {
       final preferences = read();
       edit(preferences);
       preferences.removeWhere((key, value) => !_validEntry(key, value));
@@ -84,8 +83,6 @@ class ShortcutPreferences {
       await Settings.writeConfirmedString(storageKey, jsonEncode(preferences));
       onSaved?.call();
     });
-    _lastWrite = write.then<void>((_) {}, onError: (Object _, StackTrace _) {});
-    return write;
   }
 
   /// Wait for in-flight edits and keep other windows from saving during reset.
@@ -93,8 +90,7 @@ class ShortcutPreferences {
     if (_resetting) throw StateError('Shortcut settings are being reset');
     _resetting = true;
     try {
-      await _lastWrite;
-      await clear();
+      await Settings.runConfirmedWrite(clear);
     } finally {
       _resetting = false;
     }

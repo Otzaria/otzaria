@@ -6,6 +6,7 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
 import 'package:otzaria/shortcuts/shortcut_change.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_table.dart';
 import 'package:otzaria/shortcuts/shortcut_undo_history.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
@@ -59,6 +60,7 @@ void main() {
   late _SlowCache cache;
 
   setUp(() async {
+    ShortcutHelper.isMacForTesting = false;
     await Settings.init(cacheProvider: cache = _SlowCache());
     ShortcutUndoHistory.clear();
     DynamicShortcutRegistry.instance.replaceAll(const []);
@@ -66,6 +68,7 @@ void main() {
     settings = SettingsBloc(repository: SettingsRepository());
   });
   tearDown(() async {
+    ShortcutHelper.isMacForTesting = null;
     await settings.close();
     ShortcutValidator.registerPluginShortcuts(const {});
     DynamicShortcutRegistry.instance.replaceAll(const []);

@@ -68,6 +68,7 @@ class Settings {
   // Some providers expose new values before they confirm the write.
   static final Map<String, String?> _unconfirmed = {};
   static final _confirmedChanges = StreamController<String>.broadcast();
+  static Future<void>? _confirmedWrite;
 
   static bool get isInitialized => _cacheProvider != null;
 
@@ -96,6 +97,7 @@ class Settings {
   static Future<void> init({required CacheProvider cacheProvider}) async {
     _cacheProvider = cacheProvider;
     _unconfirmed.clear();
+    _confirmedWrite = null;
     await cacheProvider.init();
   }
 
@@ -134,6 +136,23 @@ class Settings {
 
   static Iterable<String> get keys =>
       (_cacheProvider?.getKeys() ?? {}).whereType<String>();
+
+  /// Serializes a read-modify-write operation (or a reset) against other
+  /// confirmed operations for the current settings store.
+  static Future<void> runConfirmedWrite(
+    Future<void> Function() operation,
+  ) async {
+    final previous = _confirmedWrite;
+    final done = Completer<void>();
+    _confirmedWrite = done.future;
+    try {
+      if (previous != null) await previous;
+      await operation();
+    } finally {
+      if (identical(_confirmedWrite, done.future)) _confirmedWrite = null;
+      done.complete();
+    }
+  }
 
   /// Straight-through write of a single value, with errors reported to callers.
   /// Readers keep seeing the previous value while an optimistic provider
