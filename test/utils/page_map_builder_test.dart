@@ -86,6 +86,20 @@ void main() {
       expect(hebrewNumeralValue('אי'), isNull);
     });
 
+    test('מספר עברי כותב עשרות אחת ויחידות אחת — מילים אינן מתחזות', () {
+      for (final word in ['עמוד', 'תמיד', 'עע', 'לכ', 'הג']) {
+        expect(hebrewNumeralValue(word), isNull, reason: word);
+      }
+      expect(hebrewNumeralValue('קטו'), 115);
+      expect(hebrewNumeralValue('קטז'), 116);
+      // ט"ו/ט"ז רק בלי עשרות לפניהם.
+      expect(hebrewNumeralValue('יטו'), isNull);
+      expect(hebrewNumeralValue('קכטז'), isNull);
+      expect(hebrewNumeralValue('תתטו'), 815);
+      expect(hebrewNumeralValue('תתקצט'), isNull); // מעל ארבע אותיות
+      expect(hebrewNumeralValue('תקצט'), 599);
+    });
+
     test('שמות מסכתות נדחים ואינם מתחזים למספרי דף', () {
       for (final name in ['שבת', 'נדה', 'סוכה', 'ביצה', 'יומא', 'סוטה']) {
         expect(hebrewNumeralValue(name), isNull, reason: name);

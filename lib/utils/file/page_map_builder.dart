@@ -106,9 +106,10 @@ String stripNonRefChars(String s) {
 
 /// ערך הגימטריה של [letters], או null אם אינו מספר עברי תקין.
 ///
-/// תקינות = ערכי האותיות אינם עולים, כמו בכתיב גימטריה ("כב"). זה דוחה את רוב
-/// המילים, אך לא את כולן ("תמיד"=454) — ולכן [canonicalDafKey] דורש בנוסף
-/// קידומת "דף" או סימן עמוד.
+/// תקינות = ערכי האותיות אינם עולים, כמו בכתיב גימטריה ("כב"), ואחרי המאות
+/// יש לכל היותר אות עשרות אחת ואות יחידות אחת (חוץ מ"טו"/"טז"). כך "עמוד"
+/// ו"תמיד" אינם מספר. מילה שהיא גם מספר תקין ("רמז"=247) עדיין עוברת — ולכן
+/// [canonicalDafKey] דורש בנוסף קידומת "דף" או סימן עמוד.
 int? hebrewNumeralValue(String letters) {
   if (letters.isEmpty || letters.length > 4) return null;
   var sum = 0;
@@ -116,6 +117,12 @@ int? hebrewNumeralValue(String letters) {
   for (final ch in letters.split('')) {
     final value = hebrewLetterValues[ch];
     if (value == null || value > previous) return null;
+    // שתי אותיות מאותה דרגה מתחת למאה: רק ט"ו וט"ז, בלי עשרות לפניהם.
+    if (previous < 100 &&
+        (value < 10) == (previous < 10) &&
+        !(sum % 100 == 9 && (value == 6 || value == 7))) {
+      return null;
+    }
     sum += value;
     previous = value;
   }
