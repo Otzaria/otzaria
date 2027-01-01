@@ -1036,13 +1036,16 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
   void _applySearchState(CommentarySearchState state) {
     if (!mounted || !identical(state, _searchBloc.currentSearch)) return;
-    setState(() {
+    void apply() {
       _searchResultOffsets = null;
       if (state.counts.isEmpty) _cancelSearchScroll();
       if (_currentSearchIndex >= state.total && state.total > 0) {
         _currentSearchIndex = 0;
       }
-    });
+    }
+
+    // בלי שאילתה הבנייה אינה מציגה תוצאות, ובקשה ריקה נשלחת בכל דפדוף.
+    _searchQuery.isEmpty && state.counts.isEmpty ? apply() : setState(apply);
     widget.externalTotalResultsNotifier?.value = state.total;
     widget.externalCurrentIndexNotifier?.value = _currentSearchIndex;
     _publishSearchSnippets();
@@ -2151,7 +2154,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
   Widget _buildNotesView() {
     final bookId = personalNotesBookKey(widget.tab.book);
-    final library = context.watch<LibraryBloc?>()?.state.library;
+    final library = context.select((LibraryBloc? bloc) => bloc?.state.library);
     final uniquePdf = library == null
         ? null
         : findPdfBookForPersonalNotesKey(library, bookId);

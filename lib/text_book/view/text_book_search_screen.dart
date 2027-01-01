@@ -175,6 +175,10 @@ class TextBookSearchViewState extends State<TextBookSearchView>
 
   static const int _maxResultSnippetChars = 220;
 
+  // שורת תוצאה נבנית מחדש רק כשמשהו שהיא מציגה השתנה. סימון "מחפש" בכל אות
+  // מציג עד שהתוצאות החדשות מגיעות את אותן תוצאות, ואינו חותך ומדגיש שוב.
+  final _resultRows = Expando<(Object, Widget)>();
+
   bool _searchOptionsEqual(
     Map<String, Map<String, bool>> first,
     Map<String, Map<String, bool>> second,
@@ -1022,6 +1026,18 @@ class TextBookSearchViewState extends State<TextBookSearchView>
       );
     });
 
+    // תוצאות קודמות נשארות גלויות גם כשחיפוש עם הגדרות אחרות כבר התחיל.
+    final snippetSearchKey = _isSimpleSearch
+        ? (_wholeWord,)
+        : (
+            _searchMode,
+            _searchDistance,
+            _matchPolicy,
+            _searchOptions,
+            _alternativeWords,
+            _spacingValues,
+          );
+
     // יצירת רשימה מקובצת - כותרת מופיעה רק כשהיא משתנה
     final List<_GroupedResultItem> items = [];
     String? lastAddress;
@@ -1104,6 +1120,20 @@ class TextBookSearchViewState extends State<TextBookSearchView>
               final lastResultListIndex = item.lastResultListIndex!;
               return BlocBuilder<SettingsBloc, SettingsState>(
                 builder: (context, settingsState) {
+                  final rowKey = (
+                    settingsState,
+                    hiddenMarks,
+                    snippetSearchKey,
+                    Theme.of(context),
+                    MediaQuery.textScalerOf(context),
+                    utils.highlightPatternRevision.value,
+                    resultListIndex,
+                    lastResultListIndex,
+                    isGroupStart,
+                    isGroupEnd,
+                  );
+                  final built = _resultRows[result];
+                  if (built != null && built.$1 == rowKey) return built.$2;
                   final snippet = withHolyNamesSetting(
                     utils.removeMarks(
                       result.snippet,
@@ -1169,7 +1199,7 @@ class TextBookSearchViewState extends State<TextBookSearchView>
                   // המעבר בין תוצאות בונה מחדש רק את השורה שיצאה מהבחירה ואת
                   // זו שנכנסה אליה; לשאר השורות חוזר אותו widget.
                   NavTreeContentRow? row;
-                  return NavTreeGroupCard(
+                  final card = NavTreeGroupCard(
                     isGroupStart: isGroupStart,
                     isGroupEnd: isGroupEnd,
                     child: ValueListenableBuilder<int?>(
@@ -1199,6 +1229,8 @@ class TextBookSearchViewState extends State<TextBookSearchView>
                       ),
                     ),
                   );
+                  _resultRows[result] = (rowKey, card);
+                  return card;
                 },
               );
             },

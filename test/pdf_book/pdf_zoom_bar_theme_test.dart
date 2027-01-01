@@ -15,7 +15,7 @@ void main() {
     home: Scaffold(
       body: Center(
         child: PdfZoomBar(
-          currentZoom: 1.0,
+          zoomLabel: const PdfZoomPercentage(zoom: 1.0),
           onZoomIn: () {},
           onZoomOut: () {},
           onResetZoom: () {},

@@ -8,6 +8,7 @@ import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/utils/leave_settings.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/settings/panels/tools_management_panel.dart';
@@ -25,6 +26,7 @@ import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/navigation/keyboard_navigator.dart';
+import 'package:otzaria/settings/widgets/back_to_reading_item.dart';
 import 'package:otzaria/settings/widgets/settings_card.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
@@ -527,8 +529,8 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
 
           // ── מצב מובייל: תפריט הלשוניות או לשונית אחת, ובראשם שדה החיפוש ──
           if (isMobile) {
-            // בתפריט ללא חיפוש אין לאן לחזור; בכל מצב אחר "חזור" סוגר את
-            // החיפוש, ואם אין חיפוש — חוזר לתפריט.
+            // בתפריט ללא חיפוש רק החץ יוצא מההגדרות, ולא Esc או Backspace; בכל
+            // מצב אחר "חזור" סוגר את החיפוש, ואם אין חיפוש — חוזר לתפריט.
             final onBack = _showMobileMenu && !isSearching
                 ? null
                 : _handleMobileBack;
@@ -541,34 +543,36 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
                 backgroundColor: bgColor,
                 body: Column(
                   children: [
-                    // הכותרת נדרשת רק כשיש לאן לחזור, כדי לא לכפול את כותרת החלון.
-                    if (onBack != null)
-                      AppTopBar(
-                        leadingItems: [
-                          AppTopBarItem(
-                            widget: BarButton.icon(
-                              tooltip: context.settingsText('חזור (Esc)'),
-                              icon: FluentIcons.arrow_left_24_regular,
-                              onPressed: onBack,
+                    AppTopBar(
+                      leadingItems: [
+                        AppTopBarItem(
+                          widget: BarButton.icon(
+                            tooltip: context.settingsText(
+                              onBack == null ? 'חזרה לקריאה' : 'חזור (Esc)',
                             ),
+                            icon: FluentIcons.arrow_left_24_regular,
+                            onPressed: onBack ?? () => leaveSettings(context),
                           ),
-                        ],
-                        center: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: AppTopBarTitle(
-                            child: Text(
-                              context.settingsText(
-                                isSearching
-                                    ? 'תוצאות חיפוש'
-                                    : _tabsData[_selectedIndex].label,
-                              ),
-                              style: AppTopBar.titleStyle(context),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                      center: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: AppTopBarTitle(
+                          child: Text(
+                            context.settingsText(
+                              isSearching
+                                  ? 'תוצאות חיפוש'
+                                  : _showMobileMenu
+                                  ? 'הגדרות'
+                                  : _tabsData[_selectedIndex].label,
                             ),
+                            style: AppTopBar.titleStyle(context),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ),
+                    ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
                       child: SettingsSearchField(
@@ -616,38 +620,37 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
                     ),
                   );
                 },
-                child: Row(
+                child: Column(
                   children: [
-                    // ── Sidebar ──────────────────────────────────────
-                    SizedBox(
-                      width: 210,
-                      child: Container(
-                        color: bgColor,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 28,
+                    // מקשי הגלילה גוללים את התוכן גם כשהפוקוס בשדה החיפוש.
+                    PrimaryScrollController(
+                      controller: _contentScrollController,
+                      child: _DesktopHeader(
+                        label: context.settingsText(
+                          isSearching
+                              ? 'תוצאות חיפוש'
+                              : _tabsData[_selectedIndex].label,
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // בחלון נמוך (טלפון לרוחב) הכותרת רק חוזרת על שורת
-                            // הכותרת של החלון, ולוקחת מהגובה של הרשימה.
-                            if (!WindowClass.isShortOf(context))
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  right: 12,
-                                  left: 12,
-                                  bottom: 20,
-                                ),
-                                child: Text(
-                                  context.settingsText('הגדרות'),
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineSmall
-                                      ?.copyWith(fontWeight: FontWeight.bold),
-                                ),
+                        searchField: SettingsSearchField(
+                          controller: _searchController,
+                          focusNode: _searchFocusNode,
+                          onChanged: _onSearchChanged,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          // ── Sidebar ──────────────────────────────────────
+                          SizedBox(
+                            width: _sidebarWidth,
+                            child: Container(
+                              color: bgColor,
+                              padding: const EdgeInsetsDirectional.only(
+                                start: AppTokens.spaceSM,
+                                end: AppTokens.spaceSM,
+                                bottom: AppTokens.spaceSM,
                               ),
-                            Expanded(
                               child: ListView.builder(
                                 itemCount: availableTabIndexes.length,
                                 itemBuilder: (context, visibleIndex) {
@@ -669,40 +672,30 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
                                 },
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                    ),
+                          ),
 
-                    // ── אזור תוכן ────────────────────────────────────
-                    Expanded(
-                      // מעל ה-Focus של התוכן: ממנו מקשי הגלילה מחפשים בקר.
-                      child: PrimaryScrollController(
-                        controller: _contentScrollController,
-                        child: _SettingsContentPane(
-                          key: ValueKey(_selectedIndex),
-                          label: context.settingsText(
-                            isSearching
-                                ? 'תוצאות חיפוש'
-                                : _tabsData[_selectedIndex].label,
+                          // ── אזור תוכן ────────────────────────────────────
+                          Expanded(
+                            // מעל ה-Focus של התוכן: ממנו מקשי הגלילה מחפשים בקר.
+                            child: PrimaryScrollController(
+                              controller: _contentScrollController,
+                              child: _SettingsContentPane(
+                                key: ValueKey(_selectedIndex),
+                                bgColor: bgColor,
+                                focusNode: _contentFocusNode,
+                                scrollController: _contentScrollController,
+                                overrideContent: _searchQuery.trim().isEmpty
+                                    ? null
+                                    : SettingsSearchResultsView(
+                                        query: _searchQuery,
+                                        results: _availableSearchResults,
+                                        onResultTap: _onSearchResultTap,
+                                      ),
+                                child: _tabsData[_selectedIndex].pageBuilder(),
+                              ),
+                            ),
                           ),
-                          bgColor: bgColor,
-                          focusNode: _contentFocusNode,
-                          scrollController: _contentScrollController,
-                          headerExtra: SettingsSearchField(
-                            controller: _searchController,
-                            focusNode: _searchFocusNode,
-                            onChanged: _onSearchChanged,
-                          ),
-                          overrideContent: _searchQuery.trim().isEmpty
-                              ? null
-                              : SettingsSearchResultsView(
-                                  query: _searchQuery,
-                                  results: _availableSearchResults,
-                                  onResultTap: _onSearchResultTap,
-                                ),
-                          child: _tabsData[_selectedIndex].pageBuilder(),
-                        ),
+                        ],
                       ),
                     ),
                   ],
@@ -725,24 +718,80 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
   }
 }
 
+// ── _DesktopHeader ─────────────────────────────────────────────────────────────
+
+const double _sidebarWidth = 210;
+
+/// "חזרה לקריאה" מעל הלשוניות, ובאותה שורה כותרת העמוד ושדה החיפוש.
+class _DesktopHeader extends StatelessWidget {
+  final String label;
+  final Widget searchField;
+
+  const _DesktopHeader({required this.label, required this.searchField});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(
+        top: AppTokens.spaceLG,
+        bottom: AppTokens.spaceXS,
+      ),
+      child: Row(
+        children: [
+          const SizedBox(
+            width: _sidebarWidth,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: AppTokens.spaceSM),
+              child: BackToReadingItem(),
+            ),
+          ),
+          Expanded(
+            child: Center(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: LayoutConstraints.panelContentMaxWidth,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTokens.spaceMD,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          label,
+                          style: Theme.of(context).textTheme.headlineMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      SizedBox(width: 260, child: searchField),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 // ── _SettingsContentPane ───────────────────────────────────────────────────────
 // [שינוי] StatefulWidget — בקשת focus בכניסה לטאב חדש
 class _SettingsContentPane extends StatefulWidget {
-  final String label;
   final Widget child;
   final Color bgColor;
   final FocusNode focusNode;
   final ScrollController scrollController;
-  final Widget? headerExtra;
   final Widget? overrideContent;
 
   const _SettingsContentPane({
-    required this.label,
     required this.child,
     required this.bgColor,
     required this.focusNode,
     required this.scrollController,
-    this.headerExtra,
     this.overrideContent,
     super.key,
   });
@@ -767,60 +816,20 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
       focusNode: widget.focusNode,
       child: ColoredBox(
         color: widget.bgColor,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: LayoutConstraints.panelContentMaxWidth,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.only(
-                    top: 28,
-                    right: 16,
-                    left: 16,
-                    bottom: 4,
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          widget.label,
-                          style: Theme.of(context).textTheme.headlineMedium
-                              ?.copyWith(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      if (widget.headerExtra != null)
-                        SizedBox(
-                          width: 260,
-                          child: widget.headerExtra!,
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Expanded(
-              child: ScrollbarTheme(
-                data: ScrollbarTheme.of(context).copyWith(
-                  crossAxisMargin: 6,
-                  mainAxisMargin: 0,
-                ),
-                // התוכן בריווח 16 משלו (SettingsTabScrollView), והפס יושב בתוכו.
-                child: AppScrollbar(
-                  controller: widget.scrollController,
-                  side: SettingsScrollbar.sideOf(context),
-                  thumbVisibility: true,
-                  interactive: true,
-                  contentInset: AppTokens.spaceMD,
-                  child: widget.overrideContent ?? widget.child,
-                ),
-              ),
-            ),
-          ],
+        child: ScrollbarTheme(
+          data: ScrollbarTheme.of(context).copyWith(
+            crossAxisMargin: 6,
+            mainAxisMargin: 0,
+          ),
+          // התוכן בריווח 16 משלו (SettingsTabScrollView), והפס יושב בתוכו.
+          child: AppScrollbar(
+            controller: widget.scrollController,
+            side: SettingsScrollbar.sideOf(context),
+            thumbVisibility: true,
+            interactive: true,
+            contentInset: AppTokens.spaceMD,
+            child: widget.overrideContent ?? widget.child,
+          ),
         ),
       ),
     );

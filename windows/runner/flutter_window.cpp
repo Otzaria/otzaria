@@ -22,6 +22,7 @@
 #include "snap_layouts.h"
 #include "splash_window.h"
 #include "tab_drag_ole.h"
+#include "system_caret.h"
 #include "taskbar_concealer.h"
 #include "touch_keyboard.h"
 #include "hang_monitor.h"
@@ -1210,6 +1211,41 @@ bool FlutterWindow::OnCreate() {
             touch_keyboard::SetVisible(window, method == "show")));
       });
 
+  // ערוץ סמן המערכת: Dart שולח את מקום הסמן של שדה הכתיבה כשהוא משתנה, וכאן
+  // מזיזים את סמן המערכת של ה-view שבפוקוס — ראו system_caret.cpp.
+  system_caret_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "otzaria/system_caret",
+          &flutter::StandardMethodCodec::GetInstance());
+  system_caret_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        const std::string& method = call.method_name();
+        if (method != "set" && method != "park") {
+          result->NotImplemented();
+          return;
+        }
+        const auto* args = std::get_if<flutter::EncodableMap>(call.arguments());
+        const auto read = [&](const char* key) -> int {
+          if (!args) return 0;
+          const auto it = args->find(flutter::EncodableValue(key));
+          if (it == args->end()) return 0;
+          if (const auto* v = std::get_if<int>(&it->second)) return *v;
+          if (const auto* v = std::get_if<int64_t>(&it->second)) {
+            return static_cast<int>(*v);
+          }
+          return 0;
+        };
+        const bool other = args && args->count(flutter::EncodableValue("hwnd"));
+        const HWND window =
+            other ? OwnWindowArg(call.arguments(), "hwnd") : GetHandle();
+        result->Success(flutter::EncodableValue(
+            method == "set" ? system_caret::Move(window, read("x"), read("y"),
+                                                 read("height"))
+                            : system_caret::Park(window)));
+      });
+
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
   InstallPhantomMouseButtonFilter(
       flutter_controller_->view()->GetNativeWindow());
@@ -1258,6 +1294,7 @@ void FlutterWindow::OnDestroy() {
   multiwindow_channel_.reset();
   jumplist_channel_.reset();
   touch_keyboard_channel_.reset();
+  system_caret_channel_.reset();
   process_control_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_.reset();

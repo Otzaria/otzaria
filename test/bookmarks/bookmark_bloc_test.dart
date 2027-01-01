@@ -9,12 +9,12 @@ import 'package:otzaria/text_book/utils/reading_position.dart';
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 import 'package:otzaria/workspaces/workspace_scope.dart';
 
-import '../helpers/inline_bookmark_removal.dart';
+import '../helpers/inline_bookmark_writes.dart';
 
 // ─── Fake repository ─────────────────────────────────────────────────────────
 
 class _FakeBookmarkRepository
-    with InlineBookmarkRemoval
+    with InlineBookmarkWrites
     implements BookmarkRepository {
   List<Bookmark> _bookmarks;
   int saveCallCount = 0;

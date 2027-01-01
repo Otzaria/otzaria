@@ -29,8 +29,9 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
 
-import '../test_helpers/memory_cache_provider.dart';
+import '../helpers/inline_bookmark_writes.dart';
 import '../test_helpers/book_bookmark_guard.dart';
+import '../test_helpers/memory_cache_provider.dart';
 
 class _History extends MockBloc<HistoryEvent, HistoryState>
     implements HistoryBloc {}
@@ -51,7 +52,9 @@ class _StubBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _MemoryBookmarkRepository implements BookmarkRepository {
+class _MemoryBookmarkRepository
+    with InlineBookmarkWrites
+    implements BookmarkRepository {
   List<Bookmark> saved = [];
   bool failSaving = false;
 

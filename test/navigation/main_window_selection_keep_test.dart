@@ -164,7 +164,7 @@ void main() {
     expect(owner.hasFocus, isFalse);
     expect(copied, hasLength(1));
 
-    await tester.tap(navButton('עיון'));
+    await tester.tap(find.text('חזרה לקריאה'));
     await settle();
     expect(navigation.state.currentScreen, Screen.reading);
     expect(selected(), before, reason: 'בחזרה לעיון');

@@ -1844,7 +1844,7 @@ void main() {
     });
   });
 
-  group('תוספים והרחבות שאינם בשימוש', () {
+  group('תוספים שאינם בשימוש', () {
     late PluginUsageHarness usage;
     late PluginUsageTracker original;
     late _FakePluginSystemBloc pluginBloc;
@@ -1891,7 +1891,7 @@ void main() {
       return settings;
     }
 
-    testWidgets('הסימון על הרחבה ועל תוסף מאומת, והתאריך על כולם', (
+    testWidgets('הסימון על תוסף מאומת ועל תוסף שאינו מאומת, והתאריך על כולם', (
       tester,
     ) async {
       await pump(tester);
@@ -1929,7 +1929,7 @@ void main() {
       );
     });
 
-    testWidgets('הניווט מההודעה מציג רק את ההרחבות הרלוונטיות', (
+    testWidgets('הניווט מההודעה מציג רק את התוספים הרלוונטיים', (
       tester,
     ) async {
       await pump(tester);
@@ -2187,7 +2187,7 @@ void main() {
 
     testWidgets('המתג מכבה את ההודעה', (tester) async {
       final settings = await pump(tester);
-      final toggle = find.text('הודעה על תוספים והרחבות שאינם בשימוש');
+      final toggle = find.text('הודעה על תוספים שאינם בשימוש');
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pumpAndSettle();

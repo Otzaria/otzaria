@@ -1,14 +1,14 @@
 {
   "schema": 2,
   "repository": "palmoni5/flutter",
-  "frameworkRevision": "2289e3eb80a5dfcbaa0ee47b55e5d7cb22053626",
-  "frameworkTree": "a3c0541d5f59a9efe8060a85eae2f1b8cae1a161",
-  "engineRevision": "4d35714800b9266b6693a58e1225ecd7e9e45ed7",
-  "sourceCommit": "6d5933cd65030228e234b9cae389bf6c4eaf071e",
-  "compiledContentHash": "494f14a1179a5f47df171505853830661a09226b",
-  "assemblyCommit": "16d50138208dced7c5a45eac3975dd2fbf366036",
-  "sdkReleaseUrl": "https://github.com/palmoni5/flutter/releases/download/otzaria-3.50.1-sdk.2",
-  "releaseUrl": "https://github.com/palmoni5/flutter/releases/download/otzaria-3.50.1-native.2",
+  "frameworkRevision": "932459a9197a33892760885025edb4db8835c8f8",
+  "frameworkTree": "c1627c24dbc99e87d54a81d0ea28bcc5f5b48534",
+  "engineRevision": "9cd60c2018612c4602571f959abc20236181c996",
+  "sourceCommit": "4ca13354db3c3077408524535fcc8e00410ed2e6",
+  "compiledContentHash": "2525d2db4629005f7bc07f89f97568ed80d27dbc",
+  "assemblyCommit": "0c23bce7d56d7c351d4566c106e59995a0bd64a5",
+  "sdkReleaseUrl": "https://github.com/palmoni5/flutter/releases/download/otzaria-3.50.4-sdk.1",
+  "releaseUrl": "https://github.com/palmoni5/flutter/releases/download/otzaria-3.50.4-native.1",
   "historicalReleaseApproval": false,
   "nativeModeScope": {
     "windowsRelease": "custom",
@@ -19,45 +19,45 @@
   "architectures": {
     "x64": {
       "sdkArchive": {
-        "name": "flutter-otzaria-3.50.1-windows-x64-native-test-candidate.zip",
-        "sha256": "a9fe77e65780ee497f3bff8d7ee490d1c3186cd7ec3f15232c592e027c752e5c",
-        "bytes": 771198655
+        "name": "flutter-otzaria-3.50.4-windows-x64-native-test-candidate.zip",
+        "sha256": "6f60760dfe8a22619a7c49d3ad57d0c31e62f25cfabfefbf6dcf2586647ba0bf",
+        "bytes": 771411053
       },
       "engineArchive": {
         "name": "flutter_windows-windows-x64-release.zip",
-        "sha256": "8b7ec29fc36677039ce0e1155c6f1f03b43e21f9476be0bbe85fc2a584fc6a7f",
-        "bytes": 70026994
+        "sha256": "ef27e36436708234afab86744aee62aba992475b10d0d06374abf56331363bed",
+        "bytes": 69856630
       },
       "engineBinarySha256": {
-        "flutter_windows.dll": "2f5aaa1b74ecab16eb09bb182e112df7e77049c79d8e5cc1dd4e75df830efcbb",
+        "flutter_windows.dll": "1b53784ab6a6bd26ab8a872493709f34ac1e7ce4ee7d7c5c500e7ce38538649d",
         "flutter_windows.dll.exp": "f23c94d9b226361474ae3b24ea4430ae058ba518b5a1e21ccbcd1c5a5aed33d3",
         "flutter_windows.dll.lib": "2ead86b9b2941c961557e8455e4a55ff51197590bf69e26a6bc5d8bc681a511b",
-        "flutter_windows.dll.pdb": "118ec3aea0f60aa9ba9348f4b27e234457b1b5a5db2483750cfd23c9a8113eb9"
+        "flutter_windows.dll.pdb": "8bf1ff8cbca93e5077efbaf0efde0b7b287ab1f54436849e2a9ac1adbe1064b1"
       },
-      "overlayManifestSha256": "e06007a58aaca7f9ae4f7b47fd2e34f6c481156cb1e4bf25e61d2d947ae6d8b9",
-      "candidateGateSha256": "808c183d71e08dbbbc8d837389866f84b79cfd16e4af0b3b9374994f77652fe9",
-      "combinedSmokeSha256": "6d3644168b8de4242cee2523d18a8d1acf50c0f92664cac9b104a64a6da8e8a8"
+      "overlayManifestSha256": "3d1dcafdcdaa75c8f2cf7153c0b56ba98742be94a0069c56e9e0278d580722d4",
+      "candidateGateSha256": "9a5142589e325b283dbd3971ade576c7a8796c79096a717fedea694292c1fdb6",
+      "combinedSmokeSha256": "b9ae4cae3976db17347bad69fd1c9df2dbc5c7bb55b39ee0ffb495d956c935d5"
     },
     "arm64": {
       "sdkArchive": {
-        "name": "flutter-otzaria-3.50.1-windows-arm64-native-test-candidate.zip",
-        "sha256": "e198537180b85e651c6865c58ca965674b3d6242b6816a8a4b53cd47a4292df4",
-        "bytes": 688685138
+        "name": "flutter-otzaria-3.50.4-windows-arm64-native-test-candidate.zip",
+        "sha256": "07db5ed579fb967d93ac08eba1dbffae85c72a689b7e65f16f85e3217fe8df4c",
+        "bytes": 688033010
       },
       "engineArchive": {
         "name": "flutter_windows-windows-arm64-release.zip",
-        "sha256": "2d058751b5162b05fd77eb065048b1a07da2c0d581bf2fbf1f41762b9425e006",
-        "bytes": 66333019
+        "sha256": "33e101f20621bb6b4e849bffd6236d75f65bbe4cdb8bafb6033fbbd84bea7916",
+        "bytes": 66075299
       },
       "engineBinarySha256": {
-        "flutter_windows.dll": "53cc2442004904c2017e3b312c6d172dddc69efaba8310eeb3f95cc6947a69b0",
+        "flutter_windows.dll": "6b1eb7ab824029cd22cf1a7f6b613c9b6d737c95a61e8a480b69a6c8624399ef",
         "flutter_windows.dll.exp": "54bbb55701817a27d20350f8e0aeee3759f7b37f15ee36d0cb4964702242a3fd",
         "flutter_windows.dll.lib": "8bd7b9f0b1d10e275f40074156de6f2ae47e05ff6821f6911cf4b608146d385f",
-        "flutter_windows.dll.pdb": "5bf01983677d0217f85e7062e9f46d13afbe161c4c515a2e3bb3c0b5fb9b043b"
+        "flutter_windows.dll.pdb": "d6379361f94b7ea700464980f4029fdc15124d818fa34e12a467a2c54a197bd4"
       },
-      "overlayManifestSha256": "1a9d2687aa332080e7ac74f1ebf3b6de7191b40dc92ffa8583e5decd81f9665b",
-      "candidateGateSha256": "8a55d3fb3bc00ec0bfa86ee3cf41e609b64ffcc6f7bb51f82e647fecbaef93ff",
-      "combinedSmokeSha256": "f12446d8eb492a58d43c010fa478798549e00df28d0338ff2898144ce6ab967f"
+      "overlayManifestSha256": "75f232900d458a6c7228b4be56af3f535748de8b63ce956e17e66dfa7eb09f82",
+      "candidateGateSha256": "e159073480975508fd44761e9087f38dea0bf218c196b968900dd5de9e1c2194",
+      "combinedSmokeSha256": "244724ac7257d8689c8a45584133c5aed695e772c9f70c751060e70d6d44b6e8"
     }
   },
   "legacy": {

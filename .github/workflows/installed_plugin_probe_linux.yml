@@ -145,14 +145,14 @@ jobs:
       - uses: ./.github/actions/setup-flutter
         if: matrix.arch == 'x64'
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache: false
 
       - name: Bootstrap the locked native ARM64 Flutter SDK
         if: matrix.arch == 'arm64'
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache: false
 
       - name: Require the native host and Dart architecture

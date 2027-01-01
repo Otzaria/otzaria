@@ -132,6 +132,7 @@ class _LibrarySettingsPanelState extends State<LibrarySettingsPanel> {
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<SettingsBloc, SettingsState>(
+      buildWhen: SettingsState.changedBesidesPaneLayout,
       builder: (context, state) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

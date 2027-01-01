@@ -172,7 +172,11 @@ void main() {
       List<ToolCatalogEntry> opened,
     })
   >
-  pumpPanel(WidgetTester tester, {List<PluginGroup> groups = const []}) async {
+  pumpPanel(
+    WidgetTester tester, {
+    List<PluginGroup> groups = const [],
+    ToolsLauncherSection section = ToolsLauncherSection.extensions,
+  }) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -217,6 +221,7 @@ void main() {
                   width: 480,
                   height: 760,
                   child: ToolsLauncherPanel(
+                    section: section,
                     showDevTools: false,
                     onClose: () {},
                     onToolSelected: opened.add,
@@ -336,7 +341,10 @@ void main() {
     (
       tester,
     ) async {
-      final harness = await pumpPanel(tester);
+      final harness = await pumpPanel(
+        tester,
+        section: ToolsLauncherSection.tools,
+      );
 
       await openTileMenu(tester, 'לוח שנה');
       await tester.tap(find.text('הסתר מהממשק'));
@@ -361,7 +369,10 @@ void main() {
   );
 
   testWidgets('הזזה של כלי מובנה בתפריט דורשת סיסמת סייפר', (tester) async {
-    final harness = await pumpPanel(tester);
+    final harness = await pumpPanel(
+      tester,
+      section: ToolsLauncherSection.tools,
+    );
 
     await openTileMenu(tester, 'לוח שנה');
     await tester.tap(find.text('הזזה'));
@@ -397,6 +408,7 @@ void main() {
     (tester) async {
       final harness = await pumpPanel(
         tester,
+        section: ToolsLauncherSection.tools,
         groups: [
           PluginGroup(
             id: 'helpers',

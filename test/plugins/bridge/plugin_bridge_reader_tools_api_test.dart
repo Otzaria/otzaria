@@ -35,7 +35,8 @@ import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/workspace.dart';
 
-import '../../helpers/inline_bookmark_removal.dart';
+import '../../helpers/inline_bookmark_writes.dart';
+import '../../helpers/inline_worker_mutation.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 
 class _MockHistoryBloc extends Mock implements HistoryBloc {}
@@ -80,7 +81,7 @@ class _StubTabsBloc extends Mock implements TabsBloc {
 
 /// מחסן סימניות בזיכרון — עוקף את Hive, שאינו פתוח בבדיקות.
 class _InMemoryBookmarkRepository extends BookmarkRepository
-    with InlineBookmarkRemoval {
+    with InlineBookmarkWrites {
   List<Bookmark> stored = [];
 
   @override
@@ -98,7 +99,8 @@ class _InMemoryBookmarkRepository extends BookmarkRepository
   Future<void> clearBookmarks() async => stored = [];
 }
 
-class _InMemoryHistoryRepository extends HistoryRepository {
+class _InMemoryHistoryRepository extends HistoryRepository
+    with InlineWorkerMutation<Bookmark> {
   _InMemoryHistoryRepository(this.stored);
 
   List<Bookmark> stored;
@@ -110,7 +112,7 @@ class _InMemoryHistoryRepository extends HistoryRepository {
   Future<List<Bookmark>> loadHistory() async => stored;
 
   @override
-  Future<List<Bookmark>> mutateHistory(
+  Future<List<Bookmark>> mutate(
     List<Bookmark> Function(List<Bookmark> current) apply,
   ) async => stored = apply(stored);
 }

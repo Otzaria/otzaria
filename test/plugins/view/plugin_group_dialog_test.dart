@@ -278,7 +278,7 @@ void main() {
       onSave: (_, ids) async => savedIds = ids,
     );
     expect(find.byTooltip(RegExp('מושבת')), findsOneWidget);
-    expect(find.byTooltip(RegExp('מוסתר מלוח הכלים')), findsOneWidget);
+    expect(find.byTooltip(RegExp('מוסתר מהממשק')), findsOneWidget);
     expect(badge('a', FluentIcons.prohibited_24_regular), findsOneWidget);
     expect(badge('b', FluentIcons.eye_off_24_regular), findsOneWidget);
     expect(badge('a', FluentIcons.folder_24_regular), findsNothing);

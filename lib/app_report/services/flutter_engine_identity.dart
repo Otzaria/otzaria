@@ -5,8 +5,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
-/// זהות `flutter_windows.dll` שליד התוכנה. בנייה מקומית עם מנוע לא מתוקן
-/// קורסת בדרייברי GPU (#7061); ה-hash מאפשר לזהות זאת בדיווח.
+/// זהות `flutter_windows.dll` שליד התוכנה. לבנייה מקומית עם מנוע לא מתוקן
+/// חסרים תיקוני קריסות; ה-hash מאפשר לזהות זאת בדיווח.
 class FlutterEngineIdentity {
   FlutterEngineIdentity._();
 

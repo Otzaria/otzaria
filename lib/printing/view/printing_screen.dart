@@ -380,6 +380,9 @@ class _PrintingScreenState extends State<PrintingScreen> {
   late bool _continuousText;
 
   final Map<String, String> _commentaryContentCache = {};
+
+  /// כגודל הקבוצה של DbReadWorker.batched: קבוצה אחת בכל פעם אצל ה-worker.
+  static const _commentaryLoadBatch = 64;
   List<PersonalNote>? _personalNotesCache;
   Future<List<PersonalNote>>? _pendingPersonalNotes;
 
@@ -1869,6 +1872,32 @@ class _PrintingScreenState extends State<PrintingScreen> {
             tableOfContents: widget.tableOfContents,
           )
         : null;
+    // המפרשים של כל הטווח נבחרים קודם, והתוכן נטען בקבוצות במקביל: קריאה
+    // אחת לכל קטע בזה אחר זה הייתה שולחת ל-worker בקשה נפרדת לכל קטע.
+    final printableByLine = <List<Link>>[];
+    if (_includeCommentaries) {
+      for (var i = selectedStart; i < selectedEnd; i++) {
+        final printable = <Link>[];
+        for (final link in await getLinksforIndexs(
+          indexes: [i],
+          links: linksByLine[i + 1] ?? const [],
+          commentatorsToShow: _selectedCommentators,
+        )) {
+          // מפרש עם מגבלת הדפסה נחתך לפי הקטעים שלו לאורך כל העבודה.
+          final selected = await limit.take(link);
+          if (selected != null) printable.add(selected);
+        }
+        printableByLine.add(printable);
+      }
+      final pending = printableByLine.expand((links) => links).toList();
+      for (var i = 0; i < pending.length; i += _commentaryLoadBatch) {
+        await Future.wait([
+          for (final link in pending.skip(i).take(_commentaryLoadBatch))
+            _getCommentaryContent(link, keepHtml: keepHtml),
+        ]);
+      }
+    }
+
     final paragraphLines = <String>[];
     int? paragraphItem;
 
@@ -1887,19 +1916,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
       final printedLinks = <Link>[];
 
       if (_includeCommentaries) {
-        final linksForLine = await getLinksforIndexs(
-          indexes: [i],
-          links: linksByLine[lineNumber1Based] ?? const [],
-          commentatorsToShow: _selectedCommentators,
-        );
-
-        // מפרש עם מגבלת הדפסה נחתך לפי הקטעים שלו לאורך כל העבודה.
-        final printable = <Link>[];
-        for (final link in linksForLine) {
-          final selected = await limit.take(link);
-          if (selected != null) printable.add(selected);
-        }
-
+        final printable = printableByLine[i - selectedStart];
         if (printable.isNotEmpty) {
           commentaryBlocks.add({'kind': 'commentaryTitle', 'title': 'מפרשים'});
 

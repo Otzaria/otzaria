@@ -1024,6 +1024,58 @@ void main() {
     expect(FindRefRecentStore.load(), contains('בראשית'));
   });
 
+  group('השורות נבנות רק כשמשתנה אם התוצאות שייכות לשדה', () {
+    late int rowBuilds;
+    bool tapEnabled(WidgetTester tester) =>
+        tester.widget<ListTile>(find.byType(ListTile).first).onTap != null;
+    Future<int> type(WidgetTester tester, String text) async {
+      rowBuilds = 0;
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump();
+      return rowBuilds;
+    }
+
+    Future<void> showResults(WidgetTester tester) async {
+      await _pumpPanel(
+        tester,
+        results: [for (var i = 1; i <= 15; i++) _ref('בראשית פרק $i')],
+      );
+      await tester.enterText(find.byType(TextField), 'בראשית');
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      expect(tapEnabled(tester), isTrue);
+      debugOnRebuildDirtyWidget = (element, _) {
+        if (element.widget is ListTile) rowBuilds++;
+      };
+      addTearDown(() => debugOnRebuildDirtyWidget = null);
+    }
+
+    Future<void> finish(WidgetTester tester) async {
+      debugOnRebuildDirtyWidget = null;
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+    }
+
+    testWidgets('אות שאחרי תוצאות ישנות אינה בונה את השורות', (tester) async {
+      await showResults(tester);
+      // האות הראשונה הופכת את התוצאות לישנות: השורות נבנות ואינן נפתחות.
+      expect(await type(tester, 'בראשית א'), greaterThan(0));
+      expect(tapEnabled(tester), isFalse);
+      // אות נוספת משאירה אותן ישנות, ואין מה לבנות.
+      expect(await type(tester, 'בראשית א ב'), 0);
+      expect(tapEnabled(tester), isFalse);
+      await finish(tester);
+    });
+
+    testWidgets('חזרה לשאילתה של התוצאות מחזירה את הלחיצה', (tester) async {
+      await showResults(tester);
+      expect(await type(tester, 'בראשית א'), greaterThan(0));
+      expect(await type(tester, 'בראשית'), greaterThan(0));
+      expect(tapEnabled(tester), isTrue);
+      await finish(tester);
+    });
+  });
+
   testWidgets('תוצאות מוצגות עם נתיב הספר ומספר התוצאות', (tester) async {
     await _pumpPanel(
       tester,

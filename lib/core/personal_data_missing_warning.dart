@@ -32,7 +32,8 @@ class PersonalDataMissingWarning {
   static Future<void> showIfNeeded() async {
     if (!_pending) return;
     _pending = false;
-    if (!await BackupService.latestBackupHasUserData()) return;
+    final backupPath = await BackupService.findLatestBackupWithUserData();
+    if (backupPath == null) return;
     final context = navigatorKey.currentContext;
     if (context == null || !context.mounted) return;
     final restore = await showTwoActionsDialog(
@@ -47,6 +48,6 @@ class PersonalDataMissingWarning {
       confirmText: restoreText,
     );
     if (restore != true || !context.mounted) return;
-    await BackupRestoreFlow.restoreLatest(context);
+    await BackupRestoreFlow.restoreLatest(context, filePath: backupPath);
   }
 }

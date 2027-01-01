@@ -577,11 +577,21 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
 
   Widget _buildStandardTitle(BuildContext context, NavigationState navState) {
     final title = switch (navState.currentScreen) {
-      Screen.settings => 'הגדרות',
+      Screen.settings when !_isNarrowSettings(context) => 'הגדרות',
       Screen.search => 'חיפוש',
       _ => 'אוצריא',
     };
     return _buildPanelTitle(context, context.settingsText(title));
+  }
+
+  /// בהגדרות צרות (`MySettingsScreen`) השם "הגדרות" בסרגל של המסך עצמו.
+  bool _isNarrowSettings(BuildContext context) {
+    final rail = !WindowClass.usesSideNavigationOf(context)
+        ? 0.0
+        : AppDensity.of(context).isCompact
+        ? LayoutConstraints.navRailWidthCompact
+        : LayoutConstraints.navRailWidth;
+    return MediaQuery.sizeOf(context).width - rail < LayoutBreakpoints.compact;
   }
 
   Widget _buildPanelTitle(BuildContext context, String title) {
@@ -621,7 +631,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  context.settingsText('עיון'),
+                  context.settingsText('אוצריא'),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
@@ -990,7 +1000,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          context.settingsText('עיון'),
+                          context.settingsText('אוצריא'),
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),

@@ -257,6 +257,7 @@ class TextSettingsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<SettingsBloc, SettingsState>(
+      buildWhen: SettingsState.changedBesidesPaneLayout,
       builder: (context, settingsState) {
         final content = SettingsTabScrollView(
           child: ToolPanelWrapper(

@@ -7,9 +7,11 @@ import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/utils/plugin_icon_resolver.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 
-/// המסך שבו המשגר מוצג: "כלים" (מובנים ותוספים מאומתים) או "הרחבות" (שאר
-/// התוספים).
+/// המסך שבו המשגר מוצג: "כלים" (הכלים המובנים) או "הרחבות" (כל התוספים).
 enum ToolsLauncherSection { tools, extensions }
+
+/// קבוצת התצוגה של רשומה במשגר, לפי סדר ההצגה.
+enum ToolsLauncherGroup { builtInTools, approvedPlugins, unapprovedPlugins }
 
 /// רשומת תצוגה מאוחדת לכלי מובנה או לתוסף.
 class ToolCatalogEntry {
@@ -43,12 +45,17 @@ class ToolCatalogEntry {
   bool get isPlugin => plugin != null;
   bool get isDevelopment => plugin?.isDevelopment ?? false;
 
-  /// תוסף שאוצריא אימתה ואישרה מוצג בכלים; כל תוסף אחר — בהרחבות.
+  /// תוסף שאוצריא אימתה ואישרה.
   bool get isVerified => trustMark == PluginTrustMark.verified;
 
-  ToolsLauncherSection get section => isPlugin && !isVerified
-      ? ToolsLauncherSection.extensions
-      : ToolsLauncherSection.tools;
+  ToolsLauncherSection get section =>
+      isPlugin ? ToolsLauncherSection.extensions : ToolsLauncherSection.tools;
+
+  ToolsLauncherGroup get launcherGroup => switch ((isPlugin, isVerified)) {
+    (false, _) => ToolsLauncherGroup.builtInTools,
+    (true, true) => ToolsLauncherGroup.approvedPlugins,
+    (true, false) => ToolsLauncherGroup.unapprovedPlugins,
+  };
 
   /// [order] דוחק את סדר הקטלוג — משמש כשהמשתמש קבע סדר משלו לכלים המובנים.
   factory ToolCatalogEntry.fromBuiltIn(BuiltInToolMeta meta, {int? order}) =>

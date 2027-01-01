@@ -110,7 +110,7 @@ class CheckoutFlutterSdkTests(unittest.TestCase):
             script = textwrap.dedent(step[1].split("        run: |\n", 1)[1])
             for version, source, has_action in (("3.47.7", "legacy-workflow", False),
                                                 ("3.47.9", "legacy-workflow", True),
-                                                ("3.50.1", "manifest", True)):
+                                                ("3.50.4", "manifest", True)):
                 with self.subTest(store=store, version=version):
                     self.path.write_text(f"with:\n  flutter-version: {version}\n")
                     if has_action:

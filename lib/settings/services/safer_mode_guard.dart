@@ -4,10 +4,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/utils/leave_settings.dart';
 import 'package:otzaria/settings/engine/settings_engine_exports.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/dialogs/safer_mode_password_dialog.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
@@ -178,7 +180,11 @@ class _SaferModeGuardState extends State<SaferModeGuard> {
   Widget _buildLockScreen() {
     return Builder(
       builder: (context) {
-        final state = OtzariaEmptyState.large(
+        // הנעילה מכסה את ההגדרות עם דרך החזרה שלהן, ולכן היא מציעה אותה בעצמה.
+        final backText = context.settingsText('חזרה לקריאה');
+        OtzariaEmptyState state({
+          required bool showsBack,
+        }) => OtzariaEmptyState.large(
           icon: FluentIcons.lock_closed_24_regular,
           title: context.settingsText('הנך במצב סייפר'),
           message: context.settingsText('נדרשת סיסמה כדי לגשת להגדרות'),
@@ -193,6 +199,12 @@ class _SaferModeGuardState extends State<SaferModeGuard> {
                 _showPasswordDialog();
               },
             ),
+            if (showsBack)
+              ActionButton.neutral(
+                icon: FluentIcons.arrow_left_24_regular,
+                text: backText,
+                onPressed: () => leaveSettings(context),
+              ),
           ],
         );
         return Scaffold(
@@ -200,11 +212,20 @@ class _SaferModeGuardState extends State<SaferModeGuard> {
           body: LayoutBuilder(
             builder: (context, constraints) {
               if (constraints.maxWidth >= LayoutBreakpoints.compact) {
-                return state;
+                return state(showsBack: true);
               }
               return Column(
                 children: [
                   AppTopBar(
+                    leadingItems: [
+                      AppTopBarItem(
+                        widget: BarButton.icon(
+                          tooltip: backText,
+                          icon: FluentIcons.arrow_left_24_regular,
+                          onPressed: () => leaveSettings(context),
+                        ),
+                      ),
+                    ],
                     center: Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: AppTopBarTitle(
@@ -215,7 +236,7 @@ class _SaferModeGuardState extends State<SaferModeGuard> {
                       ),
                     ),
                   ),
-                  Expanded(child: state),
+                  Expanded(child: state(showsBack: false)),
                 ],
               );
             },

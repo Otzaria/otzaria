@@ -151,6 +151,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('הקלדה אחרי חיפוש אינה בונה מחדש את התוצאות', (tester) async {
+    await pumpScreen(tester);
+    await submit(tester, '3', link: true);
+    await completeSearch(tester);
+    expect(find.byType(GematriaResultCard), findsOneWidget);
+
+    var cards = 0;
+    var total = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      total++;
+      if (element.widget is GematriaResultCard) cards++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    for (final text in ['ש', 'של', 'שלו', 'שלום']) {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump();
+    }
+    debugOnRebuildDirtyWidget = null;
+
+    // הערך החי מתעדכן בשדה בלבד; התוצאות הקודמות נשארות כמו שהן.
+    // dev: כרטיס התוצאה נבנה בכל אות, 1,484 רכיבים בארבע אותיות.
+    expect(cards, 0);
+    expect(total, lessThan(700));
+    expect(find.byType(GematriaResultCard), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('gematria-live-value')))
+          .data,
+      '376',
+    );
+  });
+
   group('ערך הגימטריה בזמן ההקלדה (#7013)', () {
     const liveValue = ValueKey('gematria-live-value');
 

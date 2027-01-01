@@ -6,14 +6,15 @@ import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 
 class PdfZoomBar extends StatelessWidget {
-  final double currentZoom;
+  /// האחוזים ([PdfZoomPercentage]); נבנים לבדם בכל שינוי זום, בלי הכפתורים.
+  final Widget zoomLabel;
   final VoidCallback onZoomIn;
   final VoidCallback onZoomOut;
   final VoidCallback onResetZoom;
 
   const PdfZoomBar({
     super.key,
-    required this.currentZoom,
+    required this.zoomLabel,
     required this.onZoomIn,
     required this.onZoomOut,
     required this.onResetZoom,
@@ -21,7 +22,6 @@ class PdfZoomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final zoomPercentage = (currentZoom * 100).round();
     final divider = Theme.of(context).colorScheme.outlineVariant;
 
     return FloatingPanel(
@@ -84,13 +84,13 @@ class PdfZoomBar extends StatelessWidget {
             // תצוגת אחוזים
             SizedBox(
               width: 50,
-              child: Text(
-                '$zoomPercentage%',
+              child: DefaultTextStyle.merge(
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w500,
                   fontSize: 15,
                 ),
+                child: zoomLabel,
               ),
             ),
           ],
@@ -98,4 +98,13 @@ class PdfZoomBar extends StatelessWidget {
       ),
     );
   }
+}
+
+class PdfZoomPercentage extends StatelessWidget {
+  const PdfZoomPercentage({super.key, required this.zoom});
+
+  final double zoom;
+
+  @override
+  Widget build(BuildContext context) => Text('${(zoom * 100).round()}%');
 }
