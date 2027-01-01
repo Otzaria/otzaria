@@ -18,6 +18,7 @@ on:
       # משפיע ישירות על מחזור החיים של ה-WebView שמתארח בו.
       - "lib/core/windowing/**"
       - "lib/main.dart"
+      - "lib/startup/**"
       # רצועת הטאבים ומודל הטאבים מארחים את חלוניות ה-WebView של התוספים.
       - "lib/navigation/**"
       - "lib/tabs/**"

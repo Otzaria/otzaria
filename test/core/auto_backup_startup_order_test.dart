@@ -16,7 +16,7 @@ void main() {
 
   for (final lineEnding in {'LF': '\n', 'CRLF': '\r\n'}.entries) {
     group(lineEnding.key, () {
-      final source = File('lib/main.dart')
+      final source = File('lib/startup/deferred_startup_tasks.dart')
           .readAsStringSync()
           .replaceAll('\r\n', '\n')
           .replaceAll('\n', lineEnding.value);

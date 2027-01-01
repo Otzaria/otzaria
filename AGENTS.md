@@ -177,7 +177,8 @@ speeding it up.
 
 ### Running work after the window is revealed
 
-Deferred work lives in a `_runDeferredX()` function in `main.dart`, launched with `unawaited(...)`,
+Deferred work lives in a `_runDeferredX()` function in `lib/startup/deferred_startup_tasks.dart` (a
+`part` of `main.dart`), launched with `unawaited(...)`,
 and waits for the reveal with a timeout so it still runs if the reveal never lands:
 
 ```dart

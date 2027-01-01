@@ -20,6 +20,7 @@ on:
       - 'lib/indexing/**'
       - 'lib/printing/**'
       - 'lib/main.dart'
+      - 'lib/startup/**'
       - 'lib/plugins/**'
       - 'lib/core/diagnostics/**'
       - 'pubspec.yaml'
