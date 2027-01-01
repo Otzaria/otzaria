@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:otzaria/shortcuts/shortcut_preferences.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -240,6 +241,7 @@ void main() {
   late SettingsScreenController controller;
 
   setUp(() async {
+    ShortcutHelper.isMacForTesting = false;
     cache = _TrackingCache();
     await Settings.init(cacheProvider: cache);
     DynamicShortcutRegistry.instance.loadFromJson('[]');
@@ -253,6 +255,7 @@ void main() {
   });
 
   tearDown(() async {
+    ShortcutHelper.isMacForTesting = null;
     SettingsSearchRegistry.instance.consumePendingRequest();
     controller.dispose();
     await navigation.close();
