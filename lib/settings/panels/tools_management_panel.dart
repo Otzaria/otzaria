@@ -768,9 +768,13 @@ class PluginSelection extends ChangeNotifier {
     final next = {...ids};
     if (selected) {
       next.add(id);
-      if (inUse) _chosenInUse.add(id);
     } else {
       next.remove(id);
+    }
+    if (selected && inUse) {
+      _chosenInUse.add(id);
+    } else {
+      _chosenInUse.remove(id);
     }
     _ids = next;
     notifyListeners();

@@ -2133,6 +2133,16 @@ void main() {
       expect(event.onlyIfUnused, isTrue);
     });
 
+    test('סימון חוזר קובע מחדש אם התוסף בשימוש: ההגנה לפי הסימון האחרון', () {
+      final selection = PluginSelection()..enter(onlyIfUnused: true);
+      addTearDown(selection.dispose);
+      selection.toggle('a', selected: true, inUse: true);
+      expect(selection.onlyIfUnused, isFalse);
+      selection.toggle('a', selected: false);
+      selection.toggle('a', selected: true);
+      expect(selection.onlyIfUnused, isTrue);
+    });
+
     testWidgets('ביטול הסינון בלי לבחור תוסף שבשימוש: ההגנה נשארת', (
       tester,
     ) async {
