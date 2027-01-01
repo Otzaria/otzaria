@@ -517,6 +517,18 @@ bool queryMatchesInlineNoteOnly(
   return !matches(cleanMain);
 }
 
+typedef _WorkerOutcome = ({
+  List<TextSearchResult> results,
+  bool truncated,
+  bool skippedBefore,
+});
+
+const _WorkerOutcome _noResults = (
+  results: <TextSearchResult>[],
+  truncated: false,
+  skippedBefore: false,
+);
+
 class _SearchWorkerHost {
   _SearchWorkerHost._();
 
@@ -528,29 +540,28 @@ class _SearchWorkerHost {
   Future<void>? _startFuture;
   Completer<void>? _startCompleter;
   int _nextRequestId = 0;
-  final Map<int, Completer<({List<TextSearchResult> results, bool truncated})>>
-  _pending = {};
+  final Map<int, Completer<_WorkerOutcome>> _pending = {};
 
   // אותה רשימת שורות נשלחת ל-worker פעם אחת; אחריה נשלחת רק השאילתה.
   List<String>? _lastSentContent;
   int _lastContentId = 0;
 
-  Future<({List<TextSearchResult> results, bool truncated})> search({
+  Future<_WorkerOutcome> search({
     required List<String> content,
     required String query,
     required String patternSource,
     String? narrowKey,
     ({int start, int? end})? range,
+    int? anchorLine,
     bool Function()? isCurrent,
   }) async {
     await _ensureStarted();
     if (isCurrent?.call() == false) {
-      return (results: const <TextSearchResult>[], truncated: false);
+      return _noResults;
     }
 
     final requestId = ++_nextRequestId;
-    final completer =
-        Completer<({List<TextSearchResult> results, bool truncated})>();
+    final completer = Completer<_WorkerOutcome>();
     _pending[requestId] = completer;
 
     final bool contentChanged = !identical(content, _lastSentContent);
@@ -568,6 +579,7 @@ class _SearchWorkerHost {
       'narrowKey': narrowKey,
       'rangeStart': range?.start,
       'rangeEnd': range?.end,
+      'anchorLine': anchorLine,
     };
     if (contentChanged) {
       message['content'] = content;
@@ -663,13 +675,11 @@ class _SearchWorkerHost {
               )
               .toList(growable: false),
           truncated: message['truncated'] as bool? ?? false,
+          skippedBefore: message['skippedBefore'] as bool? ?? false,
         ));
         break;
       case 'canceled':
-        completer.complete((
-          results: const <TextSearchResult>[],
-          truncated: false,
-        ));
+        completer.complete(_noResults);
         break;
       case 'error':
         // ייתכן שהמטמון של ה-worker לא נבנה; הבקשה הבאה תשלח את התוכן שוב.
@@ -685,10 +695,7 @@ class _SearchWorkerHost {
   Future<void> resetForTesting() async {
     for (final completer in _pending.values) {
       if (!completer.isCompleted) {
-        completer.complete((
-          results: const <TextSearchResult>[],
-          truncated: false,
-        ));
+        completer.complete(_noResults);
       }
     }
     _pending.clear();
@@ -823,6 +830,7 @@ class SectionSearchWorkerRuntime {
           final address = _SearchAddress();
           bool canceled = false;
           bool truncated = false;
+          bool skippedBefore = false;
 
           final rangeStart = request['rangeStart'] as int? ?? 0;
           final requestedEnd = request['rangeEnd'] as int?;
@@ -830,6 +838,16 @@ class SectionSearchWorkerRuntime {
               requestedEnd == null || requestedEnd > cleanLines.length
               ? cleanLines.length
               : requestedEnd;
+
+          // עד השורה הפתוחה נשמרות רק ההופעות האחרונות; ממנה התקרה מותירה
+          // לפניה חצי מהתוצאות כשיש אחריה מספיק (issue #8405).
+          final anchorLine = request['anchorLine'] as int? ?? rangeStart;
+          var limit = anchorLine > rangeStart ? 1 << 62 : _maxSearchResults;
+          void keepLast(int count) {
+            if (results.length <= count) return;
+            results.removeRange(0, results.length - count);
+            skippedBefore = true;
+          }
 
           // מפתח ארוך יותר נמצא רק בשורות שבהן נמצא הקודם ([inBookNarrowKey]).
           final narrowKey = request['narrowKey'] as String?;
@@ -851,8 +869,15 @@ class SectionSearchWorkerRuntime {
           }
 
           for (int i = rangeStart; i < rangeEnd; i++) {
+            if (i == anchorLine && anchorLine > rangeStart) {
+              keepLast(_maxSearchResults);
+              limit =
+                  results.length +
+                  _maxSearchResults -
+                  min(results.length, _maxSearchResults ~/ 2);
+            }
             final line = cleanLineAt(i);
-            if (results.length >= _maxSearchResults) {
+            if (results.length >= limit) {
               if (mayMatch(i) &&
                   pattern
                       .allMatches(line)
@@ -880,7 +905,7 @@ class SectionSearchWorkerRuntime {
 
             // תוצאה לכל הופעה, לניווט אל כל אחת. התאמה עודפת אחת מעבר
             // לקיבולת משמשת רק כגבול ל-snippet.
-            final remainingCapacity = _maxSearchResults - results.length;
+            final remainingCapacity = limit - results.length;
             lineMatches.clear();
             for (final match
                 in mayMatch(i)
@@ -906,12 +931,12 @@ class SectionSearchWorkerRuntime {
                 'matchOffset': match.start,
                 'lineLength': line.length,
               });
-              if (results.length >= _maxSearchResults) {
+              if (results.length >= limit) {
                 truncated = m < lineMatches.length - 1;
                 break;
               }
             }
-            if (results.length >= _maxSearchResults) {
+            if (results.length >= limit) {
               if (truncated) break;
               continue;
             }
@@ -935,8 +960,11 @@ class SectionSearchWorkerRuntime {
                   'lineLength': line.length,
                   'continuesToNextLine': true,
                 });
-                if (results.length >= _maxSearchResults) continue;
+                if (results.length >= limit) continue;
               }
+            }
+            if (i < anchorLine && results.length > 2 * _maxSearchResults) {
+              keepLast(_maxSearchResults);
             }
 
             if ((i + 1) % _searchChunkSize == 0) {
@@ -956,6 +984,8 @@ class SectionSearchWorkerRuntime {
             continue;
           }
 
+          keepLast(_maxSearchResults);
+          truncated = truncated || skippedBefore;
           _narrowFrom = narrowKey == null || truncated
               ? null
               : (
@@ -968,6 +998,7 @@ class SectionSearchWorkerRuntime {
             'requestId': requestId,
             'results': results,
             'truncated': truncated,
+            if (skippedBefore) 'skippedBefore': true,
           });
         } catch (error) {
           _mainSendPort.send({
@@ -1032,8 +1063,10 @@ String? inBookNarrowKey(String query, {required bool wholeWord}) {
 /// [patternSource] מוזרק בבדיקות בלבד (הן אינן יכולות לקרוא למנוע);
 /// בייצור התבנית נבנית מהמנוע ב-isolate הראשי ונשלחת ל-worker.
 ///
-/// [onTruncated] נקרא עם `true` כשנמצאו התאמות נוספות אחרי תקרת התוצאות.
+/// [onTruncated] נקרא עם `true` כשנמצאו התאמות נוספות מעבר לתקרת התוצאות.
 /// [range] מצמצם את הסריקה לשורות `[start, end)`; `end` null = עד סוף הספר.
+/// [anchorLine] היא השורה הפתוחה: מעבר לתקרה מוחזרות ההופעות שסביבה, ו-
+/// [onSkippedBefore] נקרא עם `true` כשהושמטו הופעות שלפניהן.
 Future<List<TextSearchResult>> searchInContent({
   required List<String> content,
   required String query,
@@ -1041,6 +1074,8 @@ Future<List<TextSearchResult>> searchInContent({
   ({int start, int? end})? range,
   @visibleForTesting String? patternSource,
   ValueChanged<bool>? onTruncated,
+  int? anchorLine,
+  ValueChanged<bool>? onSkippedBefore,
   bool Function()? isCurrent,
 }) async {
   if (content.isEmpty) return [];
@@ -1057,9 +1092,11 @@ Future<List<TextSearchResult>> searchInContent({
         ? inBookNarrowKey(query, wholeWord: wholeWord)
         : null,
     range: range,
+    anchorLine: anchorLine,
     isCurrent: isCurrent,
   );
   onTruncated?.call(outcome.truncated);
+  onSkippedBefore?.call(outcome.skippedBefore);
   return outcome.results;
 }
 
