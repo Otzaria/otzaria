@@ -228,7 +228,8 @@ class _BookmarkViewState extends State<BookmarkView> {
   }
 
   /// פותח את כל ספרי הקבוצה במיקומם השמור, לצד הטאבים הקיימים.
-  /// ספר שכבר פתוח מקבל מיקוד ונגלל למיקום הסימניה.
+  /// ספר שכבר פתוח מקבל מיקוד ונגלל למיקום הסימניה. מקום נוסף באותו ספר
+  /// נפתח בטאב משלו, ולא מזיז את הטאב של המקום הקודם (#8472).
   void _openGroup(
     BuildContext context,
     BookmarkGroup group, {
@@ -236,13 +237,14 @@ class _BookmarkViewState extends State<BookmarkView> {
   }) {
     final tabsBloc = context.read<TabsBloc>();
     final screenWidth = readingLayoutWidthOf(context);
+    final seenBooks = <String>{};
     for (final bookmark in group.items) {
       tabsBloc.add(
         OpenOrFocusTab(
           // כל ספר מודגש כשהשורה שלו מוצגת בטאב הפעיל.
           _tabHighlightingBookmark(bookmark, screenWidth),
-          targetTitle: bookmark.ref,
           navigateToPositionIfReused: true,
+          reuseOnlyAtSameLocation: !seenBooks.add(bookIdentity(bookmark.book)),
           inBackground: inBackground,
         ),
       );
@@ -252,10 +254,7 @@ class _BookmarkViewState extends State<BookmarkView> {
     if (group.items.length > 1) {
       final first = group.items.first;
       tabsBloc.add(
-        OpenOrFocusTab(
-          _tabHighlightingBookmark(first, screenWidth),
-          targetTitle: first.ref,
-        ),
+        OpenOrFocusTab(_tabHighlightingBookmark(first, screenWidth)),
       );
     }
     context.read<NavigationBloc>().add(const NavigateToScreen(Screen.reading));
