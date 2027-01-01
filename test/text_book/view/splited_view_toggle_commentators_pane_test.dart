@@ -18,6 +18,7 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/commentators_list_screen.dart';
+import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/splited_view/splited_view_screen.dart';
 import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
@@ -25,6 +26,7 @@ import 'package:otzaria/tour/bloc/tour_state.dart';
 import 'package:otzaria/tour/models/live_tip.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
+import 'package:otzaria/widgets/layout/commentators_filter_screen.dart';
 import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
@@ -126,6 +128,33 @@ void main() {
     await tester.pumpAndSettle();
     return tab;
   }
+
+  testWidgets('בקשת סינון ממתינה לציור חלונית המפרשים', (tester) async {
+    await pumpSplitedView(
+      tester,
+      showSplitView: true,
+      activeCommentators: const ['רש״י'],
+      availableCommentators: const ['רש״י'],
+      commentatorsLoaded: true,
+    );
+    final reader = tester.widget<CombinedView>(find.byType(CombinedView));
+    reader.onOpenCommentatorsPaneWithFilter!();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.byType(CommentatorsFilterScreen), findsOneWidget);
+
+    final pane = tester.widget<TabbedCommentaryPanel>(
+      find.byType(TabbedCommentaryPanel),
+    );
+    expect(pane.filterRequest!.value, isNull);
+    reader.onOpenCommentatorsPane!();
+    await tester.pumpAndSettle();
+    expect(find.byType(CommentatorsFilterScreen), findsNothing);
+    reader.onOpenCommentatorsPaneWithFilter!();
+    await tester.pumpAndSettle();
+    expect(find.byType(CommentatorsFilterScreen), findsOneWidget);
+    expect(pane.filterRequest!.value, isNull);
+  });
 
   testWidgets('לחיצה חוזרת על הערת מפרש משמרת מקור ומבקשת חשיפה', (
     tester,

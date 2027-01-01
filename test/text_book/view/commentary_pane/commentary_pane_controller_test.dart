@@ -132,16 +132,28 @@ void main() {
     pane = CommentaryPaneController();
   });
 
-  testWidgets('סינון המפרשים נשלח אחרי מעבר הלשונית, ומיד כשהיא מוצגת', (
-    tester,
-  ) async {
+  test('בקשת הסינון נשמרת עד שתוחלף או שהחלונית תיסגר', () {
     pane
       ..attach(tab)
       ..showCommentatorsFilter();
-    expect(pane.openFilterRequest.value, 0);
-    await tester.pump(const Duration(seconds: 1));
-    expect(pane.openFilterRequest.value, 1);
-    pane.showCommentatorsFilter();
-    expect(pane.openFilterRequest.value, 2);
+    expect(pane.filterRequest.value, isTrue);
+    pane.showCommentary();
+    expect(pane.filterRequest.value, isFalse);
+    pane.close();
+    expect(pane.filterRequest.value, isNull);
+  });
+
+  test('בקשת סינון מתבטלת במעבר ללשונית אחרת ולהתקשרות לטאב חדש', () {
+    final nextTab = newTab();
+    addTearDown(nextTab.dispose);
+    pane
+      ..attach(tab)
+      ..showCommentatorsFilter()
+      ..selectTab(kLinksTabIndex);
+    expect(pane.filterRequest.value, isNull);
+    pane
+      ..showCommentatorsFilter()
+      ..attach(nextTab);
+    expect(pane.filterRequest.value, isNull);
   });
 }

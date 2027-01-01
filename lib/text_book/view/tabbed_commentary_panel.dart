@@ -60,8 +60,7 @@ class TabbedCommentaryPanel extends StatefulWidget {
   final Function(int)? onTabChanged; // callback כשהטאב משתנה
   final bool showSplitView; // האם במצב מפוצל (true) או מפרשים למטה (false)
   final SelectionSyncController? selectionSyncController;
-  final ValueListenable<int>? openFilterRequest;
-  final ValueNotifier<int>? closeCommentatorsFilterNotifier;
+  final ValueNotifier<bool?>? filterRequest;
   final TextBookTab? tab; // עבור פתיחת כרטסיית מפרשים
 
   /// מדגיש מונח חיפוש בטאב המפרשים בלי להציג ממשק חיפוש — מונח התוצאה
@@ -93,8 +92,7 @@ class TabbedCommentaryPanel extends StatefulWidget {
     this.onTabChanged,
     this.showSplitView = true,
     this.selectionSyncController,
-    this.openFilterRequest,
-    this.closeCommentatorsFilterNotifier,
+    this.filterRequest,
     this.tab,
     this.highlightQueryListenable,
     this.onNavigateToLine,
@@ -286,10 +284,9 @@ class _TabbedCommentaryPanelState extends State<TabbedCommentaryPanel>
           // ב-shrinkWrap כיווץ מפרש מעלים מהציור את המפרש שמעליו
           shrinkWrap: false,
           selectionSyncController: widget.selectionSyncController,
-          openFilterRequest: widget.openFilterRequest,
+          pendingFilterRequest: widget.filterRequest,
           highlightQueryListenable: widget.highlightQueryListenable,
           selectedCommentatorsOverride: state.activeCommentators,
-          closeFilterNotifier: widget.closeCommentatorsFilterNotifier,
           onSelectedCommentatorsOverrideChanged: (commentators) => context
               .read<TextBookBloc>()
               .add(UpdateCommentators(commentators)),
