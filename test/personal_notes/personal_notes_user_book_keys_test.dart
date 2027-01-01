@@ -405,6 +405,25 @@ void main() {
       expect(await idsUnder('שו״ת באר מרדכי'), {'late'});
     });
 
+    test('שינוי כותרת שנוסף אחרי הבדיקה של הגרסה מועבר בלי לחכות לגרסה הבאה '
+        '(#8220)', () async {
+      // הסימון שכתבה גרסת תוכנה שעוד לא הכירה את שינוי הכותרת של 1984.
+      await database.setMetaValue(
+        'renamed_titles_checked',
+        '44|${await database.userBookKeysGeneration()}',
+      );
+      await database.insertNote(
+        _note('old', 'חידושי רמב"ן על בבא בתרא', 1, 'שורה'),
+      );
+
+      await migration(catalogVersion: '44').assignPending(
+        _library([TextBook(id: 1984, title: 'חידושי הרמב"ן על בבא בתרא')]),
+      );
+
+      expect(await idsUnder('חידושי הרמב"ן על בבא בתרא'), {'old'});
+      expect(await idsUnder('חידושי רמב"ן על בבא בתרא'), isEmpty);
+    });
+
     test('קטלוג בלי ספרי המסד הרשמי אינו מסמן את הגרסה כטופלה', () async {
       await database.insertNote(_note('a', 'שות באר מרדכי', 1, 'שורה'));
       await migration(catalogVersion: 'v1').assignPending(_library([userOnly]));

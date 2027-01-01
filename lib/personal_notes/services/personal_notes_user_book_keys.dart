@@ -60,7 +60,10 @@ class PersonalNotesUserBookKeys {
     final version = await _catalogVersion();
     final versionNumber = int.tryParse(version);
     if (versionNumber != null && versionNumber < 40) return;
-    final marker = '$version|${await _database.userBookKeysGeneration()}';
+    // מספר השינויים בטבלה: שינוי שנוסף בגרסת תוכנה חדשה נבדק גם בלי גרסת ספרייה חדשה.
+    final marker =
+        '$version|${await _database.userBookKeysGeneration()}'
+        '|${officialBookTitleRenames.length}';
     if (await _database.metaValue(_renamedTitlesMetaKey) == marker) return;
 
     final books = library.getIndexableBooks();

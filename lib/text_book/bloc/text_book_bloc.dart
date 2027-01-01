@@ -12,6 +12,7 @@ import 'dart:math';
 
 import 'package:otzaria/app_report/services/recent_book_opens.dart';
 import 'package:otzaria/core/error_log_file.dart';
+import 'package:otzaria/core/messages/text_book_messages.dart';
 import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter/scheduler.dart';
@@ -1134,6 +1135,11 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         );
       }
 
+      // ספר רשמי בלי אף שורה לא נמצא בספרייה (למשל כותרת שהשתנתה בעדכון):
+      // מציגים שגיאה ולא דף לבן שנראה כספר שנטען.
+      if (contentLines.isEmpty && !book.source.isUser) {
+        throw const _BookNotFound();
+      }
       loadedLineFlags ??= _loadedContentFlags;
       _openAttempt?.phase('toc');
 
@@ -4415,4 +4421,13 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     );
     emit(current.copyWith(book: updatedBook));
   }
+}
+
+/// ספר שלא נמצא בספרייה. ה-toString הוא ההודעה עצמה, כי מסך השגיאה מציג
+/// אותו כמו שהוא (StateError היה מוסיף "Bad state: " באנגלית).
+class _BookNotFound implements Exception {
+  const _BookNotFound();
+
+  @override
+  String toString() => TextBookMessages.bookNotFoundInDatabase;
 }
