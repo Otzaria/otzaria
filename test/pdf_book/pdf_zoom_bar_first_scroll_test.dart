@@ -170,6 +170,24 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 3));
   });
+  testWidgets('זום ראשון מיד אחרי הפתיחה, בלי גלילה לפניו, מציג את הסרגל', (
+    tester,
+  ) async {
+    final (bloc, tab) = await pumpBook(tester);
+    final controller = tab.pdfViewerController;
+    final target = controller.currentZoom * 1.5;
+    controller.setZoom(
+      controller.centerPosition,
+      target,
+      duration: Duration.zero,
+    );
+    await settle(tester, 4);
+    final state = bloc.state as PdfBookLoaded;
+    expect(state.showZoomBar, isTrue);
+    expect(state.zoom, closeTo(target, 0.001));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+  });
 }
 
 class _SettingsBloc extends Bloc<SettingsEvent, SettingsState>
