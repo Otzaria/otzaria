@@ -1,32 +1,12 @@
 import 'dart:io';
 
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/user_temp_name.dart';
 import 'package:path/path.dart' as p;
 
-/// תיקייה בטמפ' של המערכת, משותפת לכל התהליכים של המשתמש (חלון משני, ניקוי
-/// שאריות מריצה שקרסה) — ורק שלו.
-///
-/// בלינוקס `/tmp` משותף לכל המשתמשים, ותיקייה בשם קבוע שמשתמש אחר יצר (0755)
-/// אינה ניתנת לכתיבה; לכן השם נושא את ה-uid. בשאר המערכות תיקיית הטמפ' כבר
-/// פרטית למשתמש או לאפליקציה.
-Directory pluginUserTempDir(String name) => Directory(
-  p.join(
-    Directory.systemTemp.path,
-    _linuxUid == null ? name : '$name-$_linuxUid',
-  ),
-);
-
-final String? _linuxUid = () {
-  if (!Platform.isLinux) return null;
-  try {
-    return File('/proc/self/status')
-        .readAsLinesSync()
-        .firstWhere((line) => line.startsWith('Uid:'))
-        .split(RegExp(r'\s+'))[1];
-  } catch (_) {
-    return null;
-  }
-}();
+/// תיקייה בטמפ' של המערכת, פרטית למשתמש ([userTempName]).
+Directory pluginUserTempDir(String name) =>
+    Directory(p.join(Directory.systemTemp.path, userTempName(name)));
 
 /// מחזירה את הנתיב הקנוני של [path] (מוחלט, מנורמל ועם symlinks פתורים),
 /// או `null` אם לא ניתן לפתור אותו.

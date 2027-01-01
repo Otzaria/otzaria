@@ -16,6 +16,7 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/diagnostics/native_incident_context.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/foreground_work.dart';
+import 'package:otzaria/core/user_temp_name.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:otzaria/utils/text/byte_size_text.dart';
@@ -1018,8 +1019,18 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
 
   /// תיקיית הגיבוי הזמני של ה-DB בזמן עדכון. שם קבוע: ריצה שנהרגה באמצע
   /// משאירה גיבוי יתום (כל ה-DB), ושם ייחודי לכל ריצה היה מצבר עותק על עותק.
+  /// פרטית למשתמש ([userTempName]): בלינוקס /tmp משותף לכל המשתמשים.
   static String get dbBackupDirPath =>
-      path.join(_tempRoot, 'otzaria_db_backup');
+      path.join(_tempRoot, userTempName(_dbBackupDirName));
+
+  static const _dbBackupDirName = 'otzaria_db_backup';
+
+  /// גיבוי שלנו: השם הנוכחי, או שם של גרסה קודמת (בלי uid, או עם timestamp).
+  /// גיבוי של משתמש אחר (`otzaria_db_backup-<uid>`) אינו שלנו לשחזר או למחוק.
+  static bool _isOwnDbBackupName(String name) =>
+      name == path.basename(dbBackupDirPath) ||
+      name == _dbBackupDirName ||
+      name.startsWith('${_dbBackupDirName}_');
 
   /// משחזר גיבוי PDF יתום. בהתנגשות משאיר את שני העותקים במקומם.
   static Future<bool> _recoverLegacyTalmudReplacement(
@@ -1158,7 +1169,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         .list()
         .where((e) => e is Directory)
         .cast<Directory>()
-        .where((d) => path.basename(d.path).startsWith('otzaria_db_backup'))
+        .where((d) => _isOwnDbBackupName(path.basename(d.path)))
         .toList();
     if (backups.isEmpty) return;
     Directory? newest;
