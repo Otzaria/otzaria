@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
 import 'package:otzaria/plugins/services/plugin_content_security_policy.dart';
 import 'package:otzaria/plugins/services/plugin_remote_file_cache.dart';
+import 'package:otzaria/utils/file/private_work_directory.dart';
 import 'package:path/path.dart' as p;
 
 /// רשומת קובץ אישי שהמשתמש אישר לתוסף, כפי שהיא מוחזקת בזיכרון השרת.
@@ -453,11 +454,8 @@ class PluginFileServer {
     await remoteCleanup;
   }
 
-  Future<Directory> _uploadDir() async {
-    final dir = Directory(p.join(Directory.systemTemp.path, _uploadDirName));
-    if (!await dir.exists()) await dir.create(recursive: true);
-    return dir;
-  }
+  Future<Directory> _uploadDir() =>
+      ensurePrivateWorkDirectory(privateWorkDirectory(_uploadDirName));
 
   /// מוחק temp של העלאות שפגו, וגם שאריות `.part` מריצה קודמת שקרסה.
   Future<void> _sweepExpiredUploads() async {

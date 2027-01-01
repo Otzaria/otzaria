@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:otzaria/plugins/services/plugin_file_download_service.dart';
 import 'package:otzaria/plugins/services/plugin_path_safety.dart';
+import 'package:otzaria/utils/file/private_work_directory.dart';
 import 'package:path/path.dart' as p;
 
 /// קובץ שהורד למטמון ([PluginRemoteFileCache.fetch]).
@@ -11,7 +12,7 @@ typedef PluginRemoteFile = ({String path, String name, int size});
 
 /// מטמון זמני, פרטי לכל תוסף, לקבצים ש-`network.fetchFile` הוריד.
 ///
-/// הקובץ נשמר בתיקיית הטמפ' של המערכת ולא בתיקיית המשתמש, והתוסף מקבל אותו רק
+/// הקובץ נשמר בתיקיית עבודה פרטית ([privateWorkDirectory]), והתוסף מקבל אותו רק
 /// כ-token של שרת הקבצים — לעולם לא נתיב. כל הורדה יושבת בתיקייה משלה
 /// (`<תוסף>/<מזהה>/<שם>`), כך שהשם נשמר גם כששני קבצים נקראים אותו דבר.
 class PluginRemoteFileCache {
@@ -21,9 +22,7 @@ class PluginRemoteFileCache {
     this.maxFiles = defaultMaxFiles,
     this.staleAfter = defaultStaleAfter,
     this.emptyDirGrace = defaultEmptyDirGrace,
-  }) : root =
-           root ??
-           Directory(p.join(Directory.systemTemp.path, _defaultDirName));
+  }) : root = root ?? privateWorkDirectory(_defaultDirName);
 
   static final PluginRemoteFileCache instance = PluginRemoteFileCache();
 
@@ -124,6 +123,7 @@ class PluginRemoteFileCache {
     var timedOut = false;
     Future<PluginRemoteFile> download() async {
       try {
+        await ensurePrivateWorkDirectory(root);
         await _sweepStale();
         final saved = await downloader.downloadToDirectory(
           uri,
