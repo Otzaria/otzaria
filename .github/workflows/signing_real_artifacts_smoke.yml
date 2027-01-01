@@ -166,6 +166,11 @@ jobs:
           Get-ChildItem .real\tree -Filter 'unins*' | Remove-Item -Force
           # in releases up to 0.9.98.3; builds no longer contain it, so components.json does not list it
           Remove-Item .real\tree\search_engine.dll -Force -ErrorAction SilentlyContinue
+          # cnativeapi.dll replaced these plugins, but the published exe links to them: back in place before it starts
+          New-Item -ItemType Directory -Force -Path .real\replaced | Out-Null
+          foreach ($name in 'window_manager_plugin.dll', 'screen_retriever_windows_plugin.dll') {
+            if (Test-Path ".real\tree\$name") { Move-Item ".real\tree\$name" .real\replaced }
+          }
       - name: Sign the real tree, then verify it
         shell: pwsh
         run: |
@@ -191,6 +196,7 @@ jobs:
       - name: The signed otzaria.exe still starts
         shell: pwsh
         run: |
+          Get-ChildItem .real\replaced -File | Move-Item -Destination .real\tree
           $p = Start-Process -FilePath .real\tree\otzaria.exe -PassThru
           Start-Sleep -Seconds 8
           if ($p.HasExited -and $p.ExitCode -ne 0) { Write-Host "::warning::otzaria.exe exited early with $($p.ExitCode) on a headless runner" }
