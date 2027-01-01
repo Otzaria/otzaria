@@ -64,6 +64,9 @@ class _SearchBloc extends SearchBloc {
     emit(initial);
   }
 
+  /// כל פענוח קורא את קטלוג הספרייה (DataRepository.library).
+  int resolves = 0;
+
   void updateResults(List<SearchResult> results) =>
       emit(state.copyWith(results: results, totalResults: results.length));
 
@@ -76,7 +79,10 @@ class _SearchBloc extends SearchBloc {
   Future<IndexedBookResolution> resolveBookForIndexedPath(
     String indexedFilePath, {
     required String indexedTitle,
-  }) async => (book: TextBook(id: 1, title: indexedTitle), isStale: false);
+  }) async {
+    resolves++;
+    return (book: TextBook(id: 1, title: indexedTitle), isStale: false);
+  }
 }
 
 class _SettingsBloc extends MockBloc<SettingsEvent, SettingsState>
@@ -352,6 +358,38 @@ void main() {
     expect(scroll.offset, offset);
     expect(harness.search.state.results, same(results));
   });
+
+  testWidgets(
+    'בנייה בזמן רענון הספרייה אינה קוראת את הקטלוג, והתוויות נטענות בסופו',
+    (tester) async {
+      var generation = 1;
+      var calls = 0;
+      final harness = await pumpResults(
+        tester,
+        results: [_result(153)],
+        generation: () => generation,
+        loadLabels: (book, indices) async {
+          calls++;
+          return {153: generation == 1 ? 'פרשת נח' : 'פרשת שמות'};
+        },
+      );
+      final before = harness.search.resolves;
+      final loadsBefore = calls;
+      // עדכון הספרייה מחליף את המסד ומאפס את הקטלוג, ואז הרענון מתחיל.
+      generation++;
+      harness.library.startRefresh();
+      harness.rebuild();
+      await pumpLabels(tester);
+      // קריאה כאן הייתה בונה קטלוג מהמסד החדש, והרענון היה בונה אותו שוב.
+      expect(harness.search.resolves, before);
+      expect(calls, loadsBefore);
+      harness.library.completeRefresh();
+      await pumpLabels(tester);
+      expect(harness.search.resolves, before + 1);
+      expect(calls, loadsBefore + 1);
+      expect(find.text('בראשית ו:ט · פרשת שמות'), findsOneWidget);
+    },
+  );
 
   testWidgets('החלפת קטלוג עם אותו results טוענת תווית מעודכנת', (
     tester,
