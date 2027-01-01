@@ -94,6 +94,27 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('בחלון צר הפקדים של כל השורות נגמרים באותו קו', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await pumpCard(tester, TextDisplayPolicy.empty);
+
+    final title = find.text('טעמי המקרא').first;
+    final row = find
+        .ancestor(of: title, matching: find.byType(SettingsActionTile))
+        .first;
+    final teamim = tester.getRect(
+      find.descendant(of: row, matching: find.byType(Switch)),
+    );
+    expect(teamim.top, greaterThan(tester.getRect(title).bottom));
+    expect(
+      teamim.right,
+      tester
+          .getRect(find.byType(AppDropdownField<HolyNameDisplay>).first)
+          .right,
+    );
+  });
+
   testWidgets('מציג את חמשת המצבים, כולם יורשים מהתצוגה', (tester) async {
     await pumpCard(tester, TextDisplayPolicy.empty);
 

@@ -256,6 +256,7 @@ SettingsCard(
 - Tile icons: `icon:` draws a plain `Icon`, `rtlIcon:` goes through `RtlIcon` (§1).
 - The title of a setting row (`SettingsActionTile.text`/`.path`, `SettingsSwitchTile`, `SettingsSegmentedTile`, `SettingsDropdownTile`, `ExpandableSettingsTile`) gets **up to two lines** (`maxLines: 2`, ellipsis only after the second), on every settings screen. Never cut a title to one line. A subtitle wraps without a limit. Test: `test/settings/widgets/settings_title_lines_test.dart`.
 - Action buttons in a row are `ActionButton`s or `AppIconButton`s.
+- Controls end 16 from the end edge, beside the text or below it. `stacked: true` keeps them at the start: only for a form in a narrow side panel. To force the row below its text at a width you measured, pass `columnBelowWidth:`, not `stacked:`. Test: `test/settings/widgets/settings_row_alignment_test.dart`.
 - Every string goes through `context.settingsText` (§11).
 
 ## 8. Loading, empty, error and notices
