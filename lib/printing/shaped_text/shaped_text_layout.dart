@@ -143,6 +143,10 @@ class ShapedTextLayout {
       (rune >= 0x00C0 && rune <= 0x024F) ||
       (rune >= 0x0370 && rune <= 0x058F);
 
+  /// The characters [_ltrPart] is built around: without one it cannot match.
+  static bool _isLtrPartCharacter(int rune) =>
+      (rune >= 0x30 && rune <= 0x39) || _isLtrCharacter(rune);
+
   ShaperFont get primaryFont => fonts.first;
 
   /// The tallest line the fonts need, so a fallback face cannot overflow a box
@@ -257,7 +261,9 @@ class ShapedTextLayout {
   /// right-to-left run its digits and letters would print reversed.
   List<ShapedWord> _shapeParts(String paragraph, int start, int end) {
     final text = paragraph.substring(start, end);
-    if (!text.runes.any(_isRtlCharacter)) {
+    // A part needs a digit or a Latin letter; most Hebrew words have neither.
+    if (!text.runes.any(_isRtlCharacter) ||
+        !text.runes.any(_isLtrPartCharacter)) {
       return [_shapeWord(paragraph, start, end)];
     }
     final parts = <ShapedWord>[];
