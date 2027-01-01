@@ -39,24 +39,6 @@ class ZstdCancelFlag {
   void dispose() => calloc.free(_cell);
 }
 
-/// Applies a prefix patch in a worker, retaining the historical void API.
-Future<void> decodePatchToFile(
-  String patchPath,
-  String basePath,
-  String outputPath, {
-  int? maxOutputBytes,
-  int cancelAddress = 0,
-}) async {
-  await _runPatch(
-    patchPath,
-    basePath,
-    outputPath,
-    maxOutputBytes,
-    cancelAddress,
-    hashOutput: false,
-  );
-}
-
 /// File-to-file extraction with a digest of the bytes actually written.
 Future<FileExtractionResult> decodePatchVerifiedToFile(
   String patchPath,

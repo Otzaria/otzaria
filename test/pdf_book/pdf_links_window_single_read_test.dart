@@ -27,13 +27,13 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
-import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart';
 
 import '../helpers/seforim_fixture_db.dart';
+import '../test_helpers/empty_tabs_repository.dart';
 import '../test_helpers/memory_cache_provider.dart';
 import '../test_helpers/pdf_document_dispose.dart';
 import '../test_helpers/stub_settings_bloc.dart';
@@ -62,15 +62,6 @@ class _HeldLinksRepository extends TextBookRepository {
     for (final held in _held) {
       if (!held.isCompleted) held.complete(List.of(links));
     }
-  }
-}
-
-class _PdfTabsRepository implements TabsRepository {
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    if (invocation.memberName == #loadTabs) return [];
-    if (invocation.memberName == #loadCurrentTabIndex) return 0;
-    return Future<void>.value();
   }
 }
 
@@ -188,7 +179,7 @@ void main() {
         categoryId: book.categoryId,
       ),
     );
-    final tabs = TabsBloc(repository: _PdfTabsRepository());
+    final tabs = TabsBloc(repository: EmptyTabsRepository());
     // ignore: invalid_use_of_visible_for_testing_member
     tabs.emit(TabsState(tabs: [tab], currentTabIndex: 0));
     final settings = StubSettingsBloc();
