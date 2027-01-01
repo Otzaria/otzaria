@@ -451,6 +451,23 @@ void main() {
       expect(back.lineNumber, 3);
     });
 
+    test('העברת הערה בזמן שהקובץ חסר נדחית ואינה מוחקת את העוגן', () async {
+      final a = await addBook('א');
+      final note = await noteIn(a.category);
+      final away = await a.file.rename('${a.file.path}.bak');
+      await expectLater(
+        notesRepository.moveNote(
+          bookId: key,
+          noteId: note.id,
+          lineNumber: 2,
+          categoryId: a.category,
+        ),
+        throwsStateError,
+      );
+      expect(await PersonalNotesDatabase.instance.getNote(note.id), note);
+      await away.rename(a.file.path);
+    });
+
     test('קובץ שהוחלף בזמן הקריאה מחושב שוב', () async {
       final a = await addBook('א');
       await noteIn(a.category);
