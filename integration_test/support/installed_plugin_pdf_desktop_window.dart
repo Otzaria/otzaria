@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/core/window_persistence.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 import '../../tool/perf_probe/src/installed_pdf_desktop_contract.dart';
 import 'webview_probe_window.dart';

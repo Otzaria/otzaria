@@ -19,6 +19,7 @@ import 'package:otzaria/core/windowing/app_virtual_window_frame.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/core/windowing/mac_menu_bar.dart';
+import 'package:otzaria/core/windowing/main_window_binding.dart';
 import 'package:otzaria/core/windowing/window_caption_hit_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
@@ -173,6 +174,10 @@ class App extends StatelessWidget {
                   }
 
                   return VirtualWindowFrame(
+                    window: MainWindowBinding.window,
+                    // בלינוקס התוכן האטום תמיד כיסה את הגבול; בלי צבע הוא היה
+                    // מצויר מעליו.
+                    borderColor: Colors.transparent,
                     child: content,
                   );
                 },

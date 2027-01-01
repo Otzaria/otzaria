@@ -7,7 +7,6 @@ import '../../../integration_test/support/webview_probe_window.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const windowChannel = MethodChannel('window_manager');
   const splashChannel = MethodChannel('otzaria/splash');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -23,7 +22,7 @@ void main() {
       case 'ensureInitialized':
       case 'focus':
         return null;
-      case 'setBounds':
+      case 'setSize':
         final args = call.arguments as Map;
         bounds = Rect.fromLTWH(
           bounds.left,
@@ -58,6 +57,12 @@ void main() {
 
   Future<void> pumpFrame() async => events.add('frame');
 
+  // כמו הערוץ של 0.5.x: כל פעולה נרשמת ונענית אסינכרונית דרך [handleWindow].
+  final ops = _ScriptedWindowOps((method, [arguments]) {
+    events.add(method);
+    return handleWindow(MethodCall(method, arguments));
+  });
+
   setUp(() {
     events = [];
     visible = false;
@@ -65,10 +70,6 @@ void main() {
     opacity = 1;
     bounds = const Rect.fromLTWH(10, 10, 240, 240);
     handleWindow = defaultWindowHandler;
-    messenger.setMockMethodCallHandler(windowChannel, (call) async {
-      events.add(call.method);
-      return handleWindow(call);
-    });
     messenger.setMockMethodCallHandler(splashChannel, (call) async {
       expect(call.method, 'close');
       events.add('splash.close');
@@ -77,7 +78,6 @@ void main() {
   });
 
   tearDown(() {
-    messenger.setMockMethodCallHandler(windowChannel, null);
     messenger.setMockMethodCallHandler(splashChannel, null);
   });
 
@@ -86,6 +86,7 @@ void main() {
       '$platform reveals and sizes the hidden host before sampling',
       () async {
         final state = await prepareWebViewProbeWindow(
+          window: ops,
           platform: platform,
           pumpFrame: pumpFrame,
         );
@@ -127,6 +128,7 @@ void main() {
       return defaultWindowHandler(call);
     };
     final state = await prepareWebViewProbeWindow(
+      window: ops,
       platform: 'windows',
       pumpFrame: pumpFrame,
       closeNativeSplash: false,
@@ -152,6 +154,7 @@ void main() {
       return defaultWindowHandler(call);
     };
     final state = await prepareWebViewProbeWindow(
+      window: ops,
       platform: 'windows',
       pumpFrame: pumpFrame,
     );
@@ -172,6 +175,7 @@ void main() {
         return defaultWindowHandler(call);
       };
       final state = await prepareWebViewProbeWindow(
+        window: ops,
         platform: 'macos',
         pumpFrame: pumpFrame,
       );
@@ -189,17 +193,27 @@ void main() {
     'subsequent boundaries report hidden, minimized or empty hosts as not ready',
     () async {
       await prepareWebViewProbeWindow(
+        window: ops,
         platform: 'windows',
         pumpFrame: pumpFrame,
       );
       visible = false;
-      expect((await readWebViewProbeWindow('windows'))['ready'], isFalse);
+      expect(
+        (await readWebViewProbeWindow('windows', window: ops))['ready'],
+        isFalse,
+      );
       visible = true;
       minimized = true;
-      expect((await readWebViewProbeWindow('windows'))['ready'], isFalse);
+      expect(
+        (await readWebViewProbeWindow('windows', window: ops))['ready'],
+        isFalse,
+      );
       minimized = false;
       bounds = Rect.zero;
-      expect((await readWebViewProbeWindow('windows'))['ready'], isFalse);
+      expect(
+        (await readWebViewProbeWindow('windows', window: ops))['ready'],
+        isFalse,
+      );
       expect(events.where((event) => event == 'show'), hasLength(1));
     },
   );
@@ -212,6 +226,7 @@ void main() {
           call.method == 'show' ? showReply.future : defaultWindowHandler(call);
       await expectLater(
         prepareWebViewProbeWindow(
+          window: ops,
           platform: 'windows',
           pumpFrame: pumpFrame,
           timeout: const Duration(milliseconds: 500),
@@ -233,6 +248,7 @@ void main() {
       opacity = 0;
       await expectLater(
         prepareWebViewProbeWindow(
+          window: ops,
           platform: 'macos',
           pumpFrame: pumpFrame,
           timeout: const Duration(milliseconds: 500),
@@ -252,7 +268,11 @@ void main() {
         return defaultWindowHandler(call);
       };
       await expectLater(
-        prepareWebViewProbeWindow(platform: 'windows', pumpFrame: pumpFrame),
+        prepareWebViewProbeWindow(
+          platform: 'windows',
+          pumpFrame: pumpFrame,
+          window: ops,
+        ),
         throwsA(
           isA<PlatformException>().having((e) => e.code, 'code', 'show-failed'),
         ),
@@ -266,6 +286,7 @@ void main() {
       '$platform skips desktop channels and makes no visibility claim',
       () async {
         final state = await prepareWebViewProbeWindow(
+          window: ops,
           platform: platform,
           pumpFrame: pumpFrame,
         );
@@ -274,6 +295,39 @@ void main() {
         expect(state.containsKey('visible'), isFalse);
         expect(events, isEmpty);
       },
+    );
+  }
+}
+
+class _ScriptedWindowOps implements WebViewProbeWindowOps {
+  _ScriptedWindowOps(this._call);
+
+  final Future<Object?> Function(String method, [Object? arguments]) _call;
+
+  @override
+  Future<void> ensureInitialized() => _call('ensureInitialized');
+  @override
+  Future<void> setSize(Size size) =>
+      _call('setSize', {'width': size.width, 'height': size.height});
+  @override
+  Future<void> show() => _call('show');
+  @override
+  Future<void> focus() => _call('focus');
+  @override
+  Future<bool> isVisible() async => await _call('isVisible') as bool;
+  @override
+  Future<bool> isMinimized() async => await _call('isMinimized') as bool;
+  @override
+  Future<double> getOpacity() async =>
+      (await _call('getOpacity') as num).toDouble();
+  @override
+  Future<Rect> getBounds() async {
+    final map = await _call('getBounds') as Map;
+    return Rect.fromLTWH(
+      (map['x'] as num).toDouble(),
+      (map['y'] as num).toDouble(),
+      (map['width'] as num).toDouble(),
+      (map['height'] as num).toDouble(),
     );
   }
 }

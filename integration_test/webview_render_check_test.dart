@@ -27,7 +27,7 @@ import 'package:otzaria/plugins/services/webview_backend_observation.dart';
 import 'package:otzaria/plugins/view/webview_environment_holder.dart';
 import 'package:path/path.dart' as p;
 import 'package:win32/win32.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 import 'support/webview_probe_window.dart';
 

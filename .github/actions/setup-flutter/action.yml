@@ -25,7 +25,8 @@ runs:
       env:
         APT_INSTALL_HELPER: ${{ github.action_path }}/../../../tool/ci/apt_get_install.sh
       run: |
-        if pkg-config --exists gtk+-3.0 && command -v python3 >/dev/null && command -v git >/dev/null; then
+        # x11 ו-xi: ה-hook של cnativeapi (window_manager 0.7) בונה מול GTK 3, X11 ו-Xi.
+        if pkg-config --exists gtk+-3.0 x11 xi && command -v python3 >/dev/null && command -v git >/dev/null; then
           exit 0
         fi
         sudo_command=()
@@ -33,7 +34,7 @@ runs:
           sudo_command=(sudo)
         fi
         "${sudo_command[@]}" bash "$APT_INSTALL_HELPER" \
-          libgtk-3-dev pkg-config python3 git curl unzip xz-utils
+          libgtk-3-dev libx11-dev libxi-dev pkg-config python3 git curl unzip xz-utils
 
     # Release builds never set this up: they keep reading Maven Central itself.
     - name: Read Maven Central through its mirror in pull request builds

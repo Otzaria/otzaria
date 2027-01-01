@@ -4,7 +4,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 /// רץ באפליקציית Windows האמיתית (`flutter test <file> -d windows`), עם ה-runner
 /// ו-window_manager האמיתיים: חלון ממוזער חייב להיות מוסתר בעיני המנוע, אחרת

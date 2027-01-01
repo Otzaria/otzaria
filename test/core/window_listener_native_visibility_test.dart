@@ -1,23 +1,42 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:otzaria/core/window_listener.dart';
+import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
+
+import '../test_helpers/fake_native_window.dart';
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   final dispatcher = PluginRuntimeDispatcher.instance;
   const main = (pluginId: 'native-window', instanceId: 'main');
   const other = (pluginId: 'native-window', instanceId: 'other');
-  const channel = MethodChannel('window_manager');
+  const channel = RunnerWindowChannel.channel;
   late AppWindowListener listener;
+  late FakeNativeWindow window;
 
+  // הסתרה והצגה נייטיביות מגיעות מה-runner (0.7 מדווח רק על קריאות Dart);
+  // שאר מצבי החלון — מ-nativeapi דרך window_manager.
   Future<void> nativeEvent(String event) async {
+    final nativeapi.WindowEvent? windowEvent = switch (event) {
+      'minimize' => const nativeapi.WindowMinimizedEvent(windowId: 0),
+      'restore' => const nativeapi.WindowRestoredEvent(windowId: 0),
+      'blur' => const nativeapi.WindowBlurredEvent(windowId: 0),
+      _ => null,
+    };
+    if (windowEvent != null) {
+      await window.fire(windowEvent);
+      return;
+    }
+    final call = switch (event) {
+      'show' || 'hide' => MethodCall('visibilityChanged', event == 'show'),
+      _ => MethodCall(event),
+    };
     final reply = await binding.defaultBinaryMessenger.handlePlatformMessage(
       channel.name,
-      channel.codec.encodeMethodCall(
-        MethodCall('onEvent', {'eventName': event}),
-      ),
+      channel.codec.encodeMethodCall(call),
       null,
     );
     expect(reply, isNotNull);
@@ -28,16 +47,18 @@ void main() {
     dispatcher.resetVisibilityForTesting();
     dispatcher.setVisiblePluginInstances({main});
     dispatcher.setVisiblePluginInstances({other}, viewId: 7);
-    listener = AppWindowListener();
+    window = bindFakeNativeWindow()..visible = true;
+    listener = AppWindowListener()..listenToRunner();
     windowManager.addListener(listener);
   });
 
   tearDown(() {
     windowManager.removeListener(listener);
+    channel.setMethodCallHandler(null);
     dispatcher.resetVisibilityForTesting();
   });
 
-  test('native hide and show reach the app through window_manager', () async {
+  test('native hide and show reach the app through the runner', () async {
     expect(dispatcher.isInstanceShown(main), isTrue);
     await nativeEvent('hide');
     expect(dispatcher.isInstanceShown(main), isFalse);
