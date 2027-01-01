@@ -1186,7 +1186,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'כולל האפשרויות הנוכחיות': 'Including the current options',
     'כולל המרווח וסדר המילים הנוכחיים': 'Including the current spacing and word order',
     'כולן חייבות להופיע': 'All of them must appear',
-    'כותבים חידושי תורה? אפשר להציג אותם בתוך אוצריא ואף לחפש בהם. היכנסו להגדרות ← ספרייה ← "ספרים אישיים": במחשב מוסיפים תיקיה שלמה, ובנייד בוחרים קבצים. הקבצים (כולל Word ו-TXT) יתווספו ל"ספרים אישיים", והחיפוש יסרוק אותם אוטומטית. כדי לאתר אותם באיתור — סמנו "כלול ספרים אישיים".': 'Writing your own Chidushei Torah? You can see them in Otzaria and even search them. Go to Settings → Library → "Personal Seforim": on desktop add a whole folder, and on mobile pick files. The files (Word and TXT included) join "ספרים אישיים", and the search picks them up automatically. To reach them from Find, check "כלול ספרים אישיים".',
+    'כותבים חידושי תורה? אפשר להציג אותם בתוך אוצריא ואף לחפש בהם. היכנסו להגדרות ← ספרייה ← "ספרים אישיים": במחשב מוסיפים תיקיה שלמה, ובנייד בוחרים קבצים. הקבצים (כולל Word ו-TXT) יתווספו ל"ספרים אישיים", והחיפוש יסרוק אותם אוטומטית. כדי לאתר אותם באיתור — סמנו "כלול ספרים אישיים".': 'Writing your own Chidushei Torah? You can see them in Otzaria and even search them. Go to Settings → Library → "Personal Seforim": on desktop add a whole folder, and on mobile pick files. The files (Word and TXT included) join "Personal Seforim", and the search picks them up automatically. To reach them from Find, enable "Include personal books".',
     'כותרות': 'Headings',
     'כותרת': 'Title',
     'כחול': 'Blue',
