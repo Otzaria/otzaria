@@ -249,7 +249,11 @@ void main() {
 String _owner(String stack) {
   if (stack.contains('pdf_thumbnails_screen.dart')) return 'thumbnail';
   if (stack.contains('_renderSpreadPagesNow')) return 'spread';
-  if (stack.contains('pdfrx/src/widgets/pdf_viewer.dart')) return 'viewer';
+  // מ-pdfrx 3.8.2 הרינדור של הצופה נמצא ב-part files תחת internals/.
+  if (stack.contains('pdfrx/src/widgets/pdf_viewer.dart') ||
+      stack.contains('pdfrx/src/widgets/internals/pdf_viewer_')) {
+    return 'viewer';
+  }
   if (stack.contains('_capturePdfViewportSnapshot') ||
       stack.contains('_composeCachedSpreadSnapshot')) {
     return 'snapshot';

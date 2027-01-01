@@ -1361,20 +1361,19 @@ packages:
   pdfrx:
     dependency: "direct main"
     description:
-      path: "packages/pdfrx"
-      ref: b6f53307731e6d0701d014f0f1c810ae341b1036
-      resolved-ref: b6f53307731e6d0701d014f0f1c810ae341b1036
-      url: "https://github.com/Otzaria/pdfrx"
-    source: git
-    version: "3.8.1"
+      name: pdfrx
+      sha256: "490368b7b798902b0c977561d6cbf7c1a9a407dfa71b644f4566e9ebb94ada34"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.9.1"
   pdfrx_engine:
     dependency: "direct main"
     description:
       name: pdfrx_engine
-      sha256: f3947b108d430870efccf98198d609b698269d49c1e7b2b97c0d00e6cda9b7c7
+      sha256: "090fa03f1cc0c20c55e3026c587c92662d1587b85cd8da2e73dffa21dd1c6dfb"
       url: "https://pub.dev"
     source: hosted
-    version: "0.10.9"
+    version: "0.11.1"
   petitparser:
     dependency: transitive
     description:

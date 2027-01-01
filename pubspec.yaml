@@ -51,8 +51,8 @@ dependencies:
   # RAM פיזי לגודל ה-cache של SQLite בעדכון הספרייה ב-mobile.
   device_info_plus: ^13.3.0
   html: ^0.15.7
-  pdfrx: ^3.7.0
-  pdfrx_engine: ^0.10.7
+  pdfrx: ^3.9.0
+  pdfrx_engine: ^0.11.0
   # FPDF_ImportNPagesToOne: הדפסת כמה עמודים בגיליון נשארת וקטורית.
   pdfium_dart: ^0.4.4
   url_launcher: ^6.3.3
@@ -226,13 +226,6 @@ dependency_overrides:
       url: https://github.com/Otzaria/dart_pdf
       ref: c190429fea9557fd1aec6c7acb164144058e4787
       path: pdf
-  # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור espresso3389/pdfrx#939.
-  # שחרור crop ממסמך קודם אחרי מיצוי ניסיונות הרינדור חסר בגרסה הרשמית.
-  pdfrx:
-    git:
-      url: https://github.com/Otzaria/pdfrx
-      ref: b6f53307731e6d0701d014f0f1c810ae341b1036
-      path: packages/pdfrx
   # TODO: להסיר כש-pdf יתיר bidi 3 (כרגע `^2.0.10`); 3.0.0 כולל את כל תיקוני הפורק.
   bidi: 3.0.0
   # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור daohoangson/flutter_widget_from_html#1660.
