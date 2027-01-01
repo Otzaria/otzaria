@@ -549,6 +549,28 @@ void main() {
       expect(left(), ['other.txt']);
     });
 
+    test(
+      'offline, data prepared for a newer library is offered to install',
+      () async {
+        final repo = repository();
+        prepared.deleteSync(recursive: true);
+        updater.reads = null;
+        await repo.enableAndDownload();
+        expect(repo.availability.phase, SemanticAvailabilityPhase.ready);
+
+        library = 45;
+        prepare(45);
+        settings.isOfflineMode = true;
+        final availability = await repo.refresh();
+        expect(availability.phase, SemanticAvailabilityPhase.ready);
+        expect(availability.stagedDataFound, isTrue);
+
+        // and the button behind it installs the prepared set without a network
+        await repo.enableAndDownload();
+        expect(updater.requests.last.fromDrive, isTrue);
+      },
+    );
+
     /// The release files of the set of library [version], as the assistant
     /// leaves them: no index.
     void prepareFiles(int version, {bool damagedKeys = false}) {
