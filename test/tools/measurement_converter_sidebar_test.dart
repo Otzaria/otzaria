@@ -186,6 +186,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('עמודת האייקונים לא מורידה את "המר ל" מתחת ל"המר מ"', (
+    tester,
+  ) async {
+    await pumpScreen(tester, const Size(600, 800));
+    expectIconRail();
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('המר ל:'), top('המר מ:'));
+    expect(top('שיטה'), top('ערך להמרה'));
+  });
+
   testWidgets('רוחב פריט האייקון הוא iconOnlyWidth', (tester) async {
     await pumpScreen(tester, const Size(360, 800));
     expect(

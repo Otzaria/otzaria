@@ -904,7 +904,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
         return _sectionCard(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              const rowMinWidth = 520.0;
+              const rowMinWidth = 472.0;
               if (constraints.maxWidth >= rowMinWidth) {
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1132,7 +1132,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const rowMinWidth = 560.0;
+        const rowMinWidth = 512.0;
         if (constraints.maxWidth >= rowMinWidth) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
