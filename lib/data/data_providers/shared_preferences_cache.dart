@@ -33,12 +33,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 class SharePreferenceCache extends CacheProvider {
   SharedPreferences? _preferences;
   final _changes = StreamController<String>.broadcast();
-  Future<void> _lastWrite = Future.value();
+  Future<void>? _lastWrite;
 
-  Future<void> _serialize(Future<void> Function() action) {
-    final write = _lastWrite.then((_) => action());
-    _lastWrite = write.then<void>((_) {}, onError: (Object _, StackTrace _) {});
-    return write;
+  Future<void> _serialize(Future<void> Function() action) async {
+    final previous = _lastWrite;
+    final done = Completer<void>();
+    _lastWrite = done.future;
+    try {
+      if (previous != null) await previous;
+      await action();
+    } finally {
+      if (identical(_lastWrite, done.future)) _lastWrite = null;
+      done.complete();
+    }
   }
 
   @override
