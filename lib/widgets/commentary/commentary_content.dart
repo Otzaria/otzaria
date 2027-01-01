@@ -228,6 +228,7 @@ class _CommentaryContentState extends State<CommentaryContent>
         ),
         builder: (context, data) {
           return BlocBuilder<SettingsBloc, SettingsState>(
+            buildWhen: SettingsState.changedForReader,
             builder: (context, settingsState) {
               if (widget.searchQuery.isNotEmpty) {
                 final searchCount = countCommentarySearchMatches(

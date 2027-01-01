@@ -7,9 +7,9 @@ import 'package:otzaria/tools/dictionary/repository/dictionary_lookup_repository
 import 'package:otzaria/utils/text/text_manipulation.dart';
 
 List<AramaicDictionaryEntry> _realEntries() {
-  final json =
-      jsonDecode(File('assets/dictionary.json').readAsStringSync())
-          as Map<String, dynamic>;
+  final json = jsonDecode(
+    File('assets/dictionary.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
   return [
     for (final entry
         in (json['מילון פשיטא'] as List).whereType<Map<String, dynamic>>())
@@ -37,9 +37,13 @@ void main() {
     expect(rows.any((row) => row.containsKey('hebrewPlain')), isFalse);
   });
 
-  test('מילוי hebrewPlain זהה לחישוב הקודם', () {
+  test('מילוי hebrewPlain זהה לחישוב הקודם', () async {
+    final repository = DictionaryLookupRepository(
+      loadAramaicEntries: () async => entries,
+    );
+    await repository.ensureAramaicLoaded();
     final rows = buildAramaicRows(entries, keys);
-    fillHebrewPlain(rows);
+    fillHebrewPlain(rows, repository.getAramaicHebrewPlain());
     for (final (i, row) in rows.indexed) {
       expect(row['hebrewPlain'], _referenceHebrewPlain(entries[i].hebrew));
       expect(row['aramaicPlain'], keys[i]);

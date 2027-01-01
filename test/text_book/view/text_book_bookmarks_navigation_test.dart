@@ -51,7 +51,7 @@ import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/workspace.dart';
 import 'package:provider/provider.dart';
 
-import '../../helpers/inline_bookmark_removal.dart';
+import '../../helpers/inline_bookmark_writes.dart';
 import '../../helpers/memory_settings_cache.dart';
 import '../../support/golden_fonts.dart';
 import '../../test_helpers/stub_personal_notes_bloc.dart';
@@ -774,7 +774,7 @@ class _NavigationBloc extends Cubit<NavigationState> implements NavigationBloc {
 }
 
 class _BookmarkRepository
-    with InlineBookmarkRemoval
+    with InlineBookmarkWrites
     implements BookmarkRepository {
   _BookmarkRepository(List<Bookmark> initial)
     : _saved = initial.map((b) => b.toJson()).toList();

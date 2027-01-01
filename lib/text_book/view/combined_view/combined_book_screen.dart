@@ -4016,18 +4016,15 @@ class _CombinedViewState extends State<CombinedView> {
   static bool _shouldRebuildLineForSettings(
     SettingsState previous,
     SettingsState current,
-  ) {
-    if (previous.sidebarWidth == current.sidebarWidth &&
-        previous.commentaryPaneWidth == current.commentaryPaneWidth) {
-      return true;
-    }
-    // רוחב החלוניות מגיע לשורות דרך אילוצי הפריסה.
-    return previous.copyWith(
+  ) =>
+      // רוחב החלוניות מגיע לשורות דרך אילוצי הפריסה.
+      SettingsState.changedForReader(
+        previous.copyWith(
           sidebarWidth: current.sidebarWidth,
           commentaryPaneWidth: current.commentaryPaneWidth,
-        ) !=
-        current;
-  }
+        ),
+        current,
+      );
 
   /// כותרות נושא/פרשה שמוזרקות מעל השורה, ברוחב עמודת הטקסט.
   Widget _buildSectionHeadings(

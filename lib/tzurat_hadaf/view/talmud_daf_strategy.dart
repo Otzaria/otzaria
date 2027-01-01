@@ -479,7 +479,11 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       _pageProtection.clear();
       protection = BookProtection.none;
     }
-    if (!mounted || request != _protectionRequest) return;
+    if (!mounted ||
+        request != _protectionRequest ||
+        protection == _pagesProtection) {
+      return;
+    }
     setState(() => _pagesProtection = protection);
   }
 

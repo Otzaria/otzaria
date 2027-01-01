@@ -580,6 +580,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
           listener: (context, state) {
             context.read<LibraryBloc>().add(RefreshLibrary());
           },
+          buildWhen: SettingsState.changedBesidesPaneLayout,
           builder: (context, state) {
             // זיהוי אמיתי של קיום הספרייה (קובץ seforim.db) — לא רק ערך ההגדרה,
             // כדי שגם הטאב יזהה מצב "אין ספרייה" ויפתח את דיאלוג ההגדרה.

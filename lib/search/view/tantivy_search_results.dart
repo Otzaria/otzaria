@@ -1160,104 +1160,101 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
   }
 
   Widget _buildListenerArea() {
-    return LayoutBuilder(
-      builder: (context, constrains) {
-        _anchor.onWidth(constrains.maxWidth);
-        return BlocListener<SearchBloc, SearchState>(
-          listenWhen: (previous, current) =>
-              previous.isLoading != current.isLoading ||
-              previous.isCounting != current.isCounting ||
-              !identical(previous.results, current.results) ||
-              !identical(previous.jump, current.jump) ||
-              previous.totalResults != current.totalResults ||
-              previous.totalGroups != current.totalGroups ||
-              previous.searchQuery != current.searchQuery ||
-              previous.currentFacets.join('|') !=
-                  current.currentFacets.join('|'),
-          listener: (context, state) {
-            _queueParashaLabels(state.results);
-            // שינוי הגדרות עשוי להקדים את החלפת התוצאות; הוא אינו מוכיח התאמה.
-            if (!identical(state.results, _previewResultsState.results)) {
-              _previewResultsState = state;
-            }
-            if (!state.isLoading) {
-              _isAutoLoadInFlight = false;
-            }
+    return SelectedResultAnchorWidth(
+      anchor: _anchor,
+      child: BlocListener<SearchBloc, SearchState>(
+        listenWhen: (previous, current) =>
+            previous.isLoading != current.isLoading ||
+            previous.isCounting != current.isCounting ||
+            !identical(previous.results, current.results) ||
+            !identical(previous.jump, current.jump) ||
+            previous.totalResults != current.totalResults ||
+            previous.totalGroups != current.totalGroups ||
+            previous.searchQuery != current.searchQuery ||
+            previous.currentFacets.join('|') != current.currentFacets.join('|'),
+        listener: (context, state) {
+          _queueParashaLabels(state.results);
+          // שינוי הגדרות עשוי להקדים את החלפת התוצאות; הוא אינו מוכיח התאמה.
+          if (!identical(state.results, _previewResultsState.results)) {
+            _previewResultsState = state;
+          }
+          if (!state.isLoading) {
+            _isAutoLoadInFlight = false;
+          }
 
-            // רק חיפוש חדש או סינון אחר מאפסים גלילה; מקטעים ועמודי המשך
-            // שומרים מיקום.
-            final signature = _searchSignature(state);
-            final facets = state.currentFacets.join('|');
-            if (signature != _lastSearchSignature) {
-              // חיפוש חדש מחליף את התוצאות ולכן סוגר את התצוגה המקדימה; בסינון
-              // בעץ החלונית נשארת (ראו _syncFilteredOutPreview).
-              _clearPreview();
-            }
-            if (signature != _lastSearchSignature || facets != _lastFacets) {
-              _anchor.clear();
-              _lastSearchSignature = signature;
-              _lastFacets = facets;
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && _scrollController.hasClients) {
-                  _scrollController.jumpTo(0);
-                }
-              });
-            }
-
-            _syncFilteredOutPreview(state);
-
-            final run = context.read<SearchBloc>().searchRunId;
-            final jump = state.jump;
-            if (jump != null && !identical(jump, _handledJump)) {
-              _handledJump = jump;
-              _scrollToRow(
-                jump.row,
-                jump.run,
-                (s) => identical(s.jump, jump),
-              );
-            } else if (state.resultsStart < _shownStart) {
-              // עמוד קודם נוסף מעל: התוצאה שהייתה ראשונה נשארת במקומה.
-              final results = state.results;
-              _scrollToRow(
-                _shownStart,
-                run,
-                (s) => identical(s.results, results),
-              );
-            }
-            _shownStart = state.resultsStart;
-
+          // רק חיפוש חדש או סינון אחר מאפסים גלילה; מקטעים ועמודי המשך
+          // שומרים מיקום.
+          final signature = _searchSignature(state);
+          final facets = state.currentFacets.join('|');
+          if (signature != _lastSearchSignature) {
+            // חיפוש חדש מחליף את התוצאות ולכן סוגר את התצוגה המקדימה; בסינון
+            // בעץ החלונית נשארת (ראו _syncFilteredOutPreview).
+            _clearPreview();
+          }
+          if (signature != _lastSearchSignature || facets != _lastFacets) {
+            _anchor.clear();
+            _lastSearchSignature = signature;
+            _lastFacets = facets;
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) {
-                _handleScroll();
+              if (mounted && _scrollController.hasClients) {
+                _scrollController.jumpTo(0);
               }
             });
-            unawaited(_warnForStaleResults(state.results));
+          }
+
+          _syncFilteredOutPreview(state);
+
+          final run = context.read<SearchBloc>().searchRunId;
+          final jump = state.jump;
+          if (jump != null && !identical(jump, _handledJump)) {
+            _handledJump = jump;
+            _scrollToRow(
+              jump.row,
+              jump.run,
+              (s) => identical(s.jump, jump),
+            );
+          } else if (state.resultsStart < _shownStart) {
+            // עמוד קודם נוסף מעל: התוצאה שהייתה ראשונה נשארת במקומה.
+            final results = state.results;
+            _scrollToRow(
+              _shownStart,
+              run,
+              (s) => identical(s.results, results),
+            );
+          }
+          _shownStart = state.resultsStart;
+
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              _handleScroll();
+            }
+          });
+          unawaited(_warnForStaleResults(state.results));
+        },
+        child: BlocBuilder<SearchBloc, SearchState>(
+          // השדות שהרשימה מציגה; "איתור ספר" וספירות העץ אינם ביניהם.
+          buildWhen: (previous, current) =>
+              !identical(previous.results, current.results) ||
+              !identical(previous.configuration, current.configuration) ||
+              previous.isLoading != current.isLoading ||
+              previous.isSlowSearch != current.isSlowSearch ||
+              previous.searchStopped != current.searchStopped ||
+              previous.searchQuery != current.searchQuery ||
+              previous.negativeQuery != current.negativeQuery ||
+              previous.totalResults != current.totalResults ||
+              previous.totalGroups != current.totalGroups ||
+              previous.errorMessage != current.errorMessage ||
+              !identical(previous.executedQuery, current.executedQuery) ||
+              previous.resultsTruncated != current.resultsTruncated,
+          builder: (context, state) {
+            return _buildResultsContent(state);
           },
-          child: BlocBuilder<SearchBloc, SearchState>(
-            // השדות שהרשימה מציגה; "איתור ספר" וספירות העץ אינם ביניהם.
-            buildWhen: (previous, current) =>
-                !identical(previous.results, current.results) ||
-                !identical(previous.configuration, current.configuration) ||
-                previous.isLoading != current.isLoading ||
-                previous.isSlowSearch != current.isSlowSearch ||
-                previous.searchStopped != current.searchStopped ||
-                previous.searchQuery != current.searchQuery ||
-                previous.negativeQuery != current.negativeQuery ||
-                previous.totalResults != current.totalResults ||
-                previous.totalGroups != current.totalGroups ||
-                previous.errorMessage != current.errorMessage ||
-                !identical(previous.executedQuery, current.executedQuery) ||
-                previous.resultsTruncated != current.resultsTruncated,
-            builder: (context, state) {
-              return _buildResultsContent(state, constrains);
-            },
-          ),
-        );
-      },
+        ),
+      ),
     );
   }
 
-  Widget _buildResultsContent(SearchState state, BoxConstraints constrains) {
+  Widget _buildResultsContent(SearchState state) {
     if (!_parashaResolver.isCatalogCurrent) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !_parashaResolver.isCatalogCurrent) {

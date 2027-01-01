@@ -241,26 +241,27 @@ class BookmarkBloc extends Cubit<BookmarkState> {
     // בדיוק את אותה סימנייה מאז שנטענה.
     final identity = bookmark.bookmarkIdentity;
     // סימנייה משותפת באותו מקום כבר מוצגת בשולחן, ולכן אינה מוכפלת.
-    final sharedIdentity = Bookmark(
-      ref: ref,
-      book: book,
-      index: index,
-      targetKind: targetKind,
-      readingAnchor: readingAnchor,
-      followsLastPosition: followsLastPosition,
-    ).bookmarkIdentity;
-    bool exists(Bookmark b) =>
-        b.bookmarkIdentity == identity ||
-        (workspaceId != null &&
-            workspaceId.isNotEmpty &&
-            WorkspaceScope.isShared(b.workspaceId) &&
-            b.bookmarkIdentity == sharedIdentity);
+    final sharedIdentity = WorkspaceScope.isShared(workspaceId)
+        ? null
+        : Bookmark(
+            ref: ref,
+            book: book,
+            index: index,
+            targetKind: targetKind,
+            readingAnchor: readingAnchor,
+            followsLastPosition: followsLastPosition,
+          ).bookmarkIdentity;
+    final exists = BookmarkRepository.duplicateOf(identity, sharedIdentity);
     if (state.bookmarks.any(exists)) {
       return null;
     }
 
-    return _applyBookmarks(
-      (current) => current.any(exists) ? current : [...current, bookmark],
+    return _writeBookmarks(
+      () => _repository.addBookmarkUnlessPresent(
+        bookmark,
+        identity: identity,
+        sharedIdentity: sharedIdentity,
+      ),
       optimistic: [...state.bookmarks, bookmark],
     );
   }
