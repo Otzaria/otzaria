@@ -701,6 +701,9 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 200));
 
+      // טעינה מחדש של אותה הפניה שומרת את ה-outline של הקובץ; ה-outline
+      // שהבדיקה הציבה אינו של הקובץ, ולכן המסמך החדש קורא את שלו.
+      tab.outline.value = null;
       await tester.runAsync(
         () =>
             tab.documentRef.value!.resolveListenable().load(forceReload: true),

@@ -1794,6 +1794,11 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         widget.tab.pageNumber = initialTargetPage;
 
         final documentRef = controller.documentRef;
+        // רענון גופן פותח מחדש את אותו קובץ באותה הפניה; ה-outline לא השתנה.
+        final sameFileOutline =
+            identical(widget.tab.documentRef.value, documentRef)
+            ? widget.tab.outline.value
+            : null;
         widget.tab.documentRef.value = documentRef;
         unawaited(_loadPdfPointNotes());
 
@@ -1812,6 +1817,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
           _loadOutlineAndTitlesInBackground(
             document: document,
             documentRef: documentRef,
+            knownOutline: sameFileOutline,
             targetPage: initialTargetPage,
             totalPages: totalPages,
           ),
@@ -4107,11 +4113,12 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   Future<void> _loadOutlineAndTitlesInBackground({
     required PdfDocument document,
     required PdfDocumentRef documentRef,
+    List<PdfOutlineNode>? knownOutline,
     required int targetPage,
     required int totalPages,
   }) async {
     try {
-      final outline = await document.loadOutline();
+      final outline = knownOutline ?? await document.loadOutline();
       if (!mounted) return;
       widget.tab.outline.value = outline;
       unawaited(_loadChapterStarts());
