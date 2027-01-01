@@ -64,16 +64,35 @@ class DynamicShortcutRegistry extends ChangeNotifier {
     _commit();
   }
 
-  void clear() {
-    _ensureLoaded();
-    _shortcuts.clear();
-    _commit();
+  /// מחליף את הרשימה בזיכרון במה שכבר נשמר תחת [settingsKey].
+  void adopt(List<DynamicShortcut> shortcuts) {
+    _loaded = true;
+    final next = [...shortcuts];
+    _shortcuts
+      ..clear()
+      ..addAll(next);
+    _syncValidator();
+    notifyListeners();
   }
+
+  @visibleForTesting
+  Future<void> replaceAll(List<DynamicShortcut> shortcuts) {
+    adopt(shortcuts);
+    return persist
+        ? Settings.setValue(settingsKey, encode(shortcuts))
+        : Future.value();
+  }
+
+  @visibleForTesting
+  void clear() => replaceAll(const []);
 
   /// מזהה חדש ייחודי.
   String newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36);
 
-  /// טוען מ-JSON גולמי (לבדיקות ולגיבוי).
+  /// קורא שוב את מה ששמור, אחרי שההגדרות אופסו או שוחזרו מגיבוי.
+  void reload() => loadFromJson(Settings.getValue<String>(settingsKey) ?? '');
+
+  /// טוען מ-JSON גולמי.
   void loadFromJson(String raw) {
     _parse(raw);
     notifyListeners();
@@ -99,7 +118,9 @@ class DynamicShortcutRegistry extends ChangeNotifier {
     _syncValidator();
   }
 
-  String toJsonString() => jsonEncode([for (final s in _shortcuts) s.toJson()]);
+  /// מה שנשמר תחת [settingsKey].
+  static String encode(List<DynamicShortcut> shortcuts) =>
+      jsonEncode([for (final s in shortcuts) s.toJson()]);
 
   void _ensureLoaded() {
     if (_loaded) return;
@@ -111,7 +132,7 @@ class DynamicShortcutRegistry extends ChangeNotifier {
 
   void _commit() {
     if (persist) {
-      Settings.setValue(settingsKey, toJsonString());
+      Settings.setValue(settingsKey, encode(_shortcuts));
     }
     _syncValidator();
     notifyListeners();

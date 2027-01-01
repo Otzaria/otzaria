@@ -86,6 +86,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<UpdateSearchShowPreview>(_onUpdateSearchShowPreview);
     on<ResetShortcuts>(_onResetShortcuts);
     on<UpdateShortcut>(_onUpdateShortcut);
+    on<ChangeShortcuts>(_onChangeShortcuts, transformer: sequential());
     on<UpdateEnablePerBookSettings>(_onUpdateEnablePerBookSettings);
     on<UpdatePdfBookViewByDefault>(_onUpdatePdfBookViewByDefault);
     on<UpdateOfflineMode>(_onUpdateOfflineMode);
@@ -870,6 +871,24 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
         shortcuts: Map<String, String>.unmodifiable(shortcuts),
       ),
     );
+  }
+
+  Future<void> _onChangeShortcuts(
+    ChangeShortcuts event,
+    Emitter<SettingsState> emit,
+  ) async {
+    try {
+      final change = event.resolve();
+      if (change != null && !change.isEmpty) {
+        await _repository.saveShortcutChange(change);
+        event.onSaved?.call(change);
+        emit(state.copyWith(shortcuts: _repository.readShortcuts()));
+      }
+      event.complete(change);
+    } catch (error, stackTrace) {
+      addError(error, stackTrace);
+      event.fail(error, stackTrace);
+    }
   }
 
   Future<void> _onUpdateTextDisplayPolicy(

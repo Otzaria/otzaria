@@ -5,8 +5,11 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
+import 'package:otzaria/shortcuts/shortcut_change.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
+import 'package:otzaria/shortcuts/stored_shortcut.dart';
 import 'package:otzaria/settings/engine/settings_wrapper.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
@@ -1390,6 +1393,43 @@ class SettingsRepository {
       updatedShortcuts.remove(legacyKey);
     }
     await _settings.setValue('shortcuts', updatedShortcuts);
+  }
+
+  /// שומר את [change] כולו, או זורק ולא משנה דבר.
+  Future<void> saveShortcutChange(ShortcutChange change) {
+    final central = Map<String, String>.from(
+      _settings.getValue<Map<dynamic, dynamic>>(
+        ShortcutValidator.centralShortcutsKey,
+        defaultValue: <dynamic, dynamic>{},
+      ),
+    );
+    final writes = <String, Object?>{};
+    for (final MapEntry(:key, value: stored) in change.after.entries) {
+      for (final storageKey in StoredShortcut.storageKeysOf(key)) {
+        writes[storageKey] = stored.direct[storageKey];
+        central.remove(storageKey);
+      }
+      central.addAll(stored.central);
+    }
+    final dynamicShortcuts = change.dynamicAfter;
+    return _settings.setAll(
+      {
+        ...writes,
+        if (writes.isNotEmpty)
+          ShortcutValidator.centralShortcutsKey: central.isEmpty
+              ? null
+              : central,
+        if (dynamicShortcuts != null)
+          DynamicShortcutRegistry.settingsKey: DynamicShortcutRegistry.encode(
+            dynamicShortcuts,
+          ),
+      },
+      onCommitted: () {
+        if (dynamicShortcuts != null) {
+          DynamicShortcutRegistry.instance.adopt(dynamicShortcuts);
+        }
+      },
+    );
   }
 
   /// כותב את ברירות המחדל לפני הטעינה הראשונה או לפני החלת גיבוי.
