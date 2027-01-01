@@ -15,6 +15,7 @@ import 'package:otzaria/plugins/services/plugin_user_folder_grants.dart';
 import 'package:otzaria/plugins/utils/plugin_last_used_text.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
 import 'package:otzaria/plugins/view/plugin_new_tab_page_choice.dart';
+import 'package:otzaria/plugins/view/plugin_tabs_close_warning.dart';
 import 'package:otzaria/plugins/view/widgets/plugin_permission_rows.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_service.dart';
 import 'package:otzaria/core/messages/plugin_messages.dart';
@@ -33,8 +34,14 @@ Future<bool> showDeletePluginDialog(
   InstalledPlugin plugin,
 ) async {
   if (!plugin.isDevelopment) return showDeletePluginsDialog(context, [plugin]);
-  context.read<PluginSystemBloc>().add(
-    DetachDevelopmentPluginRequested(plugin.pluginId),
+  final bloc = context.read<PluginSystemBloc>();
+  final accepted = await confirmClosePluginTabs(context, {plugin.pluginId});
+  if (accepted == null) return false;
+  bloc.add(
+    DetachDevelopmentPluginRequested(
+      plugin.pluginId,
+      acceptedUnsaved: accepted,
+    ),
   );
   return true;
 }
@@ -53,20 +60,28 @@ Future<bool> showDeletePluginsDialog(
   if (plugins.isEmpty) return false;
   final bloc = context.read<PluginSystemBloc>();
   final names = plugins.map((p) => p.name).join('\n• ');
+  // #7883: אזהרה אחת — גם הכרטיסיות שייסגרו בכל החלונות והשינויים שיאבדו.
+  final closing = pluginTabsToClose(context, {
+    for (final plugin in plugins) plugin.pluginId,
+  });
+  final closingText = pluginTabsToCloseText(closing);
   final confirmed = await showWarningDialog(
     context: context,
     title: context.settingsText(
       plugins.length == 1 ? 'למחוק את התוסף?' : 'למחוק את התוספים?',
     ),
-    content: plugins.length == 1
-        ? context.settingsText(
-            'האם למחוק את "{name}"?',
-            args: {'name': names},
-          )
-        : context.settingsText(
-            'האם למחוק {count} תוספים?\n\n• {names}',
-            args: {'count': plugins.length, 'names': names},
-          ),
+    content: [
+      plugins.length == 1
+          ? context.settingsText(
+              'האם למחוק את "{name}"?',
+              args: {'name': names},
+            )
+          : context.settingsText(
+              'האם למחוק {count} תוספים?\n\n• {names}',
+              args: {'count': plugins.length, 'names': names},
+            ),
+      if (closingText.isNotEmpty) closingText,
+    ].join('\n\n'),
     subtitle: context.settingsText(
       'פעולה זו אינה הפיכה! נתוני התוסף יימחקו, וגם טיוטות תיקון שלא נשלחו.',
     ),
@@ -79,6 +94,7 @@ Future<bool> showDeletePluginsDialog(
       deleteCorrectionDrafts: true,
       onlyIfUnused: onlyIfUnused,
       chosenInUse: chosenInUse,
+      acceptedUnsaved: closing.unsaved.keys.toSet(),
     ),
   );
   return true;

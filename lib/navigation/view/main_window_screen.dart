@@ -157,6 +157,7 @@ import 'package:otzaria/tour/view/tour_overlay_screen.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/view/plugin_background_host.dart';
 import 'package:otzaria/plugins/view/plugin_install_screen.dart';
+import 'package:otzaria/plugins/view/plugin_tabs_close_warning.dart';
 import 'package:otzaria/plugins/view/plugin_settings_screen.dart'
     show showDeletePluginsDialog;
 import 'package:otzaria/plugins/view/unused_plugins_dialog.dart';
@@ -310,6 +311,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
 
   /// המסך האחרון שבו הוצגו הסרגלים.
   Screen? _chromeAutoHideScreen;
+
+  /// רשימת התוספים הטעונה האחרונה, כדי לזהות השבתה שנשמרה (#7883).
+  PluginSystemState? _loadedPlugins;
 
   /// מפתחות החלון — נשלפים פעם אחת, כדי שיהיו זמינים גם מ-callback-ים מאוחרים.
   late final AppWindowKeys _windowKeys = AppWindowKeys.of(context);
@@ -1746,21 +1750,34 @@ class MainWindowScreenState extends State<MainWindowScreen>
       }
     } else if (state is PluginSystemDuplicateNameDetected) {
       final versions = state.duplicates.map((p) => p.version).join(', ');
+      // #7883: הכרטיסיות של הישן ייסגרו בכל החלונות, וזה נאמר באותה אזהרה.
+      final closing = pluginTabsToClose(context, {
+        for (final plugin in state.duplicates) plugin.pluginId,
+      });
+      final closingText = pluginTabsToCloseText(closing);
       final value = await showWarningDialog(
         context: context,
         title: 'נמצא תוסף ישן באותו שם',
-        content: state.duplicates.length == 1
-            ? 'מותקן אצלך תוסף נוסף בשם "${state.pluginName}" (גרסה $versions) '
-                  'שאינו קשור לגרסה ${state.installedVersion} שהותקנה כעת.'
-            : 'מותקנים אצלך ${state.duplicates.length} תוספים נוספים בשם '
-                  '"${state.pluginName}" (גרסאות $versions) שאינם קשורים '
-                  'לגרסה ${state.installedVersion} שהותקנה כעת.',
+        content: [
+          state.duplicates.length == 1
+              ? 'מותקן אצלך תוסף נוסף בשם "${state.pluginName}" (גרסה $versions) '
+                    'שאינו קשור לגרסה ${state.installedVersion} שהותקנה כעת.'
+              : 'מותקנים אצלך ${state.duplicates.length} תוספים נוספים בשם '
+                    '"${state.pluginName}" (גרסאות $versions) שאינם קשורים '
+                    'לגרסה ${state.installedVersion} שהותקנה כעת.',
+          if (closingText.isNotEmpty) closingText,
+        ].join('\n\n'),
         subtitle: 'האם להסיר את הישן? כך יישאר תוסף אחד בלבד בשם זה.',
         cancelText: 'השאר',
         confirmText: 'הסר את הישן',
       );
       if (value == true) {
-        bloc.add(UninstallPluginsRequested(state.duplicates));
+        bloc.add(
+          UninstallPluginsRequested(
+            state.duplicates,
+            acceptedUnsaved: closing.unsaved.keys.toSet(),
+          ),
+        );
       } else {
         bloc.add(LoadPlugins());
       }
@@ -3769,10 +3786,14 @@ class MainWindowScreenState extends State<MainWindowScreen>
           ),
           // הסרת תוסף סוגרת את הכרטיסיה הפתוחה שלו. ההסרה יכולה להגיע מכמה
           // מסכים, ולכן מגיבים לרשימה המעודכנת ולא לאירוע ההסרה עצמו.
+          // גם השבתה שנשמרה סוגרת את הכרטיסיות, כל חלון אצלו, רק אחרי שהכתיבה
+          // הצליחה (#7883).
           BlocListener<PluginSystemBloc, PluginSystemState>(
             listenWhen: (_, current) => current is PluginSystemLoaded,
-            listener: (context, _) {
-              closeUninstalledPluginTabs(context);
+            listener: (context, state) {
+              final disabled = newlyDisabledPluginIds(_loadedPlugins, state);
+              _loadedPlugins = state;
+              closeUninstalledPluginTabs(context, disabled: disabled);
               retitleFallbackPluginTabs(context);
             },
           ),

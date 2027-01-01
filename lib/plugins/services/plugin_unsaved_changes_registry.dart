@@ -22,6 +22,12 @@ class PluginUnsavedChangesRegistry extends ChangeNotifier {
   /// ההודעה שהתוסף צירף, או `null` אם לא צירף (או שאין שינויים).
   String? messageFor(PluginInstanceKey key) => _entries[key];
 
+  /// כל המופעים של [pluginId] שיש בהם שינויים שלא נשמרו, בכל החלונות.
+  Set<PluginInstanceKey> instancesOf(String pluginId) => {
+    for (final key in _entries.keys)
+      if (key.pluginId == pluginId) key,
+  };
+
   /// מסמן או מנקה את המופע; הודעה ארוכה נחתכת ל-[maxMessageLength].
   void set(PluginInstanceKey key, {required bool hasChanges, String? message}) {
     if (!hasChanges) {

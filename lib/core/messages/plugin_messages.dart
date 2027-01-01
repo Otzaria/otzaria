@@ -110,6 +110,11 @@ abstract class PluginMessages {
       'לא הוסרו, כי השתנו ${becauseUsed ? 'או היו בשימוש ' : ''}מאז האישור:\n'
       '${SettingsMessages.errorLines(names)}';
 
+  /// #7883: שינוי שלא נשמר הופיע אחרי האזהרה, ולכן הפעולה לא בוצעה.
+  static String pluginsStoppedByNewUnsavedChanges(List<String> names) =>
+      'לא בוצע, כי נוספו שינויים שלא נשמרו אחרי האזהרה:\n'
+      '${SettingsMessages.errorLines(names)}';
+
   static String pluginDataReset(String pluginName) =>
       'נתוני התוסף "$pluginName" אופסו';
 

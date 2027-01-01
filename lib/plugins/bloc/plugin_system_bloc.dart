@@ -11,6 +11,8 @@ import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
+import 'package:otzaria/plugins/plugin_constants.dart';
+import 'package:otzaria/plugins/services/plugin_unsaved_changes_registry.dart';
 import 'package:otzaria/plugins/services/bundled_plugin_seed_service.dart';
 import 'package:otzaria/plugins/services/plugin_installation_lock.dart';
 import 'package:otzaria/plugins/services/plugin_installer_service.dart';
@@ -947,14 +949,18 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
     var skippedWithUsageCheck = false;
     final unfinished = <String>[];
     final failed = <String, Object>{};
+    final stoppedByEdits = <String>[];
     for (final plugin in event.plugins) {
       try {
-        final result = await PluginInstallationLock.run(
-          plugin.pluginId,
-          () => plugin.isDevelopment
+        final result = await PluginInstallationLock.run(plugin.pluginId, () {
+          if (_hasNewUnsavedChanges(plugin.pluginId, event.acceptedUnsaved)) {
+            stoppedByEdits.add(plugin.name);
+            return Future<bool?>.value();
+          }
+          return plugin.isDevelopment
               ? _detachDevelopment(plugin.pluginId)
-              : _uninstall(plugin, event),
-        );
+              : _uninstall(plugin, event);
+        });
         if (result == true) removed.add(plugin.name);
         if (result == false) {
           skipped.add(plugin.name);
@@ -972,7 +978,10 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
       _pluginCalendarEventsRemoved();
       if (!isClosed) add(LoadPlugins());
     }
-    if (failed.isEmpty && skipped.isEmpty && unfinished.isEmpty) {
+    if (failed.isEmpty &&
+        skipped.isEmpty &&
+        unfinished.isEmpty &&
+        stoppedByEdits.isEmpty) {
       if (removed.isNotEmpty) {
         UiSnack.show(PluginMessages.pluginsUninstalled(removed));
       }
@@ -992,6 +1001,8 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
             skipped,
             becauseUsed: skippedWithUsageCheck,
           ),
+        if (stoppedByEdits.isNotEmpty)
+          PluginMessages.pluginsStoppedByNewUnsavedChanges(stoppedByEdits),
       ].join('\n'),
     );
   }
@@ -1116,6 +1127,15 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
       return;
     }
     try {
+      if (_hasNewUnsavedChanges(event.pluginId, event.acceptedUnsaved)) {
+        final plugin = await repository.getPlugin(event.pluginId);
+        UiSnack.showError(
+          PluginMessages.pluginsStoppedByNewUnsavedChanges([
+            plugin?.name ?? event.pluginId,
+          ]),
+        );
+        return;
+      }
       _clearPluginRegistrations(event.pluginId);
       if (await repository.getPlugin(event.pluginId) != null) {
         await repository.saveEnabledChoice(event.pluginId, false);
@@ -1294,15 +1314,35 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
     Emitter<PluginSystemState> emit,
   ) async {
     try {
-      await PluginInstallationLock.run(
-        event.pluginId,
-        () => _detachDevelopment(event.pluginId),
-      );
+      final stopped = await PluginInstallationLock.run(event.pluginId, () {
+        if (!_hasNewUnsavedChanges(event.pluginId, event.acceptedUnsaved)) {
+          return _detachDevelopment(event.pluginId).then((_) => false);
+        }
+        return Future.value(true);
+      });
+      if (stopped) {
+        final plugin = await repository.getPlugin(event.pluginId);
+        UiSnack.showError(
+          PluginMessages.pluginsStoppedByNewUnsavedChanges([
+            plugin?.name ?? event.pluginId,
+          ]),
+        );
+        return;
+      }
       add(LoadPlugins());
     } catch (e) {
       UiSnack.showError(PluginMessages.detachDevPluginError(e));
     }
   }
+
+  /// #7883: ברגע הביצוע, מופע של [pluginId] עם שינויים שלא נשמרו שלא הוצג
+  /// באזהרה ([accepted]) עוצר את הפעולה. המאגר משותף לכל החלונות.
+  bool _hasNewUnsavedChanges(
+    String pluginId,
+    Set<PluginInstanceKey> accepted,
+  ) => !accepted.containsAll(
+    PluginUnsavedChangesRegistry.instance.instancesOf(pluginId),
+  );
 
   Future<bool> _detachDevelopment(String pluginId) async {
     await repository.detachDevelopmentPlugin(pluginId);

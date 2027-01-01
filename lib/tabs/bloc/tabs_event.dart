@@ -130,10 +130,14 @@ class SaveTabs extends TabsEvent {
 class RemoveTab extends TabsEvent {
   final OpenedTab tab;
 
-  const RemoveTab(this.tab);
+  /// `false` בסגירה אוטומטית (תוסף שהוסר או הושבת): Ctrl+Shift+T לא יחזיר
+  /// אותה, אחרת היא הייתה נסגרת שוב ושוב (#7883).
+  final bool rememberClosed;
+
+  const RemoveTab(this.tab, {this.rememberClosed = true});
 
   @override
-  List<Object?> get props => [tab];
+  List<Object?> get props => [tab, rememberClosed];
 }
 
 /// סגירת קבוצת כרטיסיות בפעולה אחת (בחירה מרובה בשורת הכרטיסיות).
