@@ -4,6 +4,7 @@
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -35,8 +36,9 @@ Future<NavigationBar> _pumpBar(
   WidgetTester tester, {
   required SettingsLanguage language,
   double textScale = 1,
+  Size size = const Size(320, 568),
+  Set<String> pinnedTools = const {},
 }) async {
-  const size = Size(320, 568);
   await Settings.init(cacheProvider: MemorySettingsCache());
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -46,6 +48,7 @@ Future<NavigationBar> _pumpBar(
     screen: SmallScreen.home,
     size: size,
     compactMenuMode: false,
+    pinnedTools: pinnedTools,
   );
   final cs = AppThemeData.createColorScheme(
     AppSeedColors.defaultLight,
@@ -79,8 +82,79 @@ Future<NavigationBar> _pumpBar(
   return tester.widget<MainNavigationBar>(find.byType(MainNavigationBar));
 }
 
+/// הפסקה של כל תווית בסרגל (בלי האייקונים, שגם הם RichText של גליף).
+List<RenderParagraph> _labelParagraphs(WidgetTester tester) => [
+  for (final element
+      in find
+          .descendant(
+            of: find.byType(MainNavigationBar),
+            matching: find.byType(RichText),
+          )
+          .evaluate())
+    if (RegExp(
+      '[A-Za-z\u05D0-\u05EA]',
+    ).hasMatch((element.widget as RichText).text.toPlainText()))
+      element.renderObject! as RenderParagraph,
+];
+
+/// issue #8387: בחלון צר עם כלים מוצמדים התווית הנבחרת לא נכנסת ברוחב של
+/// יעד. היא נשברה לשתי שורות (גם באמצע מילה), והאייקון שלה עלה מעל השאר.
+/// עכשיו כל תווית בשורה אחת, ותווית ארוכה נקטעת בשלוש נקודות.
+Future<void> _expectOneLineLabels(WidgetTester tester) async {
+  final paragraphs = _labelParagraphs(tester);
+  expect(paragraphs, isNotEmpty);
+  final heights = {for (final p in paragraphs) p.size.height};
+  expect(heights, hasLength(1), reason: 'כל התוויות בגובה של שורה אחת');
+  expect(
+    paragraphs.any((p) => p.didExceedMaxLines),
+    isTrue,
+    reason: 'תווית ארוכה נקטעת בשלוש נקודות',
+  );
+}
+
 void main() {
   setUpAll(_loadFonts);
+
+  const pinnedTools = {
+    'builtin.calendar',
+    'builtin.measurements',
+    'builtin.notes',
+    'builtin.aramaic_dictionary',
+    'builtin.biographies',
+  };
+
+  testWidgets('#8387: 432 בעברית עם 5 כלים מוצמדים: התווית בשורה אחת', (
+    tester,
+  ) async {
+    final bar = await _pumpBar(
+      tester,
+      language: SettingsLanguage.hebrew,
+      size: const Size(432, 700),
+      pinnedTools: pinnedTools,
+    );
+    expect(
+      bar.labelBehavior,
+      NavigationDestinationLabelBehavior.onlyShowSelected,
+    );
+    await _expectOneLineLabels(tester);
+  });
+
+  testWidgets('#8387: 432 באנגלית בטקסט גדול עם כלי מוצמד: שורה אחת', (
+    tester,
+  ) async {
+    final bar = await _pumpBar(
+      tester,
+      language: SettingsLanguage.english,
+      textScale: 1.3,
+      size: const Size(432, 700),
+      pinnedTools: {'builtin.aramaic_dictionary'},
+    );
+    expect(
+      bar.labelBehavior,
+      NavigationDestinationLabelBehavior.onlyShowSelected,
+    );
+    await _expectOneLineLabels(tester);
+  });
 
   testWidgets('בקריאה אף יעד לא נבחר; לחיצה שנייה על "הגדרות" סוגרת אותן', (
     tester,

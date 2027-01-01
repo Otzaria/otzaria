@@ -382,6 +382,7 @@ Widget Function(Widget app) smallScreenProviders(
   String? readingTabsPlacement,
   AppWindowKeys? windowKeys,
   Future<void> Function()? focusWindow,
+  Set<String> pinnedTools = const {},
 }) {
   tz.initializeTimeZones();
   final dataRoot = Directory.systemTemp.createTempSync('otzaria-small-screen-');
@@ -472,6 +473,7 @@ Widget Function(Widget app) smallScreenProviders(
       compactMenuMode: compactMenuMode,
       compactMenuModeIsSet: compactMenuMode != null,
       readingTabsPlacement: readingTabsPlacement,
+      builtInToolsPinnedToNavRail: pinnedTools,
     ),
   );
   final tabsBloc = _TabsBloc(TabsState(tabs: tabs, currentTabIndex: 0));
