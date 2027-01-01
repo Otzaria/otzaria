@@ -621,61 +621,14 @@ class DeclarativeProgramCompiler {
           .where((key) => key.startsWith(r'$'))
           .toList();
       if (referenceKeys.isNotEmpty) {
-        if (map.length != 1) {
-          throw const DeclarativeProgramException(
-            'declarative.invalid_reference',
-            'A reference object must contain exactly one field',
-          );
-        }
-        final key = referenceKeys.single;
-        switch (key) {
-          case r'$literal':
-            _validateLiteral(map[key], budget, depth: depth + 1);
-            actualKind = _literalKind(map[key]);
-          case r'$context':
-            final path = _requiredString(map[key], r'$context');
-            actualKind =
-                contextValueKinds[path] ??
-                (throw DeclarativeProgramException(
-                  'declarative.context_not_allowed',
-                  'Context path "$path" is not allowed',
-                ));
-          case r'$result':
-            final reference = _requiredString(map[key], r'$result');
-            actualKind = _resultKind(reference, previousCommands);
-          case r'$row':
-            if (!allowRow) {
-              throw const DeclarativeProgramException(
-                'declarative.row_out_of_scope',
-                r'$row is only allowed inside a row template',
-              );
-            }
-            _requiredReferencePath(map[key], r'$row');
-            actualKind = DeclarativeValueKind.any;
-          case r'$concat':
-            final parts = _requiredList(map[key], r'$concat');
-            if (parts.isEmpty || parts.length > 8) {
-              throw const DeclarativeProgramException(
-                'declarative.invalid_reference',
-                r'$concat must contain 1 to 8 values',
-              );
-            }
-            for (final part in parts) {
-              _validateValue(
-                part,
-                previousCommands,
-                budget,
-                depth: depth + 1,
-                allowRow: allowRow,
-              );
-            }
-            actualKind = DeclarativeValueKind.scalar;
-          default:
-            throw DeclarativeProgramException(
-              'declarative.invalid_reference',
-              'Unsupported reference "$key"',
-            );
-        }
+        actualKind = _referenceKind(
+          map,
+          referenceKeys,
+          previousCommands,
+          budget,
+          depth: depth,
+          allowRow: allowRow,
+        );
       } else {
         for (final entry in map.entries) {
           _validateString(entry.key, 'object key');
@@ -712,6 +665,71 @@ class DeclarativeProgramCompiler {
     }
     _assertKind(expectedKind, actualKind);
     return actualKind;
+  }
+
+  /// אובייקט הפניה (`$literal`, `$context`, `$result`, `$row`, `$concat`).
+  DeclarativeValueKind _referenceKind(
+    Map<String, dynamic> map,
+    List<String> referenceKeys,
+    Map<String, DeclarativeCommandDefinition> previousCommands,
+    _ValueBudget budget, {
+    required int depth,
+    required bool allowRow,
+  }) {
+    if (map.length != 1) {
+      throw const DeclarativeProgramException(
+        'declarative.invalid_reference',
+        'A reference object must contain exactly one field',
+      );
+    }
+    final key = referenceKeys.single;
+    switch (key) {
+      case r'$literal':
+        _validateLiteral(map[key], budget, depth: depth + 1);
+        return _literalKind(map[key]);
+      case r'$context':
+        final path = _requiredString(map[key], r'$context');
+        return contextValueKinds[path] ??
+            (throw DeclarativeProgramException(
+              'declarative.context_not_allowed',
+              'Context path "$path" is not allowed',
+            ));
+      case r'$result':
+        final reference = _requiredString(map[key], r'$result');
+        return _resultKind(reference, previousCommands);
+      case r'$row':
+        if (!allowRow) {
+          throw const DeclarativeProgramException(
+            'declarative.row_out_of_scope',
+            r'$row is only allowed inside a row template',
+          );
+        }
+        _requiredReferencePath(map[key], r'$row');
+        return DeclarativeValueKind.any;
+      case r'$concat':
+        final parts = _requiredList(map[key], r'$concat');
+        if (parts.isEmpty || parts.length > 8) {
+          throw const DeclarativeProgramException(
+            'declarative.invalid_reference',
+            r'$concat must contain 1 to 8 values',
+          );
+        }
+        for (final part in parts) {
+          _validateValue(
+            part,
+            previousCommands,
+            budget,
+            depth: depth + 1,
+            allowRow: allowRow,
+          );
+        }
+        return DeclarativeValueKind.scalar;
+      default:
+        throw DeclarativeProgramException(
+          'declarative.invalid_reference',
+          'Unsupported reference "$key"',
+        );
+    }
   }
 
   DeclarativeValueKind _resultKind(
