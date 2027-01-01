@@ -181,9 +181,6 @@ List<String> withParashaKeys(List<String> tokens, {bool parashaRoot = false}) {
   return keys.isEmpty ? tokens : [...tokens, ...keys];
 }
 
-/// המילה השנייה של שם פרשה בן שתי מילים ("לך לך", "שלח לך", "כי תשא").
-const _parashaNameTails = {'לך', 'שרה', 'תשא', 'מות', 'תצא', 'תבוא', 'הברכה'};
-
 /// מפתחות לשם שמתחיל ב-[start], וגם לפרשה שמחוברת אליו ("פרשת תזריע מצורע",
 /// "נצבים וילך", "חקת ובלק" — גם בלי ו החיבור, ואז גם המילה בלי הו).
 Iterable<String> _parashaNameKeys(List<String> tokens, int start) sync* {
@@ -192,7 +189,9 @@ Iterable<String> _parashaNameKeys(List<String> tokens, int start) sync* {
   for (var i = start + 1; i < end; i++) {
     final token = tokens[i];
     if (token == 'פרשת' || token.startsWith('\u0000')) return;
-    if (_parashaNameTails.contains(token)) continue;
+    // "לך" לבדה היא גם הפרשה "לך לך": "פרשת לך לך" לא ימצא את "שלח לך".
+    // שאר המילים השניות ("כי תשא", "חיי שרה") הן מפתח, כמו לפני #8617.
+    if (token == 'לך') continue;
     yield '$_parashaKeyPrefix$token';
     if (token.length > 2 && token.startsWith('ו')) {
       // גם המילה עצמה: "פרשת בלק" מחפש את "בלק" לצד המפתח.
