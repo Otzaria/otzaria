@@ -35,7 +35,7 @@ import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/workspace.dart';
 
-import '../../helpers/inline_bookmark_removal.dart';
+import '../../helpers/inline_bookmark_writes.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 
 class _MockHistoryBloc extends Mock implements HistoryBloc {}
@@ -80,7 +80,7 @@ class _StubTabsBloc extends Mock implements TabsBloc {
 
 /// מחסן סימניות בזיכרון — עוקף את Hive, שאינו פתוח בבדיקות.
 class _InMemoryBookmarkRepository extends BookmarkRepository
-    with InlineBookmarkRemoval {
+    with InlineBookmarkWrites {
   List<Bookmark> stored = [];
 
   @override
