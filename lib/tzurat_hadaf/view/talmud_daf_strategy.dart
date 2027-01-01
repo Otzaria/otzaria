@@ -26,6 +26,12 @@ import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
+import 'package:otzaria/personal_notes/widgets/personal_note_content_view.dart';
+import 'package:otzaria/personal_notes/widgets/personal_notes_sidebar.dart'
+    show openNoteLink;
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/personal_notes/utils/open_personal_notes_target.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
@@ -185,6 +191,8 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       <(SeforimRepository?, String, String), Future<BookProtection>>{};
   int _protectionRequest = 0;
   DafHighlightBinding? _highlights;
+  Timer? _noteHoverTimer;
+  AppWindowKeys? _noteWindow;
 
   @override
   void initState() {
@@ -228,6 +236,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       );
       highlights.controller
         ..onNoteTap = _openNote
+        ..onNoteHover = _hoverNotes
         ..coverageFor = (page) => _held?.coverage.highlightRecords(page);
     }
   }
@@ -254,6 +263,39 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       visibleLineIndices: _scope.pageLines,
     );
     _pane.showBookNotes();
+  }
+
+  /// ריחוף על הערה אישית: אותה חלונית ואותו השהיה של תצוגת הטקסט (#8191).
+  void _hoverNotes(List<String> ids, Offset globalPosition) {
+    _noteHoverTimer?.cancel();
+    final window = AppWindowKeys.of(context);
+    if (ids.isEmpty) {
+      LinkPreviewOverlay.scheduleHide(window);
+      return;
+    }
+    LinkPreviewOverlay.cancelScheduledHide(window);
+    _noteHoverTimer = Timer(AppTokens.hoverPreviewDelay, () {
+      final bloc = mounted ? context.read<PersonalNotesBloc?>() : null;
+      if (bloc == null) return;
+      final notes = [
+        for (final note in bloc.state.locatedNotes)
+          if (ids.contains(note.id)) note,
+      ];
+      if (notes.isEmpty) return;
+      _noteWindow = window;
+      showPersonalNotesPreview(
+        context,
+        notes: notes,
+        globalPosition: globalPosition,
+        hoverMode: true,
+        onLinkTap: (url) => openNoteLink(
+          context,
+          url,
+          personalNotesBookKey(widget.book),
+          (line, {note}) => widget.tab?.lines.scrollToLine(line - 1),
+        ),
+      );
+    });
   }
 
   Future<void> _printCurrent() async {
@@ -1027,6 +1069,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       ReaderPrintDelegate.unregister(tab, _printCurrent);
     }
     _commands.detachSelectionPrint(_printSelection);
+    _noteHoverTimer?.cancel();
+    final noteWindow = _noteWindow;
+    if (noteWindow != null) LinkPreviewOverlay.dismiss(window: noteWindow);
     _actions?.dispose();
     _commands.dispose();
     _highlights?.dispose();

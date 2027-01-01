@@ -419,6 +419,8 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   double? _restoreScale;
   DafTextSource? _tapMarkSource, _tapTarget;
   (int, DafHit)? _tapMarkHit, _menuMark;
+  List<String> _hoveredNotes = const [];
+  Offset _hoverGlobal = Offset.zero;
   int _sourceRevision = 0, _menuRequest = 0;
   DafMenuTarget? _preparedMenuTarget;
   String? _reportedPages;
@@ -752,7 +754,10 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   }
 
   void _highlightsChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    // עמוד אחר או הערות אחרות: ההערה שתחת הסמן כבר אינה בהכרח שם.
+    _hoverNotes(null, _hoverGlobal);
   }
 
   void _selectionChanged() {
@@ -1694,8 +1699,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     return true;
   }
 
-  MouseCursor _cursorAt(Offset global) {
-    final hit = _hit(global, unstreamed: true);
+  MouseCursor _cursorAt((int, DafHit)? hit) {
     if (hit == null || !hit.$2.isOverText) return MouseCursor.defer;
     if (_targetOf(hit.$2) != null) return SystemMouseCursors.click;
     return _isSelectable(hit) ? SystemMouseCursors.text : MouseCursor.defer;
@@ -1707,9 +1711,19 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       valueListenable: _cursor,
       builder: (context, cursor, child) => MouseRegion(
         cursor: cursor,
-        onHover: (e) => _cursor.value = _cursorAt(e.position),
-        onExit: (_) => _cursor.value = MouseCursor.defer,
-        child: child,
+        onHover: (e) {
+          final hit = _hit(e.position, unstreamed: true);
+          _cursor.value = _cursorAt(hit);
+          _hoverNotes(hit, e.position);
+        },
+        onExit: (e) {
+          _cursor.value = MouseCursor.defer;
+          _hoverNotes(null, e.position);
+        },
+        child: Listener(
+          onPointerDown: (e) => _hoverNotes(null, e.position),
+          child: child,
+        ),
       ),
       child: scene,
     );
@@ -1727,6 +1741,27 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       },
       child: area,
     );
+  }
+
+  /// מדווח על ההערות שתחת הסמן כשהן משתנות; יעד קודם להערה, כמו בלחיצה.
+  void _hoverNotes((int, DafHit)? hit, Offset global) {
+    final highlights = widget.highlights;
+    final report = highlights?.onNoteHover;
+    if (report == null || (_hoveredNotes.isEmpty && !highlights!.hasNotes)) {
+      return;
+    }
+    _hoverGlobal = global;
+    final page = hit == null ? null : _cache.peek(hit.$1);
+    final ids =
+        page == null ||
+            !hit!.$2.isOverText ||
+            hit.$2.isMark ||
+            _targetOf(hit.$2) != null
+        ? const <String>[]
+        : highlights!.noteIdsAt(page.page, hit.$2);
+    if (listEquals(ids, _hoveredNotes)) return;
+    _hoveredNotes = ids;
+    report(ids, global);
   }
 
   void _onTapUp(TapUpDetails details) {

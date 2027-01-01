@@ -389,6 +389,56 @@ Future<void> main() async {
       controller.dispose();
     });
 
+    test('ריחוף על טקסט של הערות: מזהי כל ההערות שתחת הסמן (#8605)', () {
+      final content = List.filled(8, '');
+      content[4] = 'מאימתי קורין את שמע בערבין משעה שהכהנים';
+      PersonalNote note(String id, {String? anchor, int? start, int? end}) =>
+          PersonalNote(
+            id: id,
+            bookId: _book,
+            lineNumber: 5,
+            lastKnownLineNumber: 5,
+            status: PersonalNoteStatus.located,
+            content: 'הערה',
+            contentPlain: 'הערה',
+            contentFormat: PersonalNoteContentFormat.plain,
+            anchorText: anchor,
+            anchorStart: start,
+            anchorEnd: end,
+            createdAt: DateTime(2026),
+            updatedAt: DateTime(2026),
+          );
+      final controller = DafHighlightController();
+      addTearDown(controller.dispose);
+      expect(controller.hasNotes, isFalse);
+      controller.spec = dafHighlightSpecFor(
+        state: _state(content: content),
+        palette: _palette,
+        pageLines: const [4],
+        notesByLine: {
+          5: [
+            note('n1', anchor: 'בערבין משעה', start: 20, end: 31),
+            note('n2', anchor: 'בערבין', start: 20, end: 26),
+          ],
+        },
+      );
+      expect(controller.hasNotes, isTrue);
+      List<String> at(int element, int offset) => controller.noteIdsAt(
+        _page(),
+        DafHit(
+          element: element,
+          run: 0,
+          offset: offset,
+          runOffset: offset,
+          isMark: false,
+        ),
+      );
+      // שתי הערות על אותה מילה: שתיהן בחלונית אחת.
+      expect(at(1, 3), ['n1', 'n2']);
+      expect(at(1, 9), ['n1']);
+      expect(at(0, 2), isEmpty);
+    });
+
     test('הדגשת תוסף לפי היסטי אשכולות, בסגנון ובצבע שלה', () {
       final content = List.filled(8, '');
       content[4] = 'מאימתי קורין את שמע בערבין';
