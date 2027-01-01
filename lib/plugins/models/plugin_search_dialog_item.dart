@@ -88,6 +88,106 @@ class PluginSearchDialogItem {
       disabledSearchOptionIds[mode] ?? const {};
 
   factory PluginSearchDialogItem.fromPayload(Map<String, dynamic> payload) {
+    _rejectUnknownFields(payload);
+
+    final id = _requiredText(payload['id'], field: 'id', maxLength: 128);
+    if (!RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(id)) {
+      throw const PluginSearchDialogItemException(
+        'search dialog item id is invalid',
+      );
+    }
+    final type = PluginSearchDialogItemType.fromManifestName(payload['type']);
+    if (type == null) {
+      throw const PluginSearchDialogItemException(
+        'search dialog item type must be "checkbox" or "switch"',
+      );
+    }
+    final title = _requiredText(
+      payload['title'],
+      field: 'title',
+      maxLength: 120,
+    );
+    final defaultValue = _optionalBool(payload, 'defaultValue');
+    final persist = _optionalBool(payload, 'persist');
+    final openPluginOnSubmit = _optionalBool(payload, 'openPluginOnSubmit');
+    final resultsProvider = payload['resultsProvider'];
+    if (resultsProvider != null &&
+        (resultsProvider is! String ||
+            !RegExp(r'^[a-z0-9._-]{1,64}$').hasMatch(resultsProvider))) {
+      throw const PluginSearchDialogItemException(
+        'resultsProvider must be a short lowercase identifier',
+      );
+    }
+    if (resultsProvider != null && openPluginOnSubmit == true) {
+      throw const PluginSearchDialogItemException(
+        'resultsProvider and openPluginOnSubmit are mutually exclusive',
+      );
+    }
+    final resultsTitle = _optionalText(payload, 'resultsTitle', maxLength: 120);
+    if (resultsTitle != null && resultsProvider == null) {
+      throw const PluginSearchDialogItemException(
+        'resultsTitle requires resultsProvider',
+      );
+    }
+    final resultsAction = _optionalText(
+      payload,
+      'resultsAction',
+      maxLength: 120,
+    );
+    if (resultsAction != null && openPluginOnSubmit != true) {
+      throw const PluginSearchDialogItemException(
+        'resultsAction requires openPluginOnSubmit',
+      );
+    }
+    final resultsActionIcon = _optionalText(
+      payload,
+      'resultsActionIcon',
+      maxLength: 128,
+    );
+    if (resultsActionIcon != null && resultsAction == null) {
+      throw const PluginSearchDialogItemException(
+        'resultsActionIcon requires resultsAction',
+      );
+    }
+
+    final visibleInModes = _parseModes(
+      payload['visibleInModes'],
+      field: 'visibleInModes',
+      fallback: SearchMode.values.toSet(),
+    );
+    final disabledSearchOptionIds = _parseDisabledOptions(
+      payload['disabledSearchOptions'],
+    );
+
+    final when = _parseWhen(payload['when']);
+
+    return PluginSearchDialogItem(
+      id: id,
+      when: when,
+      bookFilter: PluginBookFilter.parse(
+        payload,
+        fail: PluginSearchDialogItemException.new,
+        supported: PluginFilterSearchScope.supportedFields,
+        unsupportedMessage: 'cannot be checked against a search scope',
+      ),
+      type: type,
+      title: title,
+      defaultValue: defaultValue ?? false,
+      persist: persist ?? true,
+      openPluginOnSubmit: openPluginOnSubmit ?? false,
+      resultsProvider: resultsProvider as String?,
+      resultsTitle: resultsTitle,
+      resultsAction: resultsAction,
+      resultsActionIcon: resultsActionIcon,
+      visibleInModes: Set.unmodifiable(visibleInModes),
+      disabledSearchOptionIds: Map.unmodifiable({
+        for (final entry in disabledSearchOptionIds.entries)
+          entry.key: Set.unmodifiable(entry.value),
+      }),
+    );
+  }
+
+  static void _rejectUnknownFields(Map<String, dynamic> payload) {
     const allowedFields = {
       'id',
       'type',
@@ -112,132 +212,35 @@ class PluginSearchDialogItem {
         'unknown search dialog item field',
       );
     }
+  }
 
-    final id = _requiredText(payload['id'], field: 'id', maxLength: 128);
-    if (!RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(id)) {
-      throw const PluginSearchDialogItemException(
-        'search dialog item id is invalid',
-      );
+  /// שדה bool שאינו חובה: null כשהוא חסר.
+  static bool? _optionalBool(Map<String, dynamic> payload, String field) {
+    final value = payload[field];
+    if (value != null && value is! bool) {
+      throw PluginSearchDialogItemException('$field must be a bool');
     }
-    final type = PluginSearchDialogItemType.fromManifestName(payload['type']);
-    if (type == null) {
-      throw const PluginSearchDialogItemException(
-        'search dialog item type must be "checkbox" or "switch"',
-      );
-    }
-    final title = _requiredText(
-      payload['title'],
-      field: 'title',
-      maxLength: 120,
-    );
-    final defaultValue = payload['defaultValue'];
-    if (defaultValue != null && defaultValue is! bool) {
-      throw const PluginSearchDialogItemException(
-        'defaultValue must be a bool',
-      );
-    }
-    final persist = payload['persist'];
-    if (persist != null && persist is! bool) {
-      throw const PluginSearchDialogItemException('persist must be a bool');
-    }
-    final openPluginOnSubmit = payload['openPluginOnSubmit'];
-    if (openPluginOnSubmit != null && openPluginOnSubmit is! bool) {
-      throw const PluginSearchDialogItemException(
-        'openPluginOnSubmit must be a bool',
-      );
-    }
-    final resultsProvider = payload['resultsProvider'];
-    if (resultsProvider != null &&
-        (resultsProvider is! String ||
-            !RegExp(r'^[a-z0-9._-]{1,64}$').hasMatch(resultsProvider))) {
-      throw const PluginSearchDialogItemException(
-        'resultsProvider must be a short lowercase identifier',
-      );
-    }
-    if (resultsProvider != null && openPluginOnSubmit == true) {
-      throw const PluginSearchDialogItemException(
-        'resultsProvider and openPluginOnSubmit are mutually exclusive',
-      );
-    }
-    final resultsTitle = payload['resultsTitle'] == null
-        ? null
-        : _requiredText(
-            payload['resultsTitle'],
-            field: 'resultsTitle',
-            maxLength: 120,
-          );
-    if (resultsTitle != null && resultsProvider == null) {
-      throw const PluginSearchDialogItemException(
-        'resultsTitle requires resultsProvider',
-      );
-    }
-    final resultsAction = payload['resultsAction'] == null
-        ? null
-        : _requiredText(
-            payload['resultsAction'],
-            field: 'resultsAction',
-            maxLength: 120,
-          );
-    if (resultsAction != null && openPluginOnSubmit != true) {
-      throw const PluginSearchDialogItemException(
-        'resultsAction requires openPluginOnSubmit',
-      );
-    }
-    final resultsActionIcon = payload['resultsActionIcon'] == null
-        ? null
-        : _requiredText(
-            payload['resultsActionIcon'],
-            field: 'resultsActionIcon',
-            maxLength: 128,
-          );
-    if (resultsActionIcon != null && resultsAction == null) {
-      throw const PluginSearchDialogItemException(
-        'resultsActionIcon requires resultsAction',
-      );
-    }
+    return value as bool?;
+  }
 
-    final visibleInModes = _parseModes(
-      payload['visibleInModes'],
-      field: 'visibleInModes',
-      fallback: SearchMode.values.toSet(),
-    );
-    final disabledSearchOptionIds = _parseDisabledOptions(
-      payload['disabledSearchOptions'],
-    );
+  /// שדה טקסט שאינו חובה: null כשהוא חסר, ואחרת כמו [_requiredText].
+  static String? _optionalText(
+    Map<String, dynamic> payload,
+    String field, {
+    required int maxLength,
+  }) {
+    final value = payload[field];
+    if (value == null) return null;
+    return _requiredText(value, field: field, maxLength: maxLength);
+  }
 
-    PluginWhenCondition? when;
-    if (payload['when'] != null) {
-      try {
-        when = PluginWhenCondition.fromJson(payload['when']);
-      } on PluginWhenConditionException catch (error) {
-        throw PluginSearchDialogItemException('when is invalid: $error');
-      }
+  static PluginWhenCondition? _parseWhen(Object? raw) {
+    if (raw == null) return null;
+    try {
+      return PluginWhenCondition.fromJson(raw);
+    } on PluginWhenConditionException catch (error) {
+      throw PluginSearchDialogItemException('when is invalid: $error');
     }
-
-    return PluginSearchDialogItem(
-      id: id,
-      when: when,
-      bookFilter: PluginBookFilter.parse(
-        payload,
-        fail: PluginSearchDialogItemException.new,
-        supported: PluginFilterSearchScope.supportedFields,
-        unsupportedMessage: 'cannot be checked against a search scope',
-      ),
-      type: type,
-      title: title,
-      defaultValue: defaultValue as bool? ?? false,
-      persist: persist as bool? ?? true,
-      openPluginOnSubmit: openPluginOnSubmit as bool? ?? false,
-      resultsProvider: resultsProvider as String?,
-      resultsTitle: resultsTitle,
-      resultsAction: resultsAction,
-      resultsActionIcon: resultsActionIcon,
-      visibleInModes: Set.unmodifiable(visibleInModes),
-      disabledSearchOptionIds: Map.unmodifiable({
-        for (final entry in disabledSearchOptionIds.entries)
-          entry.key: Set.unmodifiable(entry.value),
-      }),
-    );
   }
 
   static String _requiredText(
