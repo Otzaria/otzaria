@@ -162,7 +162,10 @@ void main() {
     await failed.timeout(const Duration(seconds: 5));
     expect(gate.calls, isEmpty);
     expect(File(path.join(libDir.path, dbName)).readAsStringSync(), 'old-db');
-    expect(Directory(EmptyLibraryBloc.dbBackupDirPath).existsSync(), isFalse);
+    expect(
+      Directory(EmptyLibraryBloc.dbBackupDirFor(libDir.path)).existsSync(),
+      isFalse,
+    );
     expect(File(path.join(libDir.path, '$dbName.lock')).existsSync(), isFalse);
   });
 
@@ -198,9 +201,11 @@ void main() {
   });
 
   test('כשל ביצירת גיבוי משחרר את הספרייה וחוזר למצב שגיאה', () async {
-    await File(EmptyLibraryBloc.dbBackupDirPath).writeAsString('blocked');
     final gate = _RecordingGate();
-    final bloc = updateBloc(gate, 'new-db');
+    final bloc = IOOverrides.runWithIOOverrides(
+      () => updateBloc(gate, 'new-db'),
+      _BlockedDirectoryOverrides(EmptyLibraryBloc.dbBackupDirFor(libDir.path)),
+    );
     addTearDown(bloc.close);
     bloc.add(update());
     await gate.resumed.future.timeout(const Duration(seconds: 5));
@@ -262,7 +267,10 @@ void main() {
       await File(path.join(libDir.path, dbName)).readAsString(),
       'old-db',
     );
-    expect(Directory(EmptyLibraryBloc.dbBackupDirPath).existsSync(), isFalse);
+    expect(
+      Directory(EmptyLibraryBloc.dbBackupDirFor(libDir.path)).existsSync(),
+      isFalse,
+    );
   });
 
   test('כשל הכנה בעדכון חוזר לא רושם כתובת מבקשת הורדה קודמת', () async {
@@ -349,4 +357,36 @@ final class _TempOverrides extends IOOverrides {
 
   @override
   Directory getSystemTempDirectory() => root;
+}
+
+/// יצירת התיקייה ב-[blocked] נכשלת; כל שאר הקבצים אמיתיים.
+final class _BlockedDirectoryOverrides extends IOOverrides {
+  _BlockedDirectoryOverrides(this.blocked);
+
+  final String blocked;
+
+  @override
+  Directory createDirectory(String path) {
+    final real = super.createDirectory(path);
+    return path == blocked ? _BlockedDirectory(real) : real;
+  }
+}
+
+final class _BlockedDirectory implements Directory {
+  _BlockedDirectory(this._real);
+
+  final Directory _real;
+
+  @override
+  String get path => _real.path;
+
+  @override
+  Future<bool> exists() => _real.exists();
+
+  @override
+  Future<Directory> create({bool recursive = false}) async =>
+      throw FileSystemException('חסום', path);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

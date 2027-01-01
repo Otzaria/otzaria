@@ -264,7 +264,7 @@ void main() {
         expect(network, isEmpty);
       });
 
-      test('גיבוי שנקטע בין כרכים משאיר את הספרייה המקורית', () async {
+      test('העברה לגיבוי שנכשלה משאירה את הספרייה המקורית', () async {
         await Settings.init(cacheProvider: MemoryCacheProvider());
         final target = await Directory.systemTemp.createTemp('backup-full-');
         final original = await File(
@@ -296,14 +296,13 @@ void main() {
               : io.createFile(filePath),
         );
 
-        expect(
-          state.errorMessage,
-          LibraryMessages.libraryDownloadDiskFull,
-          reason: "$backupError",
-        );
+        // הגיבוי ליד המסד עובר ב-rename בלבד, בלי העתקה חלקית לכונן אחר.
+        expect(backupError, isA<FileSystemException>());
+        expect(state, isA<EmptyLibraryError>());
         expect(await original.readAsString(), 'complete original');
         expect(
-          await Directory(EmptyLibraryBloc.dbBackupDirPath).exists(),
+          await Directory(EmptyLibraryBloc.dbBackupDirFor(target.path))
+              .exists(),
           isFalse,
         );
       });
@@ -520,7 +519,12 @@ void main() {
           );
           final db = File(path.join(target.path, 'seforim.db'));
           final originalDb = missingDb
-              ? File(path.join(EmptyLibraryBloc.dbBackupDirPath, 'seforim.db'))
+              ? File(
+                  path.join(
+                    EmptyLibraryBloc.dbBackupDirFor(target.path),
+                    'seforim.db',
+                  ),
+                )
               : db;
           await originalDb.parent.create(recursive: true);
           await originalDb.writeAsString('original db');
@@ -3326,7 +3330,7 @@ void main() {
           'new-db',
         );
         expect(
-          Directory(EmptyLibraryBloc.dbBackupDirPath).existsSync(),
+          Directory(EmptyLibraryBloc.dbBackupDirFor(libDir.path)).existsSync(),
           isFalse,
         );
         expect(DbReadWorker.corruptDatabaseDetected.value, isFalse);
@@ -3500,18 +3504,25 @@ void main() {
       // הייתה מותירה אותו לריצה הבאה.
       late Directory tempRoot;
 
-      /// תיקיות גיבוי בכל שם שהוא (גם עם timestamp) — כדי לתפוס הצטברות.
-      Iterable<Directory> backupDirs() => tempRoot
-          .listSync()
-          .whereType<Directory>()
-          .where((d) => path.basename(d.path).startsWith('otzaria_db_backup'));
+      /// גיבויים שגרסאות קודמות השאירו בתיקייה הזמנית.
+      Iterable<String> tempBackups() => [
+        for (final entry in tempRoot.listSync())
+          if (path.basename(entry.path).startsWith('otzaria_db_backup'))
+            entry.path,
+      ];
+
+      bool hasBackup(Directory libDir) =>
+          Directory(EmptyLibraryBloc.dbBackupDirFor(libDir.path)).existsSync();
 
       Future<void> createOrphan(
+        Directory libDir,
         String content, {
         String? dirPath,
         DateTime? modified,
       }) async {
-        final orphan = Directory(dirPath ?? EmptyLibraryBloc.dbBackupDirPath);
+        final orphan = Directory(
+          dirPath ?? EmptyLibraryBloc.dbBackupDirFor(libDir.path),
+        );
         await orphan.create(recursive: true);
         final db = File(path.join(orphan.path, dbName));
         await db.writeAsString(content);
@@ -3565,7 +3576,7 @@ void main() {
             'otzaria-orphan-',
           );
           addTearDown(() => libDir.delete(recursive: true));
-          await createOrphan('orphaned-db');
+          await createOrphan(libDir, 'orphaned-db');
 
           final recovery = EmptyLibraryBloc.recoverOrphanedDbBackup(
             libDir.path,
@@ -3583,70 +3594,30 @@ void main() {
             File(path.join(libDir.path, '$dbName-wal')).existsSync(),
             isTrue,
           );
-          expect(backupDirs(), isEmpty);
+          expect(hasBackup(libDir), isFalse);
         },
       );
 
       test(
-        'בעלייה: גם תיקיות ישנות עם timestamp — ה-DB חוזר מהחדשה לפי mtime, '
-        'הכול נמחק',
+        'גיבויים של גרסאות קודמות בתיקייה הזמנית נשארים במקומם',
         () async {
           final libDir = await Directory.systemTemp.createTemp(
             'otzaria-orphan-',
           );
           addTearDown(() => libDir.delete(recursive: true));
-          final tmp = tempRoot.path;
-          final now = DateTime.now();
-          // השם הנמוך ביותר מחזיק את הקובץ החדש ביותר — כדי לוודא שהבחירה
-          // היא לפי mtime ולא לפי סדר השמות.
-          await createOrphan(
-            'newest-db',
-            dirPath: path.join(tmp, 'otzaria_db_backup_100'),
-            modified: now,
-          );
-          await createOrphan(
-            'older-db',
-            dirPath: path.join(tmp, 'otzaria_db_backup_900'),
-            modified: now.subtract(const Duration(hours: 1)),
-          );
-          await createOrphan(
-            'oldest-db',
-            modified: now.subtract(const Duration(days: 1)),
-          );
+          final fixed = path.join(tempRoot.path, 'otzaria_db_backup');
+          final stamped = path.join(tempRoot.path, 'otzaria_db_backup_100');
+          await createOrphan(libDir, 'fixed-db', dirPath: fixed);
+          await createOrphan(libDir, 'stamped-db', dirPath: stamped);
 
+          await EmptyLibraryBloc.recoverOrphanedDbBackup(
+            libDir.path,
+            onlyIfDbMissing: true,
+          );
           await EmptyLibraryBloc.recoverOrphanedDbBackup(libDir.path);
 
-          expect(
-            await File(path.join(libDir.path, dbName)).readAsString(),
-            'newest-db',
-          );
-          expect(backupDirs(), isEmpty);
-        },
-      );
-
-      test(
-        'בעלייה: ההחזרה נכשלת (יעד לא קיים) → אף גיבוי לא נמחק',
-        () async {
-          final tmp = tempRoot.path;
-          final now = DateTime.now();
-          await createOrphan(
-            'newest-db',
-            modified: now,
-          );
-          await createOrphan(
-            'older-db',
-            dirPath: path.join(tmp, 'otzaria_db_backup_1'),
-            modified: now.subtract(const Duration(hours: 1)),
-          );
-          // תיקייה שאינה קיימת (כונן שהוסר) — ההזזה תזרוק.
-          final missing = path.join(tmp, 'otzaria-missing-lib', 'books');
-
-          await expectLater(
-            EmptyLibraryBloc.recoverOrphanedDbBackup(missing),
-            throwsA(isA<FileSystemException>()),
-          );
-
-          expect(backupDirs().length, 2);
+          expect(File(path.join(libDir.path, dbName)).existsSync(), isFalse);
+          expect(tempBackups(), unorderedEquals([fixed, stamped]));
         },
       );
 
@@ -3660,7 +3631,7 @@ void main() {
           await File(
             path.join(libDir.path, '$dbName.new'),
           ).writeAsString('partial');
-          await createOrphan('orphaned-db');
+          await createOrphan(libDir, 'orphaned-db');
 
           await EmptyLibraryBloc.recoverOrphanedDbBackup(libDir.path);
 
@@ -3672,7 +3643,7 @@ void main() {
             File(path.join(libDir.path, '$dbName.new')).existsSync(),
             isFalse,
           );
-          expect(backupDirs(), isEmpty);
+          expect(hasBackup(libDir), isFalse);
         },
       );
 
@@ -3739,17 +3710,14 @@ void main() {
       );
 
       test(
-        'עלייה (#3669): DB קיים → הגיבוי בשם הקבוע נמחק, שם ישן נשאר '
-        'לגיבוי הבא',
+        'עלייה (#3669): DB קיים → הגיבוי ליד המסד נמחק',
         () async {
           final libDir = await Directory.systemTemp.createTemp(
             'otzaria-orphan-',
           );
           addTearDown(() => libDir.delete(recursive: true));
           await File(path.join(libDir.path, dbName)).writeAsString('good-db');
-          await createOrphan('stale-db');
-          final legacy = path.join(tempRoot.path, 'otzaria_db_backup_1');
-          await createOrphan('legacy-db', dirPath: legacy);
+          await createOrphan(libDir, 'stale-db');
 
           await EmptyLibraryBloc.recoverOrphanedDbBackup(
             libDir.path,
@@ -3760,26 +3728,9 @@ void main() {
             await File(path.join(libDir.path, dbName)).readAsString(),
             'good-db',
           );
-          expect(backupDirs().map((d) => d.path), [legacy]);
+          expect(hasBackup(libDir), isFalse);
         },
       );
-
-      test('עלייה (#3669): DB חסר → ה-DB חוזר מהגיבוי היתום', () async {
-        final libDir = await Directory.systemTemp.createTemp('otzaria-orphan-');
-        addTearDown(() => libDir.delete(recursive: true));
-        await createOrphan('orphaned-db');
-
-        await EmptyLibraryBloc.recoverOrphanedDbBackup(
-          libDir.path,
-          onlyIfDbMissing: true,
-        );
-
-        expect(
-          await File(path.join(libDir.path, dbName)).readAsString(),
-          'orphaned-db',
-        );
-        expect(backupDirs(), isEmpty);
-      });
 
       test(
         'לפני גיבוי: יתום כשיש DB תקין בספרייה → היתום נמחק וה-DB לא נדרס',
@@ -3789,7 +3740,7 @@ void main() {
           );
           addTearDown(() => libDir.delete(recursive: true));
           await File(path.join(libDir.path, dbName)).writeAsString('good-db');
-          await createOrphan('stale-db');
+          await createOrphan(libDir, 'stale-db');
 
           await EmptyLibraryBloc.recoverOrphanedDbBackup(libDir.path);
 
@@ -3797,7 +3748,7 @@ void main() {
             await File(path.join(libDir.path, dbName)).readAsString(),
             'good-db',
           );
-          expect(backupDirs(), isEmpty);
+          expect(hasBackup(libDir), isFalse);
         },
       );
 
@@ -3811,7 +3762,7 @@ void main() {
             if (await libDir.exists()) await libDir.delete(recursive: true);
           });
           // הריצה הקודמת נהרגה אחרי ההזזה: הספרייה ריקה, ה-DB בגיבוי.
-          await createOrphan('old-db');
+          await createOrphan(libDir, 'old-db');
           // ההורדה תיכשל, והגיבוי (שהוא ה-DB היתום) חייב לחזור.
           String? served;
           await Settings.init(cacheProvider: MemoryCacheProvider());
@@ -3840,11 +3791,11 @@ void main() {
             await File(path.join(libDir.path, dbName)).readAsString(),
             'old-db',
           );
-          expect(backupDirs(), isEmpty);
+          expect(hasBackup(libDir), isFalse);
 
           // ריצה שנייה שנהרגה שוב (יתום לצד DB תקין) ואחריה עדכון מוצלח —
           // לא נשארת אף תיקיית גיבוי, לא ישנה ולא חדשה.
-          await createOrphan('stale-db');
+          await createOrphan(libDir, 'stale-db');
           served = 'new-db';
           final selectedFuture = bloc.stream
               .where((s) => s is EmptyLibraryDirectorySelected)
@@ -3864,7 +3815,7 @@ void main() {
             await File(path.join(libDir.path, dbName)).readAsString(),
             'new-db',
           );
-          expect(backupDirs(), isEmpty);
+          expect(hasBackup(libDir), isFalse);
         },
       );
     });
@@ -3917,7 +3868,7 @@ void main() {
           'old-db',
         );
         expect(
-          Directory(EmptyLibraryBloc.dbBackupDirPath).existsSync(),
+          Directory(EmptyLibraryBloc.dbBackupDirFor(libDir.path)).existsSync(),
           isFalse,
         );
       },
