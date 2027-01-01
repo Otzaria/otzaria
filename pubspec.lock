@@ -1427,10 +1427,10 @@ packages:
     dependency: "direct main"
     description:
       name: positioned_sliver_list
-      sha256: "5d3e07d0772bb81ef6e309b3124dd44650bd193cc97bc4a63d3401b62c6231d5"
+      sha256: "4cc2c856ebf060b6f28c26193f8648dd5ec9ebad5b2b813ba7d51e250d5c3944"
       url: "https://pub.dev"
     source: hosted
-    version: "0.2.5"
+    version: "0.2.6"
   posix:
     dependency: "direct main"
     description:

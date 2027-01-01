@@ -286,6 +286,48 @@ void main() {
     );
   }
 
+  // מסך הקריאה עצמו היה תלוי במצב ה-Route, ולכן כל דיאלוג או תפריט בנה מחדש
+  // את כל ה-build שלו: העוטפים של כל טאב פתוח, גם כשהספרים עצמם במטמון.
+  testWidgets('פתיחת דיאלוג ותפריט וסגירתם אינן בונות מחדש את עוטפי הטאבים', (
+    tester,
+  ) async {
+    await pumpReadingScreen(tester, tabCount: 4);
+    final screen = tester.element(find.byType(ReadingScreen));
+
+    final rebuilt = <String>[];
+    debugOnRebuildDirtyWidget = (element, _) {
+      final widget = element.widget;
+      if ((widget is ExcludeFocus && widget.key is ObjectKey) ||
+          widget.key == const ValueKey('normal_tab_view')) {
+        rebuilt.add(widget.toStringShort());
+      }
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+
+    showDialog<void>(
+      context: screen,
+      builder: (_) => const AlertDialog(content: Text('דיאלוג')),
+    );
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+    await tester.pumpAndSettle();
+    showMenu<void>(
+      context: screen,
+      position: const RelativeRect.fromLTRB(100, 100, 100, 100),
+      items: const [PopupMenuItem(child: Text('פריט'))],
+    );
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.text('פריט'))).pop();
+    await tester.pumpAndSettle();
+    debugOnRebuildDirtyWidget = null;
+
+    expect(
+      rebuilt,
+      isEmpty,
+      reason: 'דיאלוג אינו משנה את הטאבים; בנייתם מחדש גדלה עם מספר הטאבים',
+    );
+  });
+
   testWidgets('מעבר למצב כהה אינו בונה מחדש את תוכן טאבי הרקע', (
     tester,
   ) async {

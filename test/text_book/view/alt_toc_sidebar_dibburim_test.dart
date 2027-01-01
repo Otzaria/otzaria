@@ -6,25 +6,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
-import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/alt_toc_sidebar_view.dart';
 import 'package:otzaria/text_book/utils/dibburim_structure.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 
+import '../../test_helpers/stub_text_book_bloc.dart';
+
 /// דיבורי-המתחיל בלשונית 'כותרות': מבנה מסונתז "דיבורי המתחיל" שבו הדיבורים
 /// הם עלים תחת כותרות ה-TOC, בלי מסד (המבנים האמיתיים חוזרים ריקים).
-class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>
-    implements TextBookBloc {
-  _TestTextBookBloc(super.initialState) {
-    on<TextBookEvent>((event, emit) {});
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 TextBookLoaded _loadedState({
   required List<TocEntry> toc,
   required List<int> visibleIndices,
@@ -49,14 +40,14 @@ TextBookLoaded _loadedState({
   );
 }
 
-Future<_TestTextBookBloc> _pumpSidebar(
+Future<StubTextBookBloc> _pumpSidebar(
   WidgetTester tester, {
   required List<TocEntry> toc,
   required Map<int, String> dibburim,
   required List<int> visibleIndices,
   LineScrollController? lines,
 }) async {
-  final bloc = _TestTextBookBloc(
+  final bloc = StubTextBookBloc(
     _loadedState(toc: toc, visibleIndices: visibleIndices),
   );
   addTearDown(bloc.close);

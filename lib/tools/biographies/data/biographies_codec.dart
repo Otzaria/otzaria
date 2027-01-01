@@ -49,11 +49,20 @@ class BiographiesCodec {
       }
     }
 
+    final creditNames = {
+      for (final MapEntry(:key, :value) in credits.entries) key: value.name,
+    };
     final entries = <Biography>[];
     for (final entry in (json['entries'] as List?) ?? const []) {
       if (entry is! Map<String, dynamic>) continue;
       try {
-        entries.add(Biography.fromJson(entry, eraLabels: eraLabels));
+        entries.add(
+          Biography.fromJson(
+            entry,
+            eraLabels: eraLabels,
+            creditNames: creditNames,
+          ),
+        );
       } on FormatException {
         // One malformed entry should not hide all the others.
       }

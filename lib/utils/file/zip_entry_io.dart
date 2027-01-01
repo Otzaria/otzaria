@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:ffi/ffi.dart';
-import 'package:path/path.dart' as p;
+import 'package:otzaria/utils/file/file_publication_rename.dart';
 import 'package:win32/win32.dart' as win32;
 
 const int _chunkSize = FileBuffer.kDefaultBufferSize;
@@ -238,7 +238,7 @@ sealed class _NativeFile {
 
 final class _WindowsFile implements _NativeFile {
   _WindowsFile(this._path) {
-    final name = _windowsPath(_path).toNativeUtf16();
+    final name = windowsPublicationPath(_path).toNativeUtf16();
     try {
       final opened = win32.CreateFile(
         win32.PCWSTR(name),
@@ -290,17 +290,6 @@ final class _WindowsFile implements _NativeFile {
 
   @override
   void close() => win32.CloseHandle(_handle);
-
-  // כמו dart:io: קידומת רק לנתיב ארוך, אחרת היא מבטלת את נרמול Win32
-  // (רווח או נקודה בסוף השם) ונוצר קובץ ש-dart:io לא ימצא.
-  static String _windowsPath(String path) {
-    if (path.startsWith(r'\\?\') || path.startsWith(r'\\.\')) return path;
-    final absolute = p.normalize(p.absolute(path));
-    if (absolute.length < win32.MAX_PATH) return absolute;
-    return absolute.startsWith(r'\\')
-        ? r'\\?\UNC\' + absolute.substring(2)
-        : r'\\?\' + absolute;
-  }
 }
 
 final class _PosixFile implements _NativeFile {

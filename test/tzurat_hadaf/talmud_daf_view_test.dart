@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
@@ -1102,6 +1104,62 @@ void main() {
       commands.dispose();
     }
   });
+
+  // #8608: בתצוגת ספר העמוד הראשון לבדו, והמשבצת שלידו ריקה. ההנפשה מכסה את
+  // הקורא בתמונה של המצב הקודם; כשהמשבצת שקופה בתמונה, העמוד החדש נראה דרכה
+  // לפני שהדף מתהפך.
+  testWidgets(
+    'the page-turn snapshot of the first page hides the next spread',
+    (
+      tester,
+    ) async {
+      final commands = DafReaderCommands();
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1200, 800);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(app(initialStem: 'ב-א', commands: commands));
+      await settle(tester);
+      commands.setLayout(DafBookLayout.cover);
+      await settle(tester);
+      expect(
+        [
+          for (final view in tester.widgetList<DafPageView>(
+            find.byType(DafPageView),
+          ))
+            view.page.page.page,
+        ],
+        ['ב-א'],
+      );
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find
+            .descendant(
+              of: find.byType(DafBookTurn),
+              matching: find.byType(RepaintBoundary),
+            )
+            .first,
+      );
+      final transparent = await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final bytes = await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        image.dispose();
+        var count = 0;
+        for (var i = 3; i < bytes!.lengthInBytes; i += 4) {
+          if (bytes.getUint8(i) < 255) count++;
+        }
+        return count;
+      });
+      expect(
+        transparent,
+        0,
+        reason: 'an empty slot in the snapshot shows the live next spread',
+      );
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+      commands.dispose();
+    },
+  );
 
   testWidgets('a narrow window keeps the saved manual zoom', (tester) async {
     await Settings.setValue<String>('key-daf-layout-narrow-zoom', 'cover');

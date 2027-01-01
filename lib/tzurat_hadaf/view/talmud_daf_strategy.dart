@@ -29,6 +29,7 @@ import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/utils/open_personal_notes_target.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
+import 'package:otzaria/utils/text/ref_helper.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
@@ -356,6 +357,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     unawaited(_refreshPagesProtection(refs));
     final lines = <int>{};
     var currentLines = const <int>[];
+    String? sourceTitle;
     if (location.map.hasSourceRanges) {
       final held = _held;
       if (held == null) return;
@@ -372,6 +374,10 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           if (ref == current) currentLines = verified;
           lines.addAll(verified);
         }
+        sourceTitle = await location.map.titleForPages(
+          [for (final ref in refs) location.map.stems.indexOf(ref.stem)],
+          (line) => heRefFromDbLine(widget.book, line),
+        );
       } catch (_) {
         if (mounted && request == _visibleRequest) {
           UiSnack.showError(CommonMessages.loadFailed);
@@ -400,9 +406,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       }
     }
     final ordered = lines.toList()..sort();
-    final title = refs
-        .map((ref) => location.map.labelForStem(ref.stem))
-        .join('–');
+    final title =
+        sourceTitle ??
+        refs.map((ref) => location.map.labelForStem(ref.stem)).join('–');
     final currentLine = currentLines.firstOrNull;
     if (currentLine != null) widget.tab?.lastFixedPage = current;
     if (ordered.isNotEmpty) {
@@ -420,6 +426,15 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     if (ordered.isNotEmpty) {
       widget.tab?.bloc.add(UpdateVisibleIndecies(ordered, currentTitle: title));
       widget.onVisibleLinesChanged?.call(ordered);
+    } else if (sourceTitle != null) {
+      // עמוד בלי שורה של הספר (הקדמות, פירושים): רק הכותרת מתעדכנת.
+      final bloc = widget.tab?.bloc;
+      final state = bloc?.state;
+      if (state is TextBookLoaded) {
+        bloc!.add(
+          UpdateVisibleIndecies(state.visibleIndices, currentTitle: title),
+        );
+      }
     }
   }
 

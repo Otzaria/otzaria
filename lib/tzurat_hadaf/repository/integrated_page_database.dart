@@ -101,7 +101,10 @@ typedef _Edition = ({
   int format,
   bool frankRuehl,
   FixedPagePresentation presentation,
+  List<_PageRow> pages,
 });
+
+typedef _PageRow = ({String volume, String page, int ordinal});
 
 /// המהדורות המוכנות שהמצייר תומך בהן וסדר עמודיהן תקין, לפי המזהה. כל השאר אינן
 /// נקראות יותר; הפגומות שבהן נוספות ל-[invalid] עם הסיבה.
@@ -127,7 +130,13 @@ List<_Edition> _supportedEditions(
     if (!_rendererSupported(row)) continue;
     final id = row['id'] as String;
     final title = row['title'];
-    if (title is! String || !_hasValidPageRows(db, id)) {
+    List<_PageRow>? pages;
+    try {
+      if (title is String) pages = _pageRows(db, id);
+    } on FormatException {
+      // sqlite3 מפענח את מפתחות הטקסט כ-UTF-8 בזמן הקריאה.
+    }
+    if (title is! String || pages == null) {
       invalid[id] = 'Invalid fixed-page order or column types';
       continue;
     }
@@ -140,27 +149,44 @@ List<_Edition> _supportedEditions(
         row['presentation'] as String?,
         books: row['books'] as String?,
       ),
+      pages: pages,
     ));
   }
   return editions;
 }
 
-/// בכל כרך של המהדורה המספרים הסידוריים הם 0 עד מספר העמודים פחות 1, ועמודות
-/// המפתח הן טקסט. החתימה והכיסוי נבדקים כשהם נקראים: הם אחרי תוכן העמוד בשורה.
-bool _hasValidPageRows(IntegratedConnection db, String editionId) => db
-    .select(
-      '''
-      SELECT 1 FROM fixed_page_page p WHERE p.editionId=?
-      GROUP BY p.volume
-      HAVING MIN(p.ordinal)<>0 OR MAX(p.ordinal)<>COUNT(*)-1
-        OR COUNT(DISTINCT p.ordinal)<>COUNT(*)
-        OR MAX(typeof(p.ordinal)<>'integer' OR typeof(p.volume)<>'text'
-          OR typeof(p.page)<>'text')
-      LIMIT 1
+/// עמודי המהדורה לפי הסדר, או null כשעמודת מפתח אינה טקסט או שהמספרים בכרך אינם
+/// 0, 1, 2... כל שאילתה נענית מאינדקס אחד; עמודה נוספת תקרא את שורות התוכן מהדיסק.
+List<_PageRow>? _pageRows(IntegratedConnection db, String editionId) {
+  final names = <int, String>{};
+  for (final row in db.select(
+    'SELECT rowid AS id,page FROM fixed_page_page WHERE editionId=?',
+    [editionId],
+  )) {
+    final page = row['page'];
+    if (page is! String) return null;
+    names[row['id'] as int] = page;
+  }
+  final rows = <_PageRow>[];
+  for (final row in db.select(
+    '''
+      SELECT rowid AS id,volume,ordinal FROM fixed_page_page
+      WHERE editionId=? ORDER BY volume,ordinal
     ''',
-      [editionId],
-    )
-    .isEmpty;
+    [editionId],
+  )) {
+    final volume = row['volume'];
+    final expected = rows.isNotEmpty && rows.last.volume == volume
+        ? rows.last.ordinal + 1
+        : 0;
+    final ordinal = row['ordinal'];
+    if (volume is! String || ordinal is! int || ordinal != expected) {
+      return null;
+    }
+    rows.add((volume: volume, page: names[row['id']]!, ordinal: ordinal));
+  }
+  return rows;
+}
 
 void _requireSupported(Row row) {
   if (!_rendererSupported(row)) {
@@ -195,7 +221,13 @@ class IntegratedConnection {
   ResultSet select(String sql, [List<Object?> parameters = const []]) {
     if (!persistent) return db.select(sql, parameters);
     final statement = _statements[sql] ??= db.prepare(sql, persistent: true);
-    return statement.select(parameters);
+    try {
+      return statement.select(parameters);
+    } on FormatException {
+      // פענוח טקסט יכול להיכשל לפני שהשאילתה משחררת את נעילת הקריאה.
+      statement.reset();
+      rethrow;
+    }
   }
 
   bool hasTable(String name) => _tables[name] ??= db.select(
@@ -411,13 +443,6 @@ IntegratedPageIndex? readIntegratedIndexFrom(IntegratedConnection db) {
   final presentations = <String, FixedPagePresentation>{};
   final invalid = <String, String>{};
   for (final edition in _supportedEditions(db, invalid)) {
-    final rows = db.select(
-      '''
-      SELECT volume,page,ordinal FROM fixed_page_page
-      WHERE editionId=? ORDER BY volume,ordinal
-    ''',
-      [edition.id],
-    );
     editions[edition.id] = (
       format: edition.format,
       books: listed
@@ -431,17 +456,14 @@ IntegratedPageIndex? readIntegratedIndexFrom(IntegratedConnection db) {
           : null,
     );
     String? tract;
-    for (final row in rows) {
-      final volume = row['volume'] as String;
+    for (final (:volume, :page, :ordinal) in edition.pages) {
       if (tract == null || (jsonDecode(tract) as List)[1] != volume) {
         tract = jsonEncode([edition.id, volume]);
         editionTitles[tract] = edition.title;
         presentations[tract] = edition.presentation;
         if (edition.frankRuehl) squareFaces[tract] = DafSquareFace.frankRuehl;
       }
-      (pages[tract] ??= []).add(
-        DafPageRef(tract, row['page'] as String, row['ordinal'] as int),
-      );
+      (pages[tract] ??= []).add(DafPageRef(tract, page, ordinal));
     }
   }
   final editionFonts = _editionFonts(db, editions.keys.toSet());

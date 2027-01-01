@@ -109,6 +109,31 @@ class UserStateListRepository<T> {
     return next;
   }
 
+  /// כמו [mutate], אבל הפענוח, [apply] והקידוד רצים ב-isolate הכותב, ורק
+  /// [R] חוזר. [apply] נוצר בפונקציה סטטית ולוכד נתונים טהורים בלבד; רק עם
+  /// [decodeInBackground], כי גם [fromJson] רץ שם.
+  Future<R> mutateInWorker<R>((List<T>, R) Function(List<T> current) apply) {
+    assert(decodeInBackground);
+    return _store.mutateInWorker(
+      boxName,
+      key,
+      origin: _origin,
+      _workerApply(fromJson, toJson, apply, '$boxName/$key'),
+    );
+  }
+
+  static (List<dynamic>, R) Function(List<dynamic> raw) _workerApply<T, R>(
+    T Function(Map<String, dynamic>) fromJson,
+    Map<String, dynamic> Function(T) toJson,
+    (List<T>, R) Function(List<T> current) apply,
+    String label,
+  ) => (raw) {
+    final decoded = _decodeEntries(raw, fromJson, label);
+    final (next, result) = apply(decoded.items);
+    // כמו ב-[mutate]: רשומות שלא נפענחו נשמרות.
+    return ([...next.map(toJson), ...decoded.undecodable], result);
+  };
+
   /// כתיבת הרשימה במלואה, בלי מיזוג.
   ///
   /// ⚠️ **דריסה מוחלטת.** מוצדק בשחזור מגיבוי בלבד — שם הכוונה היא בדיוק
