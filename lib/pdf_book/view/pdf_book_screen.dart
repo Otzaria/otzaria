@@ -1484,7 +1484,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   /// צבע הרקע שמועבר ל-[PdfViewerParams.backgroundColor].
   Color _pdfViewerBgColor() => AppSurfaces.readerBackground(context);
 
-  PdfViewerParams _buildPdfViewerParams(PdfLayoutMode layoutMode) {
+  PdfViewerParams _buildPdfViewerParams(
+    PdfLayoutMode layoutMode, {
+    required bool isVisible,
+  }) {
     if (layoutMode.isBookView) {
       _openingNavPaneSizeDelegate.cancel();
       _lockedSpreadStartPage ??= pdfSpreadStartPage(
@@ -1494,7 +1497,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     }
 
     return PdfViewerParams(
-      isVisible: _isPdfVisible,
+      isVisible: isVisible,
       calculateInitialPageNumber: _initialViewerPage,
       imageCacheBudget: pdfSharedImageBudget,
       // מאזיני ה-controller קוראים את מספר העמוד לפני שהוא מתעדכן, ובפריים
@@ -2208,7 +2211,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                           initialPageNumber: widget.tab.pageNumber < 1
                               ? 1
                               : widget.tab.pageNumber,
-                          params: _buildPdfViewerParams(layoutMode),
+                          params: _buildPdfViewerParams(
+                            layoutMode,
+                            isVisible: _isPdfVisibleIn(context),
+                          ),
                         ),
                       ),
                     ),
@@ -4627,7 +4633,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
           listener: (context, state) {
             if (!_isShown(state)) _releaseImagesWhileHidden();
             textSearcher?.isActive = _isPdfVisible;
-            setState(() {});
           },
           child: BlocListener<PdfBookBloc, PdfBookState>(
             listener: _onBlocStateChanged,
@@ -4647,6 +4652,12 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     return current != null &&
         leafPanes(current).any((pane) => identical(pane, widget.tab));
   }
+
+  /// כמו [_isPdfVisible], ובנוסף נרשם לשינוי ההצגה בבונה של [context] בלבד:
+  /// מעבר כרטיסייה בונה מחדש רק את מה שקורא אותה, לא את כל המסך.
+  bool _isPdfVisibleIn(BuildContext context) =>
+      context.select<TabsBloc, bool>((bloc) => _isShown(bloc.state)) &&
+      _isPdfVisible;
 
   bool get _isPdfVisible =>
       _isShown(context.read<TabsBloc>().state) &&
@@ -5380,7 +5391,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                         shownPagesFor: _spreadPageRangeFor,
                         thumbnailCache: _thumbnailCache,
                         isPaneOpen:
-                            _isPdfVisible &&
+                            _isPdfVisibleIn(context) &&
                             isVisible &&
                             _leftPaneTabController!.index == _pagesTabIndex,
                       ),
