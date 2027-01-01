@@ -1449,7 +1449,6 @@ void main() {
       ),
       act: (bloc) => bloc.add(CheckIndexStatus(libraryWithBooks(2))),
       expect: () => [const IndexingComplete()],
-      verify: (bloc) => expect(repositoryOf(bloc).awaitReadyCalls, 1),
     );
 
     blocTest<IndexingBloc, IndexingState>(
@@ -1457,7 +1456,6 @@ void main() {
       build: _FakeIndexingBloc.new,
       act: (bloc) => bloc.add(CheckIndexStatus(libraryWithBooks())),
       expect: () => [isA<IndexingInitial>()],
-      verify: (bloc) => expect(repositoryOf(bloc).awaitReadyCalls, 1),
     );
 
     blocTest<IndexingBloc, IndexingState>(
@@ -1818,7 +1816,6 @@ class _FakeIndexingRepository extends IndexingRepository {
 
   /// מספר הריצות שכבר התחילו ברגע המחיקה האחרונה.
   int? runsAtClear;
-  int awaitReadyCalls = 0;
 
   Future<IndexingRunResult> _finish(
     void Function(int processed, int total) onProgress,
@@ -1917,11 +1914,6 @@ class _FakeIndexingRepository extends IndexingRepository {
   Future<bool> dropBookIndexEntries(Iterable<Book> books) async {
     if (dropBookThrows) throw StateError('drop failed');
     return dropBookSucceeded;
-  }
-
-  @override
-  Future<void> awaitReady() async {
-    awaitReadyCalls++;
   }
 
   @override

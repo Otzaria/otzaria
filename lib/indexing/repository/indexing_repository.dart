@@ -545,6 +545,9 @@ class IndexingRepository {
   /// ספר שממתין להחלפה ([PendingReindexStore]) נחשב כחסר: תוכנו באינדקס ישן.
   /// כשהרשימה לא נקראה אין מה להסיק: השינויים הממתינים נשמרו ויטופלו אחריה.
   Future<bool> hasUnindexedBooks(Library library) async {
+    final books = library.getIndexableBooks();
+    // בלי ספרים אין מה לאנדקס, גם כשהמנוע אינו נפתח כי אין seforim.db (#8711).
+    if (books.isEmpty) return false;
     try {
       await _writer();
     } catch (_) {
@@ -563,7 +566,7 @@ class IndexingRepository {
     }
     final pending = {...?stored?.keys, ...?stored?.checkKeys};
     return booksForIndexing(
-      library.getIndexableBooks(),
+      books,
       includePdfBooks: indexPdfBooks(),
       hidden: hiddenStore.load(),
       library: library,
@@ -3425,12 +3428,6 @@ class IndexingRepository {
     final ConvertibleDocumentBook b => b.toTextBook(),
     _ => null,
   };
-
-  /// Waits until the underlying data provider is fully initialized
-  /// (indexedFilePaths loaded from the index itself).
-  Future<void> awaitReady() async {
-    await _writer();
-  }
 
   /// Checks if indexing is currently in progress.
   bool isIndexing() {

@@ -451,6 +451,35 @@ void main() {
       );
     });
 
+    test(
+      'בלי ספרים, מנוע שאינו נפתח (אין seforim.db) אינו מפעיל ריצה (#8711)',
+      () async {
+        final provider = _NoLibraryDbProvider(_RecordingSearchEngine());
+        final repository = IndexingRepository(provider);
+
+        expect(
+          await repository.hasUnindexedBooks(Library(categories: [])),
+          isFalse,
+        );
+        // ספר אישי עדיין מפעיל ריצה, והריצה היא שמודיעה שהאינדקס אינו נפתח.
+        final personal = Library(categories: []);
+        personal.books.add(
+          TextBook(id: 1, title: 'אישי', source: BookSource.user),
+        );
+        expect(await repository.hasUnindexedBooks(personal), isTrue);
+      },
+    );
+
+    test('בדיקת מצב בלי seforim.db אינה נכשלת (#8711)', () async {
+      final bloc = IndexingBloc(
+        IndexingRepository(_NoLibraryDbProvider(_RecordingSearchEngine())),
+      );
+      addTearDown(bloc.close);
+
+      bloc.add(CheckIndexStatus(Library(categories: [])));
+      expect(await bloc.stream.first, const IndexingComplete());
+    });
+
     test('ספר שאינו בר-אינדוקס אינו נספר כחסר', () async {
       final provider = _RecordingTantivyDataProvider(_RecordingSearchEngine());
       final library = Library(categories: []);
@@ -5202,6 +5231,15 @@ class _RecordingTantivyDataProvider implements TantivyDataProvider {
   dynamic noSuchMethod(Invocation invocation) {
     throw UnimplementedError('Unexpected call: $invocation');
   }
+}
+
+/// כמו המנוע כשאין seforim.db: הוא אינו נפתח כלל (seforim_backend.dart).
+class _NoLibraryDbProvider extends _RecordingTantivyDataProvider {
+  _NoLibraryDbProvider(super.engine);
+
+  @override
+  Future<IndexWriteEngine> indexWriter() async =>
+      throw StateError('seforim.db not found');
 }
 
 /// מנוע שנפתח באיחור (החלפה או אתחול ברקע) — כל המתנה אליו חוסמת עד שייפתח.
