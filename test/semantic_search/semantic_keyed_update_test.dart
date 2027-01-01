@@ -549,6 +549,72 @@ void main() {
       expect(left(), ['other.txt']);
     });
 
+    test(
+      'offline, data prepared for a newer library is offered to install',
+      () async {
+        final repo = repository();
+        prepared.deleteSync(recursive: true);
+        updater.reads = null;
+        await repo.enableAndDownload();
+        expect(repo.availability.phase, SemanticAvailabilityPhase.ready);
+
+        library = 45;
+        prepare(45);
+        settings.isOfflineMode = true;
+        final availability = await repo.refresh();
+        expect(availability.phase, SemanticAvailabilityPhase.ready);
+        expect(availability.stagedDataFound, isTrue);
+
+        // and the button behind it installs the prepared set without a network
+        await repo.enableAndDownload();
+        expect(updater.requests.last.fromDrive, isTrue);
+      },
+    );
+
+    test(
+      'offline, data prepared for the installed library offers nothing',
+      () async {
+        final repo = repository();
+        prepared.deleteSync(recursive: true);
+        updater.reads = null;
+        await repo.enableAndDownload();
+
+        prepare(44);
+        settings.isOfflineMode = true;
+        final availability = await repo.refresh();
+        expect(availability.phase, SemanticAvailabilityPhase.ready);
+        expect(availability.stagedDataFound, isFalse);
+      },
+    );
+
+    test('offline, data prepared for a library not installed yet offers '
+        'nothing', () async {
+      final repo = repository();
+      prepared.deleteSync(recursive: true);
+      updater.reads = null;
+      await repo.enableAndDownload();
+
+      prepare(45);
+      settings.isOfflineMode = true;
+      expect((await repo.refresh()).stagedDataFound, isFalse);
+    });
+
+    test(
+      'offline, a newer library without prepared data offers nothing',
+      () async {
+        final repo = repository();
+        prepared.deleteSync(recursive: true);
+        updater.reads = null;
+        await repo.enableAndDownload();
+
+        library = 45;
+        settings.isOfflineMode = true;
+        final availability = await repo.refresh();
+        expect(availability.phase, SemanticAvailabilityPhase.ready);
+        expect(availability.stagedDataFound, isFalse);
+      },
+    );
+
     /// The release files of the set of library [version], as the assistant
     /// leaves them: no index.
     void prepareFiles(int version, {bool damagedKeys = false}) {
@@ -647,6 +713,27 @@ void main() {
       ]);
       expect(left(), unorderedEquals(kept));
     });
+
+    test(
+      'offline, release files of the newer library are offered to install',
+      () async {
+        final repo = repository();
+        prepared.deleteSync(recursive: true);
+        updater.reads = null;
+        await repo.enableAndDownload();
+        expect(repo.availability.phase, SemanticAvailabilityPhase.ready);
+
+        library = 45;
+        prepared.createSync();
+        prepareFiles(45);
+        settings.isOfflineMode = true;
+        final availability = await repo.refresh();
+        expect(availability.phase, SemanticAvailabilityPhase.ready);
+        expect(availability.stagedDataFound, isTrue);
+        await repo.enableAndDownload();
+        expect(updater.requests.last.fromDrive, isTrue);
+      },
+    );
 
     test('with damaged key files publishes no digest for them', () async {
       prepareFiles(44, damagedKeys: true);
