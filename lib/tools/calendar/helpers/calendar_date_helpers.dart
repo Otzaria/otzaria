@@ -3,6 +3,8 @@
 import 'package:flutter/material.dart';
 import 'package:kosher_dart/kosher_dart.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
+import 'package:otzaria/utils/text/find_ref_text_matching.dart'
+    show readsAsHebrewNumber;
 import 'package:otzaria/utils/text/numeral_formats.dart';
 
 export 'package:otzaria/utils/calendar_days.dart';
@@ -264,7 +266,10 @@ DateTime? _tryParseHebrewTokens(List<String> tokens, int currentJewishYear) {
   try {
     if (tokens.length < 2 || tokens.length > 4) return null;
 
-    final day = hebrewNumberToInt(tokens[0]);
+    // רק יום שכתוב כמספר: "אחד", "חג", "טוב" הם מילים, לא סכום אותיותיהן.
+    final dayLetters = _withoutGeresh(tokens[0]);
+    if (dayLetters != 'חי' && !readsAsHebrewNumber(dayLetters)) return null;
+    final day = gematriaToNumber(dayLetters);
     String monthName;
     int yearPartIndex;
 
@@ -305,15 +310,12 @@ DateTime? _tryParseHebrewTokens(List<String> tokens, int currentJewishYear) {
 //  פונקציות עזר לפירוש תאריך עברי
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// ממיר אות עברית למספר (לפענוח תאריך עברי שהוקלד)
-int hebrewNumberToInt(String hebrew) {
-  final cleanHebrew = hebrew
-      .replaceAll('"', '')
-      .replaceAll("'", '')
-      .replaceAll('״', '')
-      .replaceAll('׳', '');
-  return gematriaToNumber(cleanHebrew);
-}
+/// המילה בלי גרש וגרשיים (ט"ו → טו), לפענוח תאריך עברי שהוקלד.
+String _withoutGeresh(String hebrew) => hebrew
+    .replaceAll('"', '')
+    .replaceAll("'", '')
+    .replaceAll('״', '')
+    .replaceAll('׳', '');
 
 /// ממיר שם חודש עברי לספרה
 int hebrewMonthToInt(String monthName) {
@@ -330,19 +332,20 @@ int hebrewMonthToInt(String monthName) {
 /// ממיר שנה עברית (אותיות) לספרה.
 ///
 /// שנה מקוצרת ללא מאות (למשל `פו`) מושלמת למאה של [currentJewishYear]
-/// (פו → תשפ״ו), אחרת נופלת חזרה לאלף החמישי.
+/// (פו → תשפ״ו), אחרת נופלת חזרה לאלף החמישי. מילה שאינה שנה מחזירה 0.
 int hebrewYearToInt(String hebrewYear, {int? currentJewishYear}) {
-  String clean = hebrewYear
-      .replaceAll('"', '')
-      .replaceAll("'", '')
-      .replaceAll('״', '')
-      .replaceAll('׳', '');
+  String clean = _withoutGeresh(hebrewYear);
   int baseYear = 0;
   if (clean.startsWith('ה')) {
     baseYear = 5000;
     clean = clean.substring(1);
   }
-  final yearFromLetters = hebrewNumberToInt(clean);
+  final yearFromLetters = gematriaToNumber(clean);
+  // שנה בלי מאות היא שנה מקוצרת שכתובה כמספר ("פו"). אחרי ה׳ של האלפים
+  // ("הבא", "הזה") או כמילה ("זה") היא לא שנה.
+  if (yearFromLetters < 100 && (baseYear != 0 || !readsAsHebrewNumber(clean))) {
+    return 0;
+  }
   if (baseYear == 0 && yearFromLetters > 0) {
     baseYear = yearFromLetters < 100 && currentJewishYear != null
         ? (currentJewishYear ~/ 100) * 100
