@@ -68,7 +68,8 @@ void main() {
         'הפרשה',
         'הכל',
         'טווח עמודים',
-        'טווח פסוקים',
+        // גם בשורה לבדה (460) לא נכנסת, ולכן נשארת שורה אחת (#8493).
+        'טווח פסוקים מבראשית ועד סוף הספר',
       ];
       await tester.pumpWidget(
         MaterialApp(
@@ -92,11 +93,9 @@ void main() {
         ),
       );
 
-      final cut = tester.renderObject<RenderParagraph>(
-        find.text('טווח פסוקים'),
-      );
+      final cut = tester.renderObject<RenderParagraph>(find.text(labels.last));
       expect(cut.didExceedMaxLines, isTrue);
-      expect(find.byTooltip('טווח פסוקים'), findsOneWidget);
+      expect(find.byTooltip(labels.last), findsOneWidget);
       // תווית שנכנסת במלואה בלי טולטיפ שחוזר עליה.
       expect(find.byTooltip('הכל'), findsNothing);
     },
@@ -140,31 +139,39 @@ void main() {
   testWidgets('תווית מקטע קטועה בשל ריווח נגישות ניתנת לקריאה בריחוף', (
     tester,
   ) async {
-    const label = 'abcdefg';
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Directionality(
-            textDirection: TextDirection.rtl,
-            child: MediaQuery(
-              data: const MediaQueryData(letterSpacingOverride: 12),
-              child: SizedBox(
-                width: 260,
-                child: AppSegmentedControl<int>(
-                  expandToFillWidth: true,
-                  options: const [
-                    SegmentOption(value: 0, label: label),
-                    SegmentOption(value: 1, label: 'b'),
-                  ],
-                  currentValue: 0,
-                  onChanged: (_) {},
-                ),
+    Widget app(String label) => MaterialApp(
+      home: Scaffold(
+        body: Directionality(
+          textDirection: TextDirection.rtl,
+          child: MediaQuery(
+            data: const MediaQueryData(letterSpacingOverride: 12),
+            child: SizedBox(
+              width: 260,
+              child: AppSegmentedControl<int>(
+                expandToFillWidth: true,
+                options: [
+                  SegmentOption(value: 0, label: label),
+                  const SegmentOption(value: 1, label: 'b'),
+                ],
+                currentValue: 0,
+                onChanged: (_) {},
               ),
             ),
           ),
         ),
       ),
     );
+    // נכנסת כשהיא לבד בשורה: אפשרות בכל שורה, והתווית שלמה (#8493).
+    const fits = 'abcdefg';
+    await tester.pumpWidget(app(fits));
+    expect(
+      tester.renderObject<RenderParagraph>(find.text(fits)).didExceedMaxLines,
+      isFalse,
+    );
+    expect(find.byType(SegmentedButton<int>), findsNWidgets(2));
+    // גם לבד בשורה לא נכנסת: נחתכת, והתווית המלאה בריחוף.
+    const label = 'abcdefghijklmnop';
+    await tester.pumpWidget(app(label));
     expect(
       tester.renderObject<RenderParagraph>(find.text(label)).didExceedMaxLines,
       isTrue,
@@ -252,7 +259,8 @@ void main() {
     expect(find.byTooltip('חיפוש חכם'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    await tester.pumpWidget(at(600));
+    // בגופן הבדיקות (14 לאות) "חיפוש חכם" עם אייקון נכנס במקטע של 200.
+    await tester.pumpWidget(at(800));
     expect(find.byIcon(FluentIcons.search_24_regular), findsOneWidget);
     expect(find.text('חיפוש חכם'), findsOneWidget);
     expect(find.text('חכם'), findsNothing);
@@ -481,9 +489,9 @@ void main() {
           bottom = tester.getRect(rows.last);
       expect((bottom.top + 4) - (top.bottom - 4), -AppTokens.borderThin);
 
-      // בלי ההגדרה: שורה אחת, כמו קודם.
+      // בלי ההגדרה אותו כלל: מילה לא נחתכת כשיש פריסה שבה היא נכנסת (#8493).
       await tester.pumpWidget(at(320, twoRows: false));
-      expect(rows, findsOneWidget);
+      expect(rows, findsNWidgets(2));
     });
 
     testWidgets('2×2: לחיצה ליד הקו המשותף הולכת לשורה שבצד שלה', (
@@ -612,6 +620,128 @@ void main() {
       await tester.tap(find.text('Two'));
       await tester.pump();
       expect(calls, [2]);
+    });
+  });
+
+  // #8493 (PR #8506, Nathaniel): המדידה רצה רק עם twoRowsWhenClipped, ובשתי
+  // אפשרויות אף פעם. בגופן הבדיקות כל אות 14: "אוטומטית" (112) לא נכנסת
+  // במקטע של 75 (150 / 2 פחות 24), ונכנסת בשורה לבדה (126).
+  group('מילה לא נשברת גם בלי twoRowsWhenClipped (#8493)', () {
+    final rows = find.byType(SegmentedButton<int>);
+    Widget at(double width, List<String> labels, {int maxLines = 1}) =>
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: width,
+                  child: AppSegmentedControl<int>(
+                    expandToFillWidth: true,
+                    maxLabelLines: maxLines,
+                    height: 40,
+                    options: [
+                      for (var i = 0; i < labels.length; i++)
+                        SegmentOption(value: i, label: labels[i]),
+                    ],
+                    currentValue: 0,
+                    onChanged: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+    void expectNoBrokenWord(WidgetTester tester) {
+      for (final p in tester.renderObjectList<RenderParagraph>(
+        find.byType(RichText),
+      )) {
+        expect(p.didExceedMaxLines, isFalse);
+        expect(
+          p.size.width,
+          greaterThanOrEqualTo(p.getMinIntrinsicWidth(double.infinity) - 0.01),
+        );
+      }
+    }
+
+    testWidgets('שתי אפשרויות, תווית בשתי שורות: אפשרות בכל שורה', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        at(150, const ['בחירה אוטומטית', 'ידני'], maxLines: 2),
+      );
+      expect(rows, findsNWidgets(2));
+      expect(
+        tester.getTopLeft(find.text('ידני')).dy,
+        greaterThan(tester.getBottomLeft(find.text('בחירה אוטומטית')).dy),
+      );
+      expectNoBrokenWord(tester);
+      expect(tester.takeException(), isNull);
+
+      // התוויות נכנסות: שורה אחת, כמו קודם.
+      await tester.pumpWidget(
+        at(400, const ['בחירה אוטומטית', 'ידני'], maxLines: 2),
+      );
+      expect(rows, findsOneWidget);
+    });
+
+    testWidgets('שלוש אפשרויות בשורה אחת: תווית שנחתכת עוברת לשורות', (
+      tester,
+    ) async {
+      // 400: מקטע 133, "שורות בודדות" (168 ועוד 24) לא נכנסת גם בריווח הצר;
+      // בשתי שורות (מקטע 200) כן.
+      await tester.pumpWidget(at(400, const ['מילים', 'שורות בודדות', 'הכל']));
+      expect(rows, findsNWidgets(2));
+      expectNoBrokenWord(tester);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('בנייה חוזרת באותו רוחב אינה מודדת שוב', (tester) async {
+      await tester.pumpWidget(at(400, const ['מילים', 'שורות', 'הכל']));
+      final measured = AppSegmentedControl.debugMeasureCount;
+      for (var i = 0; i < 3; i++) {
+        await tester.pumpWidget(at(400, const ['מילים', 'שורות', 'הכל']));
+      }
+      expect(AppSegmentedControl.debugMeasureCount, measured);
+      await tester.pumpWidget(at(300, const ['מילים', 'שורות', 'הכל']));
+      expect(AppSegmentedControl.debugMeasureCount, greaterThan(measured));
+    });
+
+    // הגדרות הנגישות של הטקסט משנות את רוחב התווית: תוצאה שנמדדה בלעדיהן
+    // לא נלקחת מהמטמון כשהן משתנות.
+    testWidgets('שינוי הגדרת נגישות של טקסט מודד שוב', (tester) async {
+      Widget withMedia(MediaQueryData data) => MediaQuery(
+        data: data,
+        child: at(400, const ['מילים', 'שורות', 'הכל']),
+      );
+      await tester.pumpWidget(withMedia(const MediaQueryData()));
+      for (final data in const [
+        MediaQueryData(letterSpacingOverride: 5),
+        MediaQueryData(wordSpacingOverride: 5),
+        MediaQueryData(lineHeightScaleFactorOverride: 2),
+        MediaQueryData(boldText: true),
+      ]) {
+        final measured = AppSegmentedControl.debugMeasureCount;
+        await tester.pumpWidget(withMedia(data));
+        expect(
+          AppSegmentedControl.debugMeasureCount,
+          greaterThan(measured),
+          reason: '$data',
+        );
+      }
+    });
+
+    // גופן מערכת נטען אחרי הבנייה הראשונה (FontLoader באותו שם משפחה): מדידה
+    // שנעשתה בגופן החלופי אינה נשארת במטמון, כמו ב-newTextOverflowCache.
+    testWidgets('גופן שנטען מרוקן את המטמון של המדידה', (tester) async {
+      await tester.pumpWidget(at(400, const ['מילים', 'שורות', 'הכל']));
+      final measured = AppSegmentedControl.debugMeasureCount;
+      await PaintingBinding.instance.handleSystemMessage(const {
+        'type': 'fontsChange',
+      });
+      await tester.pumpWidget(at(400, const ['מילים', 'שורות', 'הכל']));
+      expect(AppSegmentedControl.debugMeasureCount, greaterThan(measured));
     });
   });
 }

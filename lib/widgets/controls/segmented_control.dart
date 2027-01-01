@@ -182,7 +182,53 @@ class AppSegmentedControl<T> extends StatelessWidget {
   /// [_Fit.full] כשהתוויות המלאות נכנסות עם האייקונים, [_Fit.narrow] כשרק
   /// הקצרות נכנסות בלי אייקונים, ואחרת [_Fit.clipped]. [tight]: בריווח
   /// הצר של [segmentPadding].
+  /// נמדד פעם אחת לכל תוויות, רוחב, סגנון, הגדלה והגדרות נגישות של הטקסט:
+  /// בנייה חוזרת של בורר שנכנס אינה מודדת שוב.
   _Fit _fitOf(BuildContext context, double segmentWidth, {bool tight = false}) {
+    final key = (
+      [
+        for (final o in options)
+          (o.label, o.shortLabel, o.icon != null || o.rtlIcon != null),
+      ].join('\u0000'),
+      segmentWidth,
+      tight,
+      showSelectedIcon,
+      maxLabelLines,
+      MediaQuery.textScalerOf(context),
+      _labelStyle(context),
+      Directionality.of(context),
+      // מה ש-textOverflows לוקח מהסביבה מעבר לסגנון: הגדרות הנגישות של
+      // הטקסט והשפה.
+      MediaQuery.boldTextOf(context),
+      MediaQuery.maybeLetterSpacingOverrideOf(context),
+      MediaQuery.maybeWordSpacingOverrideOf(context),
+      MediaQuery.maybeLineHeightScaleFactorOverrideOf(context),
+      Localizations.maybeLocaleOf(context),
+    );
+    final cached = _fitCache.remove(key);
+    final fit = cached ?? _measureFit(context, segmentWidth, tight: tight);
+    _fitCache[key] = fit;
+    if (_fitCache.length > 256) _fitCache.remove(_fitCache.keys.first);
+    return fit;
+  }
+
+  /// גופן שנטען משנה מדידה, ולכן המטמון מתרוקן (כמו ב-newTextOverflowCache).
+  static final Map<Object, _Fit> _fitCache = () {
+    final cache = <Object, _Fit>{};
+    PaintingBinding.instance.systemFonts.addListener(cache.clear);
+    return cache;
+  }();
+
+  /// מספר המדידות של [_fitOf], לבדיקות.
+  @visibleForTesting
+  static int debugMeasureCount = 0;
+
+  _Fit _measureFit(
+    BuildContext context,
+    double segmentWidth, {
+    required bool tight,
+  }) {
+    debugMeasureCount++;
     if (_fullLabelsFit(context, segmentWidth, tight: tight)) return _Fit.full;
 
     // סימן הבחירה (showSelectedIcon) מוצג גם במקטע צר, במקום האייקון.
@@ -229,7 +275,8 @@ class AppSegmentedControl<T> extends StatelessWidget {
         maxLines: maxLabelLines,
         maxWidth: math.max(available, 0),
         textAlign: TextAlign.center,
-        requireIntactWords: options.length > 2 && maxLabelLines > 1,
+        // מילה לא נשברת באמצעה בשום בורר, גם בשתי אפשרויות (issue #8493).
+        requireIntactWords: maxLabelLines > 1,
       );
 
   List<ButtonSegment<T>> _segments(
@@ -318,17 +365,21 @@ class AppSegmentedControl<T> extends StatelessWidget {
         final segmentWidth = constraints.maxWidth / options.length;
         if (!twoRowsWhenClipped || options.length <= 2) {
           // תווית קצרה מוצגת גם כשהמלאה לא נכנסת במדידה, ולא נחתכת.
-          return _build(
-            context,
-            cs,
-            options,
-            narrow:
-                segmentWidth < narrowBelowSegmentWidth ||
-                (options.length == 2 &&
-                    options.any((o) => o.shortLabel != null) &&
-                    !_fullLabelsFit(context, segmentWidth)),
-            tight: false,
-          );
+          final narrow =
+              segmentWidth < narrowBelowSegmentWidth ||
+              (options.length == 2 &&
+                  options.any((o) => o.shortLabel != null) &&
+                  !_fullLabelsFit(context, segmentWidth));
+          // כשהתוויות נכנסות, הפריסה בדיוק כמו קודם. מילה לא נשברת ולא
+          // נחתכת: אחרת אותו סדר כמו ב-[twoRowsWhenClipped] (#8493).
+          final fit = _fitOf(context, segmentWidth);
+          if (fit == _Fit.full ||
+              (narrow && fit == _Fit.narrow) ||
+              _fitOf(context, constraints.maxWidth) == _Fit.clipped) {
+            // גם אפשרות בשורה לבדה לא תיכנס: הפריסה של היום, והתווית המלאה
+            // בריחוף.
+            return _build(context, cs, options, narrow: narrow, tight: false);
+          }
         }
         // שורה אחת, ואם צריך בריווח הצר, לפני שתי שורות (PR #8506).
         for (final tight in const [false, true]) {
@@ -343,7 +394,7 @@ class AppSegmentedControl<T> extends StatelessWidget {
             );
           }
         }
-        return _buildTwoRows(context, cs, constraints.maxWidth);
+        return _buildRows(context, cs, constraints.maxWidth);
       },
     );
   }
@@ -352,24 +403,36 @@ class AppSegmentedControl<T> extends StatelessWidget {
   /// אחד: קו משותף ביניהם ([_JoinedRows]), ועיגול רק בפינות החיצוניות. הנבחר
   /// מסומן בשורה שלו, והשורה השנייה בלי בחירה. החצים עוברים בין המקטעים כמו
   /// בשורה אחת (ובין השורות למעלה ולמטה), ו-Tab בסדר הקריאה.
-  Widget _buildTwoRows(
+  /// כשגם שתי שורות אינן מספיקות (וכך תמיד בשתי אפשרויות): אפשרות אחת בכל
+  /// שורה, באותה מסגרת.
+  Widget _buildRows(
     BuildContext context,
     ColorScheme cs,
     double width,
   ) {
-    final perRow = (options.length + 1) ~/ 2;
-    final rows = [options.sublist(0, perRow), options.sublist(perRow)];
-    // באותה פריסה בשתי השורות: אם צריך, גם כאן התוויות הקצרות בלי אייקונים.
+    // הכי הרבה אפשרויות בשורה שבו התוויות נכנסות; אם אין כזה, שתי שורות.
+    final twoRows = math.max((options.length + 1) ~/ 2, 1);
+    var perRow = twoRows;
+    while (perRow > 1 && _fitOf(context, width / perRow) == _Fit.clipped) {
+      perRow = (perRow + 1) ~/ 2;
+    }
+    if (_fitOf(context, width / perRow) == _Fit.clipped) perRow = twoRows;
+    if (perRow >= options.length) perRow = 1;
+    final rows = [
+      for (var i = 0; i < options.length; i += perRow)
+        options.sublist(i, math.min(i + perRow, options.length)),
+    ];
+    // באותה פריסה בכל השורות: אם צריך, גם כאן התוויות הקצרות בלי אייקונים.
     final narrow = _fitOf(context, width / perRow) != _Fit.full;
     final corner = AppTokens.borderRadiusAll.topLeft;
-    final radii = [
-      BorderRadius.vertical(top: corner),
-      BorderRadius.vertical(bottom: corner),
-    ];
+    BorderRadius radiusOf(int i) => BorderRadius.vertical(
+      top: i == 0 ? corner : Radius.zero,
+      bottom: i == rows.length - 1 ? corner : Radius.zero,
+    );
     return FocusTraversalGroup(
       child: _JoinedRows(
         inset: _tapTargetVerticalPadding(context, _style(context, cs)) / 2,
-        frontRow: rows[1].any((o) => o.value == currentValue) ? 1 : 0,
+        frontRow: rows.indexWhere((r) => r.any((o) => o.value == currentValue)),
         children: [
           for (var i = 0; i < rows.length; i++)
             _build(
@@ -378,7 +441,7 @@ class AppSegmentedControl<T> extends StatelessWidget {
               rows[i],
               narrow: narrow,
               tight: false,
-              radius: radii[i],
+              radius: radiusOf(i),
             ),
         ],
       ),
