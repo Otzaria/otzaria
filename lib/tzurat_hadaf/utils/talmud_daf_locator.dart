@@ -56,16 +56,7 @@ Future<TalmudDafLocation?> locateTalmudDaf(
       );
       if (nearest != null) {
         // שורה שנמשכת על כמה עמודים: העמוד שנבחר, או לפי המקום בתוך השורה.
-        final byPage = <(String, String), FixedPageSourceEntry>{};
-        for (final entry in entries) {
-          if (entry.source.firstLine <= textIndex &&
-              textIndex <= entry.source.lastLine) {
-            byPage.putIfAbsent((
-              entry.page.tract,
-              entry.page.page,
-            ), () => entry);
-          }
-        }
+        final byPage = _entriesCoveringLine(entries, textIndex);
         final hinted = preferredPage == null
             ? null
             : byPage[(preferredPage.tract, preferredPage.stem)];
@@ -105,29 +96,7 @@ Future<TalmudDafLocation?> locateTalmudDaf(
             verifySource,
           );
         }
-        final tract = target.entry.page.tract;
-        final pages = source.pages(tract);
-        final pageIndices = {
-          for (var i = 0; i < pages.length; i++) pages[i].page: i,
-        };
-        final ranges = <int, List<(int, int)>>{};
-        for (final entry in entries.where((e) => e.page.tract == tract)) {
-          final page = pageIndices[entry.page.page];
-          if (page != null) {
-            (ranges[page] ??= []).add((
-              entry.source.firstLine,
-              entry.source.lastLine,
-            ));
-          }
-        }
-        final map = TalmudDafIndexMap.fromSourceRanges(
-          [for (final p in pages) p.page],
-          ranges,
-          toc: toc ?? const [],
-        );
-        final page = pages.indexOf(target.entry.page);
-        if (page < 0) return null;
-        return TalmudDafLocation(tract, map, page, sourceLine: target.line);
+        return _locationFromSources(target, entries, source, toc);
       }
       if (index?.hasSources ?? false) {
         return null;
@@ -146,6 +115,53 @@ Future<TalmudDafLocation?> locateTalmudDaf(
   final page = map.pageAt(textIndex);
   if (page == null) return null;
   return TalmudDafLocation(tract, map, page);
+}
+
+/// הרשומות שמכסות את השורה [textIndex], רשומה אחת לכל עמוד.
+Map<(String, String), FixedPageSourceEntry> _entriesCoveringLine(
+  List<FixedPageSourceEntry> entries,
+  int textIndex,
+) {
+  final byPage = <(String, String), FixedPageSourceEntry>{};
+  for (final entry in entries) {
+    if (entry.source.firstLine <= textIndex &&
+        textIndex <= entry.source.lastLine) {
+      byPage.putIfAbsent((entry.page.tract, entry.page.page), () => entry);
+    }
+  }
+  return byPage;
+}
+
+/// המיקום ב-[target]: המיפוי של כל המסכת נבנה מטווחי השורות של [entries].
+TalmudDafLocation? _locationFromSources(
+  ({FixedPageSourceEntry entry, int line}) target,
+  List<FixedPageSourceEntry> entries,
+  TalmudDafPageSource source,
+  List<TocEntry>? toc,
+) {
+  final tract = target.entry.page.tract;
+  final pages = source.pages(tract);
+  final pageIndices = {
+    for (var i = 0; i < pages.length; i++) pages[i].page: i,
+  };
+  final ranges = <int, List<(int, int)>>{};
+  for (final entry in entries.where((e) => e.page.tract == tract)) {
+    final page = pageIndices[entry.page.page];
+    if (page != null) {
+      (ranges[page] ??= []).add((
+        entry.source.firstLine,
+        entry.source.lastLine,
+      ));
+    }
+  }
+  final map = TalmudDafIndexMap.fromSourceRanges(
+    [for (final p in pages) p.page],
+    ranges,
+    toc: toc ?? const [],
+  );
+  final page = pages.indexOf(target.entry.page);
+  if (page < 0) return null;
+  return TalmudDafLocation(tract, map, page, sourceLine: target.line);
 }
 
 // במסד המשולב זהות המסכת היא [מהדורה, כרך].
