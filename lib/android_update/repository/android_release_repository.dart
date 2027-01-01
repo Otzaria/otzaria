@@ -42,17 +42,9 @@ class AndroidReleaseRepository {
         );
       }
       final assets = (release['assets'] as List).whereType<Map>().toList();
-      Map? find(String name) {
-        final matches = assets.where((a) => a['name'] == name).toList();
-        if (matches.length > 1) {
-          throw const AndroidUpdateException(
-            AndroidUpdateFailure.invalidMetadata,
-          );
-        }
-        return matches.firstOrNull;
-      }
-
-      final apk = find('otzaria-android.apk') ?? find('app-release.apk');
+      final apk =
+          _findAsset(assets, 'otzaria-android.apk') ??
+          _findAsset(assets, 'app-release.apk');
       if (apk == null) {
         throw const AndroidUpdateException(
           AndroidUpdateFailure.metadataMissing,
@@ -61,59 +53,17 @@ class AndroidReleaseRepository {
       final size = _positiveInt(apk['size'], maxAndroidApkBytes);
       final name = apk['name'] as String;
       final url = _assetUri(apk, tag, name);
-      final metadata = find('otzaria-android.json');
+      final metadata = _findAsset(assets, 'otzaria-android.json');
       if (metadata != null) {
-        final manifest = await _getJson(
+        return await _releaseFromManifest(
           client,
-          _assetUri(metadata, tag, 'otzaria-android.json'),
-          limit: 64 * 1024,
-        );
-        if (manifest == null ||
-            manifest['schemaVersion'] != 1 ||
-            manifest['apk'] is! Map) {
-          throw const AndroidUpdateException(
-            AndroidUpdateFailure.invalidMetadata,
-          );
-        }
-        final binary = manifest['apk'] as Map;
-        final hash = _hash(binary['sha256']);
-        final versionCode = _positiveInt(manifest['versionCode'], 2100000000);
-        if (manifest['applicationId'] != environment.applicationId) {
-          throw const AndroidUpdateException(
-            AndroidUpdateFailure.packageMismatch,
-          );
-        }
-        if (binary['name'] != name ||
-            binary['size'] != size ||
-            manifest['versionName'] is! String) {
-          throw const AndroidUpdateException(
-            AndroidUpdateFailure.invalidMetadata,
-          );
-        }
-        if (apk['digest'] != null && _assetHash(apk['digest']) != hash) {
-          throw const AndroidUpdateException(AndroidUpdateFailure.hashMismatch);
-        }
-        final minSdk = _positiveInt(manifest['minSdk'], 1000);
-        final abis = _strings(manifest['abis']);
-        final signatures = _strings(
-          manifest['signingCertificateSha256'],
-        ).map(_hash).toList();
-        if (minSdk > environment.sdkInt ||
-            !abis.any(environment.abis.contains)) {
-          throw const AndroidUpdateException(
-            AndroidUpdateFailure.incompatibleDevice,
-          );
-        }
-        if (versionCode <= environment.versionCode) return null;
-        return AndroidApkRelease(
+          environment,
+          apk: apk,
+          metadata: metadata,
           tag: tag,
-          displayVersion: tag.replaceFirst(RegExp(r'^v'), ''),
-          downloadUri: url,
+          name: name,
           size: size,
-          sha256: hash,
-          versionCode: versionCode,
-          applicationId: environment.applicationId,
-          signingCertificateSha256: signatures,
+          url: url,
         );
       }
       if (_versionCodeFromTag(tag)! <= environment.versionCode) return null;
@@ -134,6 +84,81 @@ class AndroidReleaseRepository {
     } finally {
       client.close();
     }
+  }
+
+  static Map? _findAsset(List<Map> assets, String name) {
+    final matches = assets.where((a) => a['name'] == name).toList();
+    if (matches.length > 1) {
+      throw const AndroidUpdateException(
+        AndroidUpdateFailure.invalidMetadata,
+      );
+    }
+    return matches.firstOrNull;
+  }
+
+  /// גרסה שיש לה otzaria-android.json: המניפסט קובע את ה-hash, קוד הגרסה
+  /// וההתאמה למכשיר. null = אין עדכון.
+  Future<AndroidApkRelease?> _releaseFromManifest(
+    http.Client client,
+    AndroidUpdateEnvironment environment, {
+    required Map apk,
+    required Map metadata,
+    required String tag,
+    required String name,
+    required int size,
+    required Uri url,
+  }) async {
+    final manifest = await _getJson(
+      client,
+      _assetUri(metadata, tag, 'otzaria-android.json'),
+      limit: 64 * 1024,
+    );
+    if (manifest == null ||
+        manifest['schemaVersion'] != 1 ||
+        manifest['apk'] is! Map) {
+      throw const AndroidUpdateException(
+        AndroidUpdateFailure.invalidMetadata,
+      );
+    }
+    final binary = manifest['apk'] as Map;
+    final hash = _hash(binary['sha256']);
+    final versionCode = _positiveInt(manifest['versionCode'], 2100000000);
+    if (manifest['applicationId'] != environment.applicationId) {
+      throw const AndroidUpdateException(
+        AndroidUpdateFailure.packageMismatch,
+      );
+    }
+    if (binary['name'] != name ||
+        binary['size'] != size ||
+        manifest['versionName'] is! String) {
+      throw const AndroidUpdateException(
+        AndroidUpdateFailure.invalidMetadata,
+      );
+    }
+    if (apk['digest'] != null && _assetHash(apk['digest']) != hash) {
+      throw const AndroidUpdateException(AndroidUpdateFailure.hashMismatch);
+    }
+    final minSdk = _positiveInt(manifest['minSdk'], 1000);
+    final abis = _strings(manifest['abis']);
+    final signatures = _strings(
+      manifest['signingCertificateSha256'],
+    ).map(_hash).toList();
+    if (minSdk > environment.sdkInt || !abis.any(environment.abis.contains)) {
+      throw const AndroidUpdateException(
+        AndroidUpdateFailure.incompatibleDevice,
+      );
+    }
+    if (versionCode <= environment.versionCode) return null;
+    return AndroidApkRelease(
+      tag: tag,
+      displayVersion: tag.replaceFirst(RegExp(r'^v'), ''),
+      downloadUri: url,
+      size: size,
+      sha256: hash,
+      versionCode: versionCode,
+      applicationId: environment.applicationId,
+      signingCertificateSha256: signatures,
+    );
   }
 
   /// ההפניה של `github.com/Otzaria/otzaria/releases/latest` אינה נספרת במכסת
