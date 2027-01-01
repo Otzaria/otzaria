@@ -151,7 +151,8 @@ void main() {
       );
       tester.binding.addPostFrameCallback((_) {
         expect(controller.layout.pageLayouts, hasLength(12));
-        expect(controller.pageNumber, isNull);
+        // מ-pdfrx 3.8.2 (espresso3389/pdfrx#935) עמוד הפתיחה נקבע באותה פריסה.
+        expect(controller.pageNumber, 2);
         tab.jumpToPage(6);
       });
       await settle(tester, 20);
