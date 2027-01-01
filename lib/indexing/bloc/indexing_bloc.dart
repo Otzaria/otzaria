@@ -510,9 +510,6 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
       return;
     }
 
-    await _repository.awaitReady();
-    if (!isCurrent()) return;
-
     final hasUnindexedBooks = await _repository.hasUnindexedBooks(
       event.library,
     );

@@ -3429,12 +3429,6 @@ class IndexingRepository {
     _ => null,
   };
 
-  /// Waits until the underlying data provider is fully initialized
-  /// (indexedFilePaths loaded from the index itself).
-  Future<void> awaitReady() async {
-    await _writer();
-  }
-
   /// Checks if indexing is currently in progress.
   bool isIndexing() {
     return _tantivyDataProvider.isIndexing.value;
