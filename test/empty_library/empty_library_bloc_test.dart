@@ -3625,6 +3625,23 @@ void main() {
       );
 
       test(
+        'בעלייה: גיבוי של משתמש אחר (otzaria_db_backup-<uid>) אינו משוחזר',
+        () async {
+          final libDir = await Directory.systemTemp.createTemp(
+            'otzaria-orphan-',
+          );
+          addTearDown(() => libDir.delete(recursive: true));
+          final other = path.join(tempRoot.path, 'otzaria_db_backup-99999');
+          await createOrphan('other-user-db', dirPath: other);
+
+          await EmptyLibraryBloc.recoverOrphanedDbBackup(libDir.path);
+
+          expect(File(path.join(libDir.path, dbName)).existsSync(), isFalse);
+          expect(File(path.join(other, dbName)).existsSync(), isTrue);
+        },
+      );
+
+      test(
         'בעלייה: ההחזרה נכשלת (יעד לא קיים) → אף גיבוי לא נמחק',
         () async {
           final tmp = tempRoot.path;
