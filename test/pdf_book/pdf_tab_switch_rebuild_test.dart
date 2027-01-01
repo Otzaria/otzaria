@@ -1,5 +1,7 @@
 // מעבר כרטיסייה מכבה ומדליק את TickerMode של כרטיסיית ה-PDF (ReadingScreen).
-// מסך ה-PDF עצמו אינו תלוי בו, ולכן אינו נבנה מחדש כולו בכל מעבר.
+// מסך ה-PDF אינו תלוי בו, ולכן didChangeDependencies שלו אינו רץ בכל מעבר.
+// במעבר אמיתי המסך עדיין נבנה פעם אחת: ה-BlocListener של _isShown קורא
+// ל-setState, כי הבנייה קוראת את _isPdfVisible. כאן נבדק TickerMode לבדו.
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -131,7 +133,7 @@ void main() {
 
   for (final openLeftPane in [true, false]) {
     testWidgets(
-      'מעבר כרטיסייה אינו בונה מחדש את מסך ה-PDF (חלונית ניווט ${openLeftPane ? 'פתוחה' : 'סגורה'})',
+      'שינוי TickerMode לבדו אינו בונה מחדש את מסך ה-PDF (חלונית ניווט ${openLeftPane ? 'פתוחה' : 'סגורה'})',
       (tester) async {
         final visible = ValueNotifier<bool>(true);
         addTearDown(visible.dispose);
