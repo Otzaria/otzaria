@@ -24,11 +24,12 @@ EOF
 cat > "$tmp/bin/curl" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
-output='' url='' retries='' connect_timeout='' max_time='' retry_max_time=''
+output='' url='' retries='' retry_all='' connect_timeout='' max_time='' retry_max_time=''
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -fsSL) shift ;;
     --retry) retries="$2"; shift 2 ;;
+    --retry-all-errors) retry_all=1; shift ;;
     --connect-timeout) connect_timeout="$2"; shift 2 ;;
     --max-time) max_time="$2"; shift 2 ;;
     --retry-max-time) retry_max_time="$2"; shift 2 ;;
@@ -38,7 +39,7 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 [ "$url" = 'https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.28.0/microsoft.ml.onnxruntime.1.28.0.nupkg' ]
-[ "$retries" = 3 ] && [ "$connect_timeout" = 30 ]
+[ "$retries" = 3 ] && [ "$retry_all" = 1 ] && [ "$connect_timeout" = 30 ]
 [ "$max_time" = 300 ] && [ "$retry_max_time" = 600 ]
 [ -n "$output" ]
 case "${ONNX_TEST_CURL_MODE:-success}" in

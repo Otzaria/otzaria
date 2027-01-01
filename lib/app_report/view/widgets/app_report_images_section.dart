@@ -79,7 +79,7 @@ class _AppReportImagesSectionState extends State<AppReportImagesSection>
     final isV =
         event.logicalKey == LogicalKeyboardKey.keyV ||
         event.physicalKey == PhysicalKeyboardKey.keyV;
-    final modifier = !kIsWeb && Platform.isMacOS
+    final modifier = defaultTargetPlatform == TargetPlatform.macOS
         ? keyboard.isMetaPressed
         : keyboard.isControlPressed;
     return (isV && modifier) ||

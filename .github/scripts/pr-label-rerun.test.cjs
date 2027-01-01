@@ -130,7 +130,8 @@ function fixture(t, overrides = {}) {
     data,
     execute() {
       return spawnSync('bash', [...shellArguments, '-c', 'sleep() { :; }\n' + script], {
-        encoding: 'utf8', timeout: 20000,
+        // Only a guard against a hang: 60 polls take 8 seconds on an idle machine.
+        encoding: 'utf8', timeout: 180000,
         env: {
           ...process.env, PATH: bin + path.delimiter + process.env.PATH,
           LABEL_RERUN_FIXTURE: fixturePath, LABEL_RERUN_CALLS: callsPath,

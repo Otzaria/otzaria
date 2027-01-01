@@ -34,6 +34,7 @@ import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 
 import '../../helpers/memory_settings_cache.dart';
+import '../../test_helpers/capture_file_saves.dart';
 
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
     implements SettingsBloc {}
@@ -488,10 +489,14 @@ void main() {
     'הורדה בלי תיקיית היברובוקס מוצעת לשמירה גם אחרי סגירת הדיאלוג (issue #5983)',
     (tester) async {
       await Settings.init(cacheProvider: MemorySettingsCache());
-      final picker = FilePickerPlatform.instance;
       final saves = <String, List<int>>{};
-      FilePickerPlatform.instance = _SavingPicker(saves);
-      addTearDown(() => FilePickerPlatform.instance = picker);
+      late Uint8List savedBytes;
+      captureFileSaves(
+        _SavingPicker(saves),
+        (bytes) => savedBytes = bytes,
+        onFileName: (fileName) => saves[fileName] = savedBytes,
+        savedPath: _savedPath,
+      );
       final library = _MockLibraryBloc();
       whenListen(
         library,
@@ -650,6 +655,8 @@ void main() {
   );
 }
 
+String _savedPath(String fileName) => '${Directory.systemTemp.path}/$fileName';
+
 /// מקליט את בקשות השמירה ומחזיר נתיב קובץ, כאילו המשתמש אישר את הדיאלוג.
 class _SavingPicker extends FilePickerPlatform {
   _SavingPicker(this.saves);
@@ -671,6 +678,6 @@ class _SavingPicker extends FilePickerPlatform {
     WebOptions webOptions = const WebOptions(),
   }) async {
     saves[fileName] = bytes;
-    return Uri.file('${Directory.systemTemp.path}/$fileName');
+    return Uri.file(_savedPath(fileName));
   }
 }

@@ -30,6 +30,8 @@ void main() {
     late List<String> requests;
     late bool canRefresh;
     late int initialStatus;
+    late int temporaryFailures;
+    late String? retryAfter;
 
     setUp(() async {
       temp = await Directory.systemTemp.createTemp('assistant-art-');
@@ -37,12 +39,23 @@ void main() {
       requests = [];
       canRefresh = true;
       initialStatus = HttpStatus.found;
+      temporaryFailures = 0;
+      retryAfter = null;
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => server.close(force: true));
       server.listen((request) async {
         final uri = request.uri;
         requests.add(uri.path);
         final response = request.response;
+        if (temporaryFailures > 0) {
+          temporaryFailures--;
+          response.statusCode = HttpStatus.serviceUnavailable;
+          if (retryAfter case final value?) {
+            response.headers.set(HttpHeaders.retryAfterHeader, value);
+          }
+          await response.close();
+          return;
+        }
         switch (uri.path) {
           case releasePath:
             final refreshed = uri.queryParameters.length > 1;
@@ -59,6 +72,12 @@ void main() {
             response.write('jwt:expired');
           case '/fresh':
             response.add(archive);
+          case '/truncated':
+            response.contentLength = archive.length;
+            final socket = await response.detachSocket();
+            socket.add(archive.sublist(0, 10));
+            await socket.close();
+            return;
           default:
             response.statusCode = HttpStatus.notFound;
         }
@@ -144,6 +163,45 @@ exec /usr/bin/curl -q --noproxy '*' "$@"
 
       expect(result.exitCode, 22);
       expect(requests, [releasePath]);
+    });
+
+    test('שגיאת שרת זמנית נענית בניסיון חוזר', () async {
+      temporaryFailures = 1;
+      final result = await fetch(pinnedHash: checksum);
+
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(requests, [
+        releasePath,
+        releasePath,
+        '/expired',
+        releasePath,
+        '/fresh',
+      ]);
+    });
+
+    test('לא מנסים שוב כשהשרת מבקש להמתין מעבר למגבלת הניסיונות', () async {
+      temporaryFailures = 1;
+      retryAfter = '300';
+
+      final result = await fetch(pinnedHash: checksum);
+
+      expect(result.exitCode, 22, reason: '${result.stderr}');
+      expect(requests, [releasePath]);
+    });
+
+    test('הורדה שנקטעה באמצע נכשלת בקוד היציאה של curl', () async {
+      final result = await Process.run(
+        'sh',
+        [
+          'tool/release/download_release_asset.sh',
+          'http://127.0.0.1:${server.port}/truncated',
+          '${temp.path}/truncated.zip',
+        ],
+        environment: {'PATH': '${temp.path}:${Platform.environment['PATH']}'},
+      );
+
+      expect(result.exitCode, 18, reason: '${result.stderr}');
+      expect(requests, ['/truncated']);
     });
   }, skip: !Platform.isLinux && !Platform.isMacOS);
 }
