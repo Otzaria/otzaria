@@ -9,6 +9,17 @@ import 'package:otzaria/tools/measurement_converter/measurement_converter_screen
 
 import '../test_helpers/memory_cache_provider.dart';
 
+/// המסך בכיוון שבו הוא מוצג באפליקציה.
+class _RtlScreen extends StatelessWidget {
+  const _RtlScreen();
+
+  @override
+  Widget build(BuildContext context) => const Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(body: MeasurementConverterScreen()),
+  );
+}
+
 void main() {
   group('יחסי המידות האמריקאיות', () {
     double ratio(String category, String a, String b) =>
@@ -59,7 +70,7 @@ void main() {
         MaterialApp(
           home: BlocProvider.value(
             value: settingsBloc,
-            child: const Scaffold(body: MeasurementConverterScreen()),
+            child: const _RtlScreen(),
           ),
         ),
       );
@@ -100,7 +111,7 @@ void main() {
         MaterialApp(
           home: BlocProvider.value(
             value: settingsBloc,
-            child: const Scaffold(body: MeasurementConverterScreen()),
+            child: const _RtlScreen(),
           ),
         ),
       );

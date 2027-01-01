@@ -164,6 +164,14 @@ abstract final class SidePaneSpecs {
     maxPaneWidth: 280,
   );
 
+  /// היסטוריית החישובים של המרת היחידות. התוכן הראשי כאן כולל את חלונית
+  /// הקטגוריות, ונשאר בו מקום לשתי עמודות היחידות.
+  static const measurementHistory = SidePaneSpec(
+    minMainContentWidth: 800,
+    minPaneWidth: 220,
+    maxPaneWidth: 400,
+  );
+
   /// שמור וזכור.
   static const shamorZachor = SidePaneSpec(
     minMainContentWidth: 320,

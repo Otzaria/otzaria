@@ -127,6 +127,12 @@ void main() {
         maxPane: 280,
       );
       expectSpec(
+        SidePaneSpecs.measurementHistory,
+        minMain: 800,
+        minPane: 220,
+        maxPane: 400,
+      );
+      expectSpec(
         SidePaneSpecs.shamorZachor,
         minMain: 320,
         minPane: 220,
