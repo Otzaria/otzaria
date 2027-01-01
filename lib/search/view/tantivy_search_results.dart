@@ -1258,7 +1258,11 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
   Widget _buildResultsContent(SearchState state) {
     if (!_parashaResolver.isCatalogCurrent) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && !_parashaResolver.isCatalogCurrent) {
+        // ברענון הספרייה המנוי שלמעלה טוען את התוויות כשהקטלוג החדש מוכן.
+        // קריאה כאן הייתה בונה קטלוג נוסף מהמסד, לפני שהרענון בונה אותו.
+        if (mounted &&
+            !_parashaResolver.isCatalogCurrent &&
+            context.read<LibraryBloc?>()?.state.isLoading != true) {
           _queueParashaLabels(context.read<SearchBloc>().state.results);
         }
       });
