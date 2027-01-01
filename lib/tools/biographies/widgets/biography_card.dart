@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
@@ -10,6 +11,7 @@ import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/copy_feedback.dart';
 import 'package:otzaria/widgets/layout/meta_chip.dart';
 import 'package:otzaria/widgets/layout/tool_result_card_shell.dart';
+import 'package:otzaria/widgets/misc/expanding_chevron.dart';
 import 'package:otzaria/widgets/text/app_inline_link.dart';
 import 'package:otzaria/widgets/text/overflow_tooltip_text.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -61,6 +63,9 @@ class _BiographyCardState extends State<BiographyCard> {
   static const double _labelWidth = 112;
 
   late bool _expanded = widget.initiallyExpanded;
+
+  /// The source links are shown only on request: the app is offline first.
+  bool _sourcesOpen = false;
 
   Biography get _bio => widget.biography;
 
@@ -285,6 +290,16 @@ class _BiographyCardState extends State<BiographyCard> {
     );
   }
 
+  /// The name of the source site; the page title is added only to tell apart
+  /// several pages of the same site. Without a known site: title, else URL.
+  String _sourceLabel(BiographySource source) {
+    final name = source.creditName;
+    final title = source.title;
+    if (name == null) return title ?? source.url;
+    final pages = _bio.sources.where((s) => s.credit == source.credit).length;
+    return pages > 1 && title != null ? '$name: $title' : name;
+  }
+
   /// A work's title, as a link when it has a book in the library.
   Widget _work(BiographyWork work, ColorScheme cs, TextStyle bodyStyle) {
     final book = widget.onOpenBook == null ? null : widget.bookForWork(work);
@@ -329,10 +344,20 @@ class _BiographyCardState extends State<BiographyCard> {
       color: cs.onSurfaceVariant,
     );
 
-    Widget row(String label, IconData icon, Widget value) => Padding(
+    // baseline: ערך שאינו טקסט פשוט (כפתור) מיושר לקו התווית. הסמלים לא
+    // נספרים: שורה מתיישרת לקו הבסיס הגבוה של ילדיה, וזה היה של הסמל.
+    Widget row(
+      String label,
+      IconData icon,
+      Widget value, {
+      bool baseline = false,
+    }) => Padding(
       padding: const EdgeInsets.only(top: AppTokens.spaceSM),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: baseline
+            ? CrossAxisAlignment.baseline
+            : CrossAxisAlignment.start,
+        textBaseline: TextBaseline.alphabetic,
         children: [
           SizedBox(
             width: _labelWidth,
@@ -340,10 +365,12 @@ class _BiographyCardState extends State<BiographyCard> {
               padding: const EdgeInsets.only(top: 2),
               child: Row(
                 children: [
-                  Icon(
-                    icon,
-                    size: AppTokens.iconSM,
-                    color: cs.onSurfaceVariant,
+                  _NoBaseline(
+                    child: Icon(
+                      icon,
+                      size: AppTokens.iconSM,
+                      color: cs.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(width: AppTokens.spaceXS),
                   Expanded(child: Text(label, style: labelStyle)),
@@ -423,19 +450,37 @@ class _BiographyCardState extends State<BiographyCard> {
         row(
           'מקורות',
           OtzariaIcons.link_24_regular,
-          values([
-            for (final source in _bio.sources)
-              AppInlineLink(
-                text: source.title ?? source.url,
-                onTap: () => launchExternalUrl(
-                  Uri.parse(source.url),
-                  mode: LaunchMode.externalApplication,
-                  context: context,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ActionButton.inline(
+                text: _sourcesOpen ? 'הסתר מקורות' : 'הצג מקורות',
+                iconWidget: _NoBaseline(
+                  child: ExpandingChevron(isExpanded: _sourcesOpen),
                 ),
-                style: bodyStyle,
-                textDirection: source.title == null ? TextDirection.ltr : null,
+                iconAlignment: IconAlignment.end,
+                onPressed: () => setState(() => _sourcesOpen = !_sourcesOpen),
               ),
-          ]),
+              if (_sourcesOpen)
+                values([
+                  for (final source in _bio.sources)
+                    AppInlineLink(
+                      text: _sourceLabel(source),
+                      onTap: () => launchExternalUrl(
+                        Uri.parse(source.url),
+                        mode: LaunchMode.externalApplication,
+                        context: context,
+                      ),
+                      style: bodyStyle,
+                      textDirection:
+                          source.creditName == null && source.title == null
+                          ? TextDirection.ltr
+                          : null,
+                    ),
+                ]),
+            ],
+          ),
+          baseline: true,
         ),
       if (_bio.remember != null)
         Padding(
@@ -447,4 +492,24 @@ class _BiographyCardState extends State<BiographyCard> {
         ),
     ];
   }
+}
+
+/// ילד שאינו מדווח קו בסיס, כדי ששורה המיושרת לפי קו בסיס תתיישר לטקסט שלה
+/// ולא לתחתית של סמל (בגופני הסמלים קו הבסיס הוא תחתית הסמל).
+class _NoBaseline extends SingleChildRenderObjectWidget {
+  const _NoBaseline({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderNoBaseline();
+}
+
+class _RenderNoBaseline extends RenderProxyBox {
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) => null;
+
+  @override
+  double? computeDryBaseline(
+    BoxConstraints constraints,
+    TextBaseline baseline,
+  ) => null;
 }

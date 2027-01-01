@@ -745,7 +745,7 @@ void main() {
         'sefaria',
       );
       expect(find.textContaining('הדיווח יישלח לספריא'), findsNothing);
-      final send = find.widgetWithText(ActionButton, 'שמור בתור לאוצריא');
+      final send = find.widgetWithText(ActionButton, 'שמור לשליחה מאוחרת');
       expect(
         tester.widget<ActionButton>(send).onPressed,
         isNull,
@@ -801,7 +801,7 @@ void main() {
         'qa@example.com',
       );
       await harness.open(_capture());
-      final send = find.widgetWithText(ActionButton, 'שמור בתור לאוצריא');
+      final send = find.widgetWithText(ActionButton, 'שמור לשליחה מאוחרת');
       expect(tester.widget<ActionButton>(send).onPressed, isNull);
 
       await _chooseLinkProblem(tester, choice);
@@ -841,7 +841,7 @@ void main() {
       'qa@example.com',
     );
     await harness.open(_capture());
-    final send = find.widgetWithText(ActionButton, 'שמור בתור לאוצריא');
+    final send = find.widgetWithText(ActionButton, 'שמור לשליחה מאוחרת');
     await _chooseLinkProblem(tester, 'זה לא קישור');
     await _chooseLinkProblem(tester, 'הגדרת היעד הנכון');
     expect(tester.widget<ActionButton>(send).onPressed, isNull);
@@ -1694,6 +1694,63 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  /// The target book of [_link] (id 19) in the seeded library, from [provider].
+  Future<void> seedTarget(
+    WidgetTester tester,
+    String provider, {
+    String title = 'ספר יעד',
+  }) => reportIo(tester, () async {
+    final db = sqlite3.sqlite3.open(
+      Settings.getValue<String>(SettingsRepository.keyDbEffectivePath)!,
+    );
+    try {
+      db.execute('INSERT INTO source (id, name) VALUES (2, ?)', [provider]);
+      db.execute(
+        'INSERT INTO book (id, categoryId, sourceId, title, orderIndex, totalLines) '
+        'VALUES (19, 2, 2, ?, 2, 20)',
+        [title],
+      );
+    } finally {
+      db.dispose();
+    }
+  });
+
+  Map linkTargetBook(TabbedReportDialog dialog) =>
+      (dialog.draft!.target['linkContext'] as Map)['targetBook'] as Map;
+
+  reportTest('the report names the text provider of the target book (#8507)', (
+    tester,
+    harness,
+  ) async {
+    await seedTarget(tester, 'sefaria');
+    final dialog = await harness.open(_capture());
+    expect(linkTargetBook(dialog)['sourceFolder'], 'sefaria');
+    expect(linkTargetBook(dialog)['id'], 19);
+  });
+
+  reportTest('a target id that names another book gives no provider', (
+    tester,
+    harness,
+  ) async {
+    await seedTarget(tester, 'sefaria', title: 'ספר אחר');
+    final dialog = await harness.open(_capture());
+    expect(linkTargetBook(dialog), isNot(contains('sourceFolder')));
+  });
+
+  reportTest('a personal target book gives no provider', (
+    tester,
+    harness,
+  ) async {
+    await seedTarget(tester, 'sefaria');
+    final dialog = await harness.open(
+      LinkTargetReportContext(
+        sourceBook: TextBook(id: 7, title: _sourceTitle, categoryId: 2),
+        link: _link(targetSource: BookSource.user),
+      ),
+    );
+    expect(linkTargetBook(dialog), isNot(contains('sourceFolder')));
+  });
 
   reportTest('report lookup does not use TOC of a namesake source', (
     tester,

@@ -24,6 +24,7 @@ import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
+import 'package:otzaria/tzurat_hadaf/models/daf_reader_geometry.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_selection_sources.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
 import 'package:otzaria/tzurat_hadaf/view/daf_selection_actions.dart';
@@ -236,6 +237,43 @@ void main() {
       ..extend(0, 0, 3);
     expect(await commands.printSelection(), isTrue);
     expect(printed, 1);
+  });
+
+  test('a zoom step alone does not rebuild the toolbar', () async {
+    final commands = DafReaderCommands();
+    addTearDown(commands.dispose);
+    var reports = 0;
+    commands.addListener(() => reports++);
+    Future<void> report(
+      double scale, {
+      DafBookLayout layout = DafBookLayout.single,
+      bool nextFitIsPage = false,
+      bool spreadsAllowed = true,
+    }) async {
+      commands.report(
+        layout: layout,
+        scale: scale,
+        nextFitIsPage: nextFitIsPage,
+        spreadsAllowed: spreadsAllowed,
+      );
+      await pumpEventQueue();
+    }
+
+    await report(1);
+    reports = 0;
+    await report(1.2);
+    expect(commands.scale, 1.2);
+    expect(reports, 0);
+    // כל מה שהסרגל מציג עדיין בונה אותו.
+    await report(1.5, nextFitIsPage: true);
+    expect(commands.scale, 1.5);
+    expect(reports, 1);
+    await report(1.5);
+    expect(reports, 2);
+    await report(1.5, spreadsAllowed: false);
+    expect(reports, 3);
+    await report(1.5, spreadsAllowed: false, layout: DafBookLayout.pairs);
+    expect(reports, 4);
   });
 
   test('reset clears a selection left by the previous view', () {

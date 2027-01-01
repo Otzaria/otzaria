@@ -211,8 +211,9 @@ class DafReaderCommands extends ChangeNotifier {
   }) {
     final nextFit = nextFitIsPage ?? _nextFitIsPage;
     final spreads = spreadsAllowed ?? _spreadsAllowed;
+    // קנה המידה משתנה בכל צעד זום, ואף לחצן בסרגל אינו תלוי בו.
+    _scale = scale;
     if (_layout == layout &&
-        _scale == scale &&
         _nextFitIsPage == nextFit &&
         _spreadsAllowed == spreads) {
       return;
@@ -220,7 +221,6 @@ class DafReaderCommands extends ChangeNotifier {
     _nextFitIsPage = nextFit;
     _spreadsAllowed = spreads;
     _layout = layout;
-    _scale = scale;
     _scheduleReport();
   }
 

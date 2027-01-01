@@ -152,12 +152,12 @@ class ActionButton extends StatelessWidget {
     this.focusNode,
     this.autofocus = false,
     this.tooltip,
+    this.iconWidget,
+    this.iconAlignment = IconAlignment.start,
   }) : isLoading = false,
        icon = null,
-       iconWidget = null,
        textAlign = TextAlign.start,
        errorText = false,
-       iconAlignment = IconAlignment.start,
        maxLines = null,
        _variant = _Variant.inline;
 

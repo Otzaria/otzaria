@@ -534,7 +534,7 @@ class SemanticResultsBloc
       }
       final context = run.context;
       if (context == null || isUserBook || !_canRecord(run)) return;
-      final snapshot = await _fullSnapshot(item, index, isUserBook: false);
+      final snapshot = await _fullSnapshot(item, index);
       if (_canRecord(run)) {
         _feedback.recorder.recordVote(context, snapshot, recorded);
       }
@@ -598,7 +598,7 @@ class SemanticResultsBloc
         }
       }
       if (!_canRecord(run)) return null;
-      final snapshot = await _fullSnapshot(item, index, isUserBook: false);
+      final snapshot = await _fullSnapshot(item, index);
       if (!_canRecord(run)) return null;
       return (
         context: context,
@@ -751,9 +751,8 @@ class SemanticResultsBloc
 
   Future<SemanticResultSnapshot> _fullSnapshot(
     SemanticResultItem item,
-    int index, {
-    required bool isUserBook,
-  }) async {
+    int index,
+  ) async {
     String? passage;
     try {
       passage = await _resolvePassage(item);
@@ -763,7 +762,7 @@ class SemanticResultsBloc
     return buildSemanticResultSnapshot(
       item,
       rank: semanticResultRank(0, index),
-      isUserBook: isUserBook,
+      isUserBook: false,
       passageText: passage == null || passage.trim().isEmpty ? null : passage,
     );
   }

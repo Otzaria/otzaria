@@ -29,8 +29,15 @@ import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/workspaces/workspace.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../helpers/inline_worker_mutation.dart';
 
-class _MemoryHistoryRepository extends HistoryRepository {
+/// שמירה בהיסטוריה עוברת דרך JSON, ולכן משווים תוכן ולא זהות אובייקט.
+List<Map<String, dynamic>> _json(List<Bookmark> items) => [
+  for (final item in items) item.toJson(),
+];
+
+class _MemoryHistoryRepository extends HistoryRepository
+    with InlineWorkerMutation<Bookmark> {
   _MemoryHistoryRepository([List<Bookmark> items = const []])
     : stored = List<Bookmark>.from(items);
 
@@ -180,11 +187,14 @@ void main() {
       for (final entry in [all, scoped, filtered, empty]) {
         await add(bloc, entry);
       }
-      expect(bloc.state.history, [empty, filtered, scoped, all]);
+      expect(_json(bloc.state.history), _json([empty, filtered, scoped, all]));
 
       final reordered = search(['/ריטבא', '/רשבא', '/רשבא']);
       await add(bloc, reordered);
-      expect(bloc.state.history, [reordered, empty, filtered, all]);
+      expect(
+        _json(bloc.state.history),
+        _json([reordered, empty, filtered, all]),
+      );
     });
 
     test('סינוני מחבר ותקופה בכל הספרייה נשמרים כחיפושים נפרדים', () async {
@@ -207,7 +217,7 @@ void main() {
         entries.add(entry);
         await add(bloc, entry);
       }
-      expect(bloc.state.history, entries.reversed.toList());
+      expect(_json(bloc.state.history), _json(entries.reversed.toList()));
     });
 
     for (final operation in ['הוספת מקום', 'מחיקת מקום', 'חיפוש חדש']) {
@@ -402,7 +412,7 @@ void main() {
       await add(bloc, first);
       await add(bloc, second);
 
-      expect(bloc.state.history, [second, first]);
+      expect(_json(bloc.state.history), _json([second, first]));
     });
 
     test(
@@ -453,7 +463,7 @@ void main() {
 
       await add(bloc, moved);
 
-      expect(bloc.state.history, [moved, other]);
+      expect(_json(bloc.state.history), _json([moved, other]));
     });
   });
 

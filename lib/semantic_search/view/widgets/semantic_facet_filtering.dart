@@ -10,8 +10,8 @@ import 'package:otzaria/search/view/full_text_facet_filtering.dart';
 import 'package:otzaria/search/view/search_navigation_tree.dart';
 import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
 
-/// עץ הקטגוריות של החיפוש החכם — אותו עץ של החיפוש הרגיל, עם ספירת
-/// התוצאות שמוצגות כעת.
+/// עץ הקטגוריות של החיפוש החכם: אותו עץ של החיפוש הרגיל, בלי מספרים (#7948).
+/// הספירות מתוך התוצאות המוצגות קובעות רק אילו שורות מוצגות.
 class SemanticFacetFiltering extends StatefulWidget {
   const SemanticFacetFiltering({
     super.key,
@@ -89,6 +89,7 @@ class _SemanticFacetFilteringState extends State<SemanticFacetFiltering>
             facetCounts: widget.facetCounts,
             selectedFacets: widget.selectedFacets,
             scopeFacets: widget.scopeFacets,
+            showCounts: false,
             expansion: _expansionState,
             filterQuery: _filterQuery.text,
             isLoading: widget.isLoading,

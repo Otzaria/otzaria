@@ -77,6 +77,45 @@ class TalmudDafIndexMap {
         stem;
   }
 
+  /// הכותרת של העמודים [pages] לפי מה שיש עליהם מהספר: טווח הכתובות
+  /// ([refOf]) של שורותיו, ו"הקדמות" לעמוד שלפני השורה הראשונה של הספר.
+  /// עמוד בלי שורה של הספר אחרי תחילתו (עמוד פירושים) שייך לשורה שלפניו.
+  /// null כשאין כתובת לשורות (ספר בלי heRef), ואז נשארת התווית של העמוד.
+  Future<String?> titleForPages(
+    Iterable<int> pages,
+    Future<String?> Function(int line) refOf,
+  ) async {
+    int? first, last;
+    var introduction = false;
+    for (final page in pages) {
+      final lines = sourceLinesOf(page) ?? const <int>[];
+      final from = lines.firstOrNull ?? _lastLineBefore(page);
+      final to = lines.lastOrNull ?? from;
+      if (from == null || to == null) {
+        introduction = true;
+        continue;
+      }
+      if (first == null || from < first) first = from;
+      if (last == null || to > last) last = to;
+    }
+    if (first == null || last == null) return introduction ? 'הקדמות' : null;
+    final start = await refOf(first);
+    final end = last == first ? start : await refOf(last);
+    if (start == null || end == null) return null;
+    final range = end == start
+        ? start
+        : '$start–${_withoutSharedHead(start, end)}';
+    return introduction ? 'הקדמות–$range' : range;
+  }
+
+  int? _lastLineBefore(int page) {
+    for (var p = page - 1; p >= 0; p--) {
+      final line = sourceLinesOf(p)?.lastOrNull;
+      if (line != null) return line;
+    }
+    return null;
+  }
+
   bool get hasSourceRanges => _sourceRanges != null;
 
   /// null במסלול תוכן העניינים; רשימה ריקה לעמוד ללא מקור הספר הנבחר.
@@ -205,4 +244,16 @@ int? talmudChapterLine(
   return forward
       ? lines.where((i) => i > last).firstOrNull
       : lines.where((i) => i < first).lastOrNull;
+}
+
+/// [end] בלי החלקים שבראשו ששווים ל-[start] ("בראשית, א, ב" אחרי
+/// "בראשית, א, א" הוא "ב"); החלק האחרון נשאר תמיד.
+String _withoutSharedHead(String start, String end) {
+  final a = start.split(', ');
+  final b = end.split(', ');
+  var shared = 0;
+  while (shared < a.length && shared < b.length - 1 && a[shared] == b[shared]) {
+    shared++;
+  }
+  return b.skip(shared).join(', ');
 }

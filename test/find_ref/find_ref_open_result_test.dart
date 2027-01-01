@@ -41,6 +41,7 @@ import 'package:provider/provider.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../support/side_panel_harness.dart';
+import '../helpers/inline_worker_mutation.dart';
 
 class _FakeRepository implements FindRefRepository {
   _FakeRepository(
@@ -166,7 +167,8 @@ class _CapturingTabsBloc extends TabsBloc {
   OpenOrFocusTab get openEvent => events.whereType<OpenOrFocusTab>().single;
 }
 
-class _FakeHistoryRepository extends HistoryRepository {
+class _FakeHistoryRepository extends HistoryRepository
+    with InlineWorkerMutation<Bookmark> {
   _FakeHistoryRepository(this._items);
 
   final List<Bookmark> _items;
