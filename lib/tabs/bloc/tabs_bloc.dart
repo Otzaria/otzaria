@@ -1565,7 +1565,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     final removedTabIndex = state.tabs.indexOf(event.tab);
     if (removedTabIndex == -1) return;
 
-    _rememberClosedTab(event.tab, removedTabIndex);
+    if (event.rememberClosed) _rememberClosedTab(event.tab, removedTabIndex);
 
     final newTabs = List<OpenedTab>.from(state.tabs)..remove(event.tab);
 

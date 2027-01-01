@@ -1097,14 +1097,14 @@ class _ActionBar extends StatelessWidget {
   }
 
   void _onToggleEnabled(BuildContext context) {
-    final shouldEnable = !_allSelectedPluginsEnabled;
+    final ids = [for (final p in _selectedPlugins) p.pluginId];
+    if (_allSelectedPluginsEnabled) {
+      disablePluginsAfterWarning(context, ids);
+      return;
+    }
     final bloc = context.read<PluginSystemBloc>();
-    for (final p in _selectedPlugins) {
-      if (shouldEnable) {
-        bloc.add(EnablePluginRequested(p.pluginId));
-      } else {
-        bloc.add(DisablePluginRequested(p.pluginId));
-      }
+    for (final pluginId in ids) {
+      bloc.add(EnablePluginRequested(pluginId));
     }
   }
 

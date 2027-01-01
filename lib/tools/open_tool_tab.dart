@@ -9,6 +9,7 @@ import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
+import 'package:otzaria/plugins/utils/plugin_safe_mode.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
@@ -256,15 +257,60 @@ List<ToolTab> orphanedPluginToolTabsForState(
 /// התוספים, ממסך ההגדרות או מניהול הכלים), וכשרשימת הכרטיסיות מתחלפת (מעבר
 /// בין סביבות עבודה ושחזור בעלייה) — כי כרטיסיה של תוסף שהוסר יכולה לצוץ
 /// מסביבת עבודה שלא הייתה פעילה בזמן המחיקה.
-void closeUninstalledPluginTabs(BuildContext context) {
+///
+/// [disabled] — תוספים שהשבתתם נשמרה עכשיו ([newlyDisabledPluginIds]): גם
+/// הכרטיסיות שלהם נסגרות (#7883). הסגירה אינה נרשמת בהיסטוריית הסגירות.
+void closeUninstalledPluginTabs(
+  BuildContext context, {
+  Set<String> disabled = const {},
+}) {
   final tabsBloc = context.read<TabsBloc>();
-  final orphaned = orphanedPluginToolTabsForState(
-    tabsBloc.state.tabs,
-    context.read<PluginSystemBloc>().state,
-  );
-  for (final tab in orphaned) {
-    tabsBloc.add(RemoveTab(tab));
+  final tabs = tabsBloc.state.tabs;
+  final closing = {
+    ...orphanedPluginToolTabsForState(
+      tabs,
+      context.read<PluginSystemBloc>().state,
+    ),
+    ...pluginToolTabsOf(tabs, disabled),
+  };
+  for (final tab in closing) {
+    tabsBloc.add(RemoveTab(tab, rememberClosed: false));
   }
+}
+
+/// הכרטיסיות (ברמה העליונה) של [pluginIds] — אלה שנסגרות בהשבתה או בהסרה.
+List<ToolTab> pluginToolTabsOf(
+  Iterable<OpenedTab> tabs,
+  Set<String> pluginIds,
+) => [
+  if (pluginIds.isNotEmpty)
+    for (final tab in tabs.whereType<ToolTab>())
+      if (tab.isPlugin && pluginIds.contains(tab.toolId)) tab,
+];
+
+/// תוספים שהבחירה השמורה שלהם עברה ממופעל למושבת בין שתי רשימות טעונות,
+/// באותה התקנה. עלייה, טעינה ראשונה ושחזור מגיבוי (התקנה חדשה, מושבתת) אינם
+/// מעבר כזה, וגם לא מצב בטוח, שבו השבתה רק שומרת את הבחירה והכרטיסיות
+/// נשארות (#7883).
+Set<String> newlyDisabledPluginIds(
+  PluginSystemState? previous,
+  PluginSystemState current,
+) {
+  if (previous is! PluginSystemLoaded ||
+      current is! PluginSystemLoaded ||
+      PluginSafeMode.isActive) {
+    return const {};
+  }
+  final wasEnabled = {
+    for (final plugin in previous.plugins)
+      if (plugin.savedEnabled) plugin.pluginId: plugin,
+  };
+  return {
+    for (final plugin in current.plugins)
+      if (!plugin.savedEnabled &&
+          (wasEnabled[plugin.pluginId]?.isSameInstallation(plugin) ?? false))
+        plugin.pluginId,
+  };
 }
 
 /// טאבי תוסף שעדיין נושאים את כותרת הגיבוי, ממופים לשם האמיתי של התוסף.

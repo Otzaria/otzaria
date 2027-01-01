@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:equatable/equatable.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/plugin_constants.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/services/plugin_install_report_service.dart';
@@ -167,11 +168,15 @@ class UninstallPluginsRequested extends PluginSystemEvent {
 
   /// רק כשהמשתמש אישר במפורש גם את מחיקת טיוטות התיקון שלא נשלחו.
   final bool deleteCorrectionDrafts;
+
+  /// מופעים עם שינויים שלא נשמרו שהמשתמש ראה באזהרה ואישר (#7883).
+  final Set<PluginInstanceKey> acceptedUnsaved;
   const UninstallPluginsRequested(
     this.plugins, {
     this.deleteCorrectionDrafts = false,
     this.onlyIfUnused = false,
     this.chosenInUse = const {},
+    this.acceptedUnsaved = const {},
   });
 
   @override
@@ -185,6 +190,7 @@ class UninstallPluginsRequested extends PluginSystemEvent {
     deleteCorrectionDrafts,
     onlyIfUnused,
     chosenInUse,
+    acceptedUnsaved,
   ];
 }
 
@@ -213,10 +219,16 @@ class EnablePluginRequested extends PluginSystemEvent {
 
 class DisablePluginRequested extends PluginSystemEvent {
   final String pluginId;
-  const DisablePluginRequested(this.pluginId);
+
+  /// מופעים עם שינויים שלא נשמרו שהמשתמש ראה באזהרה ואישר (#7883).
+  final Set<PluginInstanceKey> acceptedUnsaved;
+  const DisablePluginRequested(
+    this.pluginId, {
+    this.acceptedUnsaved = const {},
+  });
 
   @override
-  List<Object?> get props => [pluginId];
+  List<Object?> get props => [pluginId, acceptedUnsaved];
 }
 
 class SetPluginPermissionRequested extends PluginSystemEvent {
@@ -364,10 +376,16 @@ class LoadDevelopmentPluginRequested extends PluginSystemEvent {
 
 class DetachDevelopmentPluginRequested extends PluginSystemEvent {
   final String pluginId;
-  const DetachDevelopmentPluginRequested(this.pluginId);
+
+  /// מופעים עם שינויים שלא נשמרו שהמשתמש ראה באזהרה ואישר (#7883).
+  final Set<PluginInstanceKey> acceptedUnsaved;
+  const DetachDevelopmentPluginRequested(
+    this.pluginId, {
+    this.acceptedUnsaved = const {},
+  });
 
   @override
-  List<Object?> get props => [pluginId];
+  List<Object?> get props => [pluginId, acceptedUnsaved];
 }
 
 class ReloadDevelopmentPluginRequested extends PluginSystemEvent {

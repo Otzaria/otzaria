@@ -5,6 +5,9 @@ import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
+import 'package:otzaria/plugins/plugin_constants.dart';
+import 'package:otzaria/plugins/utils/plugin_safe_mode.dart';
+import 'package:otzaria/plugins/view/plugin_tabs_close_warning.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/services/safer_mode_guard.dart';
 import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
@@ -106,13 +109,32 @@ void togglePluginPinnedToNavRail(BuildContext context, InstalledPlugin plugin) {
 }
 
 /// מחליף את מצב הפעילות של [plugin] (השבתה/הפעלה).
-void togglePluginEnabled(BuildContext context, InstalledPlugin plugin) {
+Future<void> togglePluginEnabled(
+  BuildContext context,
+  InstalledPlugin plugin,
+) async {
   final bloc = context.read<PluginSystemBloc>();
-  bloc.add(
-    plugin.savedEnabled
-        ? DisablePluginRequested(plugin.pluginId)
-        : EnablePluginRequested(plugin.pluginId),
-  );
+  if (!plugin.savedEnabled) {
+    bloc.add(EnablePluginRequested(plugin.pluginId));
+    return;
+  }
+  await disablePluginsAfterWarning(context, [plugin.pluginId]);
+}
+
+/// השבתה אחרי אזהרה אחת על הכרטיסיות שייסגרו בכל החלונות (#7883). במצב
+/// בטוח השבתה רק שומרת את הבחירה, הכרטיסיות נשארות, ולכן אין אזהרה.
+Future<void> disablePluginsAfterWarning(
+  BuildContext context,
+  List<String> pluginIds,
+) async {
+  final bloc = context.read<PluginSystemBloc>();
+  final accepted = PluginSafeMode.isActive
+      ? const <PluginInstanceKey>{}
+      : await confirmClosePluginTabs(context, pluginIds.toSet());
+  if (accepted == null) return;
+  for (final pluginId in pluginIds) {
+    bloc.add(DisablePluginRequested(pluginId, acceptedUnsaved: accepted));
+  }
 }
 
 /// מחליף גישה לרשת עבור [plugin] (רק בהרשאות הרשת שהתוסף מצהיר עליהן).
