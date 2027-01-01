@@ -67,6 +67,8 @@ class _SearchBloc extends SearchBloc {
   void updateResults(List<SearchResult> results) =>
       emit(state.copyWith(results: results, totalResults: results.length));
 
+  void emitState(SearchState next) => emit(next);
+
   @override
   void add(SearchEvent event) {}
 
@@ -430,6 +432,43 @@ void main() {
     ]);
     expect(find.text('בראשית ו:י · פרשת נח'), findsOneWidget);
     expect(find.textContaining('פרשת בראשית'), findsNothing);
+  });
+
+  testWidgets('ספירה וטעינה על אותן תוצאות אינן מתחילות מחדש את קריאת הפרשה', (
+    tester,
+  ) async {
+    final pending = Completer<Map<int, String>>();
+    final requests = <List<int>>[];
+    final harness = await pumpResults(
+      tester,
+      loadLabels: (book, indices) {
+        requests.add(indices.toList());
+        return pending.future;
+      },
+    );
+    final search = harness.search;
+    // התקדמות הספירה וטעינת עמוד המשך פולטות state עם אותה רשימת תוצאות.
+    for (var found = 10; found <= 30; found += 10) {
+      search.emitState(
+        search.state.copyWith(
+          totalResults: found,
+          isCounting: true,
+          isLoading: true,
+        ),
+      );
+      await tester.pump();
+    }
+    search.emitState(
+      search.state.copyWith(isCounting: false, isLoading: false),
+    );
+    await tester.pump();
+    pending.complete({152: 'פרשת בראשית', 153: 'פרשת נח'});
+    await pumpLabels(tester);
+    expect(requests, [
+      [152, 153],
+    ]);
+    expect(find.text('בראשית ו:ח · פרשת בראשית'), findsOneWidget);
+    expect(find.text('בראשית ו:ט · פרשת נח'), findsOneWidget);
   });
 
   testWidgets('סגירה בזמן קריאה אינה מפרסמת תווית או שגיאת setState', (
