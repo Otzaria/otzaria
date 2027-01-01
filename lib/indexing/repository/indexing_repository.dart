@@ -644,6 +644,8 @@ class IndexingRepository {
     }
     final cancellationGeneration = _cancellationGeneration;
     final diagnostics = IndexingRunDiagnosticsCollector();
+    // ספרי הבנייה המלאה של הספרייה נבנים במנוע, מחוץ ללולאת הספרים.
+    var built = 0;
     _runStarted();
     try {
       final result = await NativeIncidentContext.track(
@@ -662,21 +664,22 @@ class IndexingRepository {
           onActualIndexingStarted: onActualIndexingStarted,
           onProgress: onProgress,
           onFinalizing: onFinalizing,
+          onLibraryBuilt: (books) => built = books,
         ),
       );
       await _endUserRefeedAfter(result, library);
       return result.cancelled
           ? IndexingRunResult.cancelled(
-              processedBooks: result.processedBooks,
-              totalBooks: result.totalBooks,
-              indexedBooks: result.indexedBooks,
+              processedBooks: result.processedBooks + built,
+              totalBooks: result.totalBooks + built,
+              indexedBooks: result.indexedBooks + built,
               failures: result.failures,
               diagnostics: diagnostics.snapshot(),
             )
           : IndexingRunResult.completed(
-              processedBooks: result.processedBooks,
-              totalBooks: result.totalBooks,
-              indexedBooks: result.indexedBooks,
+              processedBooks: result.processedBooks + built,
+              totalBooks: result.totalBooks + built,
+              indexedBooks: result.indexedBooks + built,
               failures: result.failures,
               diagnostics: diagnostics.snapshot(),
             );
@@ -712,6 +715,7 @@ class IndexingRepository {
     void Function()? onActualIndexingStarted,
     required void Function(int processed, int total) onProgress,
     void Function()? onFinalizing,
+    void Function(int books)? onBuilt,
   }) async {
     final backend = SeforimBackend.instance;
     if (_indexingSuspensions != 0 ||
@@ -733,7 +737,10 @@ class IndexingRepository {
             } else if (p.stage == IndexBuildStage.merging) {
               onFinalizing?.call();
             } else if (p.total > 0) {
-              if (total != p.total) onWorkListReady?.call(total = p.total);
+              if (total != p.total) {
+                total = p.total;
+                onWorkListReady?.call(total);
+              }
               onFirstBook();
               onProgress(p.done, p.total);
             }
@@ -741,6 +748,7 @@ class IndexingRepository {
           onBooksWritten: _readIndexedBooks,
         ),
       );
+      if (indexing.value) onBuilt?.call(total);
       return indexing.value;
     } on IndexBuildCancelled {
       return false;
@@ -796,6 +804,7 @@ class IndexingRepository {
     void Function()? onActualIndexingStarted,
     required void Function(int processed, int total) onProgress,
     void Function()? onFinalizing,
+    void Function(int books)? onLibraryBuilt,
   }) async {
     final mode = indexUpdateMode();
     final hidden = hiddenStore.load();
@@ -904,6 +913,7 @@ class IndexingRepository {
           onActualIndexingStarted: onActualIndexingStarted,
           onProgress: onProgress,
           onFinalizing: onFinalizing,
+          onBuilt: onLibraryBuilt,
         );
       } on HeldForExternalWrite {
         if (cancellationGeneration == _cancellationGeneration) {
