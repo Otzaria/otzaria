@@ -179,4 +179,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('דף ג'), findsOneWidget);
   });
+
+  // עמוד שהתחלף בזמן גרירת הרשימה מזיז רק את ההדגשה. הדפדוף הבא באותו ערך
+  // עדיין צריך לפתוח את השרשרת שלו, אחרת השורה המודגשת נשארת מוסתרת.
+  testWidgets('שלוש רמות: ערך שהתחלף בזמן גרירת הרשימה נפתח בדפדוף הבא', (
+    tester,
+  ) async {
+    final controller = _PageController();
+    final focusNode = FocusNode();
+    addTearDown(focusNode.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: OutlineView(
+              outline: [
+                _node('ברכות', 1, [
+                  _node('פרק א', 1, [_node('דף ב', 1), _node('דף ג', 5)]),
+                ]),
+                for (var i = 0; i < 60; i++) _node('מסכת $i', 10 + i),
+              ],
+              controller: controller,
+              focusNode: focusNode,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('כווץ הכל'));
+    await tester.pumpAndSettle();
+    expect(find.text('דף ג'), findsNothing);
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('מסכת 3')),
+    );
+    await gesture.moveBy(const Offset(0, -40));
+    await tester.pump();
+    controller.setPage(5);
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    controller.setPage(6);
+    await tester.pumpAndSettle();
+    expect(find.text('דף ג'), findsOneWidget);
+  });
 }
