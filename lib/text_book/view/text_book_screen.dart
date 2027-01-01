@@ -279,6 +279,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   bool _searchTabAutoSelected = false;
   FocusRepository? _focusRepository; // שמירת הפניה לשימוש ב-dispose
   String? _selectedTextForSearch;
+
+  /// גרירה מדווחת על כל תזוזה; הסיור סופר בחירה רק כשהיא נעצרת.
+  Timer? _tourSelectionTimer;
   int?
   _selectedLineForNote; // שורת המקור של הטקסט המסומן, ליצירת הערה בקיצור מקשים
   int? _selectedColumnForNote; // עמודת הבחירה — לזיהוי המופע הנכון כשהטקסט חוזר בשורה
@@ -865,6 +868,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
   @override
   void dispose() {
+    _tourSelectionTimer?.cancel();
     _tickerModeNotifier?.removeListener(_onTickerModeChanged);
     widget.visiblePanes?.removeListener(_onVisiblePanesChange);
     _navPeek.dispose();
@@ -1003,10 +1007,18 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
             : null,
       ),
     );
+    _tourSelectionTimer?.cancel();
     if (selectedText == null || selectedText.trim().isEmpty) {
       return;
     }
+    _tourSelectionTimer = Timer(
+      const Duration(milliseconds: 500),
+      _recordTourSelection,
+    );
+  }
 
+  void _recordTourSelection() {
+    if (!mounted) return;
     final tourCubit = context.read<TourCubit>();
     final currentState = context.read<TextBookBloc>().state;
     if (currentState is TextBookLoaded &&

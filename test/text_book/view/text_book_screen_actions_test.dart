@@ -93,6 +93,8 @@ import 'package:otzaria/tools/shamor_zachor/models/progress_model.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
+import 'package:otzaria/tour/models/live_tip.dart';
+import 'package:otzaria/tour/models/tour_steps.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:provider/provider.dart';
 // ignore: depend_on_referenced_packages
@@ -4092,6 +4094,73 @@ void main() {
       await tester.pump();
       expect(field.hasPrimaryFocus, isTrue);
     });
+  });
+
+  testWidgets('גרירה אחת בעכבר נספרת לסיור כבחירה אחת', (tester) async {
+    await Settings.setValue<String>(TourSteps.statusKey, TourSteps.completed);
+    final tour = TourCubit();
+    const title = 'ספר בחירות';
+    final book = TextBook(title: title);
+    final bloc = _TestTextBookBloc(
+      _loadedState(
+        book,
+        content: [
+          for (var i = 0; i < 4; i++)
+            List.filled(12, 'מילים בשורה ארוכה $i').join(' '),
+        ],
+      ),
+    );
+    final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
+    final tabsBloc = _TestTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
+    final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+    final notesBloc = StubPersonalNotesBloc();
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await bloc.close();
+      await notesBloc.close();
+      await tabsBloc.close();
+      await settingsBloc.close();
+      await tour.close();
+      tab.dispose();
+    });
+    await _setSurfaceSize(tester, const Size(1200, 800));
+    await _pumpTextBookScreen(
+      tester,
+      tab: tab,
+      textBookBloc: bloc,
+      tabsBloc: tabsBloc,
+      settingsBloc: settingsBloc,
+      focusRepository: focusRepository,
+      shamorZachorDataProvider: shamorZachorDataProvider,
+      shamorZachorProgressProvider: shamorZachorProgressProvider,
+      bookmarkBloc: bookmarkBloc,
+      personalNotesBloc: notesBloc,
+      tourCubit: tour,
+      isInCombinedView: false,
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> drag(int line) async {
+      final rect = tester.getRect(find.byKey(ValueKey('html_${title}_$line')));
+      final gesture = await tester.startGesture(
+        Offset(rect.right - 10, rect.top + 8),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      for (var i = 0; i < 8; i++) {
+        await gesture.moveBy(const Offset(-40, 0));
+        await tester.pump();
+      }
+      await gesture.up();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    // טיפ המילון מיועד למי שסימן טקסט פעמיים; גרירה אחת היא בחירה אחת.
+    await drag(0);
+    expect(tour.state.activeLiveTipId, isNull);
+
+    await drag(2);
+    expect(tour.state.activeLiveTipId, LiveTipId.dictionaryContextMenuHint);
   });
 }
 
