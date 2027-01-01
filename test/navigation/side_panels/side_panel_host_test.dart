@@ -23,6 +23,7 @@ import 'package:otzaria/search/view/search_scope_menu.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/widgets/back_to_reading_item.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
@@ -190,6 +191,9 @@ void main() {
   testWidgets('הקיצור שעל "חזרה לקריאה" מגיע לאותו מקום כמו הכפתור', (
     tester,
   ) async {
+    final originalIsMac = ShortcutHelper.isMacForTesting;
+    ShortcutHelper.isMacForTesting = false;
+    addTearDown(() => ShortcutHelper.isMacForTesting = originalIsMac);
     await pumpWindow(tester, screen: SmallScreen.search);
     for (final leave in <Future<void> Function()>[
       () => tester.tap(find.byType(BackToReadingItem)),
