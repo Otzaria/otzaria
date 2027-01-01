@@ -470,6 +470,16 @@ void main() {
       },
     );
 
+    test('בדיקת מצב בלי seforim.db אינה נכשלת (#8711)', () async {
+      final bloc = IndexingBloc(
+        IndexingRepository(_NoLibraryDbProvider(_RecordingSearchEngine())),
+      );
+      addTearDown(bloc.close);
+
+      bloc.add(CheckIndexStatus(Library(categories: [])));
+      expect(await bloc.stream.first, const IndexingComplete());
+    });
+
     test('ספר שאינו בר-אינדוקס אינו נספר כחסר', () async {
       final provider = _RecordingTantivyDataProvider(_RecordingSearchEngine());
       final library = Library(categories: []);
