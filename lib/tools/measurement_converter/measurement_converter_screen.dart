@@ -118,9 +118,11 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
 
   bool _historyVisible = true;
   bool _narrowShowHistory = false;
+  bool _historyUsesPushLayout = false;
   double _historyPaneWidth = 260.0;
   List<MeasurementHistoryEntry> _history = const [];
   Timer? _historyTimer;
+  int? _historyClearGeneration;
   StreamSubscription<String>? _historyChanges;
 
   // Maps to remember user selections for each category
@@ -319,6 +321,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
 
   void _scheduleHistory() {
     _historyTimer?.cancel();
+    _historyClearGeneration = MeasurementHistoryStore.clearGeneration;
     _historyTimer = Timer(_historyDelay, () {
       _writeToHistory();
       _reloadHistory();
@@ -334,6 +337,9 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
   }
 
   void _writeToHistory() {
+    if (_historyClearGeneration != MeasurementHistoryStore.clearGeneration) {
+      return;
+    }
     final result = _resultController.text;
     if (_selectedFromUnit == _selectedToUnit ||
         double.tryParse(result) == null) {
@@ -387,19 +393,25 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
       minPaneWidth: spec.minPaneWidth,
       maxPaneWidth: spec.maxPaneWidth,
       onPaneWidthChanged: (nextWidth) => _historyPaneWidth = nextWidth,
+      onLayoutModeChanged: (usesPushLayout) {
+        _historyUsesPushLayout = usesPushLayout;
+      },
       framelessInWideLayout: true,
       mainContent: child,
-      paneContent: MeasurementHistoryPanel(
-        entries: _history,
-        onOpen: (entry) {
-          _openCalculation(entry.link);
-          if (width < _historyWideMinWidth) _setHistoryOpen(width, false);
-          WidgetsBinding.instance.addPostFrameCallback(
-            (_) => _screenFocusNode.requestFocus(),
-          );
-        },
-        onDelete: _deleteFromHistory,
-        onClear: _clearHistory,
+      paneContent: ExcludeFocus(
+        excluding: !_isHistoryOpen(width),
+        child: MeasurementHistoryPanel(
+          entries: _history,
+          onOpen: (entry) {
+            _openCalculation(entry.link);
+            if (!_historyUsesPushLayout) _setHistoryOpen(width, false);
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => _screenFocusNode.requestFocus(),
+            );
+          },
+          onDelete: _deleteFromHistory,
+          onClear: _clearHistory,
+        ),
       ),
     );
   }

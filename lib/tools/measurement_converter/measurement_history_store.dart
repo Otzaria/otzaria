@@ -22,7 +22,11 @@ class MeasurementHistoryEntry {
     };
     final link = MeasurementLink.fromParameters(fields);
     final result = fields['result'];
-    if (link == null || result == null) return null;
+    if (link == null ||
+        result == null ||
+        double.tryParse(result)?.isFinite != true) {
+      return null;
+    }
     return MeasurementHistoryEntry(link: link, result: result);
   }
 
@@ -36,6 +40,11 @@ abstract final class MeasurementHistoryStore {
   static const String key = 'key-measurements-history';
 
   static const int maxEntries = 100;
+
+  static int _clearGeneration = 0;
+
+  /// מאפשר לכל מופעי הכלי לבטל רישומים שתוזמנו לפני מחיקת ההיסטוריה.
+  static int get clearGeneration => _clearGeneration;
 
   static List<MeasurementHistoryEntry> load() {
     final raw = Settings.getValue<String>(key, defaultValue: '') ?? '';
@@ -59,7 +68,10 @@ abstract final class MeasurementHistoryStore {
   static Future<void> remove(MeasurementHistoryEntry entry) =>
       _save(_without(entry));
 
-  static Future<void> clear() => _save(const []);
+  static Future<void> clear() {
+    _clearGeneration++;
+    return _save(const []);
+  }
 
   static Iterable<MeasurementHistoryEntry> _without(
     MeasurementHistoryEntry entry,

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -73,6 +75,18 @@ void main() {
       final entries = MeasurementHistoryStore.load();
       expect(entries, hasLength(MeasurementHistoryStore.maxEntries));
       expect(entries.last.link.value, '1');
+    });
+
+    test('תוצאה פגומה אינה מבטלת תוצאה תקינה באותה היסטוריה', () async {
+      await Settings.setValue<String>(
+        MeasurementHistoryStore.key,
+        jsonEncode([
+          {..._entry('1').link.toParameters(), 'result': 'NaN'},
+          {..._entry('2').link.toParameters(), 'result': '200'},
+          {..._entry('3').link.toParameters(), 'result': 'טקסט פגום'},
+        ]),
+      );
+      expect(_saved, ['2 מטר = 200 ס"מ']);
     });
 
     test('ערך פגום בהגדרות אינו מפיל את הטעינה', () async {
@@ -246,6 +260,89 @@ void main() {
       expect(_saved, isEmpty);
       expect(find.text('אין עדיין היסטוריה'), findsOneWidget);
       expect(find.byTooltip('נקה את כל ההיסטוריה'), findsNothing);
+    });
+
+    testWidgets('מחיקת הכול מבטלת גם חישוב שעדיין ממתין לרישום', (
+      tester,
+    ) async {
+      await MeasurementHistoryStore.add(_entry('1', result: '100'));
+      await open(tester);
+      await pick(tester, 'מטר', 0);
+      await pick(tester, 'ס"מ', 1);
+      await type(tester, '2');
+      expect(_saved, ['1 מטר = 100 ס"מ']);
+
+      await tester.tap(find.byTooltip('נקה את כל ההיסטוריה'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('מחק'));
+      await tester.pumpAndSettle();
+      await waitForRecord(tester);
+
+      expect(_saved, isEmpty);
+      expect(inResult(find.text('200 ס"מ')), findsOneWidget);
+
+      await type(tester, '3');
+      await waitForRecord(tester);
+      expect(_saved, ['3 מטר = 300 ס"מ']);
+    });
+
+    testWidgets('מחיקה מחלון אחר מבטלת רישום גם בסגירת הכלי', (
+      tester,
+    ) async {
+      await open(tester);
+      await pick(tester, 'מטר', 0);
+      await pick(tester, 'ס"מ', 1);
+
+      await MeasurementHistoryStore.clear();
+      await tester.pumpWidget(const SizedBox());
+
+      expect(_saved, isEmpty);
+    });
+
+    testWidgets('היסטוריה מוצמדת נשארת פתוחה אחרי בחירת חישוב', (
+      tester,
+    ) async {
+      await MeasurementHistoryStore.add(_entry('4', result: '400'));
+      await open(tester, width: 1090);
+
+      await tester.tap(find.byTooltip('הצג היסטוריה'));
+      await tester.pumpAndSettle();
+      await tester.tap(inHistory(find.text('4 מטר =')));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('הסתר היסטוריה'), findsOneWidget);
+      expect(inResult(find.text('400 ס"מ')), findsOneWidget);
+    });
+
+    testWidgets('Tab מדלג על פקדי ההיסטוריה כשהחלונית סגורה', (
+      tester,
+    ) async {
+      await MeasurementHistoryStore.add(_entry('4', result: '400'));
+      await open(tester, width: 600);
+
+      await tester.tap(find.byTooltip('הצג היסטוריה'));
+      await tester.pumpAndSettle();
+      final historyFocus = Focus.of(
+        tester.element(find.byType(MeasurementHistoryPanel)),
+      );
+      await tester.tap(find.byTooltip('הסתר היסטוריה'));
+      await tester.pumpAndSettle();
+
+      Future<bool> tabReachesHistory() async {
+        final stops =
+            FocusManager.instance.rootScope.traversalDescendants.length;
+        for (var stop = 0; stop <= stops; stop++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          if (historyFocus.hasFocus) return true;
+        }
+        return false;
+      }
+
+      expect(await tabReachesHistory(), isFalse);
+      await tester.tap(find.byTooltip('הצג היסטוריה'));
+      await tester.pumpAndSettle();
+      expect(await tabReachesHistory(), isTrue);
     });
 
     testWidgets('בחלון צר ההיסטוריה סגורה, ונסגרת אחרי בחירת חישוב', (
