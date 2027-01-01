@@ -5,6 +5,7 @@
 export 'app_tokens.dart';
 export 'app_focus_ring.dart';
 export 'app_motion.dart';
+export 'system_motion.dart';
 export 'app_theme_data.dart';
 export 'app_colors.dart';
 export 'app_fonts.dart';

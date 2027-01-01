@@ -45,73 +45,64 @@ class CalendarMainPanel extends StatelessWidget {
   }
 
   Widget _buildPanel(BuildContext context, CalendarState state) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final maxCalendarWidth = _resolveMaxCalendarWidth(constraints);
-        return Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: maxCalendarWidth,
-              minWidth: 0,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-              child: Column(
-                children: [
-                  _buildDayNamesRow(context),
-                  const SizedBox(height: 4),
-                  Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.translucent,
-                      onVerticalDragEnd: (details) {
-                        final velocity = details.primaryVelocity ?? 0;
-                        if (velocity.abs() < 250) return;
-                        final cubit = context.read<CalendarCubit>();
-                        // גרירה מעלה = התקופה הבאה, גרירה מטה = הקודמת
-                        velocity < 0 ? cubit.next() : cubit.previous();
-                      },
-                      child: AnimatedSwitcher(
-                        duration: AppMotion.duration(
-                          context,
-                          AppTokens.animPanelSlide,
-                        ),
-                        switchInCurve: AppTokens.curveEnter,
-                        switchOutCurve: AppTokens.curveExit,
-                        transitionBuilder: (child, animation) {
-                          final slideAnimation = Tween<Offset>(
-                            begin: const Offset(0.03, 0),
-                            end: Offset.zero,
-                          ).animate(animation);
-                          return FadeTransition(
-                            opacity: animation,
-                            child: SlideTransition(
-                              position: slideAnimation,
-                              child: child,
-                            ),
-                          );
-                        },
-                        layoutBuilder: (currentChild, previousChildren) {
-                          return Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              ...previousChildren,
-                              ?currentChild,
-                            ],
-                          );
-                        },
-                        child: KeyedSubtree(
-                          key: _buildGridKey(state),
-                          child: _buildCalendarGrid(context, state),
-                        ),
-                      ),
-                    ),
+    // רוחב הלוח מחושב בפריסה: שינוי גודל, כמו פתיחת החלונית בצד, לא בונה מחדש את כל הלוח.
+    return CustomSingleChildLayout(
+      delegate: const _CalendarWidthLayout(),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+        child: Column(
+          children: [
+            _buildDayNamesRow(context),
+            const SizedBox(height: 4),
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onVerticalDragEnd: (details) {
+                  final velocity = details.primaryVelocity ?? 0;
+                  if (velocity.abs() < 250) return;
+                  final cubit = context.read<CalendarCubit>();
+                  // גרירה מעלה = התקופה הבאה, גרירה מטה = הקודמת
+                  velocity < 0 ? cubit.next() : cubit.previous();
+                },
+                child: AnimatedSwitcher(
+                  duration: AppMotion.duration(
+                    context,
+                    AppTokens.animPanelSlide,
                   ),
-                ],
+                  switchInCurve: AppTokens.curveEnter,
+                  switchOutCurve: AppTokens.curveExit,
+                  transitionBuilder: (child, animation) {
+                    final slideAnimation = Tween<Offset>(
+                      begin: const Offset(0.03, 0),
+                      end: Offset.zero,
+                    ).animate(animation);
+                    return FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: slideAnimation,
+                        child: child,
+                      ),
+                    );
+                  },
+                  layoutBuilder: (currentChild, previousChildren) {
+                    return Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ...previousChildren,
+                        ?currentChild,
+                      ],
+                    );
+                  },
+                  child: KeyedSubtree(
+                    key: _buildGridKey(state),
+                    child: _buildCalendarGrid(context, state),
+                  ),
+                ),
               ),
             ),
-          ),
-        );
-      },
+          ],
+        ),
+      ),
     );
   }
 
@@ -135,22 +126,6 @@ class CalendarMainPanel extends StatelessWidget {
     return ValueKey(
       '${state.calendarView}-${state.currentGregorianDate.month}-${state.currentGregorianDate.year}',
     );
-  }
-
-  double _resolveMaxCalendarWidth(BoxConstraints constraints) {
-    final width = constraints.maxWidth;
-    final height = constraints.maxHeight;
-    if (height <= 0 || width <= 0) {
-      return width;
-    }
-
-    final isTallLayout = height > width * 1.15;
-    if (isTallLayout) {
-      return width;
-    }
-
-    final ratioLimitedWidth = height * 1.52;
-    return ratioLimitedWidth.clamp(0.0, width);
   }
 
   // ── Row של שמות הימים ─────────────────────────────────────────────────────
@@ -400,4 +375,38 @@ class _CellData {
   final bool isOtherMonth;
 
   const _CellData(this.gregorian, this.jewish, {this.isOtherMonth = false});
+}
+
+/// הלוח באמצע, ברוחב שאינו עולה על פי 1.52 מהגובה (חוץ מבפריסה גבוהה).
+class _CalendarWidthLayout extends SingleChildLayoutDelegate {
+  const _CalendarWidthLayout();
+
+  static double _maxWidth(BoxConstraints constraints) {
+    final width = constraints.maxWidth;
+    final height = constraints.maxHeight;
+    if (height <= 0 || width <= 0) {
+      return width;
+    }
+
+    final isTallLayout = height > width * 1.15;
+    if (isTallLayout) {
+      return width;
+    }
+
+    final ratioLimitedWidth = height * 1.52;
+    return ratioLimitedWidth.clamp(0.0, width);
+  }
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen().copyWith(maxWidth: _maxWidth(constraints));
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => Offset(
+    (size.width - childSize.width) / 2,
+    (size.height - childSize.height) / 2,
+  );
+
+  @override
+  bool shouldRelayout(_CalendarWidthLayout oldDelegate) => false;
 }

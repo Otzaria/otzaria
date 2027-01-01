@@ -221,6 +221,7 @@ class LinkTargetReportData extends Equatable {
       'source',
       'categoryId',
       'fileType',
+      'sourceFolder',
     }, 'targetBook');
     for (final field in ['title', 'path']) {
       _string(
@@ -233,11 +234,11 @@ class LinkTargetReportData extends Equatable {
     for (final field in ['id', 'categoryId']) {
       _integer(target[field], 'targetBook.$field');
     }
-    for (final field in ['source', 'fileType']) {
+    for (final field in ['source', 'fileType', 'sourceFolder']) {
       _string(
         target[field],
         'targetBook.$field',
-        maxLength: field == 'source' ? 200 : 100,
+        maxLength: field == 'fileType' ? 100 : 200,
       );
     }
     _lines(context['sourceLines'], 'sourceLines');

@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:otzaria_context_menu/otzaria_context_menu.dart' as menu;
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/widgets/misc/app_menu_presentation.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/misc/escape_layers.dart';
@@ -145,7 +147,16 @@ class AppContextMenuRegionState extends State<AppContextMenuRegion> {
             onPinned: onPinned,
             child: child,
           ),
-      child: widget.child,
+      // קורא מסך אינו יכול ללחוץ לחיצה ימנית: פעולת נגישות פותחת את התפריט.
+      child: Semantics(
+        customSemanticsActions: {
+          CustomSemanticsAction(
+            label: context.settingsText('תפריט הקשר'),
+          ): () =>
+              _menuKey.currentState?.showMenuFromSemantics(),
+        },
+        child: widget.child,
+      ),
     );
   }
 }

@@ -128,6 +128,42 @@ void main() {
       expect(CopyUtils.debugHtmlParseCount, 0);
     });
 
+    test('HTML מעוצב של בחירה מפוענח פעם אחת (ספירה)', () {
+      CopyUtils.debugHtmlParseCount = 0;
+      final result = CopyUtils.applyCopyPreferencesForClipboard(
+        plainText: 'ויאמר יהוה\nאל משה',
+        htmlText: 'ויאמר <b>יהוה</b>\n<i>אל</i> משה',
+        replaceHolyNames: true,
+      );
+
+      expect(result.plainText, 'ויאמר יקוק\nאל משה');
+      expect(result.htmlText, 'ויאמר <b>יקוק</b>\n<i>אל</i> משה');
+      expect(CopyUtils.debugHtmlParseCount, 1);
+    });
+
+    test('בדיקת הטקסט הגלוי של ה-HTML נשארת כמו קודם', () {
+      for (final (plain, html, expected) in [
+        // <br> בלי תכונות הוא רווח; טקסט שונה מפיל את ה-HTML לטקסט.
+        ('יהוה א ב', 'יהוה א<br>ב', 'יקוק א<br>ב'),
+        ('יהוה א ב', 'יהוה א<br/>ב', 'יקוק א<br>ב'),
+        ('יהוה א ב', 'יהוה א<br class="x">ב', 'יקוק א ב'),
+        ('יהוה אב', 'יהוה א<br class="x">ב', 'יקוק א<br class="x">ב'),
+        ('יהוה א ב', 'יהוה א<b>ג</b>ב', 'יקוק א ב'),
+        // ישויות, רווח קשיח, הערה ו-pre שמתחיל במעבר שורה.
+        ('יהוה & משה', 'יהוה &amp; <b>משה</b>', 'יקוק &amp; <b>משה</b>'),
+        ('יהוה משה', 'יהוה&nbsp;<b>משה</b>', 'יקוק&nbsp;<b>משה</b>'),
+        ('יהוה משה', 'יהוה <!-- x --><b>משה</b>', 'יקוק <!-- x --><b>משה</b>'),
+        ('יהוה משה', 'יהוה<pre>\n\nמשה</pre>', 'יקוק<pre>\n\nמשה</pre>'),
+      ]) {
+        final result = CopyUtils.applyCopyPreferencesForClipboard(
+          plainText: plain,
+          htmlText: html,
+          replaceHolyNames: true,
+        );
+        expect(result.htmlText, expected, reason: html);
+      }
+    });
+
     test('טקסט פשוט עם תווי HTML נשאר מקודד כבעבר', () {
       for (final (input, html) in [
         ('יהוה & משה\nאהרן', 'יקוק &amp; משה\nאהרן'),

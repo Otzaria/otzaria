@@ -96,4 +96,19 @@ void main() {
     final stored = await repository.loadHistory();
     expect(stored.map((b) => b.index), history.map((b) => b.index));
   });
+
+  test('מחיקת רשומה אינה מעבירה את כל ההיסטוריה ל-isolate של הממשק', () async {
+    final removed = bloc.state.history[7];
+
+    final written = bloc.stream.firstWhere(
+      (state) => state is HistoryLoaded && state.history.length == 2999,
+    );
+    bloc.add(RemoveHistory(7));
+    final history = (await written).history;
+
+    expect(store.entriesOnUiIsolate, 0);
+    expect(history.map((b) => b.index), isNot(contains(removed.index)));
+    final stored = await repository.loadHistory();
+    expect(stored.map((b) => b.index), history.map((b) => b.index));
+  });
 }

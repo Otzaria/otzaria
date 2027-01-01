@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/bookmarks/models/bookmark_group.dart';
 import 'package:otzaria/data/repository/base_list_repository.dart';
 import 'package:otzaria/data/repository/user_state_list_repository.dart';
+import 'package:otzaria/utils/file/hive_utils.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 
 class BookmarkRepository extends BaseListRepository<Bookmark> {
   /// סימניות מרוכזות — באותו מאגר תחת מפתח נפרד. הגיבוי שומר אותן במפורש
@@ -31,6 +35,44 @@ class BookmarkRepository extends BaseListRepository<Bookmark> {
   Future<List<Bookmark>> mutateBookmarks(
     List<Bookmark> Function(List<Bookmark> current) apply,
   ) async => mutate(apply);
+
+  /// סימנייה שכמוה כבר קיימת: אותה זהות, או משותפת עם [sharedIdentity].
+  static bool Function(Bookmark) duplicateOf(
+    String identity,
+    String? sharedIdentity,
+  ) =>
+      (b) =>
+          b.bookmarkIdentity == identity ||
+          (sharedIdentity != null &&
+              WorkspaceScope.isShared(b.workspaceId) &&
+              b.bookmarkIdentity == sharedIdentity);
+
+  /// מוסיף את [bookmark] אם אין ברשימה הטרייה סימנייה כמוה ([duplicateOf]),
+  /// ומחזיר את הרשימה ששמורה. הפענוח, הבדיקה והקידוד רצים ב-isolate הכותב;
+  /// הסימנייה החדשה חוזרת כאובייקט המקורי.
+  Future<List<Bookmark>> addBookmarkUnlessPresent(
+    Bookmark bookmark, {
+    required String identity,
+    String? sharedIdentity,
+  }) async {
+    final (saved, added) = await mutateInWorker(
+      _withBookmark(jsonEncode(bookmark), identity, sharedIdentity),
+    );
+    return [
+      for (var i = 0; i < saved.length; i++) i == added ? bookmark : saved[i],
+    ];
+  }
+
+  // כטקסט JSON: ה-Book של טאב פתוח מצביע על עץ הקטגוריות של הספרייה.
+  static (List<Bookmark>, (List<Bookmark>, int)) Function(List<Bookmark>)
+  _withBookmark(String json, String identity, String? sharedIdentity) =>
+      (current) {
+        if (current.any(duplicateOf(identity, sharedIdentity))) {
+          return (current, (current, -1));
+        }
+        final next = [...current, Bookmark.fromJson(castMap(jsonDecode(json)))];
+        return (next, (next, next.length - 1));
+      };
 
   /// מוחק את [identity] ומחזיר את הרשימה ששמורה. הפענוח, המחיקה והקידוד
   /// רצים ב-isolate הכותב, ולא ב-isolate של הממשק.

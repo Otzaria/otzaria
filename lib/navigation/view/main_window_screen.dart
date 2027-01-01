@@ -42,7 +42,9 @@ import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/core/windowing/window_title_sync.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/core/windowing/window_role.dart';
+import 'package:otzaria/navigation/utils/leave_settings.dart';
 import 'package:otzaria/navigation/utils/refresh_indexing_plan.dart';
+import 'package:otzaria/navigation/view/main_navigation_bar.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
@@ -441,14 +443,6 @@ class MainWindowScreenState extends State<MainWindowScreen>
       shortcutKey: 'key-shortcut-open-find-ref',
     ),
     (
-      screen: Screen.reading,
-      panel: null,
-      icon: OtzariaIcons.book_open_iyun_24_regular,
-      iconFilled: OtzariaIcons.book_open_iyun_24_filled,
-      label: 'עיון',
-      shortcutKey: 'key-shortcut-open-reading-screen',
-    ),
-    (
       screen: Screen.search,
       panel: SidePanel.search,
       icon: OtzariaIcons.search_empty_24_regular,
@@ -464,7 +458,6 @@ class MainWindowScreenState extends State<MainWindowScreen>
       label: 'כלים',
       shortcutKey: 'key-shortcut-open-more',
     ),
-    // התוספים שלא אומתו בלבד.
     (
       screen: null,
       panel: SidePanel.extensions,
@@ -522,25 +515,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
         return true;
       }
     }
-    // גם rebuild כשמשתנה מספר הפלאגינים הגלויים בכלים (לטובת _isAllToolsHidden)
-    final prevVisible = prev is PluginSystemLoaded
-        ? prev.plugins
-              .where(
-                (p) =>
-                    p.enabled &&
-                    p.showInTools &&
-                    p.hasToolPage &&
-                    !p.pinnedToNavRail,
-              )
-              .length
-        : -1;
-    final currVisible = curr.plugins
-        .where(
-          (p) =>
-              p.enabled && p.showInTools && p.hasToolPage && !p.pinnedToNavRail,
-        )
-        .length;
-    return prevVisible != currVisible;
+    return false;
   }
 
   /// מחזיר את רשימת התוספים המוצמדים-לסרגל מתוך ה-state, או רשימה ריקה כשאין.
@@ -553,24 +528,11 @@ class MainWindowScreenState extends State<MainWindowScreen>
     return state.pluginsPinnedToNavRail.filterForOfflineMode(isOfflineMode);
   }
 
-  /// מחזיר `true` כאשר כל הכלים המובנים מוסתרים וגם אין תוסף מותקן ומופעל
-  /// המוצג במסך הכלים. במצב זה אין טעם להציג את פריט "כלים" בסרגל הניווט.
-  static bool _isAllToolsHidden(
-    SettingsState settingsState,
-    PluginSystemState pluginState,
-  ) {
-    final allBuiltInsHidden = kBuiltInToolsCatalog.every(
-      (m) => settingsState.hiddenBuiltInToolIds.contains(m.toolId),
-    );
-    if (!allBuiltInsHidden) return false;
-    if (pluginState is! PluginSystemLoaded) return true;
-    return pluginState.plugins
-        .where(
-          (p) =>
-              p.enabled && p.showInTools && p.hasToolPage && !p.pinnedToNavRail,
-        )
-        .isEmpty;
-  }
+  /// כשכל הכלים המובנים מוסתרים אין טעם להציג את "כלים" בסרגל הניווט.
+  static bool _isAllToolsHidden(SettingsState settingsState) =>
+      kBuiltInToolsCatalog.every(
+        (m) => settingsState.hiddenBuiltInToolIds.contains(m.toolId),
+      );
 
   /// מזהה הכלי שהכרטיסיה הפעילה מציגה, או `null` אם אינה כרטיסיית כלי.
   /// מזין את הדגשת הפריטים המוצמדים בסרגל הניווט.
@@ -2197,7 +2159,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     }
     final navigationBloc = context.read<NavigationBloc>();
     if (navigationBloc.state.currentScreen == Screen.settings) {
-      navigationBloc.add(const NavigateToScreen(Screen.reading));
+      leaveSettings(context);
       return;
     }
     final now = DateTime.now();
@@ -4151,7 +4113,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
     return !blocked;
   }
 
-  /// הפריט המודגש ב-[_navData]: החלונית הפתוחה, ובלעדיה המסך.
+  /// הפריט המודגש ב-[_navData]: החלונית הפתוחה, ובלעדיה המסך. ‎-1 בקריאת
+  /// ספר, שאין לה פריט.
   int _getActiveNavigationIndex(Screen currentScreen) {
     final panel = _sidePanels.panel;
     return panel == null
@@ -4162,8 +4125,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// אינדקס נבחר ב-NavigationBar בפורטרט. תוספים מוצמדים-לסרגל מוזרקים
   /// בין "כלים" ל"הגדרות", ולכן אינדקס "הגדרות" זז ל-`_settingsNavIndex + N`.
   /// אם המשתמש על מסך הכלים ובחר לשונית של תוסף-מוצמד-לסרגל, מודגש
-  /// פריט התוסף ולא "כלים".
-  int _getBarSelectedIndex(
+  /// פריט התוסף ולא "כלים". null בקריאת ספר, שאין לה פריט.
+  int? _getBarSelectedIndex(
     Screen currentScreen,
     List<_PinnedToolNavItem> pinnedItems,
     String? activeToolId, {
@@ -4187,7 +4150,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
       );
       if (index >= 0) return settingsIndex + index;
     }
-    return _navIndexForScreen(currentScreen);
+    final index = _navIndexForScreen(currentScreen);
+    return index < 0 ? null : index;
   }
 
   Future<void> _onBarNavTap(
@@ -4229,9 +4193,15 @@ class MainWindowScreenState extends State<MainWindowScreen>
       _sidePanels.toggle(panel);
       return;
     }
+    final coveredByPanel = _sidePanels.isOpen;
     _sidePanels.close();
     final screen = item.screen!;
     if (screen == currentScreen) {
+      // לחיצה שנייה על "הגדרות" סוגרת אותן, כמו בחלוניות.
+      if (screen == Screen.settings && !coveredByPanel) {
+        leaveSettings(context);
+        return;
+      }
       await _syncPageWithState();
       return;
     }
@@ -4267,7 +4237,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
             buildWhen: (p, c) => _activeToolIdOf(p) != _activeToolIdOf(c),
             builder: (context, tabsState) {
               final activeToolId = _activeToolIdOf(tabsState);
-              final hideTools = _isAllToolsHidden(settingsState, pluginState);
+              final hideTools = _isAllToolsHidden(settingsState);
               final isReaderScreen =
                   state.currentScreen == Screen.reading ||
                   state.currentScreen == Screen.search;
@@ -4335,7 +4305,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
             isOfflineMode: settingsState.isOfflineMode,
             builtInToolsOrder: settingsState.builtInToolsOrder,
           );
-          final hideTools = _isAllToolsHidden(settingsState, pluginState);
+          final hideTools = _isAllToolsHidden(settingsState);
           return BlocBuilder<TabsBloc, TabsState>(
             buildWhen: (p, c) => _activeToolIdOf(p) != _activeToolIdOf(c),
             builder: (context, tabsState) {
@@ -4345,7 +4315,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
                 hideTools: hideTools,
               );
               return LayoutBuilder(
-                builder: (context, constraints) => NavigationBar(
+                builder: (context, constraints) => MainNavigationBar(
                   // צבע הסרגל, כמו עמודת הניווט במחשב (q10 Q18 A).
                   backgroundColor: AppSurfaces.navPanelBackground(context),
                   surfaceTintColor: Colors.transparent,

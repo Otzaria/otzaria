@@ -23,6 +23,7 @@ import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/text_book/view/page_shape/page_shape_screen.dart';
 import 'package:otzaria/text_book/view/page_shape/page_shape_settings_panel.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
+import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
 import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
 import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
 import 'package:otzaria/widgets/layout/floating_panel.dart';
@@ -48,7 +49,6 @@ void main() {
     ValueNotifier<int> openSettingsNotifier, {
     TextBookLoaded? loadedState,
     PageShapeDefaultsLoader? defaultsLoader,
-    ValueNotifier<int?>? sidebarTabNotifier,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -77,7 +77,6 @@ void main() {
           child: PageShapeScreen(
             openBookCallback: (_) {},
             openSettingsNotifier: openSettingsNotifier,
-            sidebarTabNotifier: sidebarTabNotifier,
             defaultsLoader: defaultsLoader,
           ),
         ),
@@ -89,15 +88,11 @@ void main() {
 
   testWidgets('לחיצה חוזרת על הערת מפרש מבקשת לחשוף אותה שוב', (tester) async {
     final settingsRequest = ValueNotifier<int>(0);
-    final sidebarRequest = ValueNotifier<int?>(null);
     addTearDown(settingsRequest.dispose);
-    addTearDown(sidebarRequest.dispose);
-    await pumpScreen(
-      tester,
-      settingsRequest,
-      sidebarTabNotifier: sidebarRequest,
-    );
-    sidebarRequest.value = kNotesTabIndex;
+    await pumpScreen(tester, settingsRequest);
+    tester
+        .widget<SimpleTextViewer>(find.byType(SimpleTextViewer))
+        .onOpenSidebarTab!(kNotesTabIndex);
     await tester.pumpAndSettle();
     final bloc =
         tester.element(find.byType(PageShapeScreen)).read<PersonalNotesBloc>()

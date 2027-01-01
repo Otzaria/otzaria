@@ -489,10 +489,9 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
       applyBookFontDefaults(widget.tab.bloc, previousSettings, settings);
       previousSettings = settings;
     });
-    _navTabController = TabController(
+    _navTabController = AppTabController(
       length: 3,
       vsync: this,
-      animationDuration: AppMotion.tabSwitch,
     );
     _navTabController.addListener(() {
       _searchHost.activeTab = _navTabController.index;

@@ -106,6 +106,7 @@ class BarButton extends StatelessWidget {
   // ── text ──
   final String text;
   final bool isLoading;
+  final FocusNode? focusNode;
 
   /// מספר שורות מרבי לטקסט של [BarButton.text], ומעבר לו שלוש נקודות.
   final int? maxLines;
@@ -123,6 +124,7 @@ class BarButton extends StatelessWidget {
     this.flipInRtl = false,
   }) : _variant = _Variant.icon,
        text = '',
+       focusNode = null,
        isLoading = false,
        maxLines = null;
 
@@ -132,6 +134,7 @@ class BarButton extends StatelessWidget {
     this.icon,
     required this.onPressed,
     this.isLoading = false,
+    this.focusNode,
     this.tooltip = '',
     this.maxLines,
   }) : _variant = _Variant.text,
@@ -168,6 +171,7 @@ class BarButton extends StatelessWidget {
       child: ActionButton.ghost(
         text: text,
         icon: icon,
+        focusNode: focusNode,
         onPressed: onPressed,
         isLoading: isLoading,
         tooltip: tooltip.isEmpty ? null : tooltip,

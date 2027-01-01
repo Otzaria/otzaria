@@ -1588,7 +1588,15 @@ class _FindRefPanelState extends State<FindRefPanel> {
     double horizontalPadding, {
     FindRefSuccess? source,
   }) {
-    final rowInputs = Listenable.merge([_selectedIndex, _typedQuery, _checked]);
+    // השורות נבנות מחדש כשההקלדה משנה אם התוצאות שייכות לשדה, ולא בכל אות.
+    final rowInputs = Listenable.merge([
+      _selectedIndex,
+      _QueryMatchListenable(
+        _typedQuery,
+        source == null ? null : FindRefBloc.normalizeQuery(source.query),
+      ),
+      _checked,
+    ]);
     final externalRefs = _externalRefsForDisplay(source);
     return ScrollEdgeShadow(
       child: NotificationListener<ScrollMetricsNotification>(
@@ -1715,6 +1723,9 @@ class _FindRefPanelState extends State<FindRefPanel> {
         clipBehavior: Clip.antiAlias,
         child: ListTile(
           selected: highlighted,
+          // במצב סימון השורה היא תיבת סימון; עם isButton המנוע של Windows
+          // היה מקריא "לחצן" בלי המצב.
+          internalAddSemanticForOnTap: _checked.value.isEmpty,
           // selected צובע את כפתור המפרשים ב-primary; שומרים על צבעו הרגיל.
           selectedColor: colorScheme.onSurfaceVariant,
           hoverColor: showButton || openTab != null || hasOtherEdition
@@ -2240,6 +2251,34 @@ class _FindRefPanelState extends State<FindRefPanel> {
         },
       ),
     );
+  }
+}
+
+/// מודיע למאזין רק כש-[query] נעשה שווה ל-[target] או מפסיק להיות שווה לו.
+class _QueryMatchListenable implements Listenable {
+  _QueryMatchListenable(this.query, this.target);
+
+  final ValueNotifier<String> query;
+  final String? target;
+  final Map<VoidCallback, VoidCallback> _forwarders = {};
+
+  @override
+  void addListener(VoidCallback listener) {
+    var matched = query.value == target;
+    void forward() {
+      if ((query.value == target) == matched) return;
+      matched = !matched;
+      listener();
+    }
+
+    _forwarders[listener] = forward;
+    query.addListener(forward);
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    final forward = _forwarders.remove(listener);
+    if (forward != null) query.removeListener(forward);
   }
 }
 

@@ -17,12 +17,12 @@ import tempfile
 import zipfile
 
 
-FRAMEWORK = "2289e3eb80a5dfcbaa0ee47b55e5d7cb22053626"
-ENGINE = "4d35714800b9266b6693a58e1225ecd7e9e45ed7"
-CUSTOM_SOURCE = "6d5933cd65030228e234b9cae389bf6c4eaf071e"
+FRAMEWORK = "932459a9197a33892760885025edb4db8835c8f8"
+ENGINE = "9cd60c2018612c4602571f959abc20236181c996"
+CUSTOM_SOURCE = "4ca13354db3c3077408524535fcc8e00410ed2e6"
 ARCHIVE_SHA256 = {
-    "x64": "8b7ec29fc36677039ce0e1155c6f1f03b43e21f9476be0bbe85fc2a584fc6a7f",
-    "arm64": "2d058751b5162b05fd77eb065048b1a07da2c0d581bf2fbf1f41762b9425e006",
+    "x64": "ef27e36436708234afab86744aee62aba992475b10d0d06374abf56331363bed",
+    "arm64": "33e101f20621bb6b4e849bffd6236d75f65bbe4cdb8bafb6033fbbd84bea7916",
 }
 MACHINES = {"x64": 0x8664, "arm64": 0xAA64}
 FILES = ("flutter_windows.dll", "flutter_windows.dll.lib", "flutter_windows.dll.exp", "flutter_windows.dll.pdb")
@@ -59,7 +59,7 @@ def identity(sdk, expected_framework):
     require(not tracked_status, f"SDK tracked source is dirty:\n{tracked_status}")
     require(regular(sdk, "bin/internal/engine.version").read_text().strip() == ENGINE,
             "The canonical engine.version must retain the official compatibility pin")
-    require(regular(sdk, "bin/cache/dart-sdk/version").read_text().strip() == "3.14.0", "Unexpected SDK Dart version")
+    require(regular(sdk, "bin/cache/dart-sdk/version").read_text().strip() == "3.14.4", "Unexpected SDK Dart version")
     return git(sdk, "rev-parse", "HEAD^{tree}")
 
 

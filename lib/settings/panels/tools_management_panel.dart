@@ -99,6 +99,8 @@ class ToolsManagementPanel extends StatefulWidget {
       keywords: [
         'תוסף',
         'תוספים',
+        'הרחבה',
+        'הרחבות',
         'מחק',
         'מחיקה',
         'השבת',
@@ -113,15 +115,15 @@ class ToolsManagementPanel extends StatefulWidget {
     ),
     SettingsSearchEntry(
       id: 'tools.management.unused_notice',
-      title: 'הודעה על תוספים והרחבות שאינם בשימוש',
-      subtitle:
-          'המלצה להסיר תוספים והרחבות שלא היו בשימוש במשך 30 ימי שימוש באוצריא',
+      title: 'הודעה על תוספים שאינם בשימוש',
+      subtitle: 'המלצה להסיר תוספים שלא היו בשימוש במשך 30 ימי שימוש באוצריא',
       tab: SettingsTab.tools,
       cardId: 'tools.plugins',
       isShown: _pluginsCardShown,
       keywords: [
         'תוסף',
         'הרחבה',
+        'הרחבות',
         'לא בשימוש',
         'הסרה',
         'התראה',
@@ -134,7 +136,7 @@ class ToolsManagementPanel extends StatefulWidget {
   /// היעד של ההודעה על מה שאינו בשימוש: כרטיס התוספים, מסונן אליו בלבד.
   static const SettingsSearchEntry unusedPluginsTarget = SettingsSearchEntry(
     id: 'tools.plugins.unused',
-    title: 'תוספים והרחבות שאינם בשימוש',
+    title: 'תוספים שאינם בשימוש',
     subtitle: '',
     tab: SettingsTab.tools,
     cardId: _pluginsCardId,
@@ -215,7 +217,7 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
   final TextEditingController _search = TextEditingController();
   String _query = '';
 
-  /// מציג רק תוספים והרחבות שלא היו בשימוש לאורך זמן.
+  /// מציג רק תוספים שלא היו בשימוש לאורך זמן.
   bool _unusedOnly = false;
   Set<String> _unused = const {};
   late final StreamSubscription<void> _usageChanges;
@@ -352,8 +354,11 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
     }
   }
 
-  void _toggleSelection(String id, bool? value) =>
-      widget.selection.toggle(id, selected: value == true);
+  void _toggleSelection(String id, bool? value) => widget.selection.toggle(
+    id,
+    selected: value == true,
+    inUse: !_unused.contains(id),
+  );
 
   // ── פעולות כלי מובנה (לחצן בשורה) ───────────────────────────────────────────
 
@@ -374,6 +379,7 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
     return BlocBuilder<PluginSystemBloc, PluginSystemState>(
       builder: (context, pluginState) {
         return BlocBuilder<SettingsBloc, SettingsState>(
+          buildWhen: SettingsState.changedBesidesPaneLayout,
           builder: (context, settingsState) {
             final plugins = _installedPlugins(pluginState);
             _pruneStaleSelection(plugins);
@@ -499,7 +505,7 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
                                             ),
                                           ),
                                           tooltip: context.settingsText(
-                                            'הצג רק תוספים והרחבות שלא היו בשימוש במשך 30 ימי שימוש באוצריא',
+                                            'הצג רק תוספים שלא היו בשימוש במשך 30 ימי שימוש באוצריא',
                                           ),
                                           selected: _unusedOnly,
                                           onSelected: (value) => setState(
@@ -536,7 +542,7 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
                               icon: OtzariaIcons.search_24_regular,
                               title: context.settingsText(
                                 unused.isEmpty && _unusedOnly
-                                    ? 'אין תוספים והרחבות שאינם בשימוש'
+                                    ? 'אין תוספים שאינם בשימוש'
                                     : 'לא נמצאו תוספים',
                               ),
                             ),
@@ -549,10 +555,10 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
                           SettingsSwitchTile(
                             icon: FluentIcons.alert_24_regular,
                             title: context.settingsText(
-                              'הודעה על תוספים והרחבות שאינם בשימוש',
+                              'הודעה על תוספים שאינם בשימוש',
                             ),
                             subtitle: context.settingsText(
-                              'המלצה להסיר תוספים והרחבות שלא היו בשימוש במשך 30 ימי שימוש באוצריא',
+                              'המלצה להסיר תוספים שלא היו בשימוש במשך 30 ימי שימוש באוצריא',
                             ),
                             value: settingsState.unusedPluginsNotice,
                             onChanged: (value) => context
@@ -726,9 +732,12 @@ class PluginSelection extends ChangeNotifier {
   Set<String>? _ids;
   Set<String>? _shown;
   bool _onlyIfUnused = false;
+  final Set<String> _chosenInUse = {};
 
   /// האם הבחירה התחילה מרשימת התוספים שאינם בשימוש.
   bool get onlyIfUnused => _onlyIfUnused;
+
+  Set<String> get chosenInUse => Set.unmodifiable(_chosenInUse);
 
   /// האם מצב הבחירה פעיל.
   bool get active => _ids != null;
@@ -746,34 +755,51 @@ class PluginSelection extends ChangeNotifier {
 
   void enter({bool onlyIfUnused = false}) {
     _onlyIfUnused = onlyIfUnused;
+    _chosenInUse.clear();
     _ids = <String>{};
     notifyListeners();
   }
 
   void exit() {
     _onlyIfUnused = false;
+    _chosenInUse.clear();
     _ids = null;
     notifyListeners();
   }
 
-  void toggle(String id, {required bool selected}) {
+  /// [inUse]: התוסף בשימוש ברגע הבחירה.
+  void toggle(String id, {required bool selected, bool inUse = false}) {
     final next = {...ids};
     if (selected) {
       next.add(id);
     } else {
       next.remove(id);
     }
+    if (selected && inUse) {
+      _chosenInUse.add(id);
+    } else {
+      _chosenInUse.remove(id);
+    }
     _ids = next;
     notifyListeners();
   }
 
-  void selectAll(Iterable<String> toSelect) {
+  void selectAll(
+    Iterable<String> toSelect, {
+    bool Function(String id)? inUse,
+  }) {
+    if (inUse != null) {
+      _chosenInUse.addAll(
+        toSelect.where((id) => !ids.contains(id) && inUse(id)),
+      );
+    }
     _ids = {...ids, ...toSelect};
     notifyListeners();
   }
 
   void retain(Set<String> valid) {
     _ids = ids.intersection(valid);
+    _chosenInUse.retainAll(valid);
     notifyListeners();
   }
 }
@@ -884,7 +910,14 @@ class _SelectionHeader extends StatelessWidget {
             ),
             onPressed: shown.every(selection.ids.contains)
                 ? null
-                : () => selection.selectAll(shown),
+                : () => selection.selectAll(
+                    shown,
+                    inUse: (id) => !plugins.any(
+                      (p) =>
+                          p.pluginId == id &&
+                          PluginUsageTracker.instance.isUnused(p),
+                    ),
+                  ),
           ),
         ],
       ),
@@ -908,7 +941,7 @@ class _ActionBar extends StatelessWidget {
   Iterable<InstalledPlugin> get _selectedPagePlugins =>
       _selectedPlugins.where((p) => p.hasToolPage);
 
-  /// האם כל התוספים שנבחרו כבר מוסתרים ממסך הכלים?
+  /// האם כל התוספים שנבחרו כבר מוסתרים מחלונית ההרחבות?
   bool get _allSelectedHiddenFromTools {
     final selected = _selectedPagePlugins;
     return selected.isNotEmpty && selected.every((p) => !p.showInTools);
@@ -1135,6 +1168,7 @@ class _ActionBar extends StatelessWidget {
       context,
       plugins,
       onlyIfUnused: selection.onlyIfUnused,
+      chosenInUse: selection.chosenInUse,
     )) {
       selection.exit();
     }
@@ -1912,12 +1946,15 @@ class _AnimatedPluginMoveWrapper extends StatefulWidget {
 
 class _AnimatedPluginMoveWrapperState extends State<_AnimatedPluginMoveWrapper>
     with SingleTickerProviderStateMixin {
+  static const _moveDuration = Duration(milliseconds: 450);
+
   late final AnimationController _ctrl;
   late final Animation<double> _progress;
   bool _movedUp = true;
 
   void playAnimation({required bool movedUp}) {
     _movedUp = movedUp;
+    _ctrl.duration = AppMotion.controller(_moveDuration);
     _ctrl.forward(from: 0);
   }
 
@@ -1925,7 +1962,7 @@ class _AnimatedPluginMoveWrapperState extends State<_AnimatedPluginMoveWrapper>
   void initState() {
     super.initState();
     _ctrl = AnimationController(
-      duration: AppMotion.controller(const Duration(milliseconds: 450)),
+      duration: AppMotion.controller(_moveDuration),
       vsync: this,
       value: 1.0,
     );

@@ -10,6 +10,7 @@ import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/models/personal_note_edit.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_changes.dart';
+import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/personal_notes/utils/note_collection_utils.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_filter.dart';
 
@@ -41,6 +42,9 @@ class PersonalNotesBloc extends Bloc<PersonalNotesEvent, PersonalNotesState> {
   /// שינוי שהגיע בזמן טעינה — נבדק שוב כשהיא מסתיימת, כי ייתכן שקדם לקריאתה.
   bool _storageChangedWhileLoading = false;
 
+  /// הרשימה שממנה נבנו ההערות המוצגות.
+  List<PersonalNote>? _shownRead;
+
   @override
   void onChange(Change<PersonalNotesState> change) {
     super.onChange(change);
@@ -68,6 +72,11 @@ class PersonalNotesBloc extends Bloc<PersonalNotesEvent, PersonalNotesState> {
   ) async {
     try {
       if (event.bookId != state.bookId || _deferWhileLoading()) return;
+      // הכתיבה של ה-bloc עצמו קדמה לקריאה שהוצגה: אין מה להשוות.
+      if (_shownRead case final read?
+          when PersonalNotesDatabase.instance.isCurrent(read)) {
+        return;
+      }
       final stored = await _repository.loadStoredNotes(event.bookId);
       if (event.bookId != state.bookId || _matchesState(stored)) return;
       if (_deferWhileLoading()) return;
@@ -108,6 +117,7 @@ class PersonalNotesBloc extends Bloc<PersonalNotesEvent, PersonalNotesState> {
     // "הצג רק הערות לטקסט הנראה" ומציג את כל הספר עד הגלילה הבאה.
     final isSameBook =
         state.bookId == event.bookId && state.categoryId == event.categoryId;
+    _shownRead = null;
 
     emit(
       state.copyWith(
@@ -371,6 +381,7 @@ class PersonalNotesBloc extends Bloc<PersonalNotesEvent, PersonalNotesState> {
     Emitter<PersonalNotesState> emit, {
     bool clearCreatingState = false,
   }) {
+    _shownRead = notes;
     final partition = partitionAndSortPersonalNotes(notes);
     final filtered = filterPersonalNotes(
       locatedNotes: partition.located,

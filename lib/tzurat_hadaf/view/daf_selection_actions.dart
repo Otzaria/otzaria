@@ -10,9 +10,14 @@ import 'package:otzaria/book_protection/utils/copy_guard.dart';
 import 'package:otzaria/bookmarks/utils/section_bookmark.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/messages/pdf_messages.dart';
+import 'package:otzaria/core/messages/report_messages.dart';
+import 'package:otzaria/data/data_providers/db_read_worker.dart';
+import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/core/messages/text_book_messages.dart';
 import 'package:otzaria/core/share/shared_selection.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/core/windowing/device_chrome.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
@@ -100,6 +105,59 @@ abstract interface class DafSelectionHost {
     lines: lines.toList()..sort(),
     complete: lines.isNotEmpty && lines.length == sources.length,
   );
+}
+
+/// על מה הדיווח מצביע: שורה בספר הפתוח ([source] null), או שורה בספר אחר
+/// שכל המקורות ממנו (מפרש, #8631).
+typedef DafReportTarget = ({DafCoveredSource? source, int line});
+
+/// ספר המפרש ושורתו הגולמית, לטופס הדיווח.
+typedef DafReportSource = ({TextBook book, String line});
+
+/// ספר רשמי לפי זהות המקור, כולל ספרי מפרשים שאינם מוצגים בעץ.
+@visibleForTesting
+TextBook? dafReportBook(Library library, DafCoveredSource source) => library
+    .getIndexableBooks()
+    .whereType<TextBook>()
+    .where(
+      (b) =>
+          b.runtimeType == TextBook &&
+          b.id == source.bookId &&
+          b.title == source.title &&
+          b.versionTitle == null &&
+          b.isOfficialLibraryBook,
+    )
+    .firstOrNull;
+
+/// הספר והשורה לדיווח על טעות. null כשאין ספר ושורה ודאיים: בחירה בלי
+/// מקור, בחירה שחלקה מהספר וחלקה ממפרש, או מכמה ספרים — כדי שהטופס לא
+/// יסמן מילים בטקסט אחר.
+@visibleForTesting
+DafReportTarget? dafReportTarget({
+  required TextBook book,
+  required List<DafTextSource> sources,
+  required int? exactLine,
+  required int line,
+  required bool hasText,
+}) {
+  if (exactLine != null) return (source: null, line: exactLine);
+  final others = [
+    for (final s in sources)
+      if (!_isBookSource(s, book)) s,
+  ];
+  if (others.isEmpty) {
+    return sources.isEmpty && hasText ? null : (source: null, line: line);
+  }
+  if (others.length != sources.length) return null;
+  final covered = others.whereType<DafCoveredTextSource>().toList();
+  if (covered.length != others.length ||
+      covered.map((s) => s.bookId).toSet().length != 1) {
+    return null;
+  }
+  final lines = covered.map((s) => s.lineIndex).whereType<int>().toList()
+    ..sort();
+  if (lines.isEmpty) return null;
+  return (source: covered.first.covered, line: lines.first);
 }
 
 /// המקורות שהבחירה מכסה, מאוחדים על פני העמודים, עם הטקסט שנבחר מכל אחד.
@@ -277,6 +335,7 @@ class DafSelectionActions implements DafSelectionHost {
     this.openLeftPaneTab,
     this.currentSelection,
     this.verifiedSources,
+    this.completeReportSources,
   });
 
   final TextBookTab tab;
@@ -298,11 +357,13 @@ class DafSelectionActions implements DafSelectionHost {
   final void Function(int, {String? searchText})? openLeftPaneTab;
   final DafSelectionController? Function()? currentSelection;
   final Future<List<DafTextSource>> Function()? verifiedSources;
+  final Future<List<DafTextSource>> Function()? completeReportSources;
 
   String? _text;
   DafBookSelection? _exact;
   List<DafTextSource> _sources = const [];
   Object? _checkedSelection;
+  ({Object key, DafReportTarget target})? _preparedReport;
   Object? _pendingSelection;
   Future<void>? _pendingCheck;
   int _revision = 0;
@@ -556,6 +617,7 @@ class DafSelectionActions implements DafSelectionHost {
     _revision++;
     _sources = const [];
     _checkedSelection = null;
+    _preparedReport = null;
     _pendingSelection = null;
     _reported = false;
     _report(null, null);
@@ -860,9 +922,130 @@ class DafSelectionActions implements DafSelectionHost {
     );
   }
 
+  /// ספר מפרש ושורתו הגולמית מהמסד לפי המזהה המאומת; בדיקות מחליפות אותו.
+  @visibleForTesting
+  static Future<DafReportSource?> Function(DafCoveredSource source, int line)
+  debugLoadReportSource = _loadReportSource;
+
+  static Future<DafReportSource?> _loadReportSource(
+    DafCoveredSource source,
+    int line,
+  ) async {
+    final library = await DataRepository.instance.library;
+    final book = dafReportBook(library, source);
+    if (book == null) return null;
+    final row = (await DbReadWorker.lines(
+      SqliteDataProvider.instance.dbPath,
+      source.bookId,
+      line,
+      line,
+    )).firstOrNull;
+    return row == null ? null : (book: book, line: row.content);
+  }
+
+  /// דיווח על טעות בספר שהבחירה ממנו: הספר הפתוח, או המפרש עם השורה שלו.
+  @visibleForTesting
+  Future<void> reportError(
+    BuildContext context,
+    TextBookLoaded state,
+    String selectedText,
+    DafReportTarget target,
+  ) async {
+    final source = target.source;
+    if (source == null) {
+      return showReportDialog(
+        context,
+        state: state,
+        selectedText: selectedText,
+        line: target.line,
+      );
+    }
+    final DafReportSource? loaded;
+    try {
+      loaded = await debugLoadReportSource(source, target.line);
+    } catch (_) {
+      if (context.mounted && !_disposed) {
+        UiSnack.showError(ReportMessages.cannotIdentifyReportedBook);
+      }
+      return;
+    }
+    if (!context.mounted || _disposed) return;
+    if (loaded == null) {
+      UiSnack.showError(ReportMessages.cannotIdentifyReportedBook);
+      return;
+    }
+    return showReportDialog(
+      context,
+      state: state,
+      selectedText: selectedText,
+      line: target.line,
+      reportBook: loaded.book,
+      // הטופס קורא רק את שורת הדיווח; שאר השורות של המפרש לא נטענות.
+      reportContent: [
+        for (var i = 0; i <= target.line; i++)
+          i == target.line ? loaded.line : '',
+      ],
+    );
+  }
+
+  @visibleForTesting
+  Future<void> showReportDialog(
+    BuildContext context, {
+    required TextBookLoaded state,
+    required String selectedText,
+    required int line,
+    TextBook? reportBook,
+    List<String>? reportContent,
+  }) => ErrorReportHelper.showErrorReportDialog(
+    context: context,
+    selectedText: selectedText,
+    state: state,
+    fontSize: state.fontSize,
+    bookTitle: (reportBook ?? state.book).title,
+    savedSelectedIndex: line,
+    reportBook: reportBook,
+    reportContent: reportContent,
+  );
+
   @override
-  Future<bool> prepareContextMenu(DafSelectionController selection) =>
-      flush(selection);
+  Future<bool> prepareContextMenu(DafSelectionController selection) async {
+    _preparedReport = null;
+    final key = _keyOf(selection);
+    if (!await flush(selection)) return false;
+    final verify = completeReportSources;
+    final state = _state;
+    if (key != null &&
+        selection.hasSelection &&
+        verify != null &&
+        _sources.isNotEmpty &&
+        state != null &&
+        state.book.isOfficialLibraryBook) {
+      final report = dafReportTarget(
+        book: state.book,
+        sources: _sources,
+        exactLine: _exact?.line,
+        line:
+            dafBookLines(
+              _sources,
+              state.book,
+              state.content.length,
+            ).lines.firstOrNull ??
+            fallbackLine(),
+        hasText: _text?.trim().isNotEmpty == true,
+      );
+      if (report != null) {
+        try {
+          final sources = await verify();
+          if (_isCurrent(selection, key) && sources.isNotEmpty) {
+            _preparedReport = (key: key, target: report);
+          }
+        } catch (_) {
+          // שאר פעולות התפריט זמינות גם כשאין יעד ודאי לדיווח.
+        }
+      }
+    }
+    return _isCurrent(selection, key);
+  }
 
   @override
   List<AppContextMenuEntry> contextMenu(
@@ -889,6 +1072,19 @@ class DafSelectionActions implements DafSelectionHost {
     );
     final menuSelection = ReaderMenuSelection(text);
     final hasText = text?.trim().isNotEmpty == true;
+    final selectionKey = _keyOf(selection);
+    final preparedReport = _preparedReport;
+    final report = !state.book.isOfficialLibraryBook
+        ? null
+        : hasSelection && completeReportSources != null
+        ? (preparedReport?.key == selectionKey ? preparedReport?.target : null)
+        : dafReportTarget(
+            book: state.book,
+            sources: sources,
+            exactLine: exact?.line,
+            line: line,
+            hasText: hasText,
+          );
     final dictionary = buildDictionaryContextMenuEntries(
       context: context,
       selectedText: text ?? target.word,
@@ -955,18 +1151,15 @@ class DafSelectionActions implements DafSelectionHost {
       bookmarkLabel: 'הוסף סימניה לקטע זה',
       onAddBookmark: () =>
           unawaited(addTextSectionBookmark(context, state, line)),
-      onReportError: state.book.isOfficialLibraryBook
-          ? () => unawaited(
-              ErrorReportHelper.showErrorReportDialog(
-                context: context,
-                selectedText: text ?? '',
-                state: state,
-                fontSize: state.fontSize,
-                bookTitle: state.book.title,
-                savedSelectedIndex: line,
-              ),
-            )
-          : null,
+      onReportError: report == null
+          ? null
+          : () {
+              if (context.mounted &&
+                  !_disposed &&
+                  (!hasSelection || _isCurrent(selection, selectionKey))) {
+                unawaited(reportError(context, state, text ?? '', report));
+              }
+            },
       copyParagraph: (
         enabled: mapped.lines.isNotEmpty,
         onTap: () => unawaited(copyParagraph(line)),

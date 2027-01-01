@@ -250,10 +250,9 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
     });
     unawaited(_loadCommentaryFontSize());
     _displayOverride.addListener(() => setState(() {}));
-    _navTabController = TabController(
+    _navTabController = AppTabController(
       length: 3,
       vsync: this,
-      animationDuration: AppMotion.tabSwitch,
     );
     _navTabController.addListener(_handleTabChanged);
     _initHeadings();

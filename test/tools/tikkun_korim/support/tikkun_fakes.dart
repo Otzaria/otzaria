@@ -340,7 +340,7 @@ class FakeTikkunSettingsStore extends TikkunSettingsStore {
   TikkunSettings load() => settings;
 
   @override
-  Future<void> save(TikkunSettings s) async {
+  Future<void> save(TikkunSettings s, {TikkunSettings? previous}) async {
     settings = s;
     saveCount++;
   }

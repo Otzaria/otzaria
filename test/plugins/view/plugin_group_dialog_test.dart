@@ -278,7 +278,7 @@ void main() {
       onSave: (_, ids) async => savedIds = ids,
     );
     expect(find.byTooltip(RegExp('מושבת')), findsOneWidget);
-    expect(find.byTooltip(RegExp('מוסתר מלוח הכלים')), findsOneWidget);
+    expect(find.byTooltip(RegExp('מוסתר מהממשק')), findsOneWidget);
     expect(badge('a', FluentIcons.prohibited_24_regular), findsOneWidget);
     expect(badge('b', FluentIcons.eye_off_24_regular), findsOneWidget);
     expect(badge('a', FluentIcons.folder_24_regular), findsNothing);
@@ -347,14 +347,14 @@ void main() {
     expect(badge('b', FluentIcons.checkbox_checked_24_filled), findsOneWidget);
   });
 
-  testWidgets('tiles expose checked button semantics', (tester) async {
+  // בלי isButton: המנוע של Windows מקריא צומת עם isButton כ"לחצן" בלי המצב.
+  testWidgets('tiles expose checkbox semantics', (tester) async {
     final handle = tester.ensureSemantics();
     await _openEditor(tester, initialIds: ['a']);
     expect(
       tester.getSemantics(tile('a')),
       matchesSemantics(
         label: 'חזרות',
-        isButton: true,
         hasCheckedState: true,
         isChecked: true,
         hasEnabledState: true,
@@ -368,7 +368,6 @@ void main() {
       tester.getSemantics(tile('b')),
       matchesSemantics(
         label: 'כתיבה',
-        isButton: true,
         hasCheckedState: true,
         isChecked: false,
         hasEnabledState: true,

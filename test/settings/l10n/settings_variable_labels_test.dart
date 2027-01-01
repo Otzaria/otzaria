@@ -172,7 +172,12 @@ void main() {
     });
 
     test('כותרות הקבוצות ושמות הכלים המובנים בפאנל הכלים', () {
-      for (final label in [kBuiltInToolsGroupLabel, kPluginsGroupLabel]) {
+      for (final label in [
+        kBuiltInToolsGroupLabel,
+        kPluginsGroupLabel,
+        kApprovedPluginsGroupLabel,
+        kUnapprovedPluginsGroupLabel,
+      ]) {
         expect(catalog, contains(label), reason: label);
       }
       for (final meta in kBuiltInToolsCatalog) {
@@ -209,7 +214,6 @@ void main() {
     const navLabels = [
       'ספרייה',
       'איתור',
-      'עיון',
       'חיפוש',
       'כלים',
       'הרחבות',

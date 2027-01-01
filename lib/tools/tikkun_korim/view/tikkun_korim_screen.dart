@@ -460,7 +460,9 @@ class _TikkunKorimViewState extends State<TikkunKorimView> {
     final settings = bloc.state.settings;
     final next = zoom.clamp(kTikkunMinZoom, kTikkunMaxZoom);
     if ((next - settings.zoom).abs() < 0.001) return;
-    bloc.add(TikkunSettingsUpdated(settings.copyWith(zoom: next)));
+    bloc.add(
+      TikkunSettingsUpdated.change((current) => current.copyWith(zoom: next)),
+    );
   }
 
   /// קיצור פועל רק כשהמוקד אינו בשדה טקסט (שדה קפיצה לעמוד, חיפוש בבורר).
@@ -542,8 +544,8 @@ class _TikkunKorimViewState extends State<TikkunKorimView> {
       scrollable: true,
       child: TikkunSettingsPanel(
         settings: state.settings,
-        onChanged: (settings) => context.read<TikkunKorimBloc>().add(
-          TikkunSettingsUpdated(settings),
+        onChanged: (change) => context.read<TikkunKorimBloc>().add(
+          TikkunSettingsUpdated.change(change),
         ),
       ),
     );

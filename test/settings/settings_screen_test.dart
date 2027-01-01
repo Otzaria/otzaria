@@ -11,6 +11,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
@@ -23,6 +24,7 @@ import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/settings/search/settings_search_field.dart';
 import 'package:otzaria/settings/search/settings_search_results_view.dart';
 import 'package:otzaria/settings/view/settings_screen.dart';
+import 'package:otzaria/settings/widgets/back_to_reading_item.dart';
 import 'package:otzaria/settings/widgets/settings_tab_scroll_view.dart';
 import 'package:otzaria/widgets/navigation/sidebar_nav_item.dart';
 
@@ -281,6 +283,58 @@ void main() {
       },
     );
 
+    // "הגדרות" כתוב כבר בשורת הכותרת של החלון, ולכן לא חוזר מעל הלשוניות.
+    for (final size in const [Size(1024, 600), Size(844, 390)]) {
+      testWidgets('מחשב: "חזרה לקריאה" בראש הלשוניות ($size)', (tester) async {
+        await tester.binding.setSurfaceSize(size);
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(buildScreen());
+        await tester.pumpAndSettle();
+        expect(find.text('הגדרות'), findsNothing);
+
+        // על קו אחד עם כותרת העמוד, והחץ והמילים מעל הטורים של הלשוניות.
+        final back = find.byType(BackToReadingItem);
+        final tab = find.widgetWithText(SidebarNavItem, 'מראה');
+        Rect part(Finder parent, Type type) => tester.getRect(
+          find.descendant(of: parent, matching: find.byType(type)),
+        );
+        final title = find.byWidgetPredicate(
+          (w) => w is Text && w.data == 'מראה' && (w.style?.fontSize ?? 0) > 20,
+        );
+        expect(
+          tester.getCenter(back).dy,
+          moreOrLessEquals(tester.getCenter(title).dy, epsilon: 1),
+        );
+        expect(part(back, Text).right, part(tab, Text).right);
+        expect(part(back, Icon).center.dx, part(tab, Icon).center.dx);
+
+        await tester.tap(find.text('חזרה לקריאה'));
+        verify(
+          () => navigationBloc.add(const NavigateToScreen(Screen.reading)),
+        ).called(1);
+      });
+    }
+
+    testWidgets('מובייל: רק החץ יוצא מתפריט ההגדרות, ולא Esc או Backspace', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(400, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(buildScreen());
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      verifyNever(
+        () => navigationBloc.add(const NavigateToScreen(Screen.reading)),
+      );
+
+      await tester.tap(find.byTooltip('חזרה לקריאה'));
+      verify(
+        () => navigationBloc.add(const NavigateToScreen(Screen.reading)),
+      ).called(1);
+    });
+
     // מסכים צרים: כפתור "חזור" צריך להופיע בתוצאות חיפוש גם בתפריט הראשי,
     // ולחיצה עליו צריכה לסגור את החיפוש.
     testWidgets(
@@ -399,9 +453,7 @@ void main() {
       expect(appBarTitleWeight(), expectedWeight());
     });
 
-    // סקירת 4.11 (ss3): בתפריט הסרגל היה רק "הגדרות", שוב, מתחת לשורת הכותרת
-    // של החלון. הוא מוצג רק כשיש בו "חזור".
-    testWidgets('מובייל: בתפריט אין סרגל כותרת, בלשונית יש, עם "חזור"', (
+    testWidgets('מובייל: החץ חוזר מלשונית לתפריט, ובתפריט לקריאה', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(360, 640));
@@ -411,47 +463,23 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.byType(AppTopBar), findsNothing);
-      expect(find.text('הגדרות'), findsNothing);
+      Finder inBar(Finder matching) =>
+          find.descendant(of: find.byType(AppTopBar), matching: matching);
+      expect(inBar(find.byTooltip('חזרה לקריאה')), findsOneWidget);
+      expect(inBar(find.text('הגדרות')), findsOneWidget);
 
       await tester.tap(find.widgetWithText(ListTile, 'כתב'));
       await tester.pump();
       await tester.pump();
 
-      expect(find.byType(AppTopBar), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(AppTopBar),
-          matching: find.byTooltip('חזור (Esc)'),
-        ),
-        findsOneWidget,
+      expect(inBar(find.text('כתב')), findsOneWidget);
+      expect(inBar(find.byTooltip('חזרה לקריאה')), findsNothing);
+      await tester.tap(inBar(find.byTooltip('חזור (Esc)')));
+      await tester.pump();
+      expect(inBar(find.byTooltip('חזרה לקריאה')), findsOneWidget);
+      verifyNever(
+        () => navigationBloc.add(const NavigateToScreen(Screen.reading)),
       );
-      expect(
-        find.descendant(of: find.byType(AppTopBar), matching: find.text('כתב')),
-        findsOneWidget,
-      );
-    });
-
-    // בחלון נמוך (טלפון לרוחב) כותרת "הגדרות" מעל הרשימה בצד רק חוזרת על
-    // שורת הכותרת של החלון. ב־1024×600 היא נשארת.
-    testWidgets('חלון נמוך: בלי כותרת "הגדרות" מעל הרשימה בצד', (
-      tester,
-    ) async {
-      Future<void> at(Size size) async {
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1;
-        await tester.pumpWidget(buildScreen());
-        await tester.pump();
-        await tester.pump();
-      }
-
-      addTearDown(tester.view.reset);
-      await at(const Size(844, 390));
-      expect(find.byType(SidebarNavItem), findsWidgets);
-      expect(find.text('הגדרות'), findsNothing);
-
-      await at(const Size(1024, 600));
-      expect(find.text('הגדרות'), findsOneWidget);
     });
 
     // "קיצורי מקשים" זמין רק בדסקטופ (ShortcutsSettingsTab מציג במובייל

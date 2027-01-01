@@ -13,12 +13,12 @@ class TourTargetKeys {
       AppWindowKeys.of(context).tour;
 
   final List<GlobalKey> mainNavigation = List<GlobalKey>.generate(
-    7,
+    6,
     (index) => GlobalKey(debugLabel: 'tour_main_navigation_$index'),
   );
 
   final List<GlobalKey> mainNavigationItems = List<GlobalKey>.generate(
-    7,
+    6,
     (index) => GlobalKey(debugLabel: 'tour_main_navigation_item_$index'),
   );
 

@@ -1,15 +1,23 @@
 // review-r3, q-bottom-bar: בחלון הראשי האמיתי בטלפון לאורך, הסרגל התחתון עם
 // תווית לכל יעד כשהתוויות נכנסות, ורק ליעד הנבחר כשהתווית הארוכה לא נכנסת
 // ברוחב של יעד. הגופנים אמיתיים (Rubik כגופן הממשק), כי ההחלטה נמדדת.
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
+import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/view/custom_title_bar.dart';
+import 'package:otzaria/navigation/view/main_navigation_bar.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/settings/l10n/settings_text_scope.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 
 import '../../helpers/memory_settings_cache.dart';
 import '../../support/golden_fonts.dart';
@@ -68,11 +76,76 @@ Future<NavigationBar> _pumpBar(
     await tester.pump(const Duration(milliseconds: 100));
   }
   expect(tester.takeException(), isNull);
-  return tester.widget<NavigationBar>(find.byType(NavigationBar));
+  return tester.widget<MainNavigationBar>(find.byType(MainNavigationBar));
 }
 
 void main() {
   setUpAll(_loadFonts);
+
+  testWidgets('בקריאה אף יעד לא נבחר; לחיצה שנייה על "הגדרות" סוגרת אותן', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _pumpBar(tester, language: SettingsLanguage.hebrew);
+    Finder inBar(Finder matching) => find.descendant(
+      of: find.byType(MainNavigationBar),
+      matching: matching,
+    );
+    Screen screen() => tester
+        .element(find.byType(MainWindowScreen))
+        .read<NavigationBloc>()
+        .state
+        .currentScreen;
+    // הבחירה כפי שקורא המסך רואה אותה.
+    Set<String> selected() => {
+      for (final label in ['ספרייה', 'איתור', 'חיפוש', 'כלים', 'הגדרות'])
+        if (tester
+                .getSemantics(inBar(find.text(label)))
+                .flagsCollection
+                .isSelected ==
+            Tristate.isTrue)
+          label,
+    };
+    Future<void> tapSettings() async {
+      await tester.tap(inBar(find.text('הגדרות')));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    expect(inBar(find.text('עיון')), findsNothing);
+    expect(selected(), isEmpty);
+    await tapSettings();
+    expect(screen(), Screen.settings);
+    expect(selected(), {'הגדרות'});
+    // "הגדרות" פעם אחת מעל הסרגל התחתון (DD-15, ss3): בסרגל של המסך.
+    expect(
+      find.descendant(
+        of: find.byType(AppTopBar),
+        matching: find.text('הגדרות'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(CustomTitleBar),
+        matching: find.text('הגדרות'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(CustomTitleBar),
+        matching: find.text('אוצריא'),
+      ),
+      findsOneWidget,
+    );
+    await tapSettings();
+    expect(screen(), Screen.reading);
+    expect(selected(), isEmpty);
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
+  });
 
   testWidgets('320×568 בעברית: התוויות נכנסות, תווית לכל יעד', (tester) async {
     final bar = await _pumpBar(tester, language: SettingsLanguage.hebrew);

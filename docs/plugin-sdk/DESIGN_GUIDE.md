@@ -1288,7 +1288,7 @@ Otzaria.on('plugin.resumed', async () => {
 
 | מקום | שדה |
 |---|---|
-| לשונית הכלים | `manifest.json`: `contributes.toolTab.iconName` |
+| לשונית התוסף וחלונית "הרחבות" | `manifest.json`: `contributes.toolTab.iconName` |
 | פקד בסרגל של מסך עיון | `reader.addToolbarItem` (`icon`), או `contributes.startup.toolbarItems[].icon` |
 | ילד של פקד תפריט נפתח | `children[].icon` |
 | פריט בתפריט הקליק הימני | `reader.addContextMenuItem` (`icon`) |

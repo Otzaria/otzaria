@@ -37,7 +37,7 @@ class TourSteps {
       const TourStep(
         id: 'navigation',
         title: 'הניווט הראשי',
-        body: 'בחלק המואר תמצא את כל חלקי האפליקציה: ספרייה, איתור, עיון, חיפוש, כלים והגדרות.\n\nקיצורים: {shortcut}',
+        body: 'בחלק המואר תמצא את כל חלקי האפליקציה: ספרייה, איתור, חיפוש, כלים והגדרות.\n\nקיצורים: {shortcut}',
         area: TourSpotlightArea.navigation,
         shortcut: TourShortcutHint.mainNavigation,
       ),

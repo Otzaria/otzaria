@@ -7,7 +7,9 @@ import 'package:otzaria/bookmarks/models/bookmark_group.dart';
 import 'package:otzaria/bookmarks/repository/bookmark_repository.dart';
 import 'package:otzaria/models/books.dart';
 
-class _Repository implements BookmarkRepository {
+import '../helpers/inline_bookmark_writes.dart';
+
+class _Repository with InlineBookmarkWrites implements BookmarkRepository {
   final bookmarkLoads = <Completer<List<Bookmark>>>[];
   final groupLoads = <Completer<List<BookmarkGroup>>>[];
   final bookmarksChanged = StreamController<void>.broadcast(sync: true);

@@ -15,8 +15,8 @@ class _ObservedSettingsStore extends TikkunSettingsStore {
   final saved = Completer<void>();
 
   @override
-  Future<void> save(TikkunSettings settings) async {
-    await super.save(settings);
+  Future<void> save(TikkunSettings settings, {TikkunSettings? previous}) async {
+    await super.save(settings, previous: previous);
     saved.complete();
   }
 }

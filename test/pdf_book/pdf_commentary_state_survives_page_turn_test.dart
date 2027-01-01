@@ -242,6 +242,39 @@ void main() {
     expect(tester.state(find.byType(PdfCommentaryPanel)), same(before));
   });
 
+  testWidgets('דפדוף בלי חיפוש בונה את הפאנל פעם אחת בלבד', (tester) async {
+    final tab = _tab();
+    addTearDown(tab.dispose);
+
+    Widget panel() => _wrap(
+      PdfCommentaryPanel(
+        tab: tab,
+        linksCount: tab.links.length,
+        linksLoading: false,
+        openBookCallback: (_) {},
+        fontSize: 16.0,
+      ),
+    );
+
+    await tester.pumpWidget(panel());
+    await tester.pump(const Duration(milliseconds: 500));
+    var panelBuilds = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is PdfCommentaryPanel) panelBuilds++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    for (final line in [25, 45, 65]) {
+      tab.currentTextLineNumber = line;
+      tab.currentTextLineNumberEnd = line + 30;
+      await tester.pumpWidget(panel());
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    debugOnRebuildDirtyWidget = null;
+
+    // בנייה אחת לכל דפדוף, מההורה. בקשת החיפוש הריקה אינה מוסיפה בנייה.
+    expect(panelBuilds, 3);
+  });
+
   testWidgets('מפרשי העמוד הקודם מוסתרים בזמן טעינת העמוד הבא', (
     tester,
   ) async {

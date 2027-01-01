@@ -2262,6 +2262,11 @@ class SemanticSearchRepository {
   /// נתונים מוכנים שעבודת ההורדה תתקין מעל הסט המותקן: סט לגרסת הספרייה
   /// שאינו מותקן. שאריות אחרות (סט מותקן, דיוק אחר) אינן נחשבות.
   Future<bool> _hasStagedUpdate() async {
+    // סט keyed מוכן לגרסה המותקנת נמחק ואינו מותקן (_performKeyedJob)
+    if (_vectorsUpdate != null) {
+      return _vectors?.libraryVersion != await _libraryVersion() &&
+          await _preparedMirror(verify: false) != null;
+    }
     final installed = _vectors;
     if (installed == null || !await _staged.hasData()) return false;
     try {

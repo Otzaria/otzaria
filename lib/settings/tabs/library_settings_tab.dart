@@ -132,11 +132,11 @@ class LibrarySettingsTab extends StatefulWidget {
     ),
     SettingsSearchEntry(
       id: 'library.custom_folders',
-      title: 'תיקיות מותאמות אישית',
+      title: 'ספרים אישיים',
       subtitle: 'הוסף תיקיות ספרים נוספות',
       tab: SettingsTab.library,
       cardId: 'library.custom_folders',
-      keywords: ['תיקיות', 'מותאם'],
+      keywords: ['תיקיות מותאמות אישית', 'תיקיות', 'מותאם'],
       isShown: _customFoldersShown,
     ),
     SettingsSearchEntry(
@@ -580,6 +580,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
           listener: (context, state) {
             context.read<LibraryBloc>().add(RefreshLibrary());
           },
+          buildWhen: SettingsState.changedBesidesPaneLayout,
           builder: (context, state) {
             // זיהוי אמיתי של קיום הספרייה (קובץ seforim.db) — לא רק ערך ההגדרה,
             // כדי שגם הטאב יזהה מצב "אין ספרייה" ויפתח את דיאלוג ההגדרה.

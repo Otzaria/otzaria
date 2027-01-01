@@ -32,9 +32,13 @@ class _ReaderBackButtonState extends State<ReaderBackButton> {
     final lines = widget.lines;
     final snapshot = lines.backHistory;
     if (snapshot.anchors.isEmpty) return;
+    final shown = <Object>{};
     final entries = <AppMenuEntry<int>>[
       for (var index = 0; index < snapshot.anchors.length; index++)
-        AppMenuEntry(value: index, label: _labelFor(snapshot.anchors[index])),
+        if (lines.historyEntryFor(snapshot.anchors[index]) ??
+                snapshot.anchors[index].line
+            case final place when shown.add(place))
+          AppMenuEntry(value: index, label: _labelFor(snapshot.anchors[index])),
     ];
     final selected = await showAnchoredAppMenu<int>(
       context: context,

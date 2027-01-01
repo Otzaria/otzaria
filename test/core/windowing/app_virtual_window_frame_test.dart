@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show SemanticsAction, SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/windowing/app_drag_to_move_area.dart';
 import 'package:otzaria/core/windowing/app_window_controller.dart';
@@ -67,6 +68,33 @@ void main() {
     // מתחת לפס הלחיצה מגיעה לתוכן.
     await tester.dragFrom(Offset(width / 2, 40), const Offset(0, 60));
     expect(native.resized, hasLength(3));
+    await tester.pump(kDoubleTapTimeout);
+  });
+
+  testWidgets('פסי שינוי הגודל לא מופיעים לקורא המסך', (tester) async {
+    // פס של עכבר בלבד; בלי excludeFromSemantics ה-GestureDetector שלו הוסיף
+    // שלושה צמתים בלי שם עם פעולות גלילה, ש-Narrator מנה כפריטים ריקים.
+    final semantics = tester.ensureSemantics();
+    await pumpFrame(tester, child: const SizedBox.expand());
+    final unnamed = <SemanticsNode>[];
+    void visit(SemanticsNode node) {
+      final data = node.getSemanticsData();
+      const scrolls = [
+        SemanticsAction.scrollUp,
+        SemanticsAction.scrollDown,
+        SemanticsAction.scrollLeft,
+        SemanticsAction.scrollRight,
+      ];
+      if (data.label.isEmpty && scrolls.any(data.hasAction)) unnamed.add(node);
+      node.visitChildren((child) {
+        visit(child);
+        return true;
+      });
+    }
+
+    visit(tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!);
+    expect(unnamed, isEmpty);
+    semantics.dispose();
     await tester.pump(kDoubleTapTimeout);
   });
 

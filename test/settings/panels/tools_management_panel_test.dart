@@ -1844,7 +1844,7 @@ void main() {
     });
   });
 
-  group('תוספים והרחבות שאינם בשימוש', () {
+  group('תוספים שאינם בשימוש', () {
     late PluginUsageHarness usage;
     late PluginUsageTracker original;
     late _FakePluginSystemBloc pluginBloc;
@@ -1891,7 +1891,7 @@ void main() {
       return settings;
     }
 
-    testWidgets('הסימון על הרחבה ועל תוסף מאומת, והתאריך על כולם', (
+    testWidgets('הסימון על תוסף מאומת ועל תוסף שאינו מאומת, והתאריך על כולם', (
       tester,
     ) async {
       await pump(tester);
@@ -1929,7 +1929,7 @@ void main() {
       );
     });
 
-    testWidgets('הניווט מההודעה מציג רק את ההרחבות הרלוונטיות', (
+    testWidgets('הניווט מההודעה מציג רק את התוספים הרלוונטיים', (
       tester,
     ) async {
       await pump(tester);
@@ -2043,6 +2043,130 @@ void main() {
       expect(event.onlyIfUnused, isTrue);
     });
 
+    testWidgets('ביטול הסינון בזמן הבחירה: תוסף שבשימוש שנבחר אכן נמחק', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.tap(find.text('הסרה מרוכזת'));
+      await tester.pumpAndSettle();
+      // הסינון מבוטל, הרשימה המלאה חוזרת והבחירה נשארת פעילה
+      await tester.tap(find.text('לא בשימוש (2)'));
+      await tester.pumpAndSettle();
+      expect(find.text('בשימוש'), findsOneWidget);
+      await tester.tap(find.text('בשימוש'));
+      await tester.pumpAndSettle();
+      expect(find.text('3 נבחרו'), findsOneWidget);
+      usage.tracker.recordUse('org.verified');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('מחק'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('מחק').last);
+      await tester.pumpAndSettle();
+      final event = pluginBloc.dispatched.single as UninstallPluginsRequested;
+      expect(
+        event.plugins.map((p) => p.pluginId),
+        contains('org.used'),
+      );
+      // האישור לתוסף שסומן כשהיה בשימוש אינו מבטל את ההגנה של חבריו.
+      expect(event.requiresUnused('org.used'), isFalse);
+      expect(event.requiresUnused('org.verified'), isTrue);
+    });
+
+    testWidgets(
+      'ביטול הסינון, ותוסף שנבחר כלא-בשימוש שימש לפני המחיקה: ההגנה נשארת',
+      (tester) async {
+        await pump(tester);
+        await tester.tap(find.text('הסרה מרוכזת'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('לא בשימוש (2)'));
+        await tester.pumpAndSettle();
+        expect(find.text('2 נבחרו'), findsOneWidget);
+        // שימוש אחרי בניית הרשימה, למשל בחלון אחר
+        usage.tracker.recordUse('org.verified');
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('מחק'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('מחק').last);
+        await tester.pumpAndSettle();
+        final event = pluginBloc.dispatched.single as UninstallPluginsRequested;
+        expect(event.onlyIfUnused, isTrue);
+      },
+    );
+
+    testWidgets('ביטול הסינון ו"בחר הכל": גם התוסף שבשימוש נמחק', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.tap(find.text('הסרה מרוכזת'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('לא בשימוש (2)'));
+      await tester.pumpAndSettle();
+      usage.tracker.recordUse('org.verified');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('בחר הכל'));
+      await tester.pumpAndSettle();
+      expect(find.text('3 נבחרו'), findsOneWidget);
+
+      await tester.tap(find.text('מחק'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('מחק').last);
+      await tester.pumpAndSettle();
+      final event = pluginBloc.dispatched.single as UninstallPluginsRequested;
+      expect(event.plugins.map((p) => p.pluginId), contains('org.used'));
+      expect(event.requiresUnused('org.used'), isFalse);
+      expect(event.requiresUnused('org.verified'), isTrue);
+    });
+
+    testWidgets('תוסף שבשימוש שנבחר ובוטל שוב: ההגנה חוזרת', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('הסרה מרוכזת'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('לא בשימוש (2)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('בשימוש'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('בשימוש'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 נבחרו'), findsOneWidget);
+
+      await tester.tap(find.text('מחק'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('מחק').last);
+      await tester.pumpAndSettle();
+      final event = pluginBloc.dispatched.single as UninstallPluginsRequested;
+      expect(event.onlyIfUnused, isTrue);
+    });
+
+    test('סימון חוזר קובע מחדש אם התוסף בשימוש: ההגנה לפי הסימון האחרון', () {
+      final selection = PluginSelection()..enter(onlyIfUnused: true);
+      addTearDown(selection.dispose);
+      selection.toggle('a', selected: true, inUse: true);
+      expect(selection.chosenInUse, {'a'});
+      selection.toggle('a', selected: false);
+      selection.toggle('a', selected: true);
+      expect(selection.chosenInUse, isEmpty);
+    });
+
+    testWidgets('ביטול הסינון בלי לבחור תוסף שבשימוש: ההגנה נשארת', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.tap(find.text('הסרה מרוכזת'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('לא בשימוש (2)'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 נבחרו'), findsOneWidget);
+
+      await tester.tap(find.text('מחק'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('מחק').last);
+      await tester.pumpAndSettle();
+      final event = pluginBloc.dispatched.single as UninstallPluginsRequested;
+      expect(event.onlyIfUnused, isTrue);
+    });
+
     testWidgets('הסרה מרוכזת בזמן חיפוש מסמנת רק את המוצגים', (tester) async {
       await pump(tester);
       await tester.enterText(find.byType(TextField), 'זנוחה');
@@ -2063,7 +2187,7 @@ void main() {
 
     testWidgets('המתג מכבה את ההודעה', (tester) async {
       final settings = await pump(tester);
-      final toggle = find.text('הודעה על תוספים והרחבות שאינם בשימוש');
+      final toggle = find.text('הודעה על תוספים שאינם בשימוש');
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pumpAndSettle();

@@ -17,6 +17,7 @@ import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/workspace.dart';
 
+import '../../helpers/inline_bookmark_writes.dart';
 import '../../helpers/memory_settings_cache.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
 
@@ -42,7 +43,9 @@ class _StubWorkspaceBloc extends Cubit<WorkspaceState>
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-class _MemoryBookmarkRepository implements BookmarkRepository {
+class _MemoryBookmarkRepository
+    with InlineBookmarkWrites
+    implements BookmarkRepository {
   List<Bookmark> _bookmarks = [];
 
   @override

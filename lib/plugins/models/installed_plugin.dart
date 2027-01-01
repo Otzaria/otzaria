@@ -21,8 +21,8 @@ class InstalledPlugin {
   final bool pinned;
   final bool pinnedToNavRail;
 
-  /// האם התוסף מוצג במסך הכלים. ברירת מחדל: true.
-  /// בניגוד ל-[enabled] שמשבית את הריצה, שדה זה רק שולט בהצגה בלשונית כלים —
+  /// האם התוסף מוצג בחלונית ההרחבות. ברירת מחדל: true.
+  /// בניגוד ל-[enabled] שמשבית את הריצה, שדה זה רק שולט בהצגה בחלונית —
   /// הסרגל אינו מושפע.
   final bool showInTools;
 
@@ -66,7 +66,7 @@ class InstalledPlugin {
   /// המובנים (`builtin.*`, סדרים 10-100) יישארו בטווח מספרי נפרד.
   static const int userOrderToolTabOffset = 1000;
 
-  /// הסדר האפקטיבי שבו יוצג התוסף ברשימת הכלים. אם המשתמש קבע סדר ידני
+  /// הסדר האפקטיבי שבו יוצג התוסף ברשימת התוספים. אם המשתמש קבע סדר ידני
   /// משתמשים בו (עם [userOrderToolTabOffset] כדי לשמור על טווח נפרד מהכלים
   /// המובנים); אחרת משתמשים בערך מהמניפסט.
   int get effectiveToolTabOrder => userOrder != null
@@ -90,7 +90,7 @@ class InstalledPlugin {
       installedAt.isAtSameMomentAs(other.installedAt) &&
       updatedAt.isAtSameMomentAs(other.updatedAt);
 
-  /// האם לתוסף יש דף — כרטיסייה, כניסה בפאנל הכלים והצמדה לסרגל הניווט.
+  /// האם לתוסף יש דף — כרטיסייה, כניסה בחלונית ההרחבות והצמדה לסרגל הניווט.
   bool get hasToolPage => !manifest.headless;
 
   /// נתיב קובץ הכניסה לריצת רקע (`app.run_on_startup`). אם התוסף הצהיר על

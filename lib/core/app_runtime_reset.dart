@@ -111,6 +111,16 @@ void _invalidateLibraryRuntimeCaches() {
 /// אחרי איפוס הגדרות או שחזור גיבוי: בעל ההתראות מתיישר עם הערכים השמורים.
 Future<void> resetRuntimeStateAfterSettingsReset() async {
   await resetRuntimeStateForAppRestart();
+  await _refreshCalendarAlerts();
+}
+
+/// מיישר רכיבי runtime שקוראים העדפות לאחר המחיקה.
+Future<void> refreshRuntimePreferencesAfterSettingsReset() async {
+  TocExpansionSettings.reload();
+  await _refreshCalendarAlerts();
+}
+
+Future<void> _refreshCalendarAlerts() async {
   try {
     await CalendarAlertsOwner.instance.handleSettingsReset();
   } catch (error, stackTrace) {

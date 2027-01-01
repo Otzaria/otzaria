@@ -10,6 +10,8 @@ import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/indexing/models/index_update_mode.dart';
+import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
@@ -285,6 +287,84 @@ void main() {
     verify(() => h.bloc.add(const UpdateFontSize(27))).called(1);
   });
 
+  testWidgets('שינוי הגדרה שאף ספר לא מציג (גיבוי, עדכונים, כלים) לא בונה מחדש '
+      'את הקורא', (tester) async {
+    final h = await pumpHiddenTab(tester);
+    h.shown.value = true;
+    await tester.pump();
+    await tester.pump();
+    var readerBuilds = 0;
+    var rebuilt = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      // כל רכיב בתוך הטאב: הקורא, השורות וסרגל הכלים.
+      if (element.debugGetCreatorChain(200).contains('TextBookViewerBloc')) {
+        rebuilt++;
+      }
+      if (element.widget is BlocBuilder<SettingsBloc, SettingsState> &&
+          element.debugGetCreatorChain(2).contains('LineScrollScope')) {
+        readerBuilds++;
+      }
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+
+    // כל אחת מאלה נשמרת בלחיצה אחת במסך ההגדרות, בזמן שהספרים פתוחים.
+    final initial = SettingsState.initial();
+    final changes = <SettingsState>[
+      initial.copyWith(autoBackupFrequency: 'daily'),
+      initial.copyWith(backupPath: '/backups'),
+      initial.copyWith(backupRetentionProfile: 'long'),
+      initial.copyWith(backupSections: const {'notes': false}),
+      initial.copyWith(autoSync: !initial.autoSync),
+      initial.copyWith(updateCheckFrequency: 'never'),
+      initial.copyWith(downloadsWifiOnly: !initial.downloadsWifiOnly),
+      initial.copyWith(
+        softwareAndBookUpdatesEnabled: !initial.softwareAndBookUpdatesEnabled,
+      ),
+      initial.copyWith(unusedPluginsNotice: !initial.unusedPluginsNotice),
+      initial.copyWith(indexPdfBooks: !initial.indexPdfBooks),
+      initial.copyWith(
+        indexUpdateMode: IndexUpdateMode.values.firstWhere(
+          (mode) => mode != initial.indexUpdateMode,
+        ),
+      ),
+      initial.copyWith(
+        indexingResourceMode: IndexingResourceMode.values.firstWhere(
+          (mode) => mode != initial.indexingResourceMode,
+        ),
+      ),
+      initial.copyWith(hiddenBuiltInToolIds: const {'gematria'}),
+      initial.copyWith(builtInToolsOrder: const ['calendar', 'gematria']),
+      initial.copyWith(builtInToolsPinnedToNavRail: const {'calendar'}),
+      initial.copyWith(showOtzarHachochma: !initial.showOtzarHachochma),
+      initial.copyWith(showHebrewBooks: !initial.showHebrewBooks),
+      initial.copyWith(showExternalBooks: !initial.showExternalBooks),
+      initial.copyWith(showLocalHebrewBooks: !initial.showLocalHebrewBooks),
+      initial.copyWith(hebrewBooksPath: '/hebrewbooks'),
+      initial.copyWith(
+        mergeUserBooksIntoLibrary: !initial.mergeUserBooksIntoLibrary,
+      ),
+      initial.copyWith(
+        protectedModePasswordSet: !initial.protectedModePasswordSet,
+      ),
+    ];
+    for (final changed in changes) {
+      h.settingsBloc.emitStateForTest(changed);
+      await tester.pump();
+      await tester.pump();
+      h.settingsBloc.emitStateForTest(initial);
+      await tester.pump();
+      await tester.pump();
+    }
+    expect(readerBuilds, 0);
+    expect(rebuilt, 0);
+
+    // הגדרה שהקורא מציג עדיין בונה אותו מחדש.
+    h.settingsBloc.emitStateForTest(initial.copyWith(fontBold: true));
+    await tester.pump();
+    await tester.pump();
+    expect(readerBuilds, 1);
+  });
+
   testWidgets('שינוי גודל הגופן הכללי בלבד לא בונה מחדש את הקורא', (
     tester,
   ) async {
@@ -315,6 +395,38 @@ void main() {
     expect(readerBuilds, 1);
   });
 
+  testWidgets('גופן אחר מצויר בלי לטעון מחדש את הספר', (
+    tester,
+  ) async {
+    final h = await pumpHiddenTab(tester);
+    const first = 'TaameyDavidCLM';
+    const second = 'FrankRuhlCLM';
+    expect(SettingsState.initial().fontFamily, isNot(first));
+
+    // טאב רקע: הקורא אינו צריך טעינה של הספר כדי לצייר בגופן אחר.
+    h.settingsBloc.emitStateForTest(
+      SettingsState.initial().copyWith(fontFamily: first),
+    );
+    await tester.pump();
+    verifyNever(() => h.bloc.add(any(that: isA<LoadContent>())));
+
+    h.tabsBloc.emitForTest(
+      TabsState(tabs: [h.other, h.tab], currentTabIndex: 1),
+    );
+    h.shown.value = true;
+    await _pumpLines(tester);
+    expect(_fontFamiliesOf(tester, 'שורה א'), {first});
+
+    // טאב מוצג: גם כאן אין טעינה, והשורות מצוירות מיד בגופן החדש.
+    h.settingsBloc.emitStateForTest(
+      SettingsState.initial().copyWith(fontFamily: second),
+    );
+    await tester.pump();
+    await tester.pump();
+    verifyNever(() => h.bloc.add(any(that: isA<LoadContent>())));
+    expect(_fontFamiliesOf(tester, 'שורה א'), {second});
+  });
+
   testWidgets('טעינת ספר אחרי שינוי גודל הגופן לוקחת את הגודל החדש', (
     tester,
   ) async {
@@ -342,6 +454,29 @@ void main() {
     ).captured.cast<LoadContent>();
     expect(loads.last.fontSize, 30);
   });
+}
+
+/// השורות של הקורא נבנות כמה פריימים אחרי שהטאב מוצג.
+Future<void> _pumpLines(WidgetTester tester) async {
+  for (var i = 0; i < 5; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+}
+
+/// משפחות הגופן של ה-RichText שמציג את [text].
+Set<String?> _fontFamiliesOf(WidgetTester tester, String text) {
+  final families = <String?>{};
+  final richTexts = find.byWidgetPredicate((widget) => widget is RichText);
+  for (final rich in tester.widgetList<RichText>(richTexts)) {
+    if (!rich.text.toPlainText().contains(text)) continue;
+    rich.text.visitChildren((span) {
+      if (span is TextSpan && span.text != null) {
+        families.add(span.style?.fontFamily ?? rich.text.style?.fontFamily);
+      }
+      return true;
+    });
+  }
+  return families;
 }
 
 TextBookLoaded _loadedState(TextBook book, {required double fontSize}) {

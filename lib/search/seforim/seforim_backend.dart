@@ -356,6 +356,7 @@ class _OpenIndex {
   /// The app's order of the library's books.
   List<int> order;
   LibraryIndexNeeds needs;
+  bool closedForExternalWrite = false;
 }
 
 /// The open seforim-engine backend (one per app run).
@@ -677,6 +678,7 @@ class SeforimBackend {
   Future<void> holdForExternalWrite() {
     _held = true;
     _openBeforeHold |= _opening != null;
+    if (_ready case final open?) open.closedForExternalWrite = true;
     return close();
   }
 
@@ -981,7 +983,8 @@ class SeforimBackend {
   /// runs. [onProgress] counts books. [onBooksWritten]: more books of a build
   /// are in the searches. [onSearchable]: every book is in the searches, and
   /// only the merge of the files is left.
-  /// [IndexBuildCancelled] after [cancelLibraryBuild] or [close].
+  /// [IndexBuildCancelled] after [cancelLibraryBuild] or [close], or
+  /// [HeldForExternalWrite] when an external write closes the library.
   Future<void> buildLibraryIndex({
     void Function(IndexBuildProgress progress)? onProgress,
     void Function()? onBooksWritten,
@@ -1002,7 +1005,12 @@ class SeforimBackend {
         onSearchable: onSearchable,
       );
       _update = run.catchError((_) {});
-      await run;
+      try {
+        await run;
+      } on IndexBuildCancelled {
+        if (open.closedForExternalWrite) throw HeldForExternalWrite();
+        rethrow;
+      }
     }
     for (Future<void>? waited; !identical(waited, _update);) {
       await (waited = _update);
@@ -1181,7 +1189,7 @@ class SeforimBackend {
       await _load.phase('indexReplace', _indexReplaced);
     }
     check();
-    if (_held) throw StateError('seforim.db is held for an external write');
+    if (_held) throw HeldForExternalWrite();
     final dbPath = DatabaseConstants.getDatabasePath();
     if (!File(dbPath).existsSync()) throw StateError('seforim.db not found');
     final dir = await indexDir();
@@ -1200,7 +1208,7 @@ class SeforimBackend {
     // [close] waits for this part, so it must not wait for the app to open
     // the database again after an external write
     if (SqliteDataProvider.instance.isClosedForExternalWrite) {
-      throw StateError('seforim.db is held for an external write');
+      throw HeldForExternalWrite();
     }
     return _holdingFiles(() async {
       final (needs, lib) = await _guardedOpen(dir, (_) async {
@@ -1527,6 +1535,12 @@ class SeforimBackend {
     );
     return opening;
   }
+}
+
+/// The library is not opened while the app writes seforim.db (library update,
+/// import); it opens when the write is done.
+class HeldForExternalWrite extends StateError {
+  HeldForExternalWrite() : super('seforim.db is held for an external write');
 }
 
 class _ClosedWhileOpening extends StateError {

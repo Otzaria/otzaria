@@ -107,6 +107,8 @@ class App extends StatelessWidget {
                   if (useVirtualWindowFrame) {
                     navigator = WindowCaptionHitTestScope(child: navigator);
                   }
+                  // "אפקטי הנפשה" כבויים ב-Windows (המנוע לא מעביר אותם).
+                  navigator = SystemMotionScope(child: navigator);
                   final windowKeys = AppWindowKeys.of(context);
                   Widget content =
                       BlocSelector<SettingsBloc, SettingsState, String>(

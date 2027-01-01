@@ -94,6 +94,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
   final TextEditingController _inputController = TextEditingController();
   final TextEditingController _resultController = TextEditingController();
   final FocusNode _inputFocusNode = FocusNode();
+  bool _inputHadFocusOnPress = false;
   final FocusNode _screenFocusNode = FocusNode();
 
   // sidebar state: wide=toggle, narrow=auto panel
@@ -752,13 +753,20 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
         final fieldHeight = isCompact ? AppInputTokens.compactHeight : 40.0;
         final fieldFontSize = AppInputTokens.fontSize(isCompact);
 
-        final valueField = _labeled(
+        final labeledInput = _labeled(
           'ערך להמרה',
           SizedBox(
             height: fieldHeight,
             child: RtlTextField(
               controller: _inputController,
               focusNode: _inputFocusNode,
+              onTap: () {
+                if (_inputHadFocusOnPress) return;
+                _inputController.selection = TextSelection(
+                  baseOffset: 0,
+                  extentOffset: _inputController.text.length,
+                );
+              },
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
@@ -825,6 +833,13 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
               ),
             ),
           ),
+        );
+
+        // בעכבר הפוקוס עובר לשדה לפני onTap, ולכן מצבו נרשם ברגע הלחיצה.
+        final valueField = Listener(
+          onPointerDown: (_) =>
+              _inputHadFocusOnPress = _inputFocusNode.hasFocus,
+          child: labeledInput,
         );
 
         final opinionField = AnimatedOpacity(

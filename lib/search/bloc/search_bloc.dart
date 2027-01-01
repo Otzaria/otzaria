@@ -1651,13 +1651,23 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     Emitter<SearchState> emit,
   ) async {
     bool canJump() => !state.isLoading || _jumpLoading?.run == event.run;
-    if (event.run != _searchRequestId ||
-        state.searchQuery.isEmpty ||
-        !canJump()) {
-      return;
-    }
-    // לחיצה חדשה מחליפה לחיצה שעוד מחכה למנוע.
+    if (event.run != _searchRequestId || state.searchQuery.isEmpty) return;
+    // לחיצה חדשה מחליפה לחיצה שעוד מחכה למנוע או לסוף הטעינה.
     final jumpId = ++_jumpRequest;
+    // בזמן טעינה (ההרצה עוד זורמת, עמוד המשך) הלחיצה נשמרת ומתבצעת כשהטעינה
+    // נגמרת, ולא הולכת לאיבוד (#8445). חיפוש חדש או לחיצה חדשה מחליפים אותה.
+    while (!canJump()) {
+      await stream.firstWhere(
+        (s) => !s.isLoading,
+        orElse: () => state,
+      );
+      if (isClosed ||
+          emit.isDone ||
+          jumpId != _jumpRequest ||
+          event.run != _searchRequestId) {
+        return;
+      }
+    }
     final results = state.results;
     final start = state.resultsStart;
     bool current() =>

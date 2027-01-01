@@ -57,7 +57,7 @@ class SelectedResultAnchor {
     _anchor = null;
   }
 
-  /// נקרא בבניית הרשימה עם הרוחב שלה; אחרי הפריסה מחזיר את התוצאה למקומה.
+  /// נקרא בפריסת הרשימה עם הרוחב שלה; אחרי הפריסה מחזיר את התוצאה למקומה.
   void onWidth(double width) {
     if (_lastWidth == width) return;
     _lastWidth = width;
@@ -140,5 +140,38 @@ class SelectedResultAnchor {
 
   void _dropOnScroll() {
     if (!_restoring) clear();
+  }
+}
+
+/// מוסר ל-[anchor] את רוחב הרשימה בזמן הפריסה. רוחב חדש (אנימציית התצוגה
+/// המקדימה, גרירת הגבול שלה) דורש פריסה מחדש של הכרטיסים ולא בנייה שלהם,
+/// ו-LayoutBuilder היה בונה את כולם מחדש בכל פריים.
+class SelectedResultAnchorWidth extends SingleChildRenderObjectWidget {
+  const SelectedResultAnchorWidth({
+    super.key,
+    required this.anchor,
+    required super.child,
+  });
+
+  final SelectedResultAnchor anchor;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderSelectedResultAnchorWidth(anchor);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderSelectedResultAnchorWidth).anchor = anchor;
+}
+
+class _RenderSelectedResultAnchorWidth extends RenderProxyBox {
+  _RenderSelectedResultAnchorWidth(this.anchor);
+
+  SelectedResultAnchor anchor;
+
+  @override
+  void performLayout() {
+    anchor.onWidth(constraints.maxWidth);
+    super.performLayout();
   }
 }

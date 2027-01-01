@@ -273,11 +273,11 @@ class PackageResolutionTest(unittest.TestCase):
 class SdkReceiptTest(unittest.TestCase):
     def test_dart_version_alone_cannot_substitute_for_flutter_identity(self):
         with self.assertRaisesRegex(ValueError, "Flutter metadata"):
-            probe.sdk_receipt("Dart SDK version: 3.14.0 (stable)")
+            probe.sdk_receipt(f"Dart SDK version: {load_pin()['dartSdkVersion']} (stable)")
 
     def test_wrong_dart_version_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "Dart SDK"):
-            probe.sdk_receipt("Dart SDK version: 3.14.00 (stable)")
+            probe.sdk_receipt(f"Dart SDK version: {load_pin()['dartSdkVersion']}0 (stable)")
 
     def test_exact_custom_framework_engine_and_dart_are_required(self):
         pin = load_pin()

@@ -135,6 +135,7 @@ import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.d
 import 'package:otzaria/text_book/view/widgets/reading_extent_estimation.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
+import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 
 /// מחזירה האם אירוע המקלדת צריך להניע גלילה/ניווט שורה בצורת הדף.
@@ -1238,9 +1239,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     if (controller == null || viewportHeight == null) return false;
     final offset = commentaryKeyScrollOffset(key, viewportHeight);
     if (offset == null) return false;
-    controller.animateScroll(
-      offset: offset,
-      duration: const Duration(milliseconds: 100),
+    AppMotion.scroll(
+      context,
+      const Duration(milliseconds: 100),
+      animate: (duration) =>
+          controller.animateScroll(offset: offset, duration: duration),
+      jump: () => controller.jumpBy(offset),
     );
     return true;
   }
@@ -1773,6 +1777,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       matchPolicy: widget.isMainText
           ? state.matchPolicy
           : SearchMatchPolicy.standard,
+      localLiteralSearch:
+          widget.isMainText && state.searchOrigin == InBookSearchOrigin.inBook,
       partialWordHighlight:
           widget.isMainText &&
           literalPartialWordMatch(

@@ -105,7 +105,7 @@ void main() {
         find.widgetWithText(SidebarNavItem, 'קיצורי מקשים'),
         findsOneWidget,
       );
-      expect(find.text('הגדרות'), findsWidgets);
+      expect(find.text('חזרה לקריאה'), findsOneWidget);
 
       expect(
         Directionality.of(tester.element(find.byType(SidebarNavItem).first)),
@@ -123,7 +123,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.widgetWithText(SidebarNavItem, 'מראה'), findsNothing);
-      expect(find.text('Settings'), findsWidgets);
+      expect(find.text('Back to Reading'), findsOneWidget);
 
       expect(
         Directionality.of(tester.element(find.byType(SidebarNavItem).first)),

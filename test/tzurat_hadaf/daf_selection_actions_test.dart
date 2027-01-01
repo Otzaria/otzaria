@@ -86,6 +86,7 @@ void main() {
   DafSelectionActions actions({
     void Function(List<DafTextSource>)? onSegment,
     DafSelectionController? Function()? currentSelection,
+    Future<List<DafTextSource>> Function()? completeReportSources,
   }) => DafSelectionActions(
     tab: tab,
     settings: SettingsState.initial,
@@ -114,6 +115,7 @@ void main() {
     showSegmentCommentary: onSegment ?? (_) {},
     openSidebarTab: (_) {},
     currentSelection: currentSelection,
+    completeReportSources: completeReportSources,
     onSelectedTextChanged: (text, line, column) =>
         reported.add((text, line, column)),
   );
@@ -272,7 +274,7 @@ void main() {
     expect(reports, 2);
     await report(1.5, spreadsAllowed: false);
     expect(reports, 3);
-    await report(1.5, spreadsAllowed: false, layout: DafBookLayout.pairs);
+    await report(1.5, spreadsAllowed: false, layout: DafBookLayout.cover);
     expect(reports, 4);
   });
 
@@ -574,6 +576,86 @@ void main() {
       expect(bookBookmarkMenuLines(described), isEmpty);
       expect(described, contains(startsWith('הוסף סימניה לקטע זה')));
     }
+  });
+  testWidgets('text that no book line covers offers no error report (#8631)', (
+    t,
+  ) async {
+    late BuildContext context;
+    await t.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    final subject = actions();
+    // רש"י בעמוד הבדיקה אינו מקור מאומת (DafCoveredTextSource) ואין לו שורה.
+    selection
+      ..begin(0, 0, _rashiAt)
+      ..extend(0, 0, _rashiAt + _rashi.length);
+    // מקורות לא מאומתים מגיעים ריקים (talmud_daf_strategy._textSources).
+    await t.runAsync(() => subject.selectionChanged(selection, const []));
+    expect(subject.selectedText, isNotNull);
+    final menu = subject.contextMenu(context, Offset.zero, (
+      selection: selection,
+      sources: const [],
+      word: null,
+      sourceWord: null,
+    ));
+    // הדיווח היה פותח את שורת הספר הפתוח עם טקסט שאינו ממנה.
+    expect(menu.map((e) => e.label), isNot(contains('דווח על טעות בספר')));
+  });
+  testWidgets('report requires complete coverage before showing the action', (
+    t,
+  ) async {
+    late BuildContext context;
+    await t.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    final subject = actions(
+      completeReportSources: () async {
+        if (selection.extent!.offset > _rashiAt) {
+          throw StateError('Selected text has no covered source');
+        }
+        return selection.selectedSources();
+      },
+    );
+    final menuTarget = (
+      selection: selection,
+      sources: const <DafTextSource>[],
+      word: null,
+      sourceWord: null,
+    );
+
+    Future<Iterable<String?>> menuLabels() async {
+      expect(
+        await t.runAsync(() => subject.prepareContextMenu(selection)),
+        isTrue,
+      );
+      return subject
+          .contextMenu(context, Offset.zero, menuTarget)
+          .map(
+            (entry) => entry.label,
+          );
+    }
+
+    selection
+      ..begin(0, 0, 0)
+      ..extend(0, 0, 6);
+    expect(await menuLabels(), contains('דווח על טעות בספר'));
+
+    selection.extend(0, 0, _rashiAt + _rashi.length);
+    expect(await menuLabels(), isNot(contains('דווח על טעות בספר')));
   });
   testWidgets('closing the reader mid-action reports and shows nothing', (
     t,

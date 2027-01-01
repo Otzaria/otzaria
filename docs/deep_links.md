@@ -167,7 +167,7 @@ otzaria://open/detection?q=%D7%91%D7%A8%D7%90%D7%A9%D7%99%D7%AA
 otzaria://plugin/install?url=https%3A%2F%2Fexample.com%2Fmyplugin.otzplugin&overwrite=true
 ```
 
-לאחר קבלת הקישור, אוצריא עוברת למסך הכלים ויוזמת זרימת התקנה (כולל בקשת אישור הרשאות אם נחוץ).
+לאחר קבלת הקישור, אוצריא יוזמת זרימת התקנה (כולל בקשת אישור הרשאות אם נחוץ).
 
 ### `otzaria://library/reindex` — רענון הספרייה ועדכון האינדקס
 

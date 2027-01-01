@@ -281,11 +281,16 @@ class CompactListFooter extends StatelessWidget {
     required this.icon,
     required this.text,
     required this.onPressed,
+    this.startInset = 0,
   });
 
   final IconData icon;
   final String text;
   final VoidCallback onPressed;
+
+  /// ריווח נוסף בצד ההתחלה, כדי שהאייקון יתיישר עם השורות שמעליו כשהן
+  /// מוזזות פנימה (רווח הידית ברשימה שאפשר לסדר). הקו העליון נשאר לכל הרוחב.
+  final double startInset;
 
   @override
   Widget build(BuildContext context) {
@@ -296,7 +301,12 @@ class CompactListFooter extends StatelessWidget {
         border: Border(top: BorderSide(color: cs.outlineVariant)),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(AppTokens.spaceSM),
+        padding: EdgeInsetsDirectional.fromSTEB(
+          AppTokens.spaceSM + startInset,
+          AppTokens.spaceSM,
+          AppTokens.spaceSM,
+          AppTokens.spaceSM,
+        ),
         child: Semantics(
           button: true,
           child: InkWell(

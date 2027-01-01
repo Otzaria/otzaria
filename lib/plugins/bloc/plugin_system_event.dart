@@ -159,12 +159,19 @@ class UninstallPluginsRequested extends PluginSystemEvent {
   /// להסיר רק מי שעדיין אינו בשימוש ברגע ההסרה.
   final bool onlyIfUnused;
 
+  /// תוספים שסומנו במפורש כשהיו בשימוש, ולכן הוחרגו מבדיקת אי-שימוש.
+  final Set<String> chosenInUse;
+
+  bool requiresUnused(String pluginId) =>
+      onlyIfUnused && !chosenInUse.contains(pluginId);
+
   /// רק כשהמשתמש אישר במפורש גם את מחיקת טיוטות התיקון שלא נשלחו.
   final bool deleteCorrectionDrafts;
   const UninstallPluginsRequested(
     this.plugins, {
     this.deleteCorrectionDrafts = false,
     this.onlyIfUnused = false,
+    this.chosenInUse = const {},
   });
 
   @override
@@ -177,6 +184,7 @@ class UninstallPluginsRequested extends PluginSystemEvent {
     ],
     deleteCorrectionDrafts,
     onlyIfUnused,
+    chosenInUse,
   ];
 }
 
@@ -242,7 +250,7 @@ class UnpinPluginFromNavRailRequested extends PluginSystemEvent {
   List<Object?> get props => [pluginId];
 }
 
-/// קובע האם תוסף מוצג במסך הכלים.
+/// קובע האם תוסף מוצג בחלונית ההרחבות.
 class SetPluginShowInToolsRequested extends PluginSystemEvent {
   final String pluginId;
   final bool showInTools;

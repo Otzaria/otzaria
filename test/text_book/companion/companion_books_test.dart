@@ -108,7 +108,7 @@ void main() {
       );
     });
 
-    test('בדיקת עוגנים חלופיים מופעלת רק באורים ותומים ובכרתי ופלתי', () {
+    test('בדיקת עוגנים חלופיים: אורים ותומים, כרתי ופלתי ופרי מגדים', () {
       final titles = kCompanionBookTitles.entries.expand(
         (entry) => [entry.key, entry.value],
       );
@@ -121,6 +121,9 @@ void main() {
           'אורים ותומים, תומים',
           'כרתי על שולחן ערוך יורה דעה',
           'פלתי על שולחן ערוך יורה דעה',
+          // ט"ז / מגן אברהם, ולצדם השולחן ערוך (issue #8643).
+          'פרי מגדים משבצות זהב על אורח חיים',
+          'פרי מגדים אשל אברהם על אורח חיים',
         ]),
       );
     });
@@ -194,11 +197,17 @@ void main() {
       expect(companionPairOf(swapped, active: bh)?.primary, same(bh));
     });
 
-    test('only Peri Megadim and Torat HaBayit follow by headings', () {
+    test('only Torat HaBayit follows by headings', () {
+      // פרי מגדים: דרך סעיף השולחן ערוך, ובלי קישור רק סימן (issue #8643).
       expect(
         syncsByHeadings(TextBook(title: 'פרי מגדים אשל אברהם על אורח חיים')),
+        isFalse,
+      );
+      expect(
+        fallsBackToSiman(TextBook(title: 'פרי מגדים אשל אברהם על אורח חיים')),
         isTrue,
       );
+      expect(fallsBackToSiman(TextBook(title: 'משנה ברורה')), isFalse);
       expect(syncsByHeadings(TextBook(title: 'תורת הבית הארוך')), isTrue);
       expect(syncsByHeadings(TextBook(title: 'תורת הבית הקצר')), isTrue);
       expect(syncsByHeadings(TextBook(title: 'משנה ברורה')), isFalse);
