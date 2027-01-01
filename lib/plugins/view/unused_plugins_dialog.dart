@@ -13,7 +13,7 @@ import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
-/// הודעה מרוכזת אחת על כל התוספים וההרחבות ב-[plugins], עם אפשרות להסיר את
+/// הודעה מרוכזת אחת על כל התוספים ב-[plugins], עם אפשרות להסיר את
 /// כולם או את מי שנשאר מסומן. סגירה בלי בחירה (Escape או לחיצה בחוץ) מחזירה
 /// `null` ומשמעה "הזכר לי מאוחר יותר".
 ///
@@ -58,34 +58,15 @@ class _UnusedPluginsDialogState extends State<UnusedPluginsDialog> {
 
   bool get _single => widget.plugins.length == 1;
 
-  /// תוסף מאומת נקרא "תוסף" וכל השאר "הרחבה", כמו במסך הכלים.
-  ({String title, String intro}) get _texts {
-    final verified = widget.plugins
-        .where((p) => widget.trustMarkOf(p) == PluginTrustMark.verified)
-        .length;
-    return switch ((_single, verified)) {
-      (true, 1) => (
-        title: 'תוסף שאינו בשימוש',
-        intro: 'שמנו לב שהתוסף הבא לא היה בשימוש במהלך 30 ימי השימוש האחרונים שלכם באוצריא.',
-      ),
-      (true, _) => (
-        title: 'הרחבה שאינה בשימוש',
-        intro: 'שמנו לב שההרחבה הבאה לא הייתה בשימוש במהלך 30 ימי השימוש האחרונים שלכם באוצריא.',
-      ),
-      (_, 0) => (
-        title: 'הרחבות שאינן בשימוש',
-        intro: 'שמנו לב שההרחבות הבאות לא היו בשימוש במהלך 30 ימי השימוש האחרונים שלכם באוצריא.',
-      ),
-      _ when verified == widget.plugins.length => (
-        title: 'תוספים שאינם בשימוש',
-        intro: 'שמנו לב שהתוספים הבאים לא היו בשימוש במהלך 30 ימי השימוש האחרונים שלכם באוצריא.',
-      ),
-      _ => (
-        title: 'תוספים והרחבות שאינם בשימוש',
-        intro: 'שמנו לב שהתוספים וההרחבות הבאים לא היו בשימוש במהלך 30 ימי השימוש האחרונים שלכם באוצריא.',
-      ),
-    };
-  }
+  ({String title, String intro}) get _texts => _single
+      ? (
+          title: 'תוסף שאינו בשימוש',
+          intro: 'שמנו לב שהתוסף הבא לא היה בשימוש במהלך 30 ימי השימוש האחרונים שלכם באוצריא.',
+        )
+      : (
+          title: 'תוספים שאינם בשימוש',
+          intro: 'שמנו לב שהתוספים הבאים לא היו בשימוש במהלך 30 ימי השימוש האחרונים שלכם באוצריא.',
+        );
 
   String _removeLabel(BuildContext context) {
     if (_single) return context.settingsText('הסר');
@@ -161,7 +142,7 @@ class _UnusedPluginsDialogState extends State<UnusedPluginsDialog> {
             const SizedBox(height: AppTokens.spaceSM),
             Text(
               context.settingsText(
-                'התקנת תוספים והרחבות רבים שאינם נחוצים עלולה להכביד על המחשב, להשפיע על ביצועי התוכנה ולפגוע בנוחות ובחוויית השימוש.',
+                'התקנת תוספים רבים שאינם נחוצים עלולה להכביד על המחשב, להשפיע על ביצועי התוכנה ולפגוע בנוחות ובחוויית השימוש.',
               ),
             ),
             const SizedBox(height: AppTokens.spaceSM),

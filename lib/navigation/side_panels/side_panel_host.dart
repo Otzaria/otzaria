@@ -107,6 +107,7 @@ class _SidePanelHostState extends State<SidePanelHost> {
         contentPadding: EdgeInsets.zero,
         backgroundColor: AppSurfaces.cardDialogBackground(context),
         deferChildBuildOnOpen: true,
+        fitContentHeight: panel == SidePanel.tools,
         child: panel == null
             ? const SizedBox.shrink()
             : KeyedSubtree(

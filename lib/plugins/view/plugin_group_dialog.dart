@@ -400,7 +400,7 @@ class _PluginGroupEditorState extends State<PluginGroupEditor> {
                   args: {'name': group.name},
                 ),
               if (candidate.disabled) context.settingsText('מושבת'),
-              if (candidate.hidden) context.settingsText('מוסתר מלוח הכלים'),
+              if (candidate.hidden) context.settingsText('מוסתר מהממשק'),
             ],
             status: group != null && group.id != widget.group?.id
                 ? PluginGroupMemberStatus.inOtherGroup

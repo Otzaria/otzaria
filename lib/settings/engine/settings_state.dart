@@ -128,7 +128,7 @@ class SettingsState extends Equatable {
 
   final bool openBooksInNewTab;
 
-  /// הודעה על תוספים והרחבות שלא היו בשימוש לאורך זמן.
+  /// הודעה על תוספים שלא היו בשימוש לאורך זמן.
   final bool unusedPluginsNotice;
 
   /// מיקום כרטיסיות העיון: `top` ברצועת הכותרת, `side` בעמודה אנכית.

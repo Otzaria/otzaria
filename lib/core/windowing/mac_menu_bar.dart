@@ -133,6 +133,10 @@ class MacMenuBar extends StatelessWidget {
             shortcut: accel('key-shortcut-open-more'),
             onSelected: () => _openPanel(SidePanel.tools),
           ),
+          PlatformMenuItem(
+            label: t('הרחבות'),
+            onSelected: () => _openPanel(SidePanel.extensions),
+          ),
         ],
       ),
       PlatformMenu(

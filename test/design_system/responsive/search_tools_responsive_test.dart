@@ -80,6 +80,7 @@ import 'package:otzaria/tools/gematria/models/gematria_search_result.dart';
 import 'package:otzaria/tools/gematria/widgets/gematria_result_card.dart';
 import 'package:otzaria/tools/measurement_converter/measurement_converter_screen.dart';
 import 'package:otzaria/tools/view/tools_launcher_panel.dart';
+import 'package:otzaria/widgets/dialogs/app_dialog_header.dart';
 import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
@@ -187,6 +188,7 @@ class _OpenLauncher extends StatelessWidget {
         isOpen: true,
         onClose: () {},
         alignment: AlignmentDirectional.centerStart,
+        fitContentHeight: section == ToolsLauncherSection.tools,
         child: ToolsLauncherPanel(
           showDevTools: false,
           section: section,
@@ -657,12 +659,11 @@ Future<void> main() async {
   // -------------------------------------------------------------------------
   group('משגר הכלים', () {
     testResponsive(
-      'פאנל הכלים, כלים מובנים ותוספים עם שם ארוך',
+      'פאנל הכלים, כלים מובנים',
       viewports: _matrix,
       scaffold: false,
       wrapApp: _launcherApp([
         _plugin('p1', 'תוסף עם שם ארוך מאוד $_mixed'),
-        _plugin('p2', 'תוסף שני'),
       ]),
       build: (_) => const _OpenLauncher(),
       verify: (tester, run) async {
@@ -681,7 +682,10 @@ Future<void> main() async {
         expectVisible(
           tester,
           run,
-          find.text('כלים ותוספים'),
+          find.descendant(
+            of: find.byType(AppDialogHeader),
+            matching: find.text('כלים'),
+          ),
           name: 'כותרת הפאנל',
         );
       },
@@ -692,8 +696,8 @@ Future<void> main() async {
       viewports: _matrix,
       scaffold: false,
       wrapApp: _launcherApp([
-        _plugin('p1', 'הרחבה עם שם ארוך מאוד $_mixed'),
-        _plugin('p2', 'הרחבה שנייה'),
+        _plugin('p1', 'תוסף עם שם ארוך מאוד $_mixed'),
+        _plugin('p2', 'תוסף שני'),
       ]),
       build: (_) =>
           const _OpenLauncher(section: ToolsLauncherSection.extensions),
