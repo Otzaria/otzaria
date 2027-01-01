@@ -40,6 +40,75 @@ void main() {
     expect(itemKey.currentWidget, isA<SizedBox>());
   });
 
+  group('NavRailItem — אזור לחיצה אחד לפריט כולו', () {
+    Future<List<int>> pumpItem(WidgetTester tester) async {
+      final taps = <int>[0];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Center(
+              child: NavRailItem(
+                icon: OtzariaIcons.search_24_regular,
+                label: 'חיפוש',
+                isSelected: false,
+                onTap: () => taps[0]++,
+                tooltip: 'Ctrl+Q',
+              ),
+            ),
+          ),
+        ),
+      );
+      return taps;
+    }
+
+    testWidgets('לחיצה על התווית שמתחת לסמל קוראת ל-onTap', (tester) async {
+      final taps = await pumpItem(tester);
+
+      await tester.tap(find.text('חיפוש'));
+      await tester.pump();
+
+      expect(taps[0], 1);
+    });
+
+    testWidgets('לחיצה על הרווח שבין הסמל לתווית קוראת ל-onTap', (
+      tester,
+    ) async {
+      final taps = await pumpItem(tester);
+
+      final iconBottom = tester.getRect(find.byType(IconButton)).bottom;
+      final labelTop = tester.getRect(find.text('חיפוש')).top;
+      await tester.tapAt(
+        Offset(
+          tester.getCenter(find.text('חיפוש')).dx,
+          (iconBottom + labelTop) / 2,
+        ),
+      );
+      await tester.pump();
+
+      expect(taps[0], 1);
+    });
+
+    testWidgets('לחיצה על הסמל קוראת ל-onTap פעם אחת בלבד', (tester) async {
+      final taps = await pumpItem(tester);
+
+      await tester.tap(find.byType(IconButton));
+      await tester.pump();
+
+      expect(taps[0], 1);
+    });
+
+    testWidgets('לפריט פעולת לחיצה נגישה אחת, בשם התווית', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpItem(tester);
+
+      final node = tester.getSemantics(find.text('חיפוש'));
+      expect(node.label, contains('חיפוש'));
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      semantics.dispose();
+    });
+  });
+
   group('NavRailItem — רוחב לפי מצב קומפקטי', () {
     Future<double> railWidth(
       WidgetTester tester, {
