@@ -47,9 +47,12 @@ abstract final class SettingsResetFlow {
     if (!await _backupOrConfirmWithout(context) || !context.mounted) return;
 
     try {
-      await _withProgress(context, SettingsReset.clearPreferences);
+      await _withProgress(context, resetRuntimeStateForAppRestart);
       if (!context.mounted) return;
-      await _withProgress(context, resetRuntimeStateAfterSettingsReset);
+      await _withProgress(context, () async {
+        await SettingsReset.clearPreferences();
+        await refreshRuntimePreferencesAfterSettingsReset();
+      });
     } catch (error, stackTrace) {
       debugPrint('Settings reset failed: $error\n$stackTrace');
       UiSnack.showError(SettingsMessages.settingsResetFailed);

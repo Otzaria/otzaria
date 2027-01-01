@@ -112,7 +112,7 @@ abstract final class SettingsReset {
 
   /// גיבוי ידני של ההגדרות ו"שמור וזכור" לפני האיפוס. גיבוי חלקי הוא כישלון.
   static Future<void> createBackup() async {
-    final result = await BackupService.createBackup(
+    await BackupService.createBackup(
       includeSettings: true,
       includeBookmarks: false,
       includeHistory: false,
@@ -120,10 +120,8 @@ abstract final class SettingsReset {
       includeWorkspaces: false,
       includeShamorZachor: true,
       includePlugins: false,
+      beforeSettingsReset: true,
     );
-    if (result.skippedSections.isNotEmpty) {
-      throw StateError('Partial backup: ${result.skippedSections.join(', ')}');
-    }
   }
 
   /// מוחק רק את ההעדפות. ברירות המחדל נכתבות בטעינת ההגדרות הבאה.

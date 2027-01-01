@@ -476,7 +476,7 @@ class SettingsRepository {
 
   Future<Map<String, dynamic>> loadSettings() async {
     // Initialize default settings to disk if needed
-    await _initializeDefaultsIfNeeded();
+    await initializeDefaultsIfNeeded();
     await _migrateSearchResultsFontSize();
     await _migratePinSidebar();
     await removeUnrecognizedShortcuts();
@@ -1408,8 +1408,8 @@ class SettingsRepository {
     await _settings.setValue('shortcuts', updatedShortcuts);
   }
 
-  /// Initialize default settings to disk if this is the first app launch
-  Future<void> _initializeDefaultsIfNeeded() async {
+  /// כותב את ברירות המחדל לפני הטעינה הראשונה או לפני החלת גיבוי.
+  Future<void> initializeDefaultsIfNeeded() async {
     if (!_settings.getValue<bool>(
       'settings_initialized',
       defaultValue: false,

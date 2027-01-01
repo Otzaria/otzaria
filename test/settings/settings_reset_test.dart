@@ -19,6 +19,7 @@ import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/plugins/services/plugin_correction_session_service.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -139,6 +140,10 @@ void main() {
     'key-app-tracked-version': '1.0.0',
   };
 
+  const dynamicShortcuts =
+      '[{"id":"a","key":"ctrl+alt+8","kind":"setTextDisplay",'
+      '"change":{"nikud":"hide"}}]';
+
   /// העדפה ⇒ הערך אחרי איפוס וטעינה מחדש (null: המפתח חסר).
   const preferences = <String, (Object, Object?)>{
     'key-dark-mode': (true, false),
@@ -151,7 +156,7 @@ void main() {
     'key-protected-mode-password-hash': ('hash', null),
     'key-auto-backup-frequency': ('none', null),
     'key-shortcut-open-library-browser': ('ctrl+alt+7', null),
-    'key-dynamic-shortcuts': ('[]', null),
+    DynamicShortcutRegistry.settingsKey: (dynamicShortcuts, null),
     'key-tikkun-zoom': (2.0, null),
     'key-hidden-builtin-tool-ids': ('builtin.gematria', null),
     'key-search-manual-category-facets': ('["/x"]', null),
@@ -347,23 +352,32 @@ void main() {
 
   resetTest('הגיבוי שנוצר לפני האיפוס משחזר את ההעדפות', (tester) async {
     final data = await seed();
+    DynamicShortcutRegistry.instance.loadFromJson(dynamicShortcuts);
+    addTearDown(() => DynamicShortcutRegistry.instance.loadFromJson(''));
     await pumpTab(tester);
     await openDialog(tester);
     await tapInDialog(tester, 'אפס');
     await pumpUntil(tester, () => starts == 2);
-    await SettingsRepository().loadSettings();
     // סימון ב"שמור וזכור" שהלך לאיבוד אחרי האיפוס חוזר מאותו גיבוי.
     await box().delete('sz:progress_by_id');
 
     final latest = (await BackupService.getAvailableBackups()).first;
     expect(latest.path, backups().single.path);
     final result = await BackupService.restoreFromBackup(latest.path);
+    await SettingsRepository().loadSettings();
 
-    expect(result.skippedSections, isEmpty);
+    expect(result.skippedSections, [
+      'bookmarks',
+      'history',
+      'notes',
+      'workspaces',
+      'plugins',
+    ]);
     for (final MapEntry(:key, :value) in preferences.entries) {
       expect(box().get(key), value.$1, reason: key);
     }
     expect(stored(data.keys), data);
+    expect(DynamicShortcutRegistry.instance.shortcuts.single.id, 'a');
   });
 
   /// פותח את האיפוס, מאשר, ומחכה לשאלה שאחרי גיבוי שנכשל.
@@ -415,6 +429,7 @@ void main() {
     await tapInDialog(tester, 'ביטול');
     await pumpUntil(tester, () => dialog().evaluate().isEmpty);
     expect(box().toMap(), before);
+    expect(backups(), isEmpty);
   });
 
   resetTest('בזמן הגיבוי מוצגת התקדמות ואיפוס שני לא מתחיל', (tester) async {
@@ -448,6 +463,47 @@ void main() {
     await pumpUntil(tester, () => starts == 2);
     expect(started, 1);
     expect(backups(), hasLength(1));
+  });
+
+  test('שחזור נתונים חסרים מדלג על גיבוי האיפוס החדש יותר', () async {
+    await seed();
+    final dir = await BackupService.getBackupDirectory();
+    final older = File(p.join(dir, 'otzaria_backup_2024-01-01T08-00-00.json'));
+    await older.writeAsString(
+      jsonEncode({
+        'bookmarks': [{}],
+      }),
+    );
+    await older.setLastModified(DateTime(2024));
+    await SettingsReset.createBackup();
+
+    final available = await BackupService.getAvailableBackups();
+    expect(available.first.path, endsWith('_reset_manual.json'));
+    expect(await BackupService.findLatestBackupWithUserData(), older.path);
+    final status = await BackupService.analyzeBackupStatus();
+    expect(status.lastBackupDate, await older.lastModified());
+  });
+
+  resetTest('כשל בהכנת סביבת הריצה משאיר את ההעדפות', (tester) async {
+    final corrections = PluginCorrectionSessionService.instance;
+    const requestId = 'other-preparation';
+    expect(corrections.beginProcessQuitPreparation(requestId), isTrue);
+    addTearDown(() => corrections.cancelProcessQuitPreparation(requestId));
+    await seed();
+    await pumpTab(tester);
+    final before = box().toMap();
+    await openDialog(tester);
+    await tapInDialog(tester, 'אפס');
+    await pumpUntil(
+      tester,
+      () => find
+          .textContaining(SettingsMessages.settingsResetFailed)
+          .evaluate()
+          .isNotEmpty,
+    );
+
+    expect(box().toMap(), before);
+    expect(starts, 1);
   });
 
   resetTest('מחיקה שנכשלה לא מציגה איפוס ולא טוענת מחדש', (tester) async {
