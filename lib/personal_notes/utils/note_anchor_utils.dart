@@ -262,7 +262,11 @@ NoteAnchorRange withAnchorEdges(
     // הסימן יכול להיות לפני תגית שנפתחת בתחילת המילה.
     while (!plainText && at > 0 && line[at - 1] == '>') {
       final open = line.lastIndexOf('<', at - 1);
-      if (open < 0 || line.startsWith('</', open)) break;
+      if (open < 0 ||
+          line.startsWith('</', open) ||
+          line.indexOf('>', open) != at - 1) {
+        break;
+      }
       at = open;
     }
     if (at < sign.length || !line.startsWith(sign, at - sign.length)) break;
