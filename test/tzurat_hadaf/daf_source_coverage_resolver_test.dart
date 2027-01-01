@@ -15,6 +15,7 @@ import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/migration/models/line.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
+import 'package:otzaria/tzurat_hadaf/repository/fixed_page_layout_export.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 
@@ -26,6 +27,24 @@ class _RetiringRepository extends SeforimRepository {
     final lines = await super.getLines(bookId, startIndex, endIndex);
     database.retire();
     return lines;
+  }
+}
+
+/// סופר את בדיקות גרסת המסד, וקורא ל-[onCheck] אחרי כל אחת.
+class _CountingRepository extends SeforimRepository {
+  _CountingRepository(super.database);
+
+  int checks = 0;
+  void Function(int check)? onCheck;
+
+  @override
+  Future<void Function()> captureDataVersion() async {
+    final check = await super.captureDataVersion();
+    return () {
+      check();
+      checks++;
+      onCheck?.call(checks);
+    };
   }
 }
 
@@ -289,6 +308,115 @@ void main() {
       );
     },
   );
+
+  group('a page of many runs from few sources', () {
+    const runs = 300;
+    final page = DafPage(
+      tract: 'volume',
+      page: 'many',
+      width: 100,
+      height: 150,
+      boldEm: 1,
+      leadEm: 1,
+      elements: [
+        DafElement(
+          classes: ['line'],
+          runs: [for (var i = 0; i < runs; i++) DafRun('$i ', const [])],
+        ),
+      ],
+    );
+    DafCoveredSource line(int index) => source(
+      first: 4 + index,
+      last: 4 + index,
+      digest: DafSourceCoverage.textHash(jsonEncode([rows[index]])),
+    );
+    // כמו במהדורות בפורמט 1: אובייקט מקור נפרד לכל ריצה.
+    final coverage = DafSourceCoverage({
+      DafSourceCoverage.pageKey(page.tract, page.page): [
+        for (var i = 0; i < runs; i++)
+          DafCoveredRun(
+            0,
+            i,
+            DafSourceCoverage.textHash('$i '),
+            source: line(i % 2),
+          ),
+      ],
+    });
+
+    test('checks the library per source, not per run', () async {
+      final plain = await fixture(level: 2);
+      final repository = _CountingRepository(plain.database);
+      final policy = DafOutputPolicy(
+        coverage,
+        currentLibrary: () => repository,
+      );
+      await policy.include(page);
+      expect(
+        policy.protection,
+        const BookProtection(level: 2, bannerText: 'original credit'),
+      );
+      expect(policy.linesOf(1), 2);
+      expect(policy.baseCopySegments, 2);
+      expect(repository.checks, inInclusiveRange(1, 20));
+    });
+
+    test('a write after the last source was checked is still seen', () async {
+      final plain = await fixture(level: 0, wal: true);
+      final writer = sqlite3.open(plain.database.path);
+      addTearDown(writer.close);
+      final repository = _CountingRepository(plain.database);
+      DafOutputPolicy policy() =>
+          DafOutputPolicy(coverage, currentLibrary: () => repository);
+      // האימות של הספרייה נשמר מהמעבר הראשון, ולכן נספר רק השני.
+      await policy().include(page);
+      repository.checks = 0;
+      final each = policy();
+      await each.protectionOf(line(0));
+      await each.protectionOf(line(1));
+      final afterLastSource = repository.checks;
+
+      repository.checks = 0;
+      repository.onCheck = (check) {
+        if (check == afterLastSource) {
+          writer.execute('UPDATE book_protection SET level=2 WHERE bookId=1');
+        }
+      };
+      await expectLater(policy().include(page), throwsStateError);
+    });
+
+    test('text of a protected source is withheld in every run', () async {
+      final release = await fixedPageTextRelease(
+        page,
+        coverage: coverage,
+        resolve: (source) async =>
+            BookProtection(level: source.firstLine == 4 ? 2 : 0),
+      );
+      for (var i = 0; i < runs; i++) {
+        expect(
+          release.withheld(0, i),
+          i.isEven ? FixedPageTextWithheld.protected : null,
+        );
+        expect(release.sourceBook(0, i)?.firstLine, 4 + i % 2);
+      }
+    });
+
+    test(
+      'a range that leaves out the first run of a source keeps the source',
+      () async {
+        final repository = await fixture(level: 2);
+        final policy = DafOutputPolicy(
+          coverage,
+          currentLibrary: () => repository,
+        );
+        // '0 ' ו-'1 ' בחוץ, '2 ' בפנים: המקור הראשון נכלל רק מהמופע השני שלו.
+        await policy.include(page, ranges: {0: (4, 6)});
+        expect(policy.linesOf(1), 1);
+        expect(policy.protection.level, 2);
+        await policy.include(page, ranges: {0: (4, 8)});
+        expect(policy.linesOf(1), 2);
+      },
+    );
+  });
 
   test(
     'covered selection limits the base book by its own lines only',

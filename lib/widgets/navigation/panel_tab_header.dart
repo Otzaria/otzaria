@@ -124,7 +124,10 @@ class _PanelOpenHandleState extends State<PanelOpenHandle> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final label = context.settingsText('הצג מפרשים');
+    // container: צומת משלה. בלעדיו התווית, התפקיד והלחיצה נוחתים על צומת
+    // ההורה, ובקורא הטקסט כל אזור הקריאה הוקרא כלחצן "הצג מפרשים".
     return Semantics(
+      container: true,
       button: true,
       label: label,
       excludeSemantics: true,

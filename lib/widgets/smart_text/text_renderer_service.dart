@@ -176,6 +176,7 @@ class TextRendererService {
       isSearchResultLine: settings.isSearchResultLine,
       yellowBackground: settings.highlightYellowBackground,
       partialWordMatch: settings.partialWordHighlight,
+      localLiteralSearch: settings.localLiteralSearch,
       punctuationHidden: settings.removePunctuation,
       previousLine: neighbour(settings.previousLineText),
       nextLine: neighbour(settings.nextLineText),

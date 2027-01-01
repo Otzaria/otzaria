@@ -74,6 +74,8 @@ const List<double> kTikkunZoomStops = [
   3.0,
 ];
 
+typedef TikkunSettingsChange = TikkunSettings Function(TikkunSettings);
+
 class TikkunSettings extends Equatable {
   final String stamFont;
   final String nikudFont;
@@ -253,49 +255,43 @@ class TikkunSettingsStore {
     );
   }
 
-  Future<void> save(TikkunSettings s) async {
-    await Settings.setValue<double>(TikkunSettingsKeys.zoom, s.zoom);
-    await Settings.setValue<String>(TikkunSettingsKeys.stamFont, s.stamFont);
-    await Settings.setValue<String>(TikkunSettingsKeys.nikudFont, s.nikudFont);
-    await Settings.setValue<double>(
-      TikkunSettingsKeys.lineSpacing,
-      s.lineSpacing,
-    );
-    await Settings.setValue<bool>(TikkunSettingsKeys.hideStam, s.hideStam);
-    await Settings.setValue<bool>(TikkunSettingsKeys.hideNikud, s.hideNikud);
-    await Settings.setValue<bool>(
-      TikkunSettingsKeys.swapColumns,
-      s.swapColumns,
-    );
-    await Settings.setValue<bool>(
-      TikkunSettingsKeys.hideRowBorders,
-      s.hideRowBorders,
-    );
-    await Settings.setValue<bool>(
-      TikkunSettingsKeys.hideDivineName,
-      s.hideDivineName,
-    );
-    await Settings.setValue<bool>(
-      TikkunSettingsKeys.centerSingleColumn,
-      s.centerSingleColumn,
-    );
-    await Settings.setValue<String>(
-      TikkunSettingsKeys.startupMode,
-      s.startupMode,
-    );
-    await Settings.setValue<String>(TikkunSettingsKeys.nusach, s.nusach);
-    if (s._nusachLandOverride != null) {
-      await Settings.setValue<String>(
-        TikkunSettingsKeys.nusachLand,
-        s._nusachLandOverride,
-      );
+  /// שמות המפתחות שהשתנו באחסון ו-[load] תלוי בהם, מכל מסך או חלון.
+  Stream<String> get changes => Settings.changes.where(
+    (key) =>
+        key == SettingsRepository.keySelectedCity ||
+        _storedValues(const TikkunSettings()).containsKey(key),
+  );
+
+  /// שומר את [s]. עם [previous] נכתב רק מה שהשתנה ממנו: אותן הגדרות נערכות גם
+  /// במסך ההגדרות, וכתיבת כולן הייתה דורסת את מה שנבחר שם.
+  Future<void> save(TikkunSettings s, {TikkunSettings? previous}) async {
+    final before = previous == null
+        ? const <String, Object?>{}
+        : _storedValues(previous);
+    for (final MapEntry(:key, :value) in _storedValues(s).entries) {
+      // null: המנהג נגזר מהעיר, ואין לקבע אותו.
+      if (value == null || value == before[key]) continue;
+      await Settings.setValue<Object>(key, value);
     }
-    await Settings.setValue<String>(
-      TikkunSettingsKeys.decalogueTaam,
-      s.decalogueTaam.id,
-    );
-    await Settings.setValue<String>(TikkunSettingsKeys.vavKetia, s.vavKetia.id);
   }
+
+  static Map<String, Object?> _storedValues(TikkunSettings s) => {
+    TikkunSettingsKeys.zoom: s.zoom,
+    TikkunSettingsKeys.stamFont: s.stamFont,
+    TikkunSettingsKeys.nikudFont: s.nikudFont,
+    TikkunSettingsKeys.lineSpacing: s.lineSpacing,
+    TikkunSettingsKeys.hideStam: s.hideStam,
+    TikkunSettingsKeys.hideNikud: s.hideNikud,
+    TikkunSettingsKeys.swapColumns: s.swapColumns,
+    TikkunSettingsKeys.hideRowBorders: s.hideRowBorders,
+    TikkunSettingsKeys.hideDivineName: s.hideDivineName,
+    TikkunSettingsKeys.centerSingleColumn: s.centerSingleColumn,
+    TikkunSettingsKeys.startupMode: s.startupMode,
+    TikkunSettingsKeys.nusach: s.nusach,
+    TikkunSettingsKeys.nusachLand: s._nusachLandOverride,
+    TikkunSettingsKeys.decalogueTaam: s.decalogueTaam.id,
+    TikkunSettingsKeys.vavKetia: s.vavKetia.id,
+  };
 
   /// מנהג הקריאות לפי העיר שנבחרה בלוח השנה, אם נבחרה.
   static String? _calendarLand() {

@@ -73,11 +73,17 @@ class TabsState extends Equatable {
   }) {
     final nextTabs = tabs ?? this.tabs;
     final nextIndex = currentTabIndex ?? this.currentTabIndex;
-    final nextRawActivePane = switch (activePane) {
+    var nextRawActivePane = switch (activePane) {
       _ActivePaneUnchanged() => rawActivePane,
       _ActivePaneClear() => null,
       _ActivePaneSet(:final pane) => pane,
     };
+    // חלונית שנסגרה מחזיקה את הטאב ואת כל תוכנו; היא לא תחזור להיות פעילה.
+    if (tabs != null &&
+        nextRawActivePane != null &&
+        !tabs.any((tab) => leafPanes(tab).contains(nextRawActivePane))) {
+      nextRawActivePane = null;
+    }
     return TabsState(
       tabs: nextTabs,
       currentTabIndex: nextIndex,

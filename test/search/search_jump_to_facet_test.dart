@@ -263,6 +263,125 @@ void main() {
     expect(bloc.received.whereType<SetFacet>(), isEmpty);
   });
 
+  test('לחיצה בזמן טעינת עמוד המשך אינה הולכת לאיבוד', () async {
+    // עמוד המשך בטעינה: isLoading, ואין קפיצה שממתינה
+    bloc.add(LoadMoreResults());
+    await until(() => repository.pages.isNotEmpty);
+    expect(bloc.state.isLoading, isTrue);
+
+    bloc.add(JumpToFacet('/ב', run: bloc.searchRunId));
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    // הלחיצה מחכה לסוף הטעינה, ולא מתחרה בעמוד ההמשך
+    expect(repository.rows, isEmpty);
+    repository.pages.single.result.complete([_result(1, 2), _result(1, 3)]);
+
+    // כשהטעינה נגמרת הלחיצה מתבצעת: גלילה לקטגוריה, לא סינון
+    await until(() => repository.rows.isNotEmpty);
+    expect(repository.rows.single.facet, '/ב');
+    repository.rows.single.row.complete(7);
+    await until(() => repository.pages.length == 2);
+    expect(repository.pages[1].request.offset, 7);
+    repository.pages[1].result.complete([_result(2, 7), _result(2, 8)]);
+    await until(() => bloc.state.jump?.row == 7);
+    expect(bloc.received.whereType<SetFacet>(), isEmpty);
+  });
+
+  test('בזמן טעינה: הלחיצה האחרונה מחליפה את הקודמת', () async {
+    bloc.add(LoadMoreResults());
+    await until(() => repository.pages.isNotEmpty);
+
+    bloc.add(JumpToFacet('/א', run: bloc.searchRunId));
+    bloc.add(JumpToFacet('/ב', run: bloc.searchRunId));
+    await Future<void>.delayed(Duration.zero);
+    repository.pages.single.result.complete([_result(1, 2), _result(1, 3)]);
+
+    await until(() => repository.rows.isNotEmpty);
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.rows.map((r) => r.facet), ['/ב']);
+  });
+
+  test('בזמן טעינה: חיפוש חדש מבטל את הלחיצה ששמורה', () async {
+    bloc.add(LoadMoreResults());
+    await until(() => repository.pages.isNotEmpty);
+    bloc.add(JumpToFacet('/ב', run: bloc.searchRunId));
+    await Future<void>.delayed(Duration.zero);
+
+    // עצירה (כמו כל הרצה חדשה) מחליפה את מזהה ההרצה
+    final run = bloc.searchRunId;
+    bloc.publish(bloc.state.copyWith(isSlowSearch: true));
+    bloc.add(StopSearch());
+    await until(() => bloc.searchRunId != run);
+    repository.pages.single.result.complete([_result(1, 2), _result(1, 3)]);
+    await until(() => !bloc.state.isLoading);
+    for (var i = 0; i < 5; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(repository.rows, isEmpty);
+    expect(bloc.state.jump, isNull);
+    expect(bloc.received.whereType<SetFacet>(), isEmpty);
+  });
+
+  test('בזמן טעינה: עמוד המשך שנכשל אינו מבטל את הלחיצה', () async {
+    // הודעת השגיאה של עמוד שנכשל צריכה binding
+    TestWidgetsFlutterBinding.ensureInitialized();
+    bloc.add(LoadMoreResults());
+    await until(() => repository.pages.isNotEmpty);
+    bloc.add(JumpToFacet('/ב', run: bloc.searchRunId));
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.rows, isEmpty);
+
+    repository.pages.single.result.completeError(StateError('engine'));
+    await until(() => repository.rows.isNotEmpty);
+    expect(repository.rows.single.facet, '/ב');
+    repository.rows.single.row.complete(1);
+    // השורה כבר בחלון: גלילה בלי עמוד נוסף
+    await until(() => bloc.state.jump?.row == 1);
+    expect(repository.pages, hasLength(1));
+    expect(bloc.received.whereType<SetFacet>(), isEmpty);
+  });
+
+  test('בזמן טעינה: סגירת החיפוש משחררת את הלחיצה ששמורה', () async {
+    bloc.add(LoadMoreResults());
+    await until(() => repository.pages.isNotEmpty);
+    bloc.add(JumpToFacet('/ב', run: bloc.searchRunId));
+    await Future<void>.delayed(Duration.zero);
+
+    await bloc.close().timeout(const Duration(seconds: 2));
+    repository.pages.single.result.complete([_result(1, 2)]);
+    for (var i = 0; i < 5; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(repository.rows, isEmpty);
+  });
+
+  test('לחיצה בזמן טעינת העמוד הקודם מתבצעת בסופה', () async {
+    bloc.add(JumpToFacet('/ב', run: bloc.searchRunId));
+    await until(() => repository.rows.isNotEmpty);
+    repository.rows.single.row.complete(7);
+    await until(() => repository.pages.isNotEmpty);
+    repository.pages.single.result.complete([_result(2, 7), _result(2, 8)]);
+    await until(() => !bloc.state.isLoading);
+
+    bloc.add(LoadEarlierResults());
+    await until(() => repository.pages.length == 2);
+    expect(bloc.state.isLoading, isTrue);
+    bloc.add(JumpToFacet('/א', run: bloc.searchRunId));
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.rows, hasLength(1));
+    repository.pages[1].result.complete([_result(1, 5), _result(1, 6)]);
+
+    await until(() => repository.rows.length == 2);
+    expect(repository.rows[1].facet, '/א');
+    repository.rows[1].row.complete(0);
+    await until(() => repository.pages.length == 3);
+    expect(repository.pages[2].request.offset, 0);
+    repository.pages[2].result.complete([_result(1, 0), _result(1, 1)]);
+    await until(() => bloc.state.jump?.row == 0);
+    expect(bloc.received.whereType<SetFacet>(), isEmpty);
+  });
+
   test('בלי שורה מדויקת (רלוונטיות, איחוד) הלחיצה מסננת כמו קודם', () async {
     bloc.add(JumpToFacet('/ב', run: bloc.searchRunId));
     await until(() => repository.rows.isNotEmpty);

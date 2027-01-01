@@ -72,6 +72,9 @@ class _AppVirtualWindowFrameState extends State<AppVirtualWindowFrame> {
         cursor: cursor,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
+          // פס לעכבר בלבד (במקלדת: Alt+רווח של המערכת). בלי זה כל פס היה
+          // צומת נגישות בלי שם עם פעולות גלילה.
+          excludeFromSemantics: true,
           onPanStart: (_) => (_window as AppWindowResizing).startResizing(edge),
           onDoubleTap: edge == ResizeEdge.top
               ? () => (_window as AppWindowResizing).maximizeVertically()

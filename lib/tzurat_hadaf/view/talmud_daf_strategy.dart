@@ -1,14 +1,9 @@
 import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
-import 'package:otzaria/text_book/view/commentary_list_base.dart';
-import 'package:otzaria/widgets/text/app_section_label.dart';
-import 'package:otzaria/text_book/widgets/text_book_state_builder.dart';
+import 'package:otzaria/text_book/view/commentary_pane/commentary_pane_controller.dart';
+import 'package:otzaria/text_book/view/commentary_pane/reader_commentary_pane.dart';
 import 'package:otzaria/text_book/utils/per_book_display_settings.dart';
 import 'package:otzaria/text_book/utils/section_search_utils.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
-import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
-import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
-import 'package:otzaria/tabs/bloc/tabs_event.dart';
-import 'package:otzaria/tabs/models/commentators_tab.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -34,15 +29,11 @@ import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/utils/open_personal_notes_target.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
+import 'package:otzaria/utils/text/ref_helper.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
-import 'package:otzaria/settings/engine/settings_state.dart';
-import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
-import 'package:otzaria/widgets/commentary/links_list_view.dart';
-import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
-import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/printing/reader_print_delegate.dart';
 import 'package:otzaria/printing/pdf_export_cancellation.dart';
 import 'package:otzaria/printing/view/printing_screen.dart';
@@ -53,12 +44,14 @@ import 'package:otzaria/text_book/view/reader_print_actions.dart'
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
 
+import '../models/daf_commentary_scope.dart';
 import '../models/daf_reader_actions.dart';
 import '../models/fixed_page_session.dart';
 import '../models/daf_reader_geometry.dart';
 import '../repository/daf_commentary_repository.dart';
 import '../repository/daf_divine_names.dart';
 import '../utils/daf_page_text_profile.dart';
+import 'daf_commentary_content.dart';
 import 'daf_highlights.dart';
 import 'daf_print.dart';
 import 'daf_print_range.dart';
@@ -79,7 +72,6 @@ import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_locator.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_view.dart';
 import 'package:otzaria/tzurat_hadaf/view/fixed_page_unavailable.dart';
-import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -104,8 +96,6 @@ class TalmudDafStrategyImpl extends TextBookViewStrategy {
       lines: config.tab.lines,
       tab: config.tab,
       openBookCallback: config.openBookCallback,
-      initialSidebarTabIndex: config.pageShapeSidebarTabNotifier?.value,
-      sidebarTabNotifier: config.pageShapeSidebarTabNotifier,
       focusKey: config.tab,
       settingsKey: PerBookSettings.bookKey(config.tab.book),
       onSelectedTextChanged: config.onSelectedTextChanged,
@@ -127,8 +117,6 @@ class TalmudDafBookView extends StatefulWidget {
     this.tab,
     this.openBookCallback,
     this.resolveTarget = DafCommentaryRepository.resolveOfficialTarget,
-    this.initialSidebarTabIndex,
-    this.sidebarTabNotifier,
     this.focusKey,
     this.settingsKey,
     this.onVisibleLinesChanged,
@@ -153,8 +141,6 @@ class TalmudDafBookView extends StatefulWidget {
 
   /// איתור הספר והשורה של יעד שנלחץ בעמוד.
   final DafTargetResolver resolveTarget;
-  final int? initialSidebarTabIndex;
-  final ValueNotifier<int?>? sidebarTabNotifier;
   final Object? focusKey;
   final String? settingsKey;
   final ValueChanged<List<int>>? onVisibleLinesChanged;
@@ -180,16 +166,19 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   final _navigator = TalmudDafNavigator();
   final _commands = DafReaderCommands();
   DafCommentaryRepository? _commentaries;
-  bool _paneOpen = false, _segmentScope = false;
-
-  /// הבחירה המפורשת של המשתמש בין "לפי עמוד" ל"לפי קטע"; לחיצה על קטע לא דורסת אותה.
-  bool? _chosenScope;
-  int _paneIndex = 0;
-  List<int> _pageLines = const [];
+  final _pane = CommentaryPaneController()..rememberOpenState = true;
+  late final _scope = DafCommentaryScope(
+    // שורה של הספר הפתוח שייכת לו גם כשעמודה כבר לא גלוי.
+    isOwnLine: (source) =>
+        source is DafCoveredTextSource &&
+        matchesFixedPageSource(widget.book, source.covered),
+    loadLinks: (sources) =>
+        _commentaries?.segment(sources) ?? Future.value(const <Link>[]),
+    selectLine: _selectLine,
+    onSourcesChanged: (sources) => _highlights?.focus = sources,
+  );
   String? _visibleTitle;
   int _visibleRequest = 0, _navigationRequest = 0;
-  List<DafTextSource> _sources = const [];
-  Future<List<Link>>? _commentaryLinks;
   DafSelectionActions? _actions;
   BookProtection _pagesProtection = BookProtection.none;
   final _pageProtection =
@@ -200,24 +189,25 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   @override
   void initState() {
     super.initState();
-    widget.sidebarTabNotifier?.addListener(_openRequestedSidebarTab);
     final tab = widget.tab;
     if (tab != null) {
       _commands.register(tab);
       _commentaries = DafCommentaryRepository(tab.bloc.repository, widget.book);
-      _paneOpen = widget.initialSidebarTabIndex != null;
+      _pane.attach(tab);
       _actions = DafSelectionActions(
         tab: tab,
         settings: () => context.read<SettingsBloc>().state,
         coveredText: _coveredText,
-        fallbackLine: () => _pageLines.firstOrNull ?? widget.textIndex,
+        fallbackLine: () => _scope.pageLines.firstOrNull ?? widget.textIndex,
         showSegmentCommentary: _showSegmentCommentary,
-        openSidebarTab: _openSidebarTab,
+        openSidebarTab: _pane.open,
         onSelectedTextChanged: widget.onSelectedTextChanged,
         openLeftPaneTab: widget.openLeftPaneTab,
         currentSelection: () => _commands.selection,
         verifiedSources: () async =>
             await _commands.verifiedSources?.call() ?? const [],
+        completeReportSources: () async =>
+            await _commands.completeReportSources?.call() ?? const [],
       );
       _commands.attachSelectionPrint(_printSelection);
       _commands.flushSelection = () async {
@@ -243,15 +233,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   }
 
   @override
-  void didUpdateWidget(TalmudDafBookView oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.sidebarTabNotifier != widget.sidebarTabNotifier) {
-      oldWidget.sidebarTabNotifier?.removeListener(_openRequestedSidebarTab);
-      widget.sidebarTabNotifier?.addListener(_openRequestedSidebarTab);
-    }
-  }
-
-  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _highlights?.palette = DafHighlightPalette.of(
@@ -270,13 +251,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       bookId: personalNotesBookKey(widget.book),
       categoryId: widget.book.categoryId,
       lineNumber: line + 1,
-      visibleLineIndices: _pageLines,
+      visibleLineIndices: _scope.pageLines,
     );
-    setState(() {
-      _paneIndex = kNotesTabIndex;
-      _paneOpen = true;
-    });
-    _commands.reportSidebar(_paneIndex);
+    _pane.showBookNotes();
   }
 
   Future<void> _printCurrent() async {
@@ -302,21 +279,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     unawaited(_actions!.handleDynamicCopy(request, _commands.selection));
   }
 
-  void _openRequestedSidebarTab() {
-    final index = widget.sidebarTabNotifier?.value;
-    if (index == null) return;
-    _openSidebarTab(index);
-  }
-
-  void _openSidebarTab(int index) {
-    setState(() {
-      _paneIndex = index.clamp(0, kSidebarTabCount - 1);
-      _paneOpen = true;
-    });
-    _commands.reportSidebar(_paneIndex);
-    _refreshCommentary();
-  }
-
   Future<void> _showSegmentCommentary(List<DafTextSource> sources) async {
     if (sources.any((s) => s is! DafCoveredTextSource)) {
       final verify = _commands.verifiedSources;
@@ -330,87 +292,28 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     if (sources.isEmpty || sources.any((s) => s is! DafCoveredTextSource)) {
       return;
     }
-    _sources = sources;
-    _highlights?.focus = _sources;
-    _openSidebarTab(kCommentaryTabIndex);
-    _setSegmentScope(true);
+    _scope
+      ..setSources(sources)
+      ..show(bySegment: true);
+    _pane.open(kCommentaryTabIndex);
   }
 
-  void _toggleCommentary() {
-    setState(() {
-      _paneOpen = !_paneOpen;
-    });
-    _commands.reportSidebar(_paneOpen ? _paneIndex : null);
-    if (_paneOpen) _refreshCommentary();
-  }
-
-  /// המפרשים של המקורות מספרים אחרים נטענים מחדש בבנייה הבאה.
-  void _refreshCommentary() {
-    if (!mounted) return;
-    setState(() => _commentaryLinks = null);
-  }
-
-  /// נטען פעם אחת לכל קבוצת מקורות; כך אין Future ריק שמשאיר מחוון טעינה.
-  Future<List<Link>> _foreignCommentary() {
-    final repository = _commentaries;
-    if (repository == null) return Future.value(const <Link>[]);
-    return _commentaryLinks ??= repository.segment(_foreignSources)..ignore();
-  }
-
-  /// שורה של הספר הפתוח שייכת לו גם כשעמודה כבר לא גלוי.
-  bool _isOwnLine(DafTextSource source) =>
-      source is DafCoveredTextSource &&
-      matchesFixedPageSource(widget.book, source.covered);
-
-  List<int> get _segmentLines => [
-    for (final source in _sources)
-      if (_isOwnLine(source)) source.lineIndex!,
-  ];
-
-  List<DafTextSource> get _foreignSources => [
-    for (final source in _sources)
-      if (!_isOwnLine(source)) source,
-  ];
-
-  void _setSegmentScope(bool segment) {
-    _segmentScope = segment;
-    _selectSegment(segment);
-    _refreshCommentary();
-  }
-
-  void _selectSegment(bool select) {
+  void _selectLine(int? line) {
     final tab = widget.tab;
     final state = tab?.bloc.state;
     if (tab == null || state is! TextBookLoaded) return;
-    final selected = select ? _segmentLines.firstOrNull : null;
-    if (state.selectedIndex != selected) {
-      tab.bloc.add(UpdateSelectedIndex(selected));
-    }
+    if (state.selectedIndex != line) tab.bloc.add(UpdateSelectedIndex(line));
   }
 
   /// לחיצה על קטע בוחרת אותו ופותחת את החלונית; סימן הפניה פותח את לשונית המפרשים.
   void _segmentTapped(List<DafTextSource> sources, {required bool isMark}) {
     if (widget.tab == null) return;
     if (sources.isEmpty || sources.any((s) => s is! DafCoveredTextSource)) {
-      _sources = const [];
-      _highlights?.focus = _sources;
-      _selectSegment(false);
-      _refreshCommentary();
+      _scope.setSources(const []);
       return;
     }
-    _sources = sources;
-    _highlights?.focus = _sources;
-    if (isMark) _paneIndex = kCommentaryTabIndex;
-    if (!_paneOpen) {
-      setState(() => _paneOpen = true);
-    }
-    _commands.reportSidebar(_paneIndex);
-    if (_chosenScope == false) {
-      _selectSegment(true);
-      _refreshCommentary();
-    } else {
-      _setSegmentScope(true);
-    }
+    _scope.showTapped(sources);
+    _pane.open(isMark ? kCommentaryTabIndex : null);
   }
 
   /// לחיצה על ריצה עם יעד פותחת אותו כמו כל קישור. כשהכתובת אינה בספר נפתח הספר
@@ -456,6 +359,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     unawaited(_refreshPagesProtection(refs));
     final lines = <int>{};
     var currentLines = const <int>[];
+    String? sourceTitle;
     if (location.map.hasSourceRanges) {
       final held = _held;
       if (held == null) return;
@@ -472,6 +376,10 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           if (ref == current) currentLines = verified;
           lines.addAll(verified);
         }
+        sourceTitle = await location.map.titleForPages(
+          [for (final ref in refs) location.map.stems.indexOf(ref.stem)],
+          (line) => heRefFromDbLine(widget.book, line),
+        );
       } catch (_) {
         if (mounted && request == _visibleRequest) {
           UiSnack.showError(CommonMessages.loadFailed);
@@ -500,9 +408,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       }
     }
     final ordered = lines.toList()..sort();
-    final title = refs
-        .map((ref) => location.map.labelForStem(ref.stem))
-        .join('–');
+    final title =
+        sourceTitle ??
+        refs.map((ref) => location.map.labelForStem(ref.stem)).join('–');
     final currentLine = currentLines.firstOrNull;
     if (currentLine != null) widget.tab?.lastFixedPage = current;
     if (ordered.isNotEmpty) {
@@ -513,28 +421,35 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       );
     }
     _commands.pageLines = currentLines;
-    if (listEquals(_pageLines, ordered) && _visibleTitle == title) return;
+    if (listEquals(_scope.pageLines, ordered) && _visibleTitle == title) return;
     _visibleTitle = title;
-    _pageLines = ordered;
     _highlights?.pageLines = ordered;
+    _scope.showPageLines(ordered);
     if (ordered.isNotEmpty) {
       widget.tab?.bloc.add(UpdateVisibleIndecies(ordered, currentTitle: title));
       widget.onVisibleLinesChanged?.call(ordered);
+    } else if (sourceTitle != null) {
+      // עמוד בלי שורה של הספר (הקדמות, פירושים): רק הכותרת מתעדכנת.
+      final bloc = widget.tab?.bloc;
+      final state = bloc?.state;
+      if (state is TextBookLoaded) {
+        bloc!.add(
+          UpdateVisibleIndecies(state.visibleIndices, currentTitle: title),
+        );
+      }
     }
-    if (_paneOpen && !_segmentScope) _refreshCommentary();
   }
 
   void _textSources(List<DafTextSource> sources) {
-    _sources = sources.every((s) => s is DafCoveredTextSource)
+    final covered = sources.every((s) => s is DafCoveredTextSource)
         ? sources
-        : const [];
+        : const <DafTextSource>[];
     final selection = _commands.selection;
     if (selection != null) {
-      unawaited(_actions?.selectionChanged(selection, _sources));
+      unawaited(_actions?.selectionChanged(selection, covered));
     }
-    _highlights?.focus = _sources;
-    if (_sources.isEmpty) _selectSegment(false);
-    if (_paneOpen && _segmentScope) _setSegmentScope(true);
+    _scope.setSources(covered);
+    if (_pane.isOpen && _scope.bySegment) _scope.show(bySegment: true);
   }
 
   /// כיתוב המקור כולל את הספרים המוגנים שעל העמודים המוצגים, כמו בהדפסת עמוד.
@@ -883,135 +798,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     );
   }
 
-  Widget _commentaryPane() => BlocBuilder<SettingsBloc, SettingsState>(
-    builder: (context, settings) {
-      final state = widget.tab!.bloc.state;
-      if (state is! TextBookLoaded) return const LoadingIndicator();
-      final compact = AppDensity.of(context).isCompact;
-      ActionButtonData scope(bool segment) => ActionButtonData.simple(
-        icon: segment
-            ? FluentIcons.text_quote_24_regular
-            : FluentIcons.document_one_page_24_regular,
-        tooltip: segment ? 'מפרשים לפי קטע מסומן או לחוץ' : 'מפרשים לפי עמוד',
-        compact: compact,
-        selected: _segmentScope == segment,
-        actionId: segment
-            ? ToolbarActionId.commentaryScopeSegment
-            : ToolbarActionId.commentaryScopePage,
-        onPressed: () {
-          _chosenScope = segment;
-          _setSegmentScope(segment);
-        },
-      );
-      final fontSize = commentatorsFontSizeOf(context, settings);
-      return Column(
-        children: [
-          ResponsiveActionBar(
-            actions: [scope(false), scope(true)],
-            alwaysInMenu: const [],
-          ),
-          if (_segmentScope && _sources.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.all(AppTokens.spaceSM),
-              child: Text(
-                _sources
-                    .map((s) => s.ref.isEmpty ? s.title! : s.ref)
-                    .join(' · '),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          Expanded(child: _commentaryBody(fontSize)),
-        ],
-      );
-    },
-  );
-
-  Widget _commentaryBody(double fontSize) {
-    if (!_segmentScope) return _commentaryList(_pageLines, fontSize);
-    if (_sources.isEmpty) {
-      return const OtzariaEmptyState(
-        icon: FluentIcons.book_question_mark_24_regular,
-        title: 'בחר או לחץ על קטע בעל עוגן מקור',
-      );
-    }
-    final lines = _segmentLines;
-    if (_foreignSources.isEmpty) return _commentaryList(lines, fontSize);
-    if (lines.isEmpty) return _foreignLinks(fontSize);
-    // קטע מעורב: מפרשי שורות הספר, ומתחתם מפרשי המקורות מספרים אחרים.
-    return Column(
-      children: [
-        Expanded(child: _commentaryList(lines, fontSize)),
-        const AppSectionLabel('מקורות מספרים אחרים'),
-        Expanded(child: _foreignLinks(fontSize)),
-      ],
-    );
-  }
-
-  Widget _foreignLinks(double fontSize) {
-    return FutureBuilder<List<Link>>(
-      future: _foreignCommentary(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const LoadingIndicator();
-        }
-        if (snapshot.hasError) {
-          return const OtzariaEmptyState(
-            icon: FluentIcons.book_question_mark_24_regular,
-            title: 'לא ניתן לטעון מפרשים לקטע זה',
-          );
-        }
-        final links = snapshot.data ?? const <Link>[];
-        return TextBookStateBuilder(
-          builder: (context, state) => LinksListView(
-            links: links,
-            chipSourceLinks: links,
-            openBookTitle: widget.book.title,
-            selectedLinkTypes: state.selectedLinkTypes,
-            onSelectedLinkTypesChanged: (types) =>
-                widget.tab!.bloc.add(UpdateLinkTypeFilter(types)),
-            openBookCallback: widget.openBookCallback!,
-            fontSize: fontSize,
-            displayProfile: state.commentaryDisplayProfile,
-            copyDisplayProfile: state.displayProfile(
-              target: TextTarget.commentary,
-              channel: TextChannel.copy,
-            ),
-            contentScopeKey: _foreignSources
-                .whereType<DafCoveredTextSource>()
-                .map((s) => '${s.bookId}:${s.lineIndex}')
-                .join('|'),
-            emptyMessage: 'אין מפרשים לקטע זה',
-            personalNotesLoader: loadStoredPersonalNotes,
-          ),
-        );
-      },
-    );
-  }
-
-  /// הרשימה הרגילה: בחירת המפרשים, הקבוצות, נושאי הכלים וההערות של הספר.
-  Widget _commentaryList(List<int> lines, double fontSize) {
-    final tab = widget.tab!;
-    return TextBookStateBuilder(
-      builder: (context, state) => CommentaryListBase(
-        key: const ValueKey('fixed_page_commentary_list'),
-        openBookCallback: widget.openBookCallback!,
-        fontSize: fontSize,
-        indexes: lines,
-        showSearch: true,
-        shrinkWrap: false,
-        selectedCommentatorsOverride: state.activeCommentators,
-        onSelectedCommentatorsOverrideChanged: (commentators) =>
-            tab.bloc.add(UpdateCommentators(commentators)),
-        onOpenInNewTab: () => context.read<TabsBloc>().add(
-          AddTab(CommentatorsTab(sourceTab: tab), insertAdjacent: true),
-        ),
-        personalNotesLoader: loadStoredPersonalNotes,
-        isPaneOpen: _paneOpen,
-      ),
-    );
-  }
-
   bool _fallBackToText(int line) {
     final tab = widget.tab;
     if (!mounted || _disposed || tab == null || tab.bloc.isClosed) return false;
@@ -1095,11 +881,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     _locatedEpoch = epoch;
     if (location.tract != _found?.tract) {
       ++_visibleRequest;
-      _pageLines = const [];
       _visibleTitle = null;
-      _sources = const [];
       _actions?.reset();
-      _highlights?.focus = _sources;
+      _scope.clear();
       setState(() {
         _found = location;
         _location = Future.value(location);
@@ -1200,13 +984,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       _locatedEpoch = epoch;
       final tab = widget.tab;
       if (tab != null) {
-        tab.toggleCommentatorsPaneNotifier.addListener(_toggleCommentary);
         ReaderPrintDelegate.register(tab, _printCurrent);
-        _paneOpen =
-            _paneOpen ||
-            context.read<SettingsBloc>().state.defaultCommentaryOpen;
-        _paneIndex = widget.initialSidebarTabIndex ?? _paneIndex;
-        _commands.reportSidebar(_paneOpen ? _paneIndex : null);
       }
       _attachSession(location);
       // ניווט שממתין (למשל מקום הקריאה של הלשונית) מגיע כאן מיד.
@@ -1239,14 +1017,12 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
 
   @override
   void dispose() {
-    widget.sidebarTabNotifier?.removeListener(_openRequestedSidebarTab);
     final lines = widget.lines;
     if (lines != null && lines.externalNavigator == _navigate) {
       lines.externalNavigator = null;
     }
     final tab = widget.tab;
     if (tab != null) {
-      tab.toggleCommentatorsPaneNotifier.removeListener(_toggleCommentary);
       tab.dynamicCopyRequestNotifier.removeListener(_onDynamicCopy);
       ReaderPrintDelegate.unregister(tab, _printCurrent);
     }
@@ -1255,6 +1031,8 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     _commands.dispose();
     _highlights?.dispose();
     _navigator.dispose();
+    _pane.dispose();
+    _scope.dispose();
     _disposed = true;
     _held?.release();
     _held = null;
@@ -1324,7 +1102,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           onBackToText: back,
           copyText: (selection) async =>
               (await _copyText(selection, location)).text,
-          onToggleCommentary: widget.tab == null ? null : _toggleCommentary,
           onTextSources: _textSources,
           onSegmentTap: widget.tab == null ? null : _segmentTapped,
           onTargetTap: widget.openBookCallback == null ? null : _openTarget,
@@ -1353,48 +1130,42 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           ),
         );
         final settings = context.read<SettingsBloc>().state;
-        return AdaptiveSidePane(
-          isOpen: _paneOpen,
-          mainContent:
-              BlocSelector<TextBookBloc, TextBookState, BookProtection>(
-                bloc: widget.tab!.bloc,
-                selector: (state) => state is TextBookLoaded
-                    ? state.protection
-                    : BookProtection.none,
-                builder: (context, protection) {
-                  final banner = combineDafOutputProtection(
-                    protection,
-                    _pagesProtection,
-                  ).bannerText;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (banner != null) BookSourceBanner(text: banner),
-                      Expanded(
-                        key: const ValueKey('daf-reader'),
-                        child: reader,
-                      ),
-                    ],
-                  );
-                },
-              ),
-          paneContent: TabbedCommentaryPanel(
+        return ReaderCommentaryPane(
+          controller: _pane,
+          openBookCallback: widget.openBookCallback!,
+          fontSize: commentatorsFontSizeOf(context, settings),
+          autoOpen: true,
+          commentaryBuilder: (context, buildList) => DafCommentaryContent(
+            scope: _scope,
+            isPaneOpen: _pane.isOpen,
+            buildList: buildList,
             openBookCallback: widget.openBookCallback!,
-            fontSize: commentatorsFontSizeOf(context, settings),
-            showSearch: true,
-            tab: widget.tab,
-            isPaneOpen: _paneOpen,
-            initialTabIndex: _paneIndex,
-            onTabChanged: (index) {
-              _paneIndex = index;
-              _commands.reportSidebar(_paneOpen ? index : null);
-            },
-            onClosePane: _toggleCommentary,
-            commentaryContent: _commentaryPane(),
           ),
-          paneWidth: settings.commentaryPaneWidth,
-          alignment: AlignmentDirectional.centerStart,
-          onClose: _toggleCommentary,
+          reader: Listener(
+            onPointerDown: (_) => _pane.focusBookNotes(),
+            child: BlocSelector<TextBookBloc, TextBookState, BookProtection>(
+              bloc: tab.bloc,
+              selector: (state) => state is TextBookLoaded
+                  ? state.protection
+                  : BookProtection.none,
+              builder: (context, protection) {
+                final banner = combineDafOutputProtection(
+                  protection,
+                  _pagesProtection,
+                ).bannerText;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (banner != null) BookSourceBanner(text: banner),
+                    Expanded(
+                      key: const ValueKey('daf-reader'),
+                      child: reader,
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
         );
       },
     );

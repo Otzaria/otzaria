@@ -47,7 +47,7 @@ class CompanionBookSync {
       lastData = data;
       if (data != null) _retryCurrentLine();
     });
-    if (byHeadings) {
+    if (byHeadings || fallsBackToSiman(primary.book)) {
       var lastCompanionToc = syncData(companion.blocState);
       _companionSubscription = companion.bloc.stream.listen((state) {
         final toc = syncData(state);
@@ -113,6 +113,7 @@ class CompanionBookSync {
 
   /// How far back to look for a line with a base link, past headings.
   static const int _maxLookBack = 8;
+  static const _periMegadimBaseTitle = 'שולחן ערוך, אורח חיים';
 
   Future<int?> _resolveCompanionLine(int primaryLine) async {
     final state = primary.blocState;
@@ -131,10 +132,12 @@ class CompanionBookSync {
       );
     }
 
+    final fallsBack = fallsBackToSiman(state.book);
     final baseLinks = baseLinksNear(
       state.linksByLine,
       primaryLine,
       includeAlternates: triesAlternateBaseLinks(state.book),
+      officialBaseTitle: fallsBack ? _periMegadimBaseTitle : null,
       headingLines: _headingsOf(state.tableOfContents).lines,
       subHeadingParents: _headingsOf(state.tableOfContents).parents,
     );
@@ -146,7 +149,23 @@ class CompanionBookSync {
       );
       if (line != null) return line;
     }
-    return null;
+    return fallsBack ? _sameSiman(state, primaryLine) : null;
+  }
+
+  /// כותרת הסימן בספר הנלווה, או `null` כשהוא כבר בתוך אותו סימן.
+  int? _sameSiman(TextBookLoaded state, int primaryLine) {
+    final companionState = companion.blocState;
+    if (companionState is! TextBookLoaded) return null;
+    final toc = companionState.tableOfContents;
+    final siman = sameSimanLine(
+      state.tableOfContents,
+      primaryLine,
+      toc,
+      simanOnly: true,
+    );
+    final current = companion.lines.position.value?.topLine ?? companion.index;
+    if (siman == sameSimanLine(toc, current, toc, simanOnly: true)) return null;
+    return siman;
   }
 
   Future<int?> _companionLineForBase(
@@ -208,13 +227,19 @@ class CompanionBookSync {
     Map<int, List<Link>> linksByLine,
     int line, {
     required bool includeAlternates,
+    String? officialBaseTitle,
     Set<int> headingLines = const {},
     Map<int, int> subHeadingParents = const {},
   }) sync* {
+    List<Link> linksAt(int index) => _bestBaseLinks(
+      linksByLine[index + 1],
+      includeAlternates,
+      officialBaseTitle,
+    );
     var floor = line - _maxLookBack;
     var forwardDone = false;
     for (var i = line; i >= 0 && i >= floor; i--) {
-      final links = _bestBaseLinks(linksByLine[i + 1], includeAlternates);
+      final links = linksAt(i);
       if (links.isNotEmpty) {
         yield* links;
         return;
@@ -224,7 +249,7 @@ class CompanionBookSync {
         forwardDone = true;
         final last = linksByLine.keys.fold(0, max);
         for (var j = line + 1; j < last && !headingLines.contains(j); j++) {
-          yield* _bestBaseLinks(linksByLine[j + 1], includeAlternates);
+          yield* linksAt(j);
         }
       }
       final parent = subHeadingParents[i];
@@ -233,11 +258,20 @@ class CompanionBookSync {
     }
   }
 
-  static List<Link> _bestBaseLinks(List<Link>? links, bool includeAlternates) {
+  static List<Link> _bestBaseLinks(
+    List<Link>? links,
+    bool includeAlternates,
+    String? officialBaseTitle,
+  ) {
     if (links == null) return const [];
+    bool isBase(Link link) =>
+        LinkTypes.isVirtualSource(link.connectionType) &&
+        (officialBaseTitle == null ||
+            (link.targetSource.isOfficial &&
+                utils.getTitleFromPath(link.path2) == officialBaseTitle));
     Link? best;
     for (final link in links) {
-      if (!LinkTypes.isVirtualSource(link.connectionType)) continue;
+      if (!isBase(link)) continue;
       // The declared base relation wins over a citation stored in reverse.
       if (best == null || link.baseProvenance > best.baseProvenance) {
         best = link;
@@ -250,19 +284,21 @@ class CompanionBookSync {
         for (final link in links)
           if (!identical(link, best) &&
               link.baseProvenance == best.baseProvenance &&
-              LinkTypes.isVirtualSource(link.connectionType))
+              isBase(link))
             link,
     ];
   }
 
   /// The companion line with the same heading path as [line], or `null`.
   /// If the inner heading is missing, falls back to the outer heading.
+  /// [simanOnly]: כותרת הסימן בלבד, גם כשיש באותו סימן סעיף באותו שם.
   @visibleForTesting
   static int? sameSimanLine(
     List<TocEntry> primaryToc,
     int line,
     List<TocEntry> companionToc, {
     bool houseAndGate = false,
+    bool simanOnly = false,
   }) {
     final indexes = houseAndGate ? _houseAndGateIndexes : _simanIndexes;
     _SimanIndex index(List<TocEntry> toc) =>
@@ -270,7 +306,7 @@ class CompanionBookSync {
     final path = index(primaryToc).locationAt(line);
     if (path == null) return null;
     final lines = index(companionToc).linesByLocation;
-    return lines[path] ?? lines[(path.$1, null)];
+    return (simanOnly ? null : lines[path]) ?? lines[(path.$1, null)];
   }
 
   static final _simanIndexes = Expando<_SimanIndex>();

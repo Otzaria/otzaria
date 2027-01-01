@@ -41,6 +41,15 @@ const int kNotesTabIndex = 2;
 const int kSidebarTabCount = 3;
 const int _kLastTabIndex = kSidebarTabCount - 1;
 
+/// בונה את רשימת המפרשים של [indexes], ובלעדיו של הקטע הנוכחי בספר.
+typedef CommentaryListBuilder = Widget Function([List<int>? indexes]);
+
+/// תוכן לשונית המפרשים בתצוגה שמוסיפה לרשימה הרגילה משלה.
+typedef CommentaryContentBuilder = Widget Function(
+  BuildContext context,
+  CommentaryListBuilder buildList,
+);
+
 /// Widget שמציג כרטיסיות עם מפרשים וקישורים בחלונית הצד
 class TabbedCommentaryPanel extends StatefulWidget {
   final Function(OpenedTab) openBookCallback;
@@ -51,9 +60,7 @@ class TabbedCommentaryPanel extends StatefulWidget {
   final Function(int)? onTabChanged; // callback כשהטאב משתנה
   final bool showSplitView; // האם במצב מפוצל (true) או מפרשים למטה (false)
   final SelectionSyncController? selectionSyncController;
-  final ValueListenable<int>? openFilterRequest;
-  final ValueNotifier<int>? openCommentatorsFilterNotifier;
-  final ValueNotifier<int>? closeCommentatorsFilterNotifier;
+  final ValueNotifier<bool?>? filterRequest;
   final TextBookTab? tab; // עבור פתיחת כרטסיית מפרשים
 
   /// מדגיש מונח חיפוש בטאב המפרשים בלי להציג ממשק חיפוש — מונח התוצאה
@@ -76,7 +83,7 @@ class TabbedCommentaryPanel extends StatefulWidget {
   /// "עבור למפרש" מרשימת הסינון במצב "מפרשים מתחת" (#8126). null = בלי כפתור.
   final ValueChanged<String>? onJumpToCommentator;
   final bool isPaneOpen;
-  final Widget? commentaryContent;
+  final CommentaryContentBuilder? commentaryBuilder;
 
   const TabbedCommentaryPanel({
     super.key,
@@ -88,9 +95,7 @@ class TabbedCommentaryPanel extends StatefulWidget {
     this.onTabChanged,
     this.showSplitView = true,
     this.selectionSyncController,
-    this.openFilterRequest,
-    this.openCommentatorsFilterNotifier,
-    this.closeCommentatorsFilterNotifier,
+    this.filterRequest,
     this.tab,
     this.highlightQueryListenable,
     this.onNavigateToLine,
@@ -102,7 +107,7 @@ class TabbedCommentaryPanel extends StatefulWidget {
     this.commentaryScrollTarget,
     this.onJumpToCommentator,
     this.isPaneOpen = true,
-    this.commentaryContent,
+    this.commentaryBuilder,
   });
 
   @override
@@ -113,8 +118,6 @@ class _TabbedCommentaryPanelState extends State<TabbedCommentaryPanel>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
-  // פונקציה ציבורית לעבור לכרטיסיית הקישורים
-
   @override
   void initState() {
     super.initState();
@@ -122,11 +125,10 @@ class _TabbedCommentaryPanelState extends State<TabbedCommentaryPanel>
       0,
       _kLastTabIndex,
     );
-    _tabController = TabController(
+    _tabController = AppTabController(
       length: kSidebarTabCount, // מפרשים, קישורים והערות אישיות
       vsync: this,
       initialIndex: validInitialIndex,
-      animationDuration: AppMotion.tabSwitch,
     );
 
     // מאזין לשינויים בטאב ושומר אותם
@@ -230,50 +232,13 @@ class _TabbedCommentaryPanelState extends State<TabbedCommentaryPanel>
                 controller: _tabController,
                 children: [
                   // כרטיסייה ראשונה: מפרשים (מצב מפוצל) או הגדרות מפרשים (מצב למטה)
-                  if (widget.commentaryContent != null)
-                    widget.commentaryContent!
-                  else if (widget.showSplitView)
-                    BlocBuilder<SettingsBloc, SettingsState>(
-                      builder: (context, settingsState) => CommentaryListBase(
-                        key: const ValueKey('commentary_list_tabbed'),
-                        openBookCallback: widget.openBookCallback,
-                        fontSize: commentatorsFontSizeOf(
-                          context,
-                          settingsState,
-                        ),
-                        showSearch: widget.showSearch,
-                        // ב-shrinkWrap כיווץ מפרש מעלים מהציור את המפרש שמעליו
-                        shrinkWrap: false,
-                        selectionSyncController: widget.selectionSyncController,
-                        openFilterRequest: widget.openFilterRequest,
-                        highlightQueryListenable:
-                            widget.highlightQueryListenable,
-                        selectedCommentatorsOverride: state.activeCommentators,
-                        openFilterNotifier:
-                            widget.openCommentatorsFilterNotifier,
-                        closeFilterNotifier:
-                            widget.closeCommentatorsFilterNotifier,
-                        onSelectedCommentatorsOverrideChanged: (commentators) {
-                          context.read<TextBookBloc>().add(
-                            UpdateCommentators(commentators),
-                          );
-                        },
-                        onOpenInNewTab: widget.tab == null
-                            ? null
-                            : () => context.read<TabsBloc>().add(
-                                AddTab(
-                                  CommentatorsTab(
-                                    sourceTab: widget.tab!,
-                                  ),
-                                  insertAdjacent: true,
-                                ),
-                              ),
-                        onOpenPersonalNote: widget.onOpenPersonalNote,
-                        personalNotesLoader: loadStoredPersonalNotes,
-                        scrollTargetListenable: widget.commentaryScrollTarget,
-                        isPaneOpen: widget.isPaneOpen,
-                      ),
+                  if (widget.commentaryBuilder case final build?)
+                    build(
+                      context,
+                      ([indexes]) => _buildCommentaryList(state, indexes),
                     )
+                  else if (widget.showSplitView)
+                    _buildCommentaryList(state)
                   else
                     CommentatorsListView(
                       key: const ValueKey('commentators_settings_tabbed'),
@@ -311,6 +276,38 @@ class _TabbedCommentaryPanelState extends State<TabbedCommentaryPanel>
       },
     );
   }
+
+  Widget _buildCommentaryList(TextBookLoaded state, [List<int>? indexes]) =>
+      BlocBuilder<SettingsBloc, SettingsState>(
+        builder: (context, settings) => CommentaryListBase(
+          key: const ValueKey('commentary_list_tabbed'),
+          openBookCallback: widget.openBookCallback,
+          fontSize: commentatorsFontSizeOf(context, settings),
+          indexes: indexes,
+          showSearch: widget.showSearch,
+          // ב-shrinkWrap כיווץ מפרש מעלים מהציור את המפרש שמעליו
+          shrinkWrap: false,
+          selectionSyncController: widget.selectionSyncController,
+          pendingFilterRequest: widget.filterRequest,
+          highlightQueryListenable: widget.highlightQueryListenable,
+          selectedCommentatorsOverride: state.activeCommentators,
+          onSelectedCommentatorsOverrideChanged: (commentators) => context
+              .read<TextBookBloc>()
+              .add(UpdateCommentators(commentators)),
+          onOpenInNewTab: widget.tab == null
+              ? null
+              : () => context.read<TabsBloc>().add(
+                  AddTab(
+                    CommentatorsTab(sourceTab: widget.tab!),
+                    insertAdjacent: true,
+                  ),
+                ),
+          onOpenPersonalNote: widget.onOpenPersonalNote,
+          personalNotesLoader: loadStoredPersonalNotes,
+          scrollTargetListenable: widget.commentaryScrollTarget,
+          isPaneOpen: widget.isPaneOpen,
+        ),
+      );
 
   Future<void> _handleNoteNavigation(
     BuildContext context,

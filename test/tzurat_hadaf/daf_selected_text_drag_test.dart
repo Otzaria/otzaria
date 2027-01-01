@@ -80,7 +80,7 @@ void main() {
     ),
   );
 
-  for (final layout in [DafBookLayout.single, DafBookLayout.pairs]) {
+  for (final layout in [DafBookLayout.single, DafBookLayout.cover]) {
     testWidgets('selected text starts native drag in ${layout.name}', (
       t,
     ) async {

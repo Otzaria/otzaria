@@ -748,11 +748,9 @@ Future<List<T>?> _showCalendarMultiSelectionDialog<T>({
   List<T> initialSelectedValues = const [],
   String searchHint = 'חיפוש...',
   String? emptyMessage,
-  bool barrierDismissible = true,
 }) {
   return showDialogUntilTornDown<List<T>>(
     context: context,
-    barrierDismissible: barrierDismissible,
     builder: settingsDialogBuilder(
       context,
       (_) => _CalendarMultiSelectionDialog<T>(

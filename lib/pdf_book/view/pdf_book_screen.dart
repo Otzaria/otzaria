@@ -1,5 +1,6 @@
 import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/navigation/side_panels/content_covered.dart';
+import 'package:otzaria/widgets/navigation/book_layout_action.dart';
 import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/pdf_book/view/book_view_turn_button.dart';
@@ -404,7 +405,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   bool _trackpadPanZoomed = false;
   bool _trackpadPanShiftedToHorizontal = false;
   late final _trackpadFling = TrackpadFling(
-    onDelta: _scrollPhysicsProvider.pan,
+    onDelta: (delta) => _scrollPhysicsProvider.followFingers(
+      () => _scrollPhysicsProvider.pan(delta),
+    ),
     onInterrupt: _scrollPhysicsProvider.stop,
   );
 
@@ -435,6 +438,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   // Cleared in `_onPdfViewerControllerUpdate` once the controller's spread
   // catches up.
   int? _lastInitiatedTargetPage;
+  // הזום של הצפיין בעדכון הקודם של ה-controller. סרגל הזום מוצג רק כשהזום
+  // עצמו השתנה (גלגלת עם Ctrl, צביטה), ולא כשהמצב רק מתיישר עם ההתאמה לרוחב.
+  double? _lastViewerZoom;
   // Target of the page-turn currently being animated (NOT including queued
   // ones). Set when an animation starts, cleared after its goToPage settles.
   // When we drop the held-key queue, `_lastInitiatedTargetPage` snaps back
@@ -562,7 +568,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     });
   }
 
-  /// מזרים pan דרך נעילת הציר והפיזיקה של הגלגלת, עם תנועה 1:1 וזום ב-Ctrl.
+  /// מזרים pan דרך נעילת הציר, 1:1 עם האצבעות, וזום ב-Ctrl.
   void _handleTrackpadPanDelta(Offset panDelta, Offset globalPosition) {
     final Offset scrollDelta;
     if (HardwareKeyboard.instance.isControlPressed) {
@@ -578,11 +584,13 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       _trackpadPanShiftedToHorizontal =
           scrollDelta.dx == 0 && HardwareKeyboard.instance.isShiftPressed;
     }
-    widget.tab.pdfViewerController.handlePointerSignalEvent(
-      PointerScrollEvent(
-        kind: PointerDeviceKind.trackpad,
-        position: globalPosition,
-        scrollDelta: scrollDelta,
+    _scrollPhysicsProvider.followFingers(
+      () => widget.tab.pdfViewerController.handlePointerSignalEvent(
+        PointerScrollEvent(
+          kind: PointerDeviceKind.trackpad,
+          position: globalPosition,
+          scrollDelta: scrollDelta,
+        ),
       ),
     );
   }
@@ -770,11 +778,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       _currentLeftPaneTabIndex = _navTabIndex;
     }
 
-    _leftPaneTabController = TabController(
+    _leftPaneTabController = AppTabController(
       length: _leftPaneTabCount,
       vsync: this,
       initialIndex: _currentLeftPaneTabIndex,
-      animationDuration: AppMotion.tabSwitch,
     );
     // ה-listener נורה רק על שינוי, ובלי סימון מיידי סרגל החיפוש מושבת
     // (issue #1063). לשונית אוטומטית נסמכת ב-didChangeDependencies, שם ידוע הרוחב.
@@ -940,11 +947,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       _hasBookmarks = has;
       final index = wasShowing ? _navTabIndex : previous.index + (has ? 1 : -1);
       previous.removeListener(_leftPaneTabControllerListener);
-      _leftPaneTabController = TabController(
+      _leftPaneTabController = AppTabController(
         length: _leftPaneTabCount,
         vsync: this,
         initialIndex: index.clamp(0, _leftPaneTabCount - 1),
-        animationDuration: AppMotion.tabSwitch,
       )..addListener(_leftPaneTabControllerListener);
       _currentLeftPaneTabIndex = _leftPaneTabController!.index;
       previous.dispose();
@@ -4519,11 +4525,18 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
     // Sync wheel/pinch zoom into BLoC so toolbar buttons start from the
     // current zoom, and show the zoom bar just like the toolbar buttons do.
+    final previousViewerZoom = _lastViewerZoom;
+    _lastViewerZoom = newZoom;
     final currentState = _bloc.state;
     if (currentState is PdfBookLoaded &&
         (currentState.zoom - newZoom).abs() > 0.001) {
       _bloc.add(pdf_events.UpdateZoom(newZoom));
-      _bloc.add(const pdf_events.SetShowZoomBar(true));
+      // המצב נפתח בזום 1.0 ו-pdfrx מתאים לרוחב בזום אחר; בלי הבדיקה הזו
+      // הגלילה הראשונה אחרי הפתיחה הציגה את הסרגל בלי שום זום.
+      if (previousViewerZoom != null &&
+          (previousViewerZoom - newZoom).abs() > 0.001) {
+        _bloc.add(const pdf_events.SetShowZoomBar(true));
+      }
     }
 
     final newPage = widget.tab.pdfViewerController.pageNumber;
@@ -6802,54 +6815,20 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     }
   }
 
-  Widget _buildLayoutModeDropdown(BuildContext context, PdfBookLoaded state) {
-    final isBookViewMode = state.layoutMode.isBookView;
-    final iconData = isBookViewMode
-        ? OtzariaIcons.book_open_medium_lines_24_regular
-        : OtzariaIcons.book_24_regular;
+  Widget _buildLayoutModeDropdown(BuildContext context, PdfBookLoaded state) =>
+      BookLayoutMenuButton(
+        mode: state.layoutMode,
+        onSelected: (layoutMode) {
+          _lockedSpreadStartPage = null;
 
-    return AppPopupMenuButton<PdfLayoutMode>(
-      tooltip: 'בחר מצב תצוגה',
-      iconData: iconData,
-      icon: Icon(iconData),
-      position: PopupMenuPosition.under,
-      onSelected: (layoutMode) {
-        if (layoutMode == state.layoutMode) return;
-        _lockedSpreadStartPage = null;
+          final settingsBloc = context.read<SettingsBloc>();
+          if (!settingsBloc.state.enablePerBookSettings) {
+            settingsBloc.add(UpdatePdfBookViewByDefault(layoutMode.isBookView));
+          }
 
-        final settingsBloc = context.read<SettingsBloc>();
-        if (!settingsBloc.state.enablePerBookSettings) {
-          settingsBloc.add(UpdatePdfBookViewByDefault(layoutMode.isBookView));
-        }
-
-        _bloc.add(pdf_events.SetLayoutMode(layoutMode));
-      },
-      initialValue: state.layoutMode,
-      entries: [
-        const AppMenuEntry(
-          value: PdfLayoutMode.regularView,
-          label: 'תצוגה רגילה',
-          icon: OtzariaIcons.book_24_regular,
-        ),
-        AppMenuEntry(
-          // בחירה חוזרת בתצוגת ספר משמרת את כיוון הזוגות שנבחר.
-          value: isBookViewMode ? state.layoutMode : PdfLayoutMode.bookView,
-          label: 'תצוגת ספר',
-          icon: OtzariaIcons.book_open_medium_lines_24_regular,
-        ),
-        if (isBookViewMode)
-          AppMenuEntry(
-            value: state.layoutMode.hasCoverPage
-                ? PdfLayoutMode.bookViewNoCover
-                : PdfLayoutMode.bookView,
-            label: state.layoutMode.hasCoverPage
-                ? 'היפוך כיוון: התחלת הספר מימין (ללא עמוד ריק)'
-                : 'היפוך כיוון: התחלת הספר משמאל (עם עמוד ריק)',
-            icon: FluentIcons.arrow_swap_24_regular,
-          ),
-      ],
-    );
-  }
+          _bloc.add(pdf_events.SetLayoutMode(layoutMode));
+        },
+      );
 }
 
 // ============================================================

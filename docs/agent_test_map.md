@@ -19,6 +19,8 @@
 | דיבורי-המתחיל כמבנה מסונתז בלשונית 'כותרות' (בניית הערכים, קיצור מילים, הערך הפעיל) | `test/text_book/utils/dibburim_structure_test.dart`, `test/text_book/view/alt_toc_sidebar_dibburim_test.dart` |
 | Combined view helpers (shouldShow…) | `test/text_book/view/combined_view/combined_book_screen_test.dart` |
 | TabbedCommentaryPanel tab switching / onTabChanged | `test/text_book/view/tabbed_commentary_panel_test.dart` |
+| חלונית המפרשים המשותפת לתצוגות הטקסט (מצב, לשוניות, בקשות פתיחה) | `test/text_book/view/commentary_pane/commentary_pane_controller_test.dart` |
+| מפרשים לפי עמוד או לפי קטע בצורת הדף | `test/tzurat_hadaf/daf_commentary_scope_test.dart` |
 | Page shape commentary selection | `test/text_book/view/page_shape_commentary_selection_test.dart` |
 | התאמת מפרשי צורת הדף בין ספרים (היקף קטגוריה) | `test/text_book/view/page_shape/page_shape_category_commentator_matching_test.dart` |
 | הסתרת טורים בצורת הדף — נשמרת לצד בחירת המפרשים (קטגוריה/ספר/שולחן עבודה) | `test/text_book/view/page_shape/page_shape_column_visibility_scope_test.dart` |
@@ -315,7 +317,7 @@
 | זרימת הקריסה בעלייה (never/ask/always, auto_crash, רישום במגבלה) | `test/app_report/crash_report_flow_test.dart` |
 | תיקוני טקסט — חוזה A (מודל schema 2, round-trip מדויק, null מול "", לקוח ישן, 409/413/429, `correction_supported`) | `test/models/direct_error_report_text_correction_test.dart`, `test/services/direct_error_report_service_test.dart` |
 | digest קנוני OCJ-1 מול ה-fixtures המשותפים לאתר | `test/utils/canonical_json_test.dart` |
-| סקריפט שליחה אופליין (bat/sh) — ה-payload מגיע לשרת כלשונו (הרצה אמיתית ב-bash/PowerShell), וחלון השליחה ב-Windows | `test/services/offline_report_script_payload_test.dart` |
+| סקריפט שליחה אופליין (bat/sh) — ה-payload מגיע לשרת כלשונו (הרצה אמיתית ב-bash/PowerShell), חלון השליחה ב-Windows ודילוג על מה שכבר נשלח | `test/services/offline_report_script_payload_test.dart` |
 
 **Calendar (`lib/tools/calendar/`)**
 | Area | Test File |

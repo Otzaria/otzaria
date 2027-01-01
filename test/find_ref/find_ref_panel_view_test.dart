@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:ui' show CheckedState;
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -49,6 +51,7 @@ import 'package:provider/provider.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../support/side_panel_harness.dart';
+import '../helpers/inline_worker_mutation.dart';
 
 /// מחזיר תוצאות קבועות לכל שאילתה — החלונית נבדקת על הפריסה, לא על המנוע.
 class _FakeRepository implements FindRefRepository {
@@ -1346,6 +1349,34 @@ void main() {
       expect(_selectedTiles(tester), ['בראשית פרק 1']);
     });
 
+    testWidgets('שורה במצב סימון מגיעה לקורא המסך כתיבת סימון, לא כלחצן', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpMany(tester);
+      SemanticsData row(String text) =>
+          tester.getSemantics(find.text(text)).getSemanticsData();
+
+      // בלי סימון השורה היא לחצן רגיל.
+      expect(row('בראשית פרק 2').flagsCollection.isButton, isTrue);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.tap(find.text('בראשית פרק 2'));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+
+      final checked = row('בראשית פרק 2');
+      final unchecked = row('בראשית פרק 3');
+      for (final d in [checked, unchecked]) {
+        expect(d.flagsCollection.isButton, isFalse);
+        expect(d.flagsCollection.isChecked, isNot(CheckedState.none));
+        expect(d.hasAction(SemanticsAction.tap), isTrue);
+      }
+      expect(checked.flagsCollection.isChecked, CheckedState.isTrue);
+      expect(unchecked.flagsCollection.isChecked, CheckedState.isFalse);
+      handle.dispose();
+    });
+
     testWidgets('End בלי Ctrl נשאר לשדה ההקלדה', (tester) async {
       await pumpMany(tester);
 
@@ -2165,7 +2196,8 @@ class _NoTabsRepository extends TabsRepository {
   ) async {}
 }
 
-class _EmptyHistoryRepository extends HistoryRepository {
+class _EmptyHistoryRepository extends HistoryRepository
+    with InlineWorkerMutation<Bookmark> {
   @override
   Future<List<Bookmark>> load() async => const [];
 

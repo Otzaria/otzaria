@@ -16,6 +16,20 @@ typedef WindowsRegistrationEntry = ({
 });
 
 class PluginProtocolRegistrationService {
+  PluginProtocolRegistrationService({this.home, this.runProcess = Process.run});
+
+  /// תיקיית הבית; null = `$HOME`.
+  @visibleForTesting
+  final String? home;
+
+  @visibleForTesting
+  final Future<ProcessResult> Function(
+    String executable,
+    List<String> arguments, {
+    bool runInShell,
+  })
+  runProcess;
+
   static const String scheme = 'otzaria';
   static const String pluginFileExtension = '.otzplugin';
   static const String pluginFileProgId = 'OtzariaPluginFile';
@@ -103,7 +117,7 @@ class PluginProtocolRegistrationService {
   ];
 
   Future<void> _ensureLinuxRegistration() async {
-    final home = Platform.environment['HOME'] ?? '';
+    final home = this.home ?? Platform.environment['HOME'] ?? '';
     if (home.isEmpty) {
       throw Exception('לא ניתן לאתר את תיקיית הבית לרישום פרוטוקול בלינוקס');
     }
@@ -147,16 +161,17 @@ class PluginProtocolRegistrationService {
     final removesDesktopFile =
         existingEntry != null && desktopFileIsOurs && hasSystemEntry;
 
+    var desktopChanged = false;
     if (writesDesktopFile) {
       await applicationsDir.create(recursive: true);
-      await desktopFile.writeAsString(
+      desktopChanged = await writeIfChanged(
+        desktopFile,
         buildLinuxDesktopEntry(
           executable: executable,
           scheme: scheme,
           pluginMimeType: pluginMimeType,
           iconPath: File(iconPath).existsSync() ? iconPath : null,
         ),
-        flush: true,
       );
     } else if (removesDesktopFile) {
       await desktopFile.delete();
@@ -184,12 +199,23 @@ class PluginProtocolRegistrationService {
     if (mimeChanged || !await mimeCompiled.exists()) {
       await _runLinuxCommandIfAvailable('update-mime-database', [mimeDir]);
     }
-    if (writesDesktopFile || removesDesktopFile) {
+    // כמו במהדר ה-MIME: גם כשהקובץ לא השתנה, מריצים שוב אם הפלט של הכלי
+    // חסר — ריצה קודמת נכשלה, או שהשיוך נמחק בזמן שהאפליקציה הייתה סגורה.
+    final desktopCache = File(p.join(applicationsDir.path, 'mimeinfo.cache'));
+    if (desktopChanged ||
+        removesDesktopFile ||
+        (writesDesktopFile && !await _hasLinuxAssociations(desktopCache))) {
       await _runLinuxCommandIfAvailable('update-desktop-database', [
         applicationsDir.path,
       ]);
     }
-    if (writesDesktopFile) {
+    final configHome =
+        (this.home == null ? Platform.environment['XDG_CONFIG_HOME'] : null) ??
+        p.join(home, '.config');
+    final defaults = File(p.join(configHome, 'mimeapps.list'));
+    if (desktopChanged ||
+        (writesDesktopFile &&
+            !await _hasLinuxAssociations(defaults, defaults: true))) {
       await _runLinuxCommandIfAvailable('xdg-mime', [
         'default',
         desktopFileName,
@@ -277,16 +303,60 @@ class PluginProtocolRegistrationService {
     return true;
   }
 
+  static Future<bool> _hasLinuxAssociations(
+    File file, {
+    bool defaults = false,
+  }) async {
+    try {
+      final content = utf8.decode(
+        await file.readAsBytes(),
+        allowMalformed: true,
+      );
+      return hasLinuxAssociations(content, defaults: defaults);
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  @visibleForTesting
+  static bool hasLinuxAssociations(String content, {required bool defaults}) {
+    final group = defaults ? '[Default Applications]' : '[MIME Cache]';
+    final applications = <String, List<String>>{};
+    var inGroup = false;
+    for (final rawLine in const LineSplitter().convert(content)) {
+      final line = rawLine.trim();
+      if (line.startsWith('[')) {
+        inGroup = line == group;
+      } else if (inGroup && !line.startsWith('#')) {
+        final equals = line.indexOf('=');
+        if (equals < 0) continue;
+        applications[line.substring(0, equals).trim()] = line
+            .substring(equals + 1)
+            .split(';')
+            .map((id) => id.trim())
+            .where((id) => id.isNotEmpty)
+            .toList();
+      }
+    }
+    return ['x-scheme-handler/$scheme', pluginMimeType].every((mimeType) {
+      final ids = applications[mimeType];
+      if (ids == null || ids.isEmpty) return false;
+      return defaults
+          ? ids.first == desktopFileName
+          : ids.contains(desktopFileName);
+    });
+  }
+
   Future<void> _runLinuxCommandIfAvailable(
     String executable,
     List<String> arguments,
   ) async {
-    final lookup = await Process.run('which', [executable], runInShell: true);
+    final lookup = await runProcess('which', [executable], runInShell: true);
     if (lookup.exitCode != 0) {
       return;
     }
 
-    final result = await Process.run(executable, arguments, runInShell: true);
+    final result = await runProcess(executable, arguments, runInShell: true);
     if (result.exitCode != 0) {
       throw Exception(
         'רישום פרוטוקול בלינוקס נכשל עבור $executable: ${result.stderr}'.trim(),

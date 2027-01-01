@@ -607,11 +607,10 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
   void initState() {
     super.initState();
     _searchSubscription = _searchBloc.stream.listen(_applySearchState);
-    _tabController = TabController(
+    _tabController = AppTabController(
       length: 3, // מפרשים, קישורים, הערות
       vsync: this,
       initialIndex: widget.initialTabIndex ?? 0,
-      animationDuration: AppMotion.tabSwitch,
     );
     _lastNotifiedTabIndex = _tabController.index;
     _tabControllerListener = () {

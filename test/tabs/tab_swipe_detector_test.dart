@@ -8,12 +8,12 @@ import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
-import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tabs/view/tab_swipe_detector.dart';
 import 'package:otzaria/tabs/utils/tab_swipe_log.dart';
 import 'package:otzaria/widgets/misc/touch_pinch_scale_recognizer.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../test_helpers/empty_tabs_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -34,7 +34,7 @@ void main() {
                 pageNumber: 1,
               ),
           ];
-          final bloc = TabsBloc(repository: _FakeTabsRepository());
+          final bloc = TabsBloc(repository: EmptyTabsRepository());
           addTearDown(bloc.close);
           bloc.emit(TabsState(tabs: tabs, currentTabIndex: 1));
           final controller = PageController(initialPage: 1);
@@ -121,7 +121,7 @@ void main() {
   testWidgets('הסרת הגלאי באמצע גרירה משחררת את דיכוי הסנכרון', (
     tester,
   ) async {
-    final bloc = TabsBloc(repository: _FakeTabsRepository());
+    final bloc = TabsBloc(repository: EmptyTabsRepository());
     addTearDown(bloc.close);
     final controller = PageController();
     addTearDown(controller.dispose);
@@ -176,7 +176,7 @@ void main() {
           pageNumber: 1,
         ),
     ];
-    final bloc = TabsBloc(repository: _FakeTabsRepository());
+    final bloc = TabsBloc(repository: EmptyTabsRepository());
     addTearDown(bloc.close);
     bloc.emit(TabsState(tabs: tabs, currentTabIndex: 0));
     final controller = PageController();
@@ -243,7 +243,7 @@ void main() {
               pageNumber: 1,
             ),
         ];
-        final bloc = TabsBloc(repository: _FakeTabsRepository());
+        final bloc = TabsBloc(repository: EmptyTabsRepository());
         addTearDown(bloc.close);
         bloc.emit(TabsState(tabs: tabs, currentTabIndex: 1));
         final pageController = PageController(initialPage: 1);
@@ -689,7 +689,7 @@ void main() {
       ),
       TextBookTab(book: TextBook(title: 'ספר טקסט'), index: 0),
     ];
-    final bloc = TabsBloc(repository: _FakeTabsRepository());
+    final bloc = TabsBloc(repository: EmptyTabsRepository());
     addTearDown(bloc.close);
     bloc.emit(TabsState(tabs: tabs, currentTabIndex: 0));
     final controller = PageController();
@@ -759,7 +759,7 @@ void main() {
           pageNumber: 1,
         ),
     ];
-    final bloc = TabsBloc(repository: _FakeTabsRepository());
+    final bloc = TabsBloc(repository: EmptyTabsRepository());
     addTearDown(bloc.close);
     bloc.emit(TabsState(tabs: tabs, currentTabIndex: 1));
     final controller = PageController(initialPage: 1);
@@ -821,7 +821,7 @@ void main() {
             pageNumber: 1,
           ),
       ];
-      final bloc = TabsBloc(repository: _FakeTabsRepository());
+      final bloc = TabsBloc(repository: EmptyTabsRepository());
       addTearDown(bloc.close);
       bloc.emit(TabsState(tabs: tabs, currentTabIndex: 0));
       final controller = PageController();
@@ -893,7 +893,7 @@ void main() {
             pageNumber: 1,
           ),
       ];
-      final bloc = TabsBloc(repository: _FakeTabsRepository());
+      final bloc = TabsBloc(repository: EmptyTabsRepository());
       addTearDown(bloc.close);
       bloc.emit(TabsState(tabs: tabs, currentTabIndex: 0));
       final controller = PageController();
@@ -938,13 +938,4 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
-}
-
-class _FakeTabsRepository implements TabsRepository {
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    if (invocation.memberName == #loadTabs) return [];
-    if (invocation.memberName == #loadCurrentTabIndex) return 0;
-    return Future<void>.value();
-  }
 }

@@ -21,6 +21,7 @@ import 'package:otzaria/widgets/smart_text/smart_text.dart';
 
 import '../../../test_helpers/context_menu_description.dart';
 import '../../../test_helpers/memory_cache_provider.dart';
+import '../../../test_helpers/no_links_text_book_repository.dart';
 import '../../../test_helpers/stub_personal_notes_bloc.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
 import '../../../test_helpers/stub_text_book_bloc.dart';
@@ -383,18 +384,5 @@ class _Bloc extends EmittingStubTextBookBloc {
   _Bloc(super.initialState);
 
   @override
-  TextBookRepository get repository => _NoLinksRepository();
-}
-
-class _NoLinksRepository implements TextBookRepository {
-  @override
-  Future<List<Link>> getBookLinksInRange(
-    TextBook book, {
-    required int startIndex,
-    required int endIndex,
-    Iterable<String>? targetBookTitles,
-  }) async => const [];
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  TextBookRepository get repository => NoLinksTextBookRepository();
 }

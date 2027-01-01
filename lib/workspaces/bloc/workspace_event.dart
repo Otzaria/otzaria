@@ -100,6 +100,22 @@ class RenameWorkspace extends WorkspaceEvent {
   List<Object?> get props => [workspaceId, newName];
 }
 
+/// מזיז שולחן לפני או אחרי שולחן יעד, לפי הזהות שלהם ברשימה המשותפת.
+class ReorderWorkspaces extends WorkspaceEvent {
+  final String workspaceId;
+  final String targetWorkspaceId;
+  final bool insertAfter;
+
+  const ReorderWorkspaces({
+    required this.workspaceId,
+    required this.targetWorkspaceId,
+    required this.insertAfter,
+  });
+
+  @override
+  List<Object?> get props => [workspaceId, targetWorkspaceId, insertAfter];
+}
+
 /// Event to update the current workspace with new tab data.
 ///
 /// Used for auto-save or explicit save operations.

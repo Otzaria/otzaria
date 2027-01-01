@@ -71,6 +71,9 @@ import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
+import 'package:otzaria/workspaces/bloc/workspace_event.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_dock.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_header.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/workspace.dart';
 import 'package:window_manager/window_manager.dart' show WindowCaptionButton;
@@ -358,7 +361,99 @@ void main() {
       variant: TargetPlatformVariant.only(TargetPlatform.windows),
     );
 
-    testWidgets('the active name is shown and follows '
+    testWidgets(
+      'keyboard focus returns to workspace launcher after count changes',
+      (
+        tester,
+      ) async {
+        final workspaceBloc = blocOf([study]);
+        final tabsBloc = _TestTabsBloc(
+          const TabsState(tabs: [], currentTabIndex: 0),
+        );
+        final navigationBloc = _TestNavigationBloc(
+          const NavigationState(currentScreen: Screen.reading),
+        );
+        final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+        final flyouts = TitleBarFlyoutController.current;
+        addTearDown(() async {
+          flyouts.close();
+          await tabsBloc.close();
+          await navigationBloc.close();
+          await settingsBloc.close();
+        });
+        await _setSurfaceSize(tester, const Size(1400, 800));
+        await _pumpTitleBar(
+          tester,
+          tabsBloc: tabsBloc,
+          navigationBloc: navigationBloc,
+          settingsBloc: settingsBloc,
+          workspaceBloc: workspaceBloc,
+          includeFlyoutDock: true,
+        );
+
+        bool focusWithin(Finder finder) {
+          final focused = FocusManager.instance.primaryFocus?.context;
+          if (focused == null) return false;
+          final target = tester.element(finder);
+          if (identical(focused, target)) return true;
+          var found = false;
+          focused.visitAncestorElements((element) {
+            if (identical(element, target)) {
+              found = true;
+              return false;
+            }
+            return true;
+          });
+          return found;
+        }
+
+        Future<void> tabTo(Finder finder) async {
+          for (var i = 0; i < 100 && !focusWithin(finder); i++) {
+            await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+            await tester.pump();
+          }
+          expect(focusWithin(finder), isTrue, reason: 'keyboard traversal');
+        }
+
+        final launcher = find.byKey(
+          flyouts.anchorKey(TitleBarFlyout.workspaces),
+        );
+        for (final workspaces in [
+          [study, lesson],
+          [study],
+        ]) {
+          await tabTo(launcher);
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pumpAndSettle();
+          expect(flyouts.flyout, TitleBarFlyout.workspaces);
+          await tabTo(find.byType(TitleBarFlyoutButton).first);
+          workspaceBloc.push(
+            WorkspaceState(workspaces: workspaces, activeWorkspaceId: 'a'),
+          );
+          await tester.pumpAndSettle();
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+          expect(flyouts.flyout, isNull);
+          expect(
+            focusWithin(launcher),
+            isTrue,
+            reason: 'focus returns to launcher',
+          );
+        }
+        workspaceBloc.push(
+          WorkspaceState(workspaces: [study, lesson], activeWorkspaceId: 'a'),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          focusWithin(launcher),
+          isTrue,
+          reason: 'focused launcher changes shape',
+        );
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+
+    testWidgets('with several workspaces the active name is shown and follows '
         'a switch, a rename and a delete', (tester) async {
       final workspaceBloc = blocOf([study, lesson]);
       await pump(tester, workspaceBloc: workspaceBloc);
@@ -381,8 +476,7 @@ void main() {
         WorkspaceState(workspaces: [renamed], activeWorkspaceId: 'b'),
       );
       await tester.pumpAndSettle();
-      // גם כשנשאר שולחן אחד השם מוצג: הגלולה היא הכניסה לחלונית השולחנות.
-      expect(shownName(tester), 'שיעור ערב');
+      expect(find.byKey(nameKey), findsNothing);
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
     testWidgets('English UI: the final geresh of a Hebrew name stays after '
@@ -625,10 +719,17 @@ void main() {
       expect(shownName(tester), 'עיון');
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-    testWidgets('a single workspace shows its name; no WorkspaceBloc or a '
-        'narrow window show none', (tester) async {
+    testWidgets('a single workspace, no WorkspaceBloc or a narrow window '
+        'show no name (issue #8526)', (tester) async {
+      final flyouts = TitleBarFlyoutController.current;
+      addTearDown(flyouts.close);
       await pump(tester, workspaceBloc: blocOf([study]));
-      expect(shownName(tester), 'עיון');
+      expect(find.byKey(nameKey), findsNothing);
+      await tester.tap(find.byIcon(OtzariaIcons.window_overlap_24_regular));
+      await tester.pump();
+      expect(flyouts.flyout, TitleBarFlyout.workspaces);
+      flyouts.close();
+      await tester.pump();
 
       await pump(tester);
       expect(tester.takeException(), isNull);
@@ -5646,6 +5747,7 @@ Future<void> _pumpTitleBar(
   AppWindowRole? role,
   AppWindowController? controller,
   bool captionScope = false,
+  bool includeFlyoutDock = false,
   TextDirection? textDirection,
   WorkStatusCubit? workStatusCubit,
   VoidCallback? onReadingSettingsPressed,
@@ -5695,9 +5797,20 @@ Future<void> _pumpTitleBar(
                 language: language,
                 child: Directionality(
                   textDirection: textDirection ?? TextDirection.ltr,
-                  child: CustomTitleBar(
-                    onReadingSettingsPressed: onReadingSettingsPressed ?? () {},
-                  ),
+                  child: includeFlyoutDock
+                      ? Column(
+                          children: [
+                            CustomTitleBar(
+                              onReadingSettingsPressed:
+                                  onReadingSettingsPressed ?? () {},
+                            ),
+                            const Expanded(child: TitleBarFlyoutDock()),
+                          ],
+                        )
+                      : CustomTitleBar(
+                          onReadingSettingsPressed:
+                              onReadingSettingsPressed ?? () {},
+                        ),
                 ),
               ),
             ),
@@ -5871,6 +5984,9 @@ class _TestWorkspaceBloc extends Cubit<WorkspaceState>
     : super(initial ?? WorkspaceState.initial());
 
   void push(WorkspaceState state) => emit(state);
+
+  @override
+  void add(WorkspaceEvent event) {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

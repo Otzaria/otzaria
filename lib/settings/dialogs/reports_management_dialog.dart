@@ -117,11 +117,10 @@ class ReportsManagementDialog extends StatefulWidget {
 
 class _ReportsManagementDialogState extends State<ReportsManagementDialog>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabController = TabController(
+  late final TabController _tabController = AppTabController(
     length: ReportsTab.values.length,
     initialIndex: widget.initialTab.index,
     vsync: this,
-    animationDuration: AppMotion.tabSwitch,
   );
   final _counts = ValueNotifier(const ReportCounts());
   bool _isExporting = false;

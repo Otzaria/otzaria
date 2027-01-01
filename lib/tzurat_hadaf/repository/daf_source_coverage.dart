@@ -11,6 +11,9 @@ import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/tzurat_hadaf/utils/daf_page_text_profile.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
+/// ערכי [DafCoveredSource]: ספר, כותרת, שורה ראשונה, שורה אחרונה וחתימת התוכן.
+typedef DafSourceKey = (int, String, int, int, String);
+
 /// זהות שורות בספר הרשמי, כולל חתימת התוכן למניעת התאמה לקטלוג אחר.
 class DafCoveredSource {
   const DafCoveredSource(
@@ -22,6 +25,9 @@ class DafCoveredSource {
   );
   final int bookId, firstLine, lastLine;
   final String title, contentSha256;
+
+  /// זהה לכל מקור עם אותם ערכים, גם כשהוא אובייקט נפרד בכל ריצה.
+  DafSourceKey get key => (bookId, title, firstLine, lastLine, contentSha256);
 
   bool get _isValid =>
       bookId > 0 && title.isNotEmpty && firstLine >= 0 && lastLine >= firstLine;
@@ -296,15 +302,13 @@ BookProtection _bookProtection(int bookId, BookProtectionTables tables) =>
       bannerText: tables.banners[bookId],
     );
 
-typedef _SourceKey = (int, String, int, int, String);
-
 /// אימותי מקורות וטבלאות ההגנה של חיבור ספרייה אחד, כל עוד גרסת הנתונים שלו לא השתנתה.
 class _LibraryVerification {
   _LibraryVerification(this.repository, this.assertVersion);
   final SeforimRepository repository;
   final void Function() assertVersion;
   Future<BookProtectionTables>? tables;
-  final sources = <_SourceKey, Future<void>>{};
+  final sources = <DafSourceKey, Future<void>>{};
 
   bool get isCurrent {
     try {
@@ -383,13 +387,7 @@ Future<void> _verifyDafSource(
   final verification = await _verificationOf(repository);
   await _remembered(
     verification.sources,
-    (
-      source.bookId,
-      source.title,
-      source.firstLine,
-      source.lastLine,
-      source.contentSha256,
-    ),
+    source.key,
     () => _verifyDafSourceContent(source, repository),
   );
 }
@@ -522,13 +520,15 @@ class DafOutputPolicy {
 
   final _lines = <int, Set<int>>{};
   final _policies = <int, BookProtection>{};
-  final _resolved = <(int, String, int, int, String), BookProtection>{};
+  final _resolved = <DafSourceKey, BookProtection>{};
   final _decorations = <(String, int)>{};
   BookProtection protection = BookProtection.none;
 
   Future<void> include(DafPage page, {Map<int, (int, int)>? ranges}) async {
     assertCurrentLibrary();
     final records = coverage.verify(page);
+    // בעמוד יש מאות ריצות ומעט מקורות, וכל בדיקת מקור קוראת את גרסת המסד.
+    final included = <DafSourceKey>{};
     for (final entry in records) {
       final source = entry.source;
       if (ranges != null) {
@@ -551,6 +551,7 @@ class DafOutputPolicy {
         ));
         continue;
       }
+      if (!included.add(source.key)) continue;
       final policy = await protectionOf(source);
       _policies[source.bookId] =
           (_policies[source.bookId] ?? BookProtection.none).strictest(policy);
@@ -559,21 +560,18 @@ class DafOutputPolicy {
         for (var i = source.firstLine; i <= source.lastLine; i++) i,
       ]);
     }
+    assertCurrentLibrary();
   }
 
   /// The verified protection of [source], resolved once per policy.
   Future<BookProtection> protectionOf(DafCoveredSource source) async {
-    final key = (
-      source.bookId,
-      source.title,
-      source.firstLine,
-      source.lastLine,
-      source.contentSha256,
-    );
+    final known = _resolved[source.key];
+    // [verifySource] בודק את הספרייה בעצמו, לפני הקריאה ואחריה.
+    if (known == null) {
+      return _resolved[source.key] = await verifySource(source);
+    }
     assertCurrentLibrary();
-    final policy = _resolved[key] ??= await verifySource(source);
-    assertCurrentLibrary();
-    return policy;
+    return known;
   }
 
   /// שורות [bookId] שנכללו, למגבלות ספר הבסיס.

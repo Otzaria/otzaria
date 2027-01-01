@@ -2384,6 +2384,7 @@ class _CombinedViewState extends State<CombinedView> {
       searchMode: state.searchMode,
       searchDistance: state.searchDistance,
       matchPolicy: state.matchPolicy,
+      localLiteralSearch: state.searchOrigin == InBookSearchOrigin.inBook,
       partialWordHighlight: literalPartialWordMatch(
         state.searchText,
         wholeWord: state.searchWholeWord,

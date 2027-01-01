@@ -33,6 +33,8 @@ import 'package:otzaria/text_book/view/page_shape/utils/page_shape_notes_column.
 import 'package:otzaria/text_book/view/page_shape/utils/super_commentary_links.dart';
 import 'package:otzaria/text_book/view/page_shape/page_shape_settings_panel.dart';
 import 'package:otzaria/text_book/view/commentary_list_base.dart';
+import 'package:otzaria/text_book/view/commentary_pane/commentary_pane_controller.dart';
+import 'package:otzaria/text_book/view/commentary_pane/reader_commentary_pane.dart';
 import 'package:otzaria/text_book/widgets/text_book_state_builder.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
@@ -50,8 +52,6 @@ import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/utils/text/ref_helper.dart';
 import 'package:otzaria/widgets/layout/reading_area_width.dart';
 import 'package:otzaria/widgets/layout/resizable_drag_handle.dart';
-import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
-import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -71,23 +71,19 @@ import 'package:otzaria/data/data_providers/book_database_resolver.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
-import 'package:otzaria/personal_notes/utils/create_personal_note.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
-import 'package:otzaria/personal_notes/utils/open_personal_notes_target.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/repository/book_notes_repository.dart';
 import 'package:otzaria/personal_notes/widgets/commentary_notes_section.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
-import 'package:otzaria/text_book/models/commentary_scroll_request.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/text_book/view/reading_viewport/reading_scrollbar_label.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/text_book/view/selection/selection_sync_controller.dart';
-import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/theme/app_motion.dart';
@@ -106,12 +102,6 @@ typedef PageShapeDefaultsLoader =
     Future<({Map<String, String?> commentators, Map<String, bool> visibility})>
     Function(TextBook book, List<String> availableCommentators);
 
-/// רוחב חלונית הצד כשלא נשמר רוחב, ותקרתו — כחלק מרוחב המסך.
-final double _kSidebarDefaultFraction =
-    SidePaneSpecs.pageShapeSidebar.defaultPaneFraction!;
-final double _kSidebarMaxFraction =
-    SidePaneSpecs.pageShapeSidebar.maxPaneFraction!;
-
 /// פעולות שמסך הספר מבקש מצורת הדף.
 abstract interface class PageShapeColumnsControl {
   /// בחירה חוזרת ב"צורת הדף" מחזירה טורים שהוסתרו (issue #3262).
@@ -120,7 +110,6 @@ abstract interface class PageShapeColumnsControl {
 
 class PageShapeScreen extends StatefulWidget {
   final Function(OpenedTab) openBookCallback;
-  final ValueNotifier<int?>? sidebarTabNotifier;
 
   /// בקשה לפתיחת חלונית הגדרות צורת הדף (מכפתור גלגל השיניים בסרגל העליון).
   /// המסך פותח את החלונית בעצמו כדי שהשינויים יוחלו עליו בעדכון חי.
@@ -133,7 +122,6 @@ class PageShapeScreen extends StatefulWidget {
   const PageShapeScreen({
     super.key,
     required this.openBookCallback,
-    this.sidebarTabNotifier,
     this.openSettingsNotifier,
     this.onOpenSearch,
     this.tab,
@@ -145,7 +133,7 @@ class PageShapeScreen extends StatefulWidget {
 }
 
 class _PageShapeScreenState extends State<PageShapeScreen>
-    implements PersonalNotesPanelVisibility, PageShapeColumnsControl {
+    implements PageShapeColumnsControl {
   String? _leftCommentator;
   String? _rightCommentator;
   String? _bottomCommentator;
@@ -167,34 +155,17 @@ class _PageShapeScreenState extends State<PageShapeScreen>
   StreamSubscription<void>? _hiddenSelectionSubscription;
   StreamSubscription<String>? _configurationSubscription;
   bool _applyTextMaxWidth = PageShapeSettingsManager.getApplyTextMaxWidth();
-  bool _isLeftSidebarOpen = false;
-  int _leftSidebarTabIndex = 0;
-
-  @override
-  bool get isPersonalNotesPanelOpen =>
-      _isLeftSidebarOpen && _leftSidebarTabIndex == kNotesTabIndex;
-  String? _notesBookIdOverride;
-  int? _notesCategoryIdOverride;
-  int? _notesFocusLineNumber;
+  late final CommentaryPaneController _pane = CommentaryPaneController(
+    onReaderWidthChange: _reanchorMainText,
+  );
 
   // פאנל הגדרות צורת הדף (overlay צף בצד הימני). המפתח מאולץ מחדש בכל פתיחה
   // כדי שהפאנל ייטען עם הערכים העדכניים גם אחרי שינויים במסך.
   bool _isSettingsPaneOpen = false;
   int _settingsPaneKey = 0;
-  final SelectionSyncController _selectionSyncController =
-      SelectionSyncController();
-  final ValueNotifier<int> _openCommentatorsFilterNotifier = ValueNotifier<int>(
-    0,
-  );
-  final ValueNotifier<int> _closeCommentatorsFilterNotifier =
-      ValueNotifier<int>(0);
-  final ValueNotifier<CommentaryScrollRequest?> _commentaryScrollTarget =
-      ValueNotifier<CommentaryScrollRequest?>(null);
-  int _commentaryScrollRequestId = 0;
   final GlobalKey _mainTextViewerKey = GlobalKey();
 
-  // סרגל הצד בפיקסלים; הטורים כחלק יחסי מהדף כדי לשמור על היחס בשינוי גודל.
-  double? _leftSidebarWidth;
+  // הטורים כחלק יחסי מהדף, כדי לשמור על היחס בשינוי גודל.
   double? _leftWidth;
   double? _rightWidth;
   double? _bottomHeight;
@@ -231,11 +202,6 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     final screenWidth = MediaQuery.of(context).size.width;
     final screenHeight = MediaQuery.of(context).size.height;
 
-    // סרגל הצד נשמר בפיקסלים — יש לחתוך לגבולות החלון הנוכחי. בלי ערך שמור
-    // נשאר null, וברירת המחדל מחושבת ב-build מרוחב המסך הזה (לא של החלון).
-    _leftSidebarWidth = Settings.getValue<double>(
-      'page_shape_left_sidebar_width',
-    )?.clamp(0.0, screenWidth * _kSidebarMaxFraction);
     _leftWidth = _loadFraction('page_shape_left_width', screenWidth);
     _rightWidth = _loadFraction('page_shape_right_width', screenWidth);
     _bottomHeight = _loadFraction('page_shape_bottom_height', screenHeight);
@@ -332,14 +298,6 @@ class _PageShapeScreenState extends State<PageShapeScreen>
   /// שמירת גדלים
   void _saveSizes() {
     _reanchorMainText();
-    // סרגל הצד נשמר תמיד גלובלית (אינו חלק מרוחב הטורים).
-    if (_leftSidebarWidth != null) {
-      Settings.setValue<double>(
-        'page_shape_left_sidebar_width',
-        _leftSidebarWidth!,
-      );
-    }
-
     // אם הופעלה שמירת הגדרות פר-ספר, רוחבי הטורים נשמרים לספר הנוכחי בלבד.
     if (context.read<SettingsBloc>().state.enablePerBookSettings) {
       _savePerBookSizes();
@@ -931,7 +889,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
           commentatorName: resolvedSingle,
           openBookCallback: widget.openBookCallback,
           workspaceId: _activeWorkspaceId,
-          selectionSyncController: _selectionSyncController,
+          selectionSyncController: _pane.selectionSync,
           mainLines: widget.tab?.lines,
           syncDiagnostics: widget.tab?.pageShapeSyncDiagnostics,
           onLoadFailed: () => _hideColumn(
@@ -960,7 +918,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
         openBookCallback: (tab) => widget.openBookCallback(tab),
         fontSize: PageShapeSettingsManager.getCommentaryFontSize(),
         showSearch: true,
-        selectionSyncController: _selectionSyncController,
+        selectionSyncController: _pane.selectionSync,
         shrinkWrap: false,
         selectedCommentatorsOverride: commentators,
         hiddenCommentators: _hiddenRightPaneCommentators(state),
@@ -1185,139 +1143,15 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     bloc.add(HighlightLine(targetIndex));
   }
 
-  void _openLeftSidebarTab(int index) {
-    final validIndex = index.clamp(0, kSidebarTabCount - 1);
-    // פתיחה מחדש של לשונית ההערות חייבת לעבור גם כשהיא כבר פתוחה, כדי לאפס
-    // יעד הערה של מפרש ולחזור להערות הספר הראשי.
-    final shouldResetNotesTarget =
-        validIndex == kNotesTabIndex && _notesBookIdOverride != null;
-    if (_isLeftSidebarOpen &&
-        _leftSidebarTabIndex == validIndex &&
-        !shouldResetNotesTarget) {
-      return;
-    }
-
-    if (!_isLeftSidebarOpen) _reanchorMainText();
-    setState(() {
-      _isLeftSidebarOpen = true;
-      _leftSidebarTabIndex = validIndex;
-      if (validIndex == kNotesTabIndex) {
-        _notesBookIdOverride = null;
-        _notesCategoryIdOverride = null;
-        _notesFocusLineNumber = null;
-      }
-    });
-  }
-
   void _openCommentaryPersonalNote(
     String bookId,
     int? categoryId,
     int lineNumber,
-  ) => revealPersonalNotesTarget(bookId, categoryId, lineNumber);
-
-  @override
-  void revealPersonalNotesTarget(
-    String bookId,
-    int? categoryId,
-    int lineNumber,
-  ) {
-    openPersonalNotesTarget(
-      context.read<PersonalNotesBloc>(),
-      bookId: bookId,
-      categoryId: categoryId,
-      lineNumber: lineNumber,
-    );
-    if (!_isLeftSidebarOpen) _reanchorMainText();
-    setState(() {
-      _notesBookIdOverride = bookId;
-      _notesCategoryIdOverride = categoryId;
-      _notesFocusLineNumber = lineNumber;
-      _isLeftSidebarOpen = true;
-      _leftSidebarTabIndex = kNotesTabIndex;
-    });
-  }
-
-  void _focusMainBookNotes() {
-    if (_notesBookIdOverride == null ||
-        !_isLeftSidebarOpen ||
-        _leftSidebarTabIndex != kNotesTabIndex) {
-      return;
-    }
-    setState(() {
-      _notesBookIdOverride = null;
-      _notesCategoryIdOverride = null;
-      _notesFocusLineNumber = null;
-    });
-  }
-
-  void _toggleLeftSidebar() {
-    _reanchorMainText();
-    setState(() {
-      _isLeftSidebarOpen = !_isLeftSidebarOpen;
-    });
-  }
-
-  void _handleSidebarTabRequest() {
-    final requestedTab = widget.sidebarTabNotifier?.value;
-    if (requestedTab == null) {
-      return;
-    }
-
-    _openLeftSidebarTab(requestedTab);
-    widget.sidebarTabNotifier?.value = null;
-  }
-
-  void _handleCommentaryPaneRequest() {
-    final request = widget.tab?.commentaryPaneRequest;
-    if (!mounted || request == null || !request.value) return;
-    request.value = false;
-    _openCommentatorsPane();
-  }
-
-  void _listenToCommentaryPaneRequests() {
-    widget.tab?.commentaryPaneRequest.addListener(_handleCommentaryPaneRequest);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _handleCommentaryPaneRequest();
-    });
-  }
-
-  /// קיצור מקלדת: פותח וסוגר את חלונית הצד כולה. הפתיחה מציגה את הלשונית
-  /// שהייתה פתוחה בה בפעם הקודמת.
-  void _onToggleCommentatorsPaneRequest() {
-    if (!mounted) return;
-    _toggleLeftSidebar();
-  }
-
-  /// פתיחת חלונית הצד על לשונית המפרשים (מתפריט ההקשר של גוף הספר).
-  /// מקפלת מסך בחירה שנשאר פרוש מפעם קודמת — תוכן החלונית נשמר ב-tree.
-  void _openCommentatorsPane() {
-    _openLeftSidebarTab(kCommentaryTabIndex);
-    _notifyCommentatorsFilter(_closeCommentatorsFilterNotifier);
-  }
-
-  /// מפרש שנבחר מתפריט הפסקה: החלונית נפתחת גלולה אליו באותה פסקה.
-  void _requestCommentaryScroll(String title, int sourceLine) {
-    _commentaryScrollTarget.value = CommentaryScrollRequest(
-      title: title,
-      sourceLine: sourceLine,
-      requestId: ++_commentaryScrollRequestId,
-    );
-  }
-
-  /// פתיחת לשונית המפרשים עם חלונית בחירת המפרשים פרושה.
-  void _openCommentatorsPaneWithFilter() {
-    _openLeftSidebarTab(kCommentaryTabIndex);
-    _notifyCommentatorsFilter(_openCommentatorsFilterNotifier);
-  }
-
-  /// המעבר ללשונית המפרשים מרכיב מחדש את CommentaryListBase תוך כדי אנימציית
-  /// הלשוניות; יריה לפני שהמאזין שלו נרשם נבלעת בשקט, ולכן ממתינים לסופה.
-  void _notifyCommentatorsFilter(ValueNotifier<int> notifier) {
-    Future.delayed(kTabScrollDuration, () {
-      if (!mounted) return;
-      notifier.value++;
-    });
-  }
+  ) => _pane.showNotesOf(context.read<PersonalNotesBloc>(), (
+    bookId: bookId,
+    categoryId: categoryId,
+    lineNumber: lineNumber,
+  ));
 
   /// בקשה מכפתור גלגל השיניים בסרגל העליון — טוגל פאנל ההגדרות.
   void _handleOpenSettingsRequest() {
@@ -1352,12 +1186,8 @@ class _PageShapeScreenState extends State<PageShapeScreen>
         .listen((_) => _onSharedConfigurationChanged());
     _hiddenSelectionSubscription = const HiddenLibraryStore().visibilityChanges
         .listen((_) => unawaited(_loadConfiguration()));
-    widget.sidebarTabNotifier?.addListener(_handleSidebarTabRequest);
     widget.openSettingsNotifier?.addListener(_handleOpenSettingsRequest);
-    widget.tab?.toggleCommentatorsPaneNotifier.addListener(
-      _onToggleCommentatorsPaneRequest,
-    );
-    _listenToCommentaryPaneRequests();
+    _pane.attach(widget.tab);
     _tabLayout?.addListener(_onTabLayoutChanged);
     _attachPluginController();
   }
@@ -1365,10 +1195,6 @@ class _PageShapeScreenState extends State<PageShapeScreen>
   @override
   void didUpdateWidget(covariant PageShapeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.sidebarTabNotifier != widget.sidebarTabNotifier) {
-      oldWidget.sidebarTabNotifier?.removeListener(_handleSidebarTabRequest);
-      widget.sidebarTabNotifier?.addListener(_handleSidebarTabRequest);
-    }
     if (oldWidget.openSettingsNotifier != widget.openSettingsNotifier) {
       oldWidget.openSettingsNotifier?.removeListener(
         _handleOpenSettingsRequest,
@@ -1376,16 +1202,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       widget.openSettingsNotifier?.addListener(_handleOpenSettingsRequest);
     }
     if (oldWidget.tab != widget.tab) {
-      oldWidget.tab?.toggleCommentatorsPaneNotifier.removeListener(
-        _onToggleCommentatorsPaneRequest,
-      );
-      widget.tab?.toggleCommentatorsPaneNotifier.addListener(
-        _onToggleCommentatorsPaneRequest,
-      );
-      oldWidget.tab?.commentaryPaneRequest.removeListener(
-        _handleCommentaryPaneRequest,
-      );
-      _listenToCommentaryPaneRequests();
+      _pane.attach(widget.tab);
       oldWidget.tab?.pageShapePluginController.detach();
       oldWidget.tab?.pageShapeLayout.removeListener(_onTabLayoutChanged);
       _tabLayout?.addListener(_onTabLayoutChanged);
@@ -1398,20 +1215,10 @@ class _PageShapeScreenState extends State<PageShapeScreen>
   void dispose() {
     unawaited(_configurationSubscription?.cancel());
     unawaited(_hiddenSelectionSubscription?.cancel() ?? Future.value());
-    widget.sidebarTabNotifier?.removeListener(_handleSidebarTabRequest);
     widget.openSettingsNotifier?.removeListener(_handleOpenSettingsRequest);
-    widget.tab?.toggleCommentatorsPaneNotifier.removeListener(
-      _onToggleCommentatorsPaneRequest,
-    );
-    widget.tab?.commentaryPaneRequest.removeListener(
-      _handleCommentaryPaneRequest,
-    );
     widget.tab?.pageShapePluginController.detach();
     _tabLayout?.removeListener(_onTabLayoutChanged);
-    _selectionSyncController.dispose();
-    _openCommentatorsFilterNotifier.dispose();
-    _closeCommentatorsFilterNotifier.dispose();
-    _commentaryScrollTarget.dispose();
+    _pane.dispose();
     super.dispose();
   }
 
@@ -1473,7 +1280,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       openBookCallback: widget.openBookCallback,
       workspaceId: _activeWorkspaceId,
       isBottom: isBottom,
-      selectionSyncController: _selectionSyncController,
+      selectionSyncController: _pane.selectionSync,
       onOpenPersonalNote: _openCommentaryPersonalNote,
       mainLines: widget.tab?.lines,
       syncDiagnostics: widget.tab?.pageShapeSyncDiagnostics,
@@ -1487,40 +1294,6 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     columnName: column,
     onSelectCommentator: () => _showColumnAndOpenSettings(column),
     onHideColumn: () => _hideColumn(column),
-  );
-
-  /// חלונית הצד: מפרשים, קישורים והערות.
-  Widget _buildSidebar(TextBookLoaded state) => TabbedCommentaryPanel(
-    openBookCallback: widget.openBookCallback,
-    fontSize: state.fontSize,
-    showSearch: true,
-    selectionSyncController: _selectionSyncController,
-    openCommentatorsFilterNotifier: _openCommentatorsFilterNotifier,
-    closeCommentatorsFilterNotifier: _closeCommentatorsFilterNotifier,
-    commentaryScrollTarget: _commentaryScrollTarget,
-    tab: widget.tab,
-    notesBookIdOverride: _notesBookIdOverride,
-    notesCategoryIdOverride: _notesCategoryIdOverride,
-    notesFocusLineNumber: _notesFocusLineNumber,
-    notesFooter: CommentaryNotesSection(
-      bookIds: _displayedCommentators(state),
-      superCommentatorParents: _superCommentatorParents,
-      onOpenNote: (bookId, lineNumber) => _openCommentaryPersonalNote(
-        bookId,
-        null,
-        lineNumber,
-      ),
-    ),
-    onNavigateToLine: (lineNumber, {note}) =>
-        _navigateToLine(state, lineNumber, note),
-    onClosePane: _toggleLeftSidebar,
-    isPaneOpen: _isLeftSidebarOpen,
-    initialTabIndex: _leftSidebarTabIndex,
-    onTabChanged: (index) {
-      setState(() {
-        _leftSidebarTabIndex = index;
-      });
-    },
   );
 
   /// הטקסט הראשי. בספר מקרא מחולק — כפתור המעבר לחלק הסמוך בסוף הרשימה.
@@ -1537,33 +1310,34 @@ class _PageShapeScreenState extends State<PageShapeScreen>
 
   /// לחיצה בטקסט הראשי ממקדת את הערות הספר.
   Widget _buildMainTextViewer(TextBookLoaded state) => Listener(
-    onPointerDown: (_) => _focusMainBookNotes(),
-    child: SimpleTextViewer(
-      key: _mainTextViewerKey,
-      content: state.content,
-      fontSize: state.fontSize,
-      selectionSyncController: _selectionSyncController,
-      openBookCallback: widget.openBookCallback,
-      lines: widget.tab?.lines,
-      isMainText: true,
-      isPersonalNotesTabActive:
-          _isLeftSidebarOpen && _leftSidebarTabIndex == kNotesTabIndex,
-      isCommentatorsTabActive:
-          _isLeftSidebarOpen && _leftSidebarTabIndex == kCommentaryTabIndex,
-      isLinksTabActive:
-          _isLeftSidebarOpen && _leftSidebarTabIndex == kLinksTabIndex,
-      onOpenCommentatorsPane: _openCommentatorsPane,
-      onOpenCommentatorsPaneWithFilter: _openCommentatorsPaneWithFilter,
-      onCommentatorPicked: _requestCommentaryScroll,
-      tab: widget.tab,
-      labelForIndex: state.tableOfContents.isEmpty
-          ? null
-          : (index) => readingScrollbarLabel(
-              state,
-              index,
-            ),
-      onOpenSidebarTab: _openLeftSidebarTab,
-      onOpenSearch: widget.onOpenSearch,
+    onPointerDown: (_) => _pane.focusBookNotes(),
+    child: ListenableBuilder(
+      listenable: _pane,
+      builder: (context, _) => SimpleTextViewer(
+        key: _mainTextViewerKey,
+        content: state.content,
+        fontSize: state.fontSize,
+        selectionSyncController: _pane.selectionSync,
+        openBookCallback: widget.openBookCallback,
+        lines: widget.tab?.lines,
+        isMainText: true,
+        isPersonalNotesTabActive: _pane.isShowing(kNotesTabIndex),
+        isCommentatorsTabActive: _pane.isShowing(kCommentaryTabIndex),
+        isLinksTabActive: _pane.isShowing(kLinksTabIndex),
+        onOpenCommentatorsPane: _pane.showCommentary,
+        onOpenCommentatorsPaneWithFilter: _pane.showCommentatorsFilter,
+        onCommentatorPicked: (title, sourceLine) =>
+            _pane.scrollToCommentary(title, sourceLine: sourceLine),
+        tab: widget.tab,
+        labelForIndex: state.tableOfContents.isEmpty
+            ? null
+            : (index) => readingScrollbarLabel(
+                state,
+                index,
+              ),
+        onOpenSidebarTab: _pane.open,
+        onOpenSearch: widget.onOpenSearch,
+      ),
     ),
   );
 
@@ -1996,7 +1770,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
                 personalNotesBookKey(textBookState.book)) {
               return;
             }
-            _openLeftSidebarTab(kNotesTabIndex);
+            _pane.showBookNotes();
           },
         ),
       ],
@@ -2021,54 +1795,32 @@ class _PageShapeScreenState extends State<PageShapeScreen>
                 return Scaffold(
                   body: Stack(
                     children: [
-                      // ברירת המחדל והתקרה של החלונית — מרוחב המסך הזה, לא של
-                      // החלון (בתצוגה מפוצלת הוא רק חלק ממנו).
-                      LayoutBuilder(
-                        builder: (context, screen) => AdaptiveSidePane(
-                          isOpen: _isLeftSidebarOpen,
-                          alignment: AlignmentDirectional.centerStart,
-                          // הרוחב השמור לא נחתך במצב, רק בתצוגה: חזרה לחלון
-                          // מלא מחזירה את מה שהמשתמש בחר, והגרירה לא קופצת.
-                          paneWidth: math.min(
-                            _leftSidebarWidth ??
-                                screen.maxWidth * _kSidebarDefaultFraction,
-                            screen.maxWidth * _kSidebarMaxFraction,
-                          ),
-                          minPaneWidth:
-                              SidePaneSpecs.pageShapeSidebar.minPaneWidth,
-                          maxPaneWidth: screen.maxWidth * _kSidebarMaxFraction,
-                          minMainContentWidth: SidePaneSpecs
-                              .pageShapeSidebar
-                              .minMainContentWidth,
-                          isResizable: true,
-                          scrollbarTopMargin: 0,
-                          autoHandleResponsiveVisibility: false,
-                          onClose: _toggleLeftSidebar,
-                          onPaneWidthChanged: (width) {
-                            _leftSidebarWidth = width;
-                          },
-                          onPaneResizeEnd: _saveSizes,
-                          paneContent: _buildSidebar(state),
-                          mainContent: Stack(
-                            children: [
-                              // הגדרת "רוחב הטקסט" מגבילה כאן את כל תוכן הדף
-                              // (טקסט + מפרשים) עם שוליים בצדדים.
-                              LayoutBuilder(
-                                builder: (context, pageConstraints) =>
-                                    _buildPage(
-                                      context,
-                                      pageConstraints,
-                                      state,
-                                      showBottom: showBottom,
-                                      showBottomRight: showBottomRight,
-                                    ),
+                      ReaderCommentaryPane(
+                        controller: _pane,
+                        openBookCallback: widget.openBookCallback,
+                        fontSize: state.fontSize,
+                        sizing: CommentaryPaneSizing.besideColumns,
+                        notesFooter: CommentaryNotesSection(
+                          bookIds: _displayedCommentators(state),
+                          superCommentatorParents: _superCommentatorParents,
+                          onOpenNote: (bookId, lineNumber) =>
+                              _openCommentaryPersonalNote(
+                                bookId,
+                                null,
+                                lineNumber,
                               ),
-                              // כפתור צף לפתיחת הסיידבר
-                              if (!_isLeftSidebarOpen)
-                                PositionedPanelOpenHandle(
-                                  onTap: _openCommentatorsPane,
-                                ),
-                            ],
+                        ),
+                        onNavigateToLine: (lineNumber, {note}) =>
+                            _navigateToLine(state, lineNumber, note),
+                        // הגדרת "רוחב הטקסט" מגבילה כאן את כל תוכן הדף
+                        // (טקסט + מפרשים) עם שוליים בצדדים.
+                        reader: LayoutBuilder(
+                          builder: (context, pageConstraints) => _buildPage(
+                            context,
+                            pageConstraints,
+                            state,
+                            showBottom: showBottom,
+                            showBottomRight: showBottomRight,
                           ),
                         ),
                       ),
@@ -3315,10 +3067,15 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     }
 
     unawaited(
-      _scrollOffsetController.animateScroll(
-        offset: delta,
-        duration: AppTokens.animFast,
-        curve: Curves.easeOut,
+      AppMotion.scroll(
+        context,
+        AppTokens.animFast,
+        animate: (duration) => _scrollOffsetController.animateScroll(
+          offset: delta,
+          duration: duration,
+          curve: Curves.easeOut,
+        ),
+        jump: () => _scrollOffsetController.jumpBy(delta),
       ),
     );
   }

@@ -1,4 +1,6 @@
+import 'package:otzaria/widgets/navigation/book_layout_action.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -26,6 +28,8 @@ import 'package:otzaria/text_book/view/text_book_screen.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
+import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
+import 'package:otzaria/widgets/navigation/reader_nav_center.dart';
 import 'package:provider/provider.dart';
 import 'package:otzaria/text_book/utils/reading_position.dart';
 
@@ -69,6 +73,7 @@ void main() {
     WidgetTester tester, {
     bool showPageShapeView = false,
     bool showFixedPageView = false,
+    bool hasDafPages = true,
   }) async {
     final book = TextBook(title: 'ספר בדיקה');
     final bloc = _ToolbarTextBookBloc(
@@ -84,10 +89,12 @@ void main() {
     );
     final settingsBloc = StubSettingsBloc(SettingsState.initial());
     final navigationBloc = StubNavigationBloc();
+    DafReaderCommands? commands;
 
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
+      commands?.dispose();
       await bloc.close();
       await tabsBloc.close();
       await settingsBloc.close();
@@ -120,15 +127,35 @@ void main() {
         tourCubit: tourCubit,
         navigationBloc: navigationBloc,
       );
+      if (!hasDafPages && commands == null) {
+        // כמו באפליקציה: הקורא נרשם אחרי שהסרגל כבר נבנה.
+        commands = DafReaderCommands()
+          ..register(tab)
+          ..attachNavigation(
+            first: () {},
+            previous: () {},
+            next: () {},
+            last: () {},
+            hasDafPages: false,
+          );
+        await tester.pump();
+        await tester.pump();
+      }
       if (showFixedPageView) {
+        final major = hasDafPages ? 'הדף' : 'העמוד';
+        final center = tester.widget<ReaderNavCenter>(
+          find.byType(ReaderNavCenter),
+        );
+        expect(center.prevMajorTooltip, '$major הקודם');
+        expect(center.nextMajorTooltip, '$major הבא');
         final actions = tester.widget<ResponsiveActionBar>(
           find.byKey(const ValueKey('responsive_actions')),
         );
         expect(actions.menuHeaderActions!.map((a) => a.tooltip), [
-          'הדף הקודם',
+          '$major הקודם',
           'העמוד הקודם',
           'העמוד הבא',
-          'הדף הבא',
+          '$major הבא',
         ]);
         final book = actions.alwaysInMenu!.singleWhere(
           (a) => a.tooltip == 'ניווט בספר',
@@ -143,8 +170,15 @@ void main() {
           isNot(contains(actions.menuHeaderActions!.first.icon)),
         );
         expect(
-          actions.actions.any((a) => a.tooltip == 'מפרשים, קישורים והערות'),
-          isTrue,
+          actions.actions
+              .singleWhere((a) => a.actionId == ToolbarActionId.bookLayout)
+              .widget,
+          isA<BookLayoutMenuButton>(),
+        );
+        // המפרשים נפתחים מידית הצד, כמו ב"מפרשים בצד".
+        expect(
+          actions.actions.map((a) => a.icon),
+          isNot(contains(FluentIcons.panel_right_24_regular)),
         );
       }
       final exception = tester.takeException();
@@ -164,6 +198,12 @@ void main() {
   testWidgets(
     'fixed page host toolbar renders at narrow and wide widths',
     (tester) async => sweepWidths(tester, showFixedPageView: true),
+  );
+
+  testWidgets(
+    'בספר בלי עמודי דף החיצים החיצוניים נקראים "העמוד" (#8632)',
+    (tester) async =>
+        sweepWidths(tester, showFixedPageView: true, hasDafPages: false),
   );
 
   testWidgets('פתיחת הקורא אינה טוענת את עץ שמור וזכור', (tester) async {

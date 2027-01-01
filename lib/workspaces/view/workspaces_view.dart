@@ -15,6 +15,7 @@ import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/utils/confirm_close_tabs.dart';
+import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 import 'package:otzaria/widgets/lists/compact_list_row.dart';
@@ -302,6 +303,13 @@ class _WorkspacesViewState extends State<WorkspacesView> {
       return docked ? message : SizedBox(height: 200, child: message);
     }
     final liveTabs = context.select((TabsBloc bloc) => bloc.state.tabs);
+    // הקו של החלונית (_FlyoutSurface) מצויר מעל הקצה הימני של הרשימה: בחלונית
+    // צפה תמיד, ובעמודה נעוצה כשהממשק משמאל לימין (הקו בצד הסוף של הכרום).
+    final edgeLine =
+        TitleBarFlyoutScope.maybeOf(context) != null &&
+        (!docked ||
+            SettingsTextScope.languageOf(context).textDirection ==
+                TextDirection.ltr);
     return ItemsListView(
       items: state.workspaces,
       shrinkWrap: !docked,
@@ -325,6 +333,20 @@ class _WorkspacesViewState extends State<WorkspacesView> {
       ),
       isSelectedBuilder: (item) =>
           (item as Workspace).id == state.activeWorkspaceId,
+      reorderEdgeLine: edgeLine,
+      itemKeyBuilder: (item) => (item as Workspace).id,
+      onReorder: (item, newIndex) {
+        final id = (item as Workspace).id;
+        final from = state.workspaces.indexWhere((w) => w.id == id);
+        if (from == -1 || from == newIndex) return;
+        context.read<WorkspaceBloc>().add(
+          ReorderWorkspaces(
+            workspaceId: id,
+            targetWorkspaceId: state.workspaces[newIndex].id,
+            insertAfter: from < newIndex,
+          ),
+        );
+      },
       onItemTap: (_, item, _) => _openWorkspace(item as Workspace),
       onItemOpenInBackground: (_, item, _) =>
           _openWorkspace(item as Workspace, keepOpen: true),
@@ -338,6 +360,11 @@ class _WorkspacesViewState extends State<WorkspacesView> {
         icon: FluentIcons.add_24_regular,
         text: context.settingsText('שולחן עבודה חדש'),
         onPressed: _addWorkspace,
+        // בקו אחד עם האייקונים של השולחנות, שזזים פנימה בשביל הידית.
+        startInset: state.workspaces.length < 2
+            ? 0
+            : ItemsListView.reorderGutter(edgeLine: edgeLine) -
+                  AppTokens.spaceSM,
       ),
     );
   }

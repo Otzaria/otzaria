@@ -7,6 +7,7 @@ import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/migration/database/daos/book_dao.dart';
 import 'package:otzaria/models/book_listing.dart';
+import 'package:otzaria/models/partial_books.dart';
 
 /// Shared in-memory cache for the `book` table.
 ///
@@ -48,6 +49,23 @@ class BooksCache {
       if (!book.listing.isListed) book.id,
   };
 
+  final _partialBooks = ValueNotifier(PartialBooks.none);
+
+  /// הספרים החלקיים; ריק עד הטעינה, ומודיע כשהיא מסתיימת או מתחדשת.
+  ValueListenable<PartialBooks> get partialBooks => _partialBooks;
+
+  /// חובה אחרי כל שינוי של [_books].
+  void _onBooksChanged() {
+    _unlistedIds = null;
+    _partialBooks.value = PartialBooks(
+      [
+        for (final book in _books)
+          if (book.isPartial) (id: book.id, title: book.title),
+      ],
+      catalogTitles: _books.map((book) => book.title),
+    );
+  }
+
   /// Returns a book by its ID, or null if not found
   BookCacheEntry? getBookById(int id) => _booksById[id];
 
@@ -73,7 +91,7 @@ class BooksCache {
       debugPrint('[BooksCache] DB not initialized; skipping warmup');
       if (myGen == _generation) {
         _books.clear();
-        _unlistedIds = null;
+        _onBooksChanged();
         _booksById.clear();
         _isLoaded = false;
       }
@@ -106,7 +124,7 @@ class BooksCache {
       _books
         ..clear()
         ..addAll(localBooks);
-      _unlistedIds = null;
+      _onBooksChanged();
       _booksById
         ..clear()
         ..addAll(localBooksById);
@@ -120,7 +138,7 @@ class BooksCache {
       // ב-warmUp הבא, במקום ספרייה ריקה לכל ה-session.
       if (myGen == _generation) {
         _books.clear();
-        _unlistedIds = null;
+        _onBooksChanged();
         _booksById.clear();
       }
     }
@@ -146,7 +164,7 @@ class BooksCache {
     _books
       ..clear()
       ..addAll(localBooks);
-    _unlistedIds = null;
+    _onBooksChanged();
     _booksById
       ..clear()
       ..addAll(localBooksById);
@@ -167,6 +185,7 @@ class BooksCache {
     categoryId: row['categoryId'] as int? ?? 0,
     orderIndex: (row['orderIndex'] as num?)?.toDouble() ?? 999.0,
     listing: BookListing.fromDb(row['unlisted']),
+    isPartial: ((row['isPartial'] as num?) ?? 0) != 0,
   );
 
   static Future<List<Map<String, dynamic>>> _readRows() async {
@@ -190,7 +209,7 @@ class BooksCache {
   void clear() {
     _generation++;
     _books.clear();
-    _unlistedIds = null;
+    _onBooksChanged();
     _booksById.clear();
     _isLoaded = false;
     _loadingFuture = null;
@@ -202,7 +221,7 @@ class BooksCache {
     _books
       ..clear()
       ..addAll(books);
-    _unlistedIds = null;
+    _onBooksChanged();
     _booksById
       ..clear()
       ..addEntries(books.map((b) => MapEntry(b.id, b)));
@@ -220,6 +239,9 @@ class BookCacheEntry {
   final double orderIndex;
   final BookListing listing;
 
+  /// יש בספר רק חלק מהסימנים שבמקור (`book_partial` במסד).
+  final bool isPartial;
+
   const BookCacheEntry({
     required this.id,
     required this.title,
@@ -228,5 +250,6 @@ class BookCacheEntry {
     required this.categoryId,
     required this.orderIndex,
     this.listing = BookListing.listed,
+    this.isPartial = false,
   });
 }

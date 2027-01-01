@@ -95,11 +95,23 @@ class TikkunPrevColumn extends TikkunKorimEvent {
 }
 
 class TikkunSettingsUpdated extends TikkunKorimEvent {
-  final TikkunSettings settings;
-  const TikkunSettingsUpdated(this.settings);
+  final TikkunSettings? settings;
+  final TikkunSettingsChange? applyChange;
+
+  const TikkunSettingsUpdated(TikkunSettings this.settings)
+    : applyChange = null;
+
+  /// מפעיל את העריכה על המצב העדכני כשהאירוע מגיע לטיפול.
+  const TikkunSettingsUpdated.change(TikkunSettingsChange this.applyChange)
+    : settings = null;
 
   @override
-  List<Object?> get props => [settings];
+  List<Object?> get props => [settings, applyChange];
+}
+
+/// ההגדרות השמורות השתנו מחוץ לכלי, למשל במסך ההגדרות או בחלון אחר.
+class TikkunStoredSettingsChanged extends TikkunKorimEvent {
+  const TikkunStoredSettingsChanged();
 }
 
 /// החלפה זמנית בין הטור הגלוי למוסתר — אינה נשמרת.

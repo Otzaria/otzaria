@@ -352,8 +352,11 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
     }
   }
 
-  void _toggleSelection(String id, bool? value) =>
-      widget.selection.toggle(id, selected: value == true);
+  void _toggleSelection(String id, bool? value) => widget.selection.toggle(
+    id,
+    selected: value == true,
+    inUse: !_unused.contains(id),
+  );
 
   // ── פעולות כלי מובנה (לחצן בשורה) ───────────────────────────────────────────
 
@@ -726,9 +729,12 @@ class PluginSelection extends ChangeNotifier {
   Set<String>? _ids;
   Set<String>? _shown;
   bool _onlyIfUnused = false;
+  final Set<String> _chosenInUse = {};
 
   /// האם הבחירה התחילה מרשימת התוספים שאינם בשימוש.
   bool get onlyIfUnused => _onlyIfUnused;
+
+  Set<String> get chosenInUse => Set.unmodifiable(_chosenInUse);
 
   /// האם מצב הבחירה פעיל.
   bool get active => _ids != null;
@@ -746,34 +752,51 @@ class PluginSelection extends ChangeNotifier {
 
   void enter({bool onlyIfUnused = false}) {
     _onlyIfUnused = onlyIfUnused;
+    _chosenInUse.clear();
     _ids = <String>{};
     notifyListeners();
   }
 
   void exit() {
     _onlyIfUnused = false;
+    _chosenInUse.clear();
     _ids = null;
     notifyListeners();
   }
 
-  void toggle(String id, {required bool selected}) {
+  /// [inUse]: התוסף בשימוש ברגע הבחירה.
+  void toggle(String id, {required bool selected, bool inUse = false}) {
     final next = {...ids};
     if (selected) {
       next.add(id);
     } else {
       next.remove(id);
     }
+    if (selected && inUse) {
+      _chosenInUse.add(id);
+    } else {
+      _chosenInUse.remove(id);
+    }
     _ids = next;
     notifyListeners();
   }
 
-  void selectAll(Iterable<String> toSelect) {
+  void selectAll(
+    Iterable<String> toSelect, {
+    bool Function(String id)? inUse,
+  }) {
+    if (inUse != null) {
+      _chosenInUse.addAll(
+        toSelect.where((id) => !ids.contains(id) && inUse(id)),
+      );
+    }
     _ids = {...ids, ...toSelect};
     notifyListeners();
   }
 
   void retain(Set<String> valid) {
     _ids = ids.intersection(valid);
+    _chosenInUse.retainAll(valid);
     notifyListeners();
   }
 }
@@ -884,7 +907,14 @@ class _SelectionHeader extends StatelessWidget {
             ),
             onPressed: shown.every(selection.ids.contains)
                 ? null
-                : () => selection.selectAll(shown),
+                : () => selection.selectAll(
+                    shown,
+                    inUse: (id) => !plugins.any(
+                      (p) =>
+                          p.pluginId == id &&
+                          PluginUsageTracker.instance.isUnused(p),
+                    ),
+                  ),
           ),
         ],
       ),
@@ -1135,6 +1165,7 @@ class _ActionBar extends StatelessWidget {
       context,
       plugins,
       onlyIfUnused: selection.onlyIfUnused,
+      chosenInUse: selection.chosenInUse,
     )) {
       selection.exit();
     }
@@ -1912,12 +1943,15 @@ class _AnimatedPluginMoveWrapper extends StatefulWidget {
 
 class _AnimatedPluginMoveWrapperState extends State<_AnimatedPluginMoveWrapper>
     with SingleTickerProviderStateMixin {
+  static const _moveDuration = Duration(milliseconds: 450);
+
   late final AnimationController _ctrl;
   late final Animation<double> _progress;
   bool _movedUp = true;
 
   void playAnimation({required bool movedUp}) {
     _movedUp = movedUp;
+    _ctrl.duration = AppMotion.controller(_moveDuration);
     _ctrl.forward(from: 0);
   }
 
@@ -1925,7 +1959,7 @@ class _AnimatedPluginMoveWrapperState extends State<_AnimatedPluginMoveWrapper>
   void initState() {
     super.initState();
     _ctrl = AnimationController(
-      duration: AppMotion.controller(const Duration(milliseconds: 450)),
+      duration: AppMotion.controller(_moveDuration),
       vsync: this,
       value: 1.0,
     );

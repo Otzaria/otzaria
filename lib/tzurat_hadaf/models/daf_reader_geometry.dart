@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-enum DafBookLayout { single, cover, pairs }
+enum DafBookLayout { single, cover }
 
 /// הצד של העמוד הראשון בספר. ספר שמתחיל בעמוד ב' של דף מתחיל מימין.
 enum DafFirstSide { left, right }
@@ -16,7 +16,7 @@ List<int?> dafSpread(
   DafFirstSide firstSide = DafFirstSide.left,
 }) {
   if (mode == DafBookLayout.single) return [page];
-  final cover = mode == DafBookLayout.cover && firstSide == DafFirstSide.left;
+  final cover = firstSide == DafFirstSide.left;
   if (cover && page == 0) return [null, 0];
   final offset = cover ? 1 : 0;
   final first = offset + ((page - offset) ~/ 2) * 2;

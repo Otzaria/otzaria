@@ -41,6 +41,7 @@ import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/external_uri_router.dart';
 import 'package:otzaria/find_ref/repository/library_book_index.dart';
 import 'package:otzaria/find_ref/view/widgets/find_ref_result_subtitle.dart';
+import 'package:otzaria/find_ref/view/widgets/find_ref_result_title.dart';
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/models/books.dart';
@@ -1714,6 +1715,9 @@ class _FindRefPanelState extends State<FindRefPanel> {
         clipBehavior: Clip.antiAlias,
         child: ListTile(
           selected: highlighted,
+          // במצב סימון השורה היא תיבת סימון; עם isButton המנוע של Windows
+          // היה מקריא "לחצן" בלי המצב.
+          internalAddSemanticForOnTap: _checked.value.isEmpty,
           // selected צובע את כפתור המפרשים ב-primary; שומרים על צבעו הרגיל.
           selectedColor: colorScheme.onSurfaceVariant,
           hoverColor: showButton || openTab != null || hasOtherEdition
@@ -1746,9 +1750,8 @@ class _FindRefPanelState extends State<FindRefPanel> {
           ),
           // reference ארוך (למשל AltToc עם שם הספר כתחילית) היה מותח שורה
           // אחת על פני כל אזור התוצאות.
-          title: LibraryOverflowTooltipText(
-            text: ref.reference,
-            maxLines: 2,
+          title: FindRefResultTitle(
+            result: ref,
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
               fontWeight: highlighted ? FontWeight.w600 : FontWeight.normal,
               color: colorScheme.onSurface,

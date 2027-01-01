@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/theme/app_density.dart';
@@ -166,6 +168,70 @@ void main() {
     expect(sizeWithout.height, 36.0);
     expect(sizeWithout, equals(sizeWith));
   });
+
+  for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.touch]) {
+    testWidgets(
+      'לחיצה על שדה הערך בוחרת את כולו, ולחיצה נוספת ממקמת סמן (${kind.name})',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('he', 'IL'),
+            home: BlocProvider.value(
+              value: settingsBloc,
+              child: const Directionality(
+                textDirection: TextDirection.rtl,
+                child: Scaffold(body: MeasurementConverterScreen()),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final field = find.byType(RtlTextField);
+        final controller = tester.widget<RtlTextField>(field).controller!;
+        final focusNode = tester.widget<RtlTextField>(field).focusNode!;
+        controller.text = '120.5';
+        await tester.pump();
+        expect(focusNode.hasFocus, isFalse);
+
+        Future<void> tapField() async {
+          final gesture = await tester.startGesture(
+            tester.getCenter(field),
+            kind: kind,
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+          await gesture.up();
+          // מעבר לחלון הלחיצה הכפולה, שבוחרת מילה.
+          await tester.pump(const Duration(seconds: 1));
+        }
+
+        await tapField();
+        expect(focusNode.hasFocus, isTrue);
+        expect(
+          controller.selection,
+          const TextSelection(baseOffset: 0, extentOffset: 5),
+        );
+
+        await tapField();
+        expect(controller.selection.isCollapsed, isTrue);
+        expect(controller.text, '120.5');
+
+        // יציאה מהשדה וחזרה אליו בוחרות שוב את הכול.
+        focusNode.unfocus();
+        await tester.pump();
+        await tapField();
+        expect(
+          controller.selection,
+          const TextSelection(baseOffset: 0, extentOffset: 5),
+        );
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.windows,
+        TargetPlatform.android,
+        TargetPlatform.macOS,
+      }),
+    );
+  }
 
   testWidgets('קישור לחישוב משחזר אותו, וכפתור הקישור מעתיק אותו', (
     tester,

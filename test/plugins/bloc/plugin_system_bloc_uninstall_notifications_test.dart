@@ -432,6 +432,31 @@ void main({bool initializeNotifications = true, bool resetFirst = false}) {
     expect(repo.plugins.keys, ['p1']);
   });
 
+  test('הסרה מעורבת מגינה על תוסף שנפתח בחלון אחר עד רגע המחיקה', () async {
+    final previous = PluginUsageTracker.instance;
+    addTearDown(() => PluginUsageTracker.instance = previous);
+    final repo = _FakeRepo()
+      ..plugins['p1'] = usagePlugin('p1')
+      ..plugins['p2'] = usagePlugin('p2');
+    final harness = PluginUsageHarness(plugins: repo.plugins.values.toList())
+      ..useAppFor(31);
+    PluginUsageTracker.instance = harness.tracker;
+    harness.tracker.recordUse('p2');
+    repo.beforeDelete = () => harness.tracker.recordUse('p1');
+
+    await run(
+      UninstallPluginsRequested(
+        repo.plugins.values.toList(),
+        onlyIfUnused: true,
+        chosenInUse: const {'p2'},
+      ),
+      repository: repo,
+    );
+
+    expect(repo.plugins.keys, ['p1']);
+    expect(repo.ids['p1'], '[7]');
+  });
+
   test('כל מזהי התוסף מבוטלים בלי לגעת בתוסף אחר', () async {
     final repo = _FakeRepo()..ids['p1'] = '[7,11]';
     await run(UninstallPluginsRequested([_plugin('p1')]), repository: repo);

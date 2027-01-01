@@ -259,6 +259,15 @@ const Map<String, String> _finalToRegularLetter = {
   'ץ': 'צ',
 };
 
+/// הצורה הרגילה של האות הסופית שבסוף [query], כשההתאמה החלקית מתאימה גם לה
+/// (ראו [_partialPhrase]); אחרת `null`. ההדגשה בגוף הספר משתמשת באותו כלל,
+/// אחרת שורה שברשימת התוצאות אינה מודגשת בספר (#8552).
+String? literalPartialRegularLetter(String query) {
+  if (literalQueryWordEdges(query).end) return null;
+  final q = normalizeLiteralQuery(query);
+  return q.isEmpty ? null : _finalToRegularLetter[q[q.length - 1]];
+}
+
 /// הביטוי בלי גבולות המילה, חוץ מהקצוות שב-[edges]. אות סופית בסוף שאילתה
 /// שסופה פתוח מתאימה גם לצורה הרגילה: "מלך" מוצא את "המלכים".
 String? _partialPhrase(

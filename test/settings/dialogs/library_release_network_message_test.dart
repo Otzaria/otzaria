@@ -56,13 +56,11 @@ void main() {
         tester.view.physicalSize = scenario.size;
         tester.view.devicePixelRatio = 1;
         final boundaryKey = GlobalKey();
-        final root = Directory(
-          p.join(
-            Directory.current.path,
-            'build',
-            'issue4941-visual',
-          ),
-        );
+        // תיקייה פרטית לכל הרצה: גם הספרייה וגם נעילת הרכישה של
+        // EmptyLibraryBloc (שבלי override יושבת ב-temp המשותף לכל התהליכים).
+        // תהליך בדיקות אחר שמייבא או מוריד באותו רגע היה מכשיל את הניסיון.
+        late Directory scratch;
+        late Directory root;
         late EmptyLibraryBloc bloc;
         late Completer<http.Response> retryResponse;
         var requests = 0;
@@ -88,7 +86,10 @@ void main() {
 
         try {
           await tester.runAsync(() async {
-            await root.create(recursive: true);
+            scratch = await Directory.systemTemp.createTemp('otzaria-4941-');
+            root = Directory(p.join(scratch.path, 'library'));
+            await root.create();
+            EmptyLibraryBloc.tempRootOverride = p.join(scratch.path, 'tmp');
             await Settings.init(cacheProvider: MemoryCacheProvider());
             retryResponse = Completer<http.Response>();
             bloc = EmptyLibraryBloc(
@@ -217,8 +218,9 @@ void main() {
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();
           await tester.runAsync(() async {
-            if (await root.exists()) await root.delete(recursive: true);
+            if (await scratch.exists()) await scratch.delete(recursive: true);
           });
+          EmptyLibraryBloc.tempRootOverride = null;
           debugCreateLibrarySetupBloc = null;
           debugDefaultTargetPlatformOverride = null;
           tester.view.resetPhysicalSize();

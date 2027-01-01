@@ -158,6 +158,71 @@ void main() {
     ]);
   });
 
+  test('report coverage rejects visible text without a source', () async {
+    final p = page([
+      const DafRun('alpha ', []),
+      const DafRun('beta', [], DafRunSource(0, 0)),
+    ]);
+    final coverage = cover(
+      [p],
+      [
+        [null, source(1)],
+      ],
+    );
+    final selection = DafSelectionController(length: 1, loader: (_) async => p);
+    addTearDown(selection.dispose);
+    selection.register(0, p);
+    selection.selectPage(0);
+    final text = await coveredDafSelection(
+      selection,
+      (_) async => p,
+      coverage,
+      resolve: (_) async => BookProtection.none,
+    );
+    expect(text.text, contains('alpha'));
+    expect(text.text, contains('beta'));
+    expect((await selected(selection, [p], coverage)).single.bookId, 1);
+    await expectLater(
+      coveredDafSelectionSources(
+        selection,
+        (_) async => p,
+        coverage,
+        requireComplete: true,
+        resolve: (_) async => BookProtection.none,
+        getRef: (_, _) async => 'same ref',
+      ),
+      throwsStateError,
+    );
+  });
+
+  test('report coverage permits spaces and reference marks', () async {
+    final p = page([
+      const DafRun('alpha', [], DafRunSource(0, 0)),
+      const DafRun(' ', []),
+      const DafRun('א', ['mk']),
+      const DafRun('beta', [], DafRunSource(0, 0)),
+    ]);
+    final coverage = cover(
+      [p],
+      [
+        [source(1), null, null, source(1)],
+      ],
+    );
+    final selection = DafSelectionController(length: 1, loader: (_) async => p);
+    addTearDown(selection.dispose);
+    selection.register(0, p);
+    selection.selectPage(0);
+    final sources = await coveredDafSelectionSources(
+      selection,
+      (_) async => p,
+      coverage,
+      requireComplete: true,
+      resolve: (_) async => BookProtection.none,
+      getRef: (_, _) async => 'same ref',
+    );
+    expect(sources.single.bookId, 1);
+  });
+
   test('partial selection follows the displayed run offsets; source identity does not follow the profile', () async {
     final p = page([
       const DafRun('אָב ', [], DafRunSource(0, 0)),
