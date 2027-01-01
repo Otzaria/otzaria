@@ -4068,17 +4068,16 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                 context,
                 hit: hit,
               );
-              setState(() {
-                _contextMenuSelectedText = _menuForClearedSelection
-                    ? null
-                    : selectedTextAtSecondaryTap;
-                _savedSelectedIndex = hit?.lineIndex ?? primaryLineIndex;
-                if (!_menuForClearedSelection && occurrenceStart != null) {
-                  _selectionStartColumn =
-                      occurrenceStart +
-                      _selectionBlockPrefixLength(primaryLineIndex, state);
-                }
-              });
+              // שדות לפעולות התפריט בלבד; שום build אינו קורא אותם.
+              _contextMenuSelectedText = _menuForClearedSelection
+                  ? null
+                  : selectedTextAtSecondaryTap;
+              _savedSelectedIndex = hit?.lineIndex ?? primaryLineIndex;
+              if (!_menuForClearedSelection && occurrenceStart != null) {
+                _selectionStartColumn =
+                    occurrenceStart +
+                    _selectionBlockPrefixLength(primaryLineIndex, state);
+              }
             },
             // לחיצה ימנית על הטקסט המסומן (כולל הרווח שבין שורות-תצוגה של שורת-מקור
             // שנשברה) לא תשחרר את הבחירה; לחיצה על חלק לא-מסומן מבטלת כרגיל.
