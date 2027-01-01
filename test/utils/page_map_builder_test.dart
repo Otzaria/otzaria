@@ -92,6 +92,10 @@ void main() {
       }
       expect(hebrewNumeralValue('קטו'), 115);
       expect(hebrewNumeralValue('קטז'), 116);
+      // ט"ו/ט"ז רק בלי עשרות לפניהם.
+      expect(hebrewNumeralValue('יטו'), isNull);
+      expect(hebrewNumeralValue('קכטז'), isNull);
+      expect(hebrewNumeralValue('תתטו'), 815);
       expect(hebrewNumeralValue('תתקצט'), isNull); // מעל ארבע אותיות
       expect(hebrewNumeralValue('תקצט'), 599);
     });
