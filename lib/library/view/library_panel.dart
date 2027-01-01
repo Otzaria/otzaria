@@ -584,6 +584,27 @@ class _LibraryPanelState extends State<LibraryPanel>
     }
   }
 
+  /// Backspace בעץ: תיקייה פתוחה שמסומנת נסגרת, אחרת הסימון עולה לתיקייה
+  /// שמעל (#899).
+  void _leaveMarkedFolder() {
+    final state = _bloc.state;
+    final library = state.library;
+    if (state.searchResults != null || library == null) return;
+    final rows = _treeRows(library);
+    final index = _marked.value;
+    if (index < 0 || index >= rows.length) return;
+    final row = rows[index];
+    if (row.kind == LibraryTreeRowKind.category && row.isExpanded) {
+      _toggleCategory(row.category!);
+      return;
+    }
+    final parent = rows.lastIndexWhere(
+      (other) => other.category?.path == row.parentPath,
+      index,
+    );
+    if (parent >= 0) _moveMark(parent);
+  }
+
   KeyEventResult _onFieldKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final keyboard = HardwareKeyboard.instance;
@@ -600,6 +621,14 @@ class _LibraryPanelState extends State<LibraryPanel>
         keyboard.isShiftPressed ||
         keyboard.isMetaPressed) {
       return KeyEventResult.ignored;
+    }
+    if (key == LogicalKeyboardKey.backspace) {
+      // בלחיצה חדשה בלבד: מקש מוחזק שרוקן את השדה אינו ממשיך אל העץ.
+      if (event is! KeyDownEvent || _query.text.isNotEmpty) {
+        return KeyEventResult.ignored;
+      }
+      _leaveMarkedFolder();
+      return KeyEventResult.handled;
     }
     final current = _marked.value;
     final page = _listPositions.itemPositions.value.length.clamp(1, 20);
