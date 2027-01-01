@@ -174,11 +174,31 @@ const _parashaKeyPrefix = '\u0000פרשת';
 List<String> withParashaKeys(List<String> tokens, {bool parashaRoot = false}) {
   final keys = [
     if (parashaRoot && tokens.isNotEmpty && tokens.first != 'פרשת')
-      '$_parashaKeyPrefix${tokens.first}',
+      ..._parashaNameKeys(tokens, 0),
     for (var i = 0; i + 1 < tokens.length; i++)
-      if (tokens[i] == 'פרשת') '$_parashaKeyPrefix${tokens[i + 1]}',
+      if (tokens[i] == 'פרשת') ..._parashaNameKeys(tokens, i + 1),
   ];
   return keys.isEmpty ? tokens : [...tokens, ...keys];
+}
+
+/// מפתחות לשם שמתחיל ב-[start], וגם לפרשה שמחוברת אליו ("פרשת תזריע מצורע",
+/// "נצבים וילך", "חקת ובלק" — גם בלי ו החיבור, ואז גם המילה בלי הו).
+Iterable<String> _parashaNameKeys(List<String> tokens, int start) sync* {
+  yield '$_parashaKeyPrefix${tokens[start]}';
+  final end = math.min(tokens.length, start + 4);
+  for (var i = start + 1; i < end; i++) {
+    final token = tokens[i];
+    if (token == 'פרשת' || token.startsWith('\u0000')) return;
+    // "לך" לבדה היא גם הפרשה "לך לך": "פרשת לך לך" לא ימצא את "שלח לך".
+    // שאר המילים השניות ("כי תשא", "חיי שרה") הן מפתח, כמו לפני #8617.
+    if (token == 'לך') continue;
+    yield '$_parashaKeyPrefix$token';
+    if (token.length > 2 && token.startsWith('ו')) {
+      // גם המילה עצמה: "פרשת בלק" מחפש את "בלק" לצד המפתח.
+      yield token.substring(1);
+      yield '$_parashaKeyPrefix${token.substring(1)}';
+    }
+  }
 }
 
 /// [withParashaKeys] לטוקני הנתיב של שורת AltToc; `parasha` = הנתיב מתחיל
