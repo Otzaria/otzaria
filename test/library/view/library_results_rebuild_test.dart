@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/view/library_rows.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -92,5 +93,36 @@ void main() {
       find.byType(LibraryRow, skipOffstage: false).evaluate().length,
       3,
     );
+  });
+
+  testWidgets('חיפוש שמתחיל מתצוגת מחבר מסיר מיד את צ\'יפ המחבר', (
+    tester,
+  ) async {
+    final library = panelLibrary([]);
+    library.books.addAll([
+      for (var i = 0; i < 30; i++)
+        TextBook(title: 'ספר $i', order: i, category: library, author: 'רש"י'),
+    ]);
+    Completer<BooksAndCategoriesSearch>? pending;
+    final harness = await LibraryPanelHarness.live(
+      tester,
+      library: library,
+      search: (_) => (pending = Completer()).future,
+    );
+    harness.library.add(const ShowAuthorBooks('רש"י'));
+    await harness.settle(tester);
+    expect(find.text('מחבר: רש"י'), findsOneWidget);
+
+    // החיפוש מתחיל (ההשהיה עברה) ועוד לא הסתיים: המחבר כבר אינו הסינון.
+    await tester.enterText(panelSearchField, 'ספרי');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(harness.library.state.isSearching, isTrue);
+    expect(harness.library.state.authorFilter, isNull);
+    expect(find.text('מחבר: רש"י'), findsNothing);
+
+    pending!.complete(panelResults(library.books.sublist(0, 3)));
+    await harness.settle(tester);
+    expect(find.text('מחבר: רש"י'), findsNothing);
   });
 }
