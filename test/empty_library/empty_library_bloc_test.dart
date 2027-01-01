@@ -3924,6 +3924,89 @@ void main() {
     );
 
     test(
+      'הגיבוי יושב ליד המסד ועובר ב-rename בלבד, בלי עותק בתיקייה הזמנית',
+      () async {
+        final libDir = await Directory.systemTemp.createTemp(
+          'otzaria-backup-next-to-db-',
+        );
+        addTearDown(() async {
+          if (await libDir.exists()) await libDir.delete(recursive: true);
+        });
+        final dbName = DatabaseConstants.databaseFileName;
+        final db = File(path.join(libDir.path, dbName));
+        await db.writeAsString('old-db');
+        // rename שומר את זמן השינוי; העתקה יוצרת קובץ חדש.
+        final modified = DateTime(2020, 1, 2);
+        await db.setLastModified(modified);
+        await Settings.init(cacheProvider: MemoryCacheProvider());
+        await Settings.setValue<String>(
+          SettingsRepository.keyLibraryPath,
+          libDir.path,
+        );
+        final backup = File(
+          path.join(libDir.path, '.otzaria_db_backup', dbName),
+        );
+        DateTime? backupModified;
+        List<String>? tempBackups;
+        final bloc = _updateBloc(() {
+          backupModified = backup.existsSync()
+              ? backup.lastModifiedSync()
+              : null;
+          tempBackups = [
+            for (final entry in isolatedTemp.listSync())
+              if (path.basename(entry.path).startsWith('otzaria_db_backup'))
+                entry.path,
+          ];
+          return null;
+        });
+        addTearDown(bloc.close);
+        final errorFuture = bloc.stream.firstWhere(
+          (s) => s is EmptyLibraryError,
+        );
+
+        await Future.wait([
+          errorFuture,
+          bloc.update(
+            UpdateLibraryRequested(
+              targetPath: libDir.path,
+              existingLibraryPath: libDir.path,
+            ),
+          ),
+        ]).timeout(const Duration(seconds: 5));
+
+        expect(backupModified, modified);
+        expect(tempBackups, isEmpty);
+        expect(await db.readAsString(), 'old-db');
+        expect(await db.lastModified(), modified);
+        expect(backup.parent.existsSync(), isFalse);
+      },
+    );
+
+    test('בעלייה: גיבוי יתום ליד המסד חוזר כשהמסד חסר', () async {
+      final libDir = await Directory.systemTemp.createTemp(
+        'otzaria-orphan-next-to-db-',
+      );
+      addTearDown(() => libDir.delete(recursive: true));
+      final dbName = DatabaseConstants.databaseFileName;
+      final orphan = Directory(path.join(libDir.path, '.otzaria_db_backup'));
+      await orphan.create();
+      await File(path.join(orphan.path, dbName)).writeAsString('orphaned-db');
+      await File(path.join(orphan.path, '$dbName-wal')).writeAsString('wal');
+
+      await EmptyLibraryBloc.recoverOrphanedDbBackup(
+        libDir.path,
+        onlyIfDbMissing: true,
+      );
+
+      expect(
+        await File(path.join(libDir.path, dbName)).readAsString(),
+        'orphaned-db',
+      );
+      expect(File(path.join(libDir.path, '$dbName-wal')).existsSync(), isTrue);
+      expect(orphan.existsSync(), isFalse);
+    });
+
+    test(
       'StorageLocationSelected שומר את שורש הספרייה ומרענן מצב התחלה',
       () async {
         await Settings.init(cacheProvider: MemoryCacheProvider());
