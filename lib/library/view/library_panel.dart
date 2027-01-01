@@ -1072,6 +1072,7 @@ class _LibraryPanelState extends State<LibraryPanel>
         // עם תוצאות קודמות על המסך "מחפש..." אינו מוצג, ואין מה לבנות.
         p.isSearching != c.isSearching && !_hasAnyResults(c) ||
         p.error != c.error ||
+        p.authorFilter != c.authorFilter ||
         !identical(p.library, c.library) ||
         p.searchResults != c.searchResults ||
         p.searchCategoryResults != c.searchCategoryResults ||
