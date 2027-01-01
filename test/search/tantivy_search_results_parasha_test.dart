@@ -471,6 +471,35 @@ void main() {
     expect(find.text('בראשית ו:ט · פרשת נח'), findsOneWidget);
   });
 
+  testWidgets('קריאה שנכשלה נקראת שוב במקטע התוצאות הבא, לא בספירה', (
+    tester,
+  ) async {
+    final requests = <List<int>>[];
+    final harness = await pumpResults(
+      tester,
+      results: [_result(152)],
+      loadLabels: (book, indices) async {
+        requests.add(indices.toList());
+        if (requests.length == 1) throw StateError('database busy');
+        return {for (final i in indices) i: 'פרשת בראשית'};
+      },
+    );
+    await pumpLabels(tester);
+    final search = harness.search;
+    search.emitState(search.state.copyWith(totalResults: 40, isCounting: true));
+    await pumpLabels(tester);
+    expect(requests, [
+      [152],
+    ]);
+    search.updateResults([_result(152), _result(153)]);
+    await pumpLabels(tester);
+    expect(requests, [
+      [152],
+      [152, 153],
+    ]);
+    expect(find.text('בראשית ו:ח · פרשת בראשית'), findsOneWidget);
+  });
+
   testWidgets('סגירה בזמן קריאה אינה מפרסמת תווית או שגיאת setState', (
     tester,
   ) async {
