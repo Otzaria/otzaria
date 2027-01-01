@@ -1,6 +1,8 @@
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/utils/ui/editable_focus.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
@@ -11,6 +13,7 @@ import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/lists/list_search_match.dart';
+import 'package:otzaria/widgets/lists/reorder_handle.dart';
 import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
 
@@ -115,6 +118,32 @@ class ItemsListView extends StatefulWidget {
   /// האינדקס המקורי (originalIndex) נשמר גם אחרי מיון.
   final Comparator<dynamic>? itemSortComparator;
 
+  /// סידור ידני: גרירת שורה למקומה של אחרת, ו"הזז למעלה/למטה" בתפריט השורה.
+  /// [newIndex] — המקום של [item] ב-[items] אחרי ההזזה. רק כשהרשימה מוצגת
+  /// כמו שהיא: בלי חיפוש, מיון, קיבוץ או סינון.
+  final void Function(dynamic item, int newIndex)? onReorder;
+
+  /// זהות הפריט, כשהוא יכול להתחלף במופע חדש באמצע גרירה (שולחן עבודה
+  /// שהכרטיסיות שלו נשמרו). בלי — הפריט עצמו.
+  final Object? Function(dynamic item)? itemKeyBuilder;
+
+  /// החלונית מציירת קו של 1 מעל הפיקסל החיצוני של הרשימה בצד ההתחלה, שם
+  /// עומדות הנקודות של רשימה שאפשר לסדר. הריווח שלהן מתחיל אחרי הקו.
+  final bool reorderEdgeLine;
+
+  /// הריווח בצד ההתחלה של השורות ברשימה שאפשר לסדר, משתי שורות ומעלה.
+  /// [CompactListFooter.startInset] של רשימה כזו: `reorderGutter - spaceSM`.
+  /// מהקצה: הקו של החלונית ([edgeLine]), ריווח, תיבת הנקודות, אותו ריווח,
+  /// והרקע של השורה.
+  static double reorderGutter({required bool edgeLine}) =>
+      (edgeLine ? _edgeLine : 0) + _dotsGap + AppTokens.iconSM + _dotsGap;
+
+  static const double _edgeLine = 1;
+
+  /// מתווסף לריווח שבתוך תיבת הנקודות (כ-4.7) משני הצדדים, כך שהריווח הנקי
+  /// מהקצה (או מהקו) לנקודות שווה לריווח הנקי מהנקודות לרקע של השורה.
+  static const double _dotsGap = 1;
+
   const ItemsListView({
     super.key,
     required this.items,
@@ -148,6 +177,9 @@ class ItemsListView extends StatefulWidget {
     this.groupKeyBuilder,
     this.groupTitleBuilder,
     this.itemSortComparator,
+    this.onReorder,
+    this.itemKeyBuilder,
+    this.reorderEdgeLine = false,
     this.titleBuilder,
     this.titleSpanBuilder,
   });
@@ -199,6 +231,13 @@ class _ItemsListViewState extends State<ItemsListView> {
     return entries;
   }
 
+  bool get _canReorder =>
+      widget.onReorder != null &&
+      _searchQuery.isEmpty &&
+      widget.itemSortComparator == null &&
+      widget.groupKeyBuilder == null &&
+      widget.additionalFilter == null;
+
   void _openItem(BuildContext context, MapEntry<int, dynamic> entry) {
     final inBackground = widget.onItemOpenInBackground;
     final keyboard = HardwareKeyboard.instance;
@@ -214,14 +253,16 @@ class _ItemsListViewState extends State<ItemsListView> {
     final item = entry.value;
     final edit = widget.edit;
     if (edit != null && edit.key == widget.editKeyBuilder!(item)) {
-      return CompactRowEditor(
-        edit: edit,
-        label: widget.editLabelBuilder!(item),
-        onSubmit: (text) {
-          widget.onEditSubmitted!(item, text);
-          _finishEdit(entry.key);
-        },
-        onCancel: () => _finishEdit(entry.key),
+      return _inGutter(
+        CompactRowEditor(
+          edit: edit,
+          label: widget.editLabelBuilder!(item),
+          onSubmit: (text) {
+            widget.onEditSubmitted!(item, text);
+            _finishEdit(entry.key);
+          },
+          onCancel: () => _finishEdit(entry.key),
+        ),
       );
     }
     final titleSpan = widget.titleSpanBuilder?.call(item);
@@ -235,6 +276,7 @@ class _ItemsListViewState extends State<ItemsListView> {
     final actions = widget.actionsBuilder?.call(context, item) ?? const [];
     final isSelected = widget.isSelectedBuilder?.call(item) ?? false;
     final onOpenInBackground = widget.onItemOpenInBackground;
+    final onReorder = _canReorder ? widget.onReorder : null;
     final row = ValueListenableBuilder<int>(
       valueListenable: _focusedOriginalIndex,
       builder: (context, marked, _) => CompactListRow(
@@ -252,8 +294,9 @@ class _ItemsListViewState extends State<ItemsListView> {
             : () => onOpenInBackground(context, item, entry.key),
       ),
     );
-    if (actions.isEmpty) return row;
-    return AppContextMenuRegion(
+    if (actions.isEmpty && onReorder == null) return _inGutter(row);
+    final index = entry.key;
+    final withMenu = AppContextMenuRegion(
       menuBuilder: (_, _) => [
         for (final action in actions)
           if (action.onPressed case final onPressed?)
@@ -263,10 +306,90 @@ class _ItemsListViewState extends State<ItemsListView> {
               isDestructive: action.isDestructive,
               onTap: onPressed,
             ),
+        if (onReorder != null) ...[
+          AppContextMenuEntry(
+            label: context.settingsText('הזז למעלה'),
+            icon: FluentIcons.arrow_up_24_regular,
+            enabled: index > 0,
+            onTap: () => onReorder(item, index - 1),
+          ),
+          AppContextMenuEntry(
+            label: context.settingsText('הזז למטה'),
+            icon: FluentIcons.arrow_down_24_regular,
+            enabled: index < widget.items.length - 1,
+            onTap: () => onReorder(item, index + 1),
+          ),
+        ],
       ],
       child: row,
     );
+    if (onReorder == null) return _inGutter(withMenu);
+    final target = DragTarget<_ReorderDrag>(
+      // רק שורה מהרשימה הזו; כרטיסייה או ספר שנגררים מעל השורה אינם שלנו.
+      onWillAcceptWithDetails: (details) =>
+          identical(details.data.list, this) &&
+          _keyOf(details.data.item) != _keyOf(item),
+      onAcceptWithDetails: (details) => onReorder(details.data.item, index),
+      builder: (context, candidates, _) {
+        final dragged = candidates.isEmpty
+            ? null
+            : _keyOf(candidates.first!.item);
+        final from = dragged == null
+            ? -1
+            : widget.items.indexWhere((i) => _keyOf(i) == dragged);
+        final cs = Theme.of(context).colorScheme;
+        final edge = BorderSide(color: cs.primary, width: 2);
+        return DecoratedBox(
+          // הקו מסמן איפה השורה הנגררת תעמוד: מעל היעד, או מתחתיו בגרירה למטה.
+          decoration: from == -1
+              ? const BoxDecoration()
+              : BoxDecoration(
+                  color: AppSurfaces.dragTargetHighlight(cs),
+                  border: from < index
+                      ? Border(bottom: edge)
+                      : Border(top: edge),
+                ),
+          child: withMenu,
+        );
+      },
+    );
+    if (widget.items.length < 2) return _inGutter(target);
+    // הנקודות בתחילת הרווח שלפני השורה, והלחיצה עליהן נכנסת לשורה עד האייקון.
+    return ReorderHandleRow(
+      gutter: _reorderGutter,
+      handleWidth: _reorderGutter + AppTokens.spaceSMD,
+      row: target,
+      handle: ReorderHandle<_ReorderDrag>(
+        data: _ReorderDrag(this, item),
+        feedback: _ReorderFeedback(title: title),
+        dotsStart:
+            (widget.reorderEdgeLine ? ItemsListView._edgeLine : 0) +
+            ItemsListView._dotsGap,
+        autoScroll: _autoScroll,
+      ),
+    );
   }
+
+  final _autoScroll = ReorderAutoScroll();
+
+  Object? _keyOf(dynamic item) => widget.itemKeyBuilder?.call(item) ?? item;
+
+  /// ברשימה שאפשר לסדר, הריווח שבצד ההתחלה של הרשימה עובר לתוך השורות.
+  /// משתי שורות ומעלה הוא 18 (19 מתחת לקו), והידית עומדת בו כולה, מחוץ לרקע
+  /// של השורה.
+  /// הריווח נשאר גם כשהידיות נעלמות בחיפוש, כדי שהשורות לא יקפצו. בשורה
+  /// אחת אין מה לסדר, והריווח 8 כמו ברשימה רגילה.
+  double get _reorderGutter =>
+      ItemsListView.reorderGutter(edgeLine: widget.reorderEdgeLine);
+
+  Widget _inGutter(Widget child) => widget.onReorder == null
+      ? child
+      : Padding(
+          padding: EdgeInsetsDirectional.only(
+            start: widget.items.length < 2 ? AppTokens.spaceSM : _reorderGutter,
+          ),
+          child: child,
+        );
 
   /// סוף עריכה: השורה מסומנת והפוקוס חוזר לחיפוש, כך ש-Enter נוסף פותח אותה.
   void _finishEdit(int originalIndex) {
@@ -317,13 +440,20 @@ class _ItemsListViewState extends State<ItemsListView> {
         itemScrollController: _itemScrollController,
         itemPositionsListener: _itemPositionsListener,
         shrinkWrap: widget.shrinkWrap,
-        padding: const EdgeInsets.all(AppTokens.spaceSM),
+        padding: widget.onReorder == null
+            ? const EdgeInsets.all(AppTokens.spaceSM)
+            : const EdgeInsetsDirectional.fromSTEB(
+                0,
+                AppTokens.spaceSM,
+                AppTokens.spaceSM,
+                AppTokens.spaceSM,
+              ).resolve(Directionality.of(context)),
         itemCount: rows.length,
         itemBuilder: (context, index) {
           final row = rows[index];
           final entry = row.entry;
           return entry == null
-              ? CompactListHeader(title: row.headerTitle!)
+              ? _inGutter(CompactListHeader(title: row.headerTitle!))
               : _buildItemRow(context, entry);
         },
       ),
@@ -505,6 +635,7 @@ class _ItemsListViewState extends State<ItemsListView> {
     _internalSearchFocusNode.dispose();
     _listFocusNode.dispose();
     _focusedOriginalIndex.dispose();
+    _autoScroll.stop();
     super.dispose();
   }
 
@@ -653,5 +784,42 @@ class _ItemsListViewState extends State<ItemsListView> {
       scrollable: !widget.shrinkWrap,
     );
     return widget.shrinkWrap ? SingleChildScrollView(child: state) : state;
+  }
+}
+
+class _ReorderDrag {
+  final _ItemsListViewState list;
+  final Object item;
+
+  const _ReorderDrag(this.list, this.item);
+}
+
+class _ReorderFeedback extends StatelessWidget {
+  final Widget title;
+
+  const _ReorderFeedback({required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.spaceMD,
+          vertical: AppTokens.spaceSM,
+        ),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHighest,
+          borderRadius: AppTokens.borderRadiusAll,
+          boxShadow: AppShadows.floating(cs),
+        ),
+        child: DefaultTextStyle.merge(
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          child: title,
+        ),
+      ),
+    );
   }
 }
