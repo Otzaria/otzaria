@@ -10,7 +10,6 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/aramaic_dictionary/widgets/aramaic_result_card.dart';
 import 'package:otzaria/tools/dictionary/repository/dictionary_lookup_repository.dart';
 import 'package:otzaria/tools/tool_query.dart';
-import 'package:otzaria/utils/text/text_manipulation.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
@@ -93,19 +92,15 @@ List<Map<String, String>> buildAramaicRows(
     },
 ];
 
-/// ממלא 'hebrewPlain' לחיפוש עברי→ארמי, רק כשצריך אותו.
+/// ממלא 'hebrewPlain' לחיפוש עברי→ארמי, רק כשצריך אותו. [hebrewPlain] מקביל
+/// לשורות ([DictionaryLookupRepository.getAramaicHebrewPlain]).
 @visibleForTesting
-void fillHebrewPlain(List<Map<String, String>> rows) {
-  for (final row in rows) {
-    assert(() {
-      DictionaryLookupRepository.debugOnHebrewMeaningParse?.call();
-      return true;
-    }());
-    row['hebrewPlain'] = removeVolwels(
-      AramaicDictionaryEntryPresentation.parse(
-        row['hebrew']!,
-      ).meanings.map((meaning) => meaning.hebrewText).join(' '),
-    );
+void fillHebrewPlain(
+  List<Map<String, String>> rows,
+  List<String> hebrewPlain,
+) {
+  for (final (index, row) in rows.indexed) {
+    row['hebrewPlain'] = hebrewPlain[index];
   }
 }
 
@@ -252,7 +247,10 @@ class _AramaicDictionaryScreenState extends State<AramaicDictionaryScreen>
     }
 
     if (_isHebrewToAramaic && !_hebrewPlainReady) {
-      fillHebrewPlain(_dictionaryData);
+      fillHebrewPlain(
+        _dictionaryData,
+        _dictionaryRepository.getAramaicHebrewPlain(),
+      );
       _hebrewPlainReady = true;
     }
     final field = _isHebrewToAramaic ? 'hebrewPlain' : 'aramaicPlain';
