@@ -837,6 +837,11 @@ void main() {
     if (!engine) return markTestSkipped(searchEngineSkipReason);
     repository.pauseIndexing();
     final run = index();
+    // the update comes while the build runs: before the build opened the
+    // engine, the open refuses a database that is held for the write
+    while (backend.collectDiagnostics()['libraryJob'] != 'build') {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
     await library.update(
       (db) => SmallSeforimLibrary.writeBook(db, 1, ['שורה אחרת']),
     );
