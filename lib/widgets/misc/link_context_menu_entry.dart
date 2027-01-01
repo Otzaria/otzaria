@@ -54,9 +54,12 @@ TextDisplayProfile commentaryProfileFromLegacyFlags(
 /// כתובת תצוגה מלאה (נטענת ברקע), פתיחת היעד בלחיצה, וחלונית תצוגה
 /// מקדימה צפה עם תוכן הקישור ברפרוף ([AppContextMenuEntry.hoverPreviewBuilder]).
 /// [removeNikud]/[removePunctuation] — מסלול תאימות; העדיפו [displayProfile].
+/// [onReportTarget] — "דווח על יעד הקישור" בהצצה (#8494); נבנה בידי הקורא,
+/// שיודע מהו ספר המקור, וקונטקסט הקורא נשאר חי אחרי סגירת התפריט.
 AppContextMenuEntry buildLinkContextMenuEntry({
   required Link link,
   required VoidCallback onTap,
+  VoidCallback? onReportTarget,
   TextDisplayProfile? displayProfile,
   bool? removeNikud,
   bool? removePunctuation,
@@ -88,6 +91,12 @@ AppContextMenuEntry buildLinkContextMenuEntry({
         LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
         onTap();
       },
+      onReportTarget: onReportTarget == null
+          ? null
+          : () {
+              LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
+              onReportTarget();
+            },
       displayProfile: displayProfile,
       removeNikud: removeNikud,
       removePunctuation: removePunctuation,

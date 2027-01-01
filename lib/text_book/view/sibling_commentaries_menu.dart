@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/services/commentary_service.dart';
@@ -92,6 +93,9 @@ class SiblingCommentariesController {
 
   /// פעולות המקור והמפרשים הנוספים חולקות מקור אחד, גם כשהוא מתקבל אחרי הפתיחה.
   /// [onSourceResolved] מעדכן את תת-התפריט „קישורים” בזהות המקור שנבחר.
+  /// [reportActionForLink] — "דווח על יעד הקישור" בהצצות (#8494). הוא מקבל
+  /// את הקישור ואת המקור שהמפרשים הנוספים יוצאים ממנו; לפריט "מעבר למקור"
+  /// המקור הוא null, כי הקישור יוצא מהספר הפתוח עצמו.
   List<AppContextMenuEntry> buildSourceEntries({
     required Map<int, List<Link>> linksByLine,
     required int lineIndex,
@@ -103,6 +107,7 @@ class SiblingCommentariesController {
     TextDisplayProfile? displayProfile,
     double? maxFontSize,
     void Function(Link link)? onSourceResolved,
+    VoidCallback? Function(Link link, Link? sourceLink)? reportActionForLink,
   }) {
     AppContextMenuEntry directEntry(Link link) {
       onSourceResolved?.call(link);
@@ -113,6 +118,7 @@ class SiblingCommentariesController {
         displayProfile: displayProfile,
         maxFontSize: maxFontSize,
         onTap: () => onNavigate(link),
+        onReportTarget: reportActionForLink?.call(link, null),
       );
     }
 
@@ -123,6 +129,9 @@ class SiblingCommentariesController {
       removeNikud: displayProfile?.removeNikud,
       removePunctuation: displayProfile?.removePunctuation,
       maxFontSize: maxFontSize,
+      reportActionForLink: reportActionForLink == null
+          ? null
+          : (sibling) => reportActionForLink(sibling, link),
     )!;
 
     Link? findSource(List<Link>? links) => sourceLinkForLine(
@@ -164,6 +173,7 @@ class SiblingCommentariesController {
   /// (השורה אינה בספר מפרש).
   /// [removeNikud]/[removePunctuation] — מסלול תאימות; העדיפו [displayProfile].
   /// [onOpenAll] מקבל את המקור ואת שמות כל המפרשים ברשימה (issue #4993).
+  /// [reportActionForLink] — "דווח על יעד הקישור" בהצצת כל מפרש (#8494).
   AppContextMenuEntry? buildEntry({
     required Link? sourceLink,
     required void Function(Link link) onNavigate,
@@ -172,6 +182,7 @@ class SiblingCommentariesController {
     bool? removeNikud,
     bool? removePunctuation,
     double? maxFontSize,
+    VoidCallback? Function(Link link)? reportActionForLink,
   }) {
     if (sourceLink == null) return null;
     // הכתובת המלאה (displayReference) מחושבת מה-TOC של המקור ולכן תואמת את
@@ -200,6 +211,7 @@ class SiblingCommentariesController {
               removeNikud: removeNikud,
               removePunctuation: removePunctuation,
               maxFontSize: maxFontSize,
+              reportActionForLink: reportActionForLink,
             ),
       childrenRefreshStream: _refresh.stream,
     );
@@ -213,6 +225,7 @@ class SiblingCommentariesController {
     bool? removeNikud,
     bool? removePunctuation,
     double? maxFontSize,
+    VoidCallback? Function(Link link)? reportActionForLink,
   }) {
     final key = sourceLink.contentIdentityKey;
     if (!_cache.containsKey(key)) {
@@ -260,6 +273,12 @@ class SiblingCommentariesController {
           removePunctuation: removePunctuation,
           maxFontSize: maxFontSize,
           onTap: () => onNavigate(link),
+          onReportTarget: switch (TextBookRepository.siblingDatabaseLink(
+            link,
+          )) {
+            final databaseLink? => reportActionForLink?.call(databaseLink),
+            null => null,
+          },
         ),
       );
     }

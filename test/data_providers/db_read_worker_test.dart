@@ -29,6 +29,7 @@ import 'package:otzaria/migration/models/category.dart' as db_models;
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/text_book/view/sibling_commentaries_menu.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
@@ -2501,6 +2502,103 @@ void main() {
       expect(await preview(1), 'פירוש 0<br>פירוש 1<br>פירוש 2<br>פירוש 3');
       expect(await preview(2), 'פירוש 4');
       expect(await preview(4), 'פירוש 7');
+    });
+
+    test('מפרשים נוספים: רק שורה של קישור אחד מהשורה המדויקת היא קישור '
+        'מהמסד שאפשר לדווח עליו (#8494)', () async {
+      final db = sqlite3.sqlite3.open(dbPath);
+      for (var i = 3; i < 5; i++) {
+        db.execute(
+          'INSERT INTO line (id, bookId, lineIndex, content) '
+          'VALUES (?, 2, ?, ?)',
+          [200 + i, i, 'פירוש $i'],
+        );
+      }
+      db.execute(
+        "INSERT INTO connection_type (name) SELECT 'COMMENTARY' WHERE NOT "
+        "EXISTS (SELECT 1 FROM connection_type WHERE name = 'COMMENTARY')",
+      );
+      // שורת מקור 1: קישור אחד. שורת מקור 2: שני קישורים לס"ק צמודים, שהשורה
+      // מצרפת לקטע אחד.
+      for (final (sourceLine, targetLine) in [
+        (101, 201),
+        (102, 203),
+        (102, 204),
+      ]) {
+        db.execute(
+          'INSERT INTO link (sourceBookId, sourceLineId, targetLineId, '
+          'targetBookId, connectionTypeId) SELECT 1, ?, ?, 2, id '
+          "FROM connection_type WHERE name = 'COMMENTARY'",
+          [sourceLine, targetLine],
+        );
+      }
+      db.close();
+      final repository = TextBookRepository(
+        fileSystem: FileSystemData.instance,
+      );
+      Future<Link> sibling(int sourceLineIndex) async =>
+          (await repository.getSiblingCommentaries(
+            sourceBookTitle: 'בראשית',
+            sourceCategoryId: 7,
+            sourceLineIndex: sourceLineIndex,
+            currentBookTitle: 'אחר',
+            currentCategoryId: 7,
+          )).single;
+
+      final single = await sibling(1);
+      final real = TextBookRepository.siblingDatabaseLink(single)!;
+      expect(
+        (real.index1, real.index2, real.index2End, real.connectionType),
+        (2, 2, null, 'COMMENTARY'),
+      );
+      expect(real.targetBookId, single.targetBookId);
+
+      final joined = await sibling(2);
+      expect((joined.index2, joined.index2End), (4, 5));
+      expect(TextBookRepository.siblingDatabaseLink(joined), isNull);
+
+      // שורה בקטע שאין לה קישור משלה: הקטע מוצג, אבל אינו קישור של השורה.
+      final segmentOnly = await sibling(0);
+      expect(TextBookRepository.siblingDatabaseLink(segmentOnly), isNull);
+
+      // תת-התפריט האמיתי: הפעולה נבנית רק לקישור מהמסד, עם השורה והסוג שלו.
+      (int, int, int?, String, int?)? fields(Link? link) => link == null
+          ? null
+          : (
+              link.index1,
+              link.index2,
+              link.index2End,
+              link.connectionType,
+              link.targetBookId,
+            );
+      for (final (line, expected) in [(1, fields(real)), (2, null)]) {
+        // השורה נטענת מה-worker לפני הבנייה, כדי שתת-התפריט לא יחכה ל-I/O.
+        final loaded = await sibling(line);
+        final controller = SiblingCommentariesController(
+          loadSiblings: (_) async => [loaded],
+        );
+        addTearDown(controller.dispose);
+        final reported = <Link>[];
+        final entry = controller.buildEntry(
+          sourceLink: Link(
+            heRef: 'בראשית',
+            index1: 1,
+            path2: 'בראשית',
+            index2: line + 1,
+            connectionType: 'SOURCE',
+          ),
+          onNavigate: (_) {},
+          reportActionForLink: (link) {
+            reported.add(link);
+            return () {};
+          },
+        )!;
+        entry.childrenBuilder!();
+        await pumpEventQueue();
+        final children = entry.childrenBuilder!();
+        expect(children, isNotEmpty);
+        expect(reported.map(fields), [?expected], reason: 'שורת מקור $line');
+      }
     });
 
     test('טווחי טקסט וקישורים נטענים דרך ה-worker', () async {

@@ -74,7 +74,8 @@ class CommentatorsMenuSelection {
 /// [displayProfile] ו-
 /// [maxFontSize] מעצבים את ההצצה כמו חלונית המפרשים ולא גדולה מהטקסט.
 /// [previewNotes] — הערות הפסקה, להצצה בריחוף על "הערות" (#7926), בהגנת
-/// [notesProtection] של הספר.
+/// [notesProtection] של הספר. [reportActionForLink] — "דווח על יעד הקישור"
+/// לכל קטע בהצצה (#8494).
 List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
   required Iterable<String> Function() getActiveCommentators,
   required List<String> availableCommentators,
@@ -93,6 +94,7 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
   bool linksLoading = false,
   String showAllLabel = 'הצג את כל המפרשים על פסקה זו',
   bool keepPaneEntriesWithoutCommentators = false,
+  VoidCallback? Function(Link link)? reportActionForLink,
 }) {
   final orderedGroups = orderCommentatorGroups(commentatorGroups, sortOrder);
   final activeSet = getActiveCommentators().toSet();
@@ -128,6 +130,7 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
           ? null
           : (context) => CommentatorLinksPreview(
               links: previewLinks,
+              reportActionForLink: reportActionForLink,
               displayProfile: displayProfile,
               maxFontSize: maxFontSize,
               onOpen: onOpenLink,

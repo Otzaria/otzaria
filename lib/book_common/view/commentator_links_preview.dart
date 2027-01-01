@@ -96,6 +96,10 @@ class _ShowMoreButtonState extends State<_ShowMoreButton> {
 /// הוא גם מה שנבחר ומועתק.
 class CommentatorLinksPreview extends StatefulWidget {
   final List<Link> links;
+
+  /// "דווח על יעד הקישור" של כל קטע (#8494); null — בלי כפתור.
+  final VoidCallback? Function(Link link)? reportActionForLink;
+
   final TextDisplayProfile? displayProfile;
   final double? maxFontSize;
 
@@ -108,6 +112,7 @@ class CommentatorLinksPreview extends StatefulWidget {
     this.onOpen,
     this.displayProfile,
     this.maxFontSize,
+    this.reportActionForLink,
   });
 
   @override
@@ -175,6 +180,15 @@ class _CommentatorLinksPreviewState extends State<CommentatorLinksPreview> {
     super.dispose();
   }
 
+  VoidCallback? _reportAction(Link link) {
+    final report = widget.reportActionForLink?.call(link);
+    if (report == null) return null;
+    return () {
+      LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
+      report();
+    };
+  }
+
   Widget _preview(Link link, {Link? previous}) => LinkHoverPreviewContent(
     // הראשון עוטף את אזור הגלילה של כולם, ולכן אינו מוחלף עם הקטע.
     key: previous == null && widget.links.length > 1 ? null : ObjectKey(link),
@@ -182,6 +196,7 @@ class _CommentatorLinksPreviewState extends State<CommentatorLinksPreview> {
     previousLink: previous,
     displayProfile: widget.displayProfile,
     maxFontSize: widget.maxFontSize,
+    onReportTarget: _reportAction(link),
     trailing: previous == null ? _rest() : null,
     selectionSource: _selectionArea == null
         ? null

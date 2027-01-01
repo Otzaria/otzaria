@@ -407,6 +407,44 @@ void main() {
       expect(service.cached(personal)!.commentaries.single.path2, 'יעד אישי');
     });
 
+    test(
+      'שני ספרים בכותרת, קטגוריה וסוג זהים נטענים לפי המזהה ונשמרים בנפרד (#8494)',
+      () async {
+        final loadedIds = <int?>[];
+        final service = TargetLineLinksService(
+          loader: (book, _, _) async {
+            loadedIds.add(book.id);
+            return [_link(path2: 'מפרש של ${book.id}')];
+          },
+        );
+        Link target(int id) => Link(
+          heRef: 'x',
+          index1: 1,
+          path2: 'פירוש',
+          index2: 5,
+          connectionType: LinkTypes.commentary,
+          targetCategoryId: 7,
+          targetFileType: 'txt',
+          targetBookId: id,
+        );
+
+        service.prefetch(target(11));
+        service.prefetch(target(12));
+        await pumpEventQueue();
+
+        expect(loadedIds, [11, 12]);
+        expect(TargetLineLinksService.targetBookOf(target(12)).id, 12);
+        expect(
+          service.cached(target(11))!.commentaries.single.path2,
+          'מפרש של 11',
+        );
+        expect(
+          service.cached(target(12))!.commentaries.single.path2,
+          'מפרש של 12',
+        );
+      },
+    );
+
     test('שורות שונות באותו ספר נטענות בנפרד', () async {
       var loads = 0;
       final service = TargetLineLinksService(

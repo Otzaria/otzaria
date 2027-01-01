@@ -37,8 +37,11 @@ class TargetLineLinks {
 }
 
 /// חתימת פונקציית הטעינה, מוזרקת כדי לאפשר החלפת מימוש ובדיקות.
-typedef TargetLineLinksLoader =
-    Future<List<Link>> Function(TextBook book, int startIndex, int endIndex);
+typedef TargetLineLinksLoader = Future<List<Link>> Function(
+  TextBook book,
+  int startIndex,
+  int endIndex,
+);
 
 /// טוען את הקישורים היוצאים מקטע היעד של [Link] — הבסיס לתתי-התפריטים
 /// "מפרשים" ו"קישורים" בתפריט ההקשר של מפרש או של קישור.
@@ -113,18 +116,21 @@ class TargetLineLinksService {
 
   /// ספר היעד של הקישור — הספר שעליו נפתח תפריט ההקשר.
   static TextBook targetBookOf(Link link) => TextBook(
+    id: link.targetBookId,
     title: utils.getTitleFromPath(link.path2),
     categoryId: link.targetCategoryId,
     fileType: link.targetFileType,
     source: link.targetSource,
   );
 
-  /// זהות היעד כוללת אישי/רשמי וסוג קובץ: מזהי הקטגוריה של user_books.db הם
-  /// מרחב נפרד, ובלעדיהם שני ספרים שונים באותה כותרת היו חולקים ערך במטמון.
+  /// זהות היעד כוללת את מזהה הספר, אישי/רשמי וסוג קובץ: שני ספרים באותה
+  /// כותרת, קטגוריה וסוג נבדלים רק במזהה (#8494), ומזהי הקטגוריה של
+  /// user_books.db הם מרחב נפרד.
   static String _cacheKey(Link link) {
     final title = utils.getTitleFromPath(link.path2);
     final target =
-        '${link.targetSource.wireKey}_${link.targetCategoryId ?? ''}'
+        '${link.targetSource.wireKey}_${link.targetBookId ?? ''}'
+        '_${link.targetCategoryId ?? ''}'
         '_${link.targetFileType ?? ''}';
     return '$title|$target|${link.index2}|${link.index2End}';
   }
@@ -288,16 +294,20 @@ class TargetLineLinksService {
   }
 
   /// פריט "מפרשים" — המפרשים על קטע היעד של [link].
+  /// [reportActionForLink] — "דווח על יעד הקישור" בהצצות (#8494): מקור הקישורים
+  /// הוא קטע היעד של [link], לא הספר הפתוח.
   AppContextMenuEntry buildCommentariesEntry({
     required Link link,
     required void Function(Link link) onNavigate,
     bool? removeNikud,
     bool? removePunctuation,
     double? maxFontSize,
+    VoidCallback? Function(Link link)? reportActionForLink,
   }) {
     return _buildEntry(
       link: link,
       onNavigate: onNavigate,
+      reportActionForLink: reportActionForLink,
       removeNikud: removeNikud,
       removePunctuation: removePunctuation,
       maxFontSize: maxFontSize,
@@ -316,10 +326,12 @@ class TargetLineLinksService {
     bool? removeNikud,
     bool? removePunctuation,
     double? maxFontSize,
+    VoidCallback? Function(Link link)? reportActionForLink,
   }) {
     return _buildEntry(
       link: link,
       onNavigate: onNavigate,
+      reportActionForLink: reportActionForLink,
       removeNikud: removeNikud,
       removePunctuation: removePunctuation,
       maxFontSize: maxFontSize,
@@ -334,6 +346,7 @@ class TargetLineLinksService {
   AppContextMenuEntry _buildEntry({
     required Link link,
     required void Function(Link link) onNavigate,
+    required VoidCallback? Function(Link link)? reportActionForLink,
     required bool? removeNikud,
     required bool? removePunctuation,
     required double? maxFontSize,
@@ -354,6 +367,7 @@ class TargetLineLinksService {
       childrenBuilder: () => _buildChildren(
         link: link,
         onNavigate: onNavigate,
+        reportActionForLink: reportActionForLink,
         removeNikud: removeNikud,
         removePunctuation: removePunctuation,
         maxFontSize: maxFontSize,
@@ -368,6 +382,7 @@ class TargetLineLinksService {
   List<AppContextMenuEntry> _buildChildren({
     required Link link,
     required void Function(Link link) onNavigate,
+    required VoidCallback? Function(Link link)? reportActionForLink,
     required bool? removeNikud,
     required bool? removePunctuation,
     required double? maxFontSize,
@@ -418,6 +433,7 @@ class TargetLineLinksService {
           removePunctuation: removePunctuation,
           maxFontSize: maxFontSize,
           onTap: () => onNavigate(item),
+          onReportTarget: reportActionForLink?.call(item),
         ),
       );
     }

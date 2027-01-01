@@ -868,19 +868,36 @@ class TextBookRepository {
           last = next;
         }
       }
-      return Link(
+      Link link({required int target, int? targetEnd, String? type}) => Link(
         heRef: row['targetBookTitle'] as String,
         index1: sourceLineIndex + 1,
         path2: row['targetBookTitle'] as String,
-        index2: first + 1,
-        index2End: last > first ? last + 1 : null,
-        connectionType: row['connectionType'] as String? ?? 'commentary',
+        index2: target + 1,
+        index2End: targetEnd,
+        connectionType: type ?? 'commentary',
         targetCategoryId: row['targetCategoryId'] as int?,
         targetBookId: row['targetBookId'] as int?,
         targetFileType: row['targetFileType'] as String?,
         targetSource: sourceBookSource,
       );
+      final shown = link(
+        target: first,
+        targetEnd: last > first ? last + 1 : null,
+        type: row['connectionType'] as String?,
+      );
+      // The row joins every link of the segment; only one link from the exact
+      // source line is a link of the database that can be reported.
+      if (exact != null && row['exactLinkCount'] == 1) {
+        _siblingDatabaseLinks[shown] = link(
+          target: exact,
+          type: row['exactConnectionType'] as String?,
+        );
+      }
+      return shown;
     }).toList();
+    for (final link in external) {
+      _siblingDatabaseLinks[link] = link;
+    }
 
     // מיון לפי דורות (ראשונים→אחרונים→…) לצורך פסי ההפרדה בתת-התפריט.
     return CommentaryService.sortLinksByEra(
@@ -888,6 +905,14 @@ class TextBookRepository {
       chronological: !requireExactLine,
     );
   }
+
+  static final _siblingDatabaseLinks = Expando<Link>('siblingDatabaseLink');
+
+  /// The one link of the database behind [shown], a row of
+  /// [getSiblingCommentaries]: its own source line, target line and type. Null
+  /// when the row joins several links or none leaves the exact source line, so
+  /// that a report never describes a link that does not exist (#8494).
+  static Link? siblingDatabaseLink(Link shown) => _siblingDatabaseLinks[shown];
 
   static Iterable<int> _lineIndexes(Object? csv) =>
       csv == null ? const [] : (csv as String).split(',').map(int.parse);
