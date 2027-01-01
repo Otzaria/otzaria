@@ -136,7 +136,7 @@ class NavRailItem extends StatelessWidget {
       );
     }
 
-    return SizedBox(
+    final item = SizedBox(
       key: tourItemKey,
       width: railWidth,
       child: Padding(
@@ -210,6 +210,15 @@ class NavRailItem extends StatelessWidget {
           ),
         ),
       ),
+    );
+
+    // הפריט כולו, כולל התווית, הוא אזור לחיצה אחד. לחיצה על הכפתור נקלטת בו
+    // בלבד, כך ש-onTap נקרא פעם אחת; גם הפעולה הנגישה באה ממנו.
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: onTap,
+      child: item,
     );
   }
 
