@@ -1563,22 +1563,25 @@ void main() {
       testWidgets('מעבר ל-PDF שכבר פתוח כשעמוד המיפוי הוא $mappedPage', (
         tester,
       ) async {
-        final book = _PdfMappingBook();
-        final pdfBook = PdfBook(title: book.title, path: '${book.title}.pdf');
+        // אותו מדף: ספר טקסט מקבל רק PDF מהמדף שלו (#8565).
+        final shelf = Category(
+          title: 'קטגוריה',
+          description: '',
+          shortDescription: '',
+          order: 1,
+          subCategories: [],
+          books: [],
+          parent: null,
+        );
+        final book = _PdfMappingBook(category: shelf);
+        final pdfBook = PdfBook(
+          title: book.title,
+          path: '${book.title}.pdf',
+          category: shelf,
+        );
+        shelf.books.addAll([book, pdfBook]);
         DataRepository.instance.library = Future.value(
-          Library(
-            categories: [
-              Category(
-                title: 'קטגוריה',
-                description: '',
-                shortDescription: '',
-                order: 1,
-                subCategories: [],
-                books: [book, pdfBook],
-                parent: null,
-              ),
-            ],
-          ),
+          Library(categories: [shelf]),
         );
         pdfAnchorsReaderForTesting = (_) async => mappedPage == null
             ? const []
@@ -4416,7 +4419,7 @@ class _NoTocBook extends TextBook {
 }
 
 class _PdfMappingBook extends TextBook {
-  _PdfMappingBook() : super(title: 'ספר בדיקה');
+  _PdfMappingBook({super.category}) : super(title: 'ספר בדיקה');
 
   @override
   Future<List<TocEntry>> get tableOfContents async => [

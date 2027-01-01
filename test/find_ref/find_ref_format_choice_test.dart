@@ -264,7 +264,9 @@ void main() {
     );
   }
 
-  formatTestWidgets('מהדורת PDF יחידה במדף אחר עדיין מוצעת', (tester) async {
+  // #8565: PDF בשם זהה במדף אחר אינו המהדורה של ספר הטקסט (עד #8565 הוא
+  // הוצע, 66c64b6b0).
+  formatTestWidgets('מהדורת PDF יחידה במדף אחר אינה מוצעת', (tester) async {
     final pair = formatPair();
     pair.category.books.remove(pair.pdf);
     final shelf = Category(
@@ -283,16 +285,15 @@ void main() {
       category: shelf,
     );
     shelf.books.add(pdf);
-    final tabs = await showFormatResults(
+    final ref = formatRef(pair);
+    await showFormatResults(
       tester,
-      results: [formatRef(pair)],
+      results: [ref],
       library: Library(categories: [pair.category, shelf]),
     );
-    final button = find.byTooltip('פתח בתצוגת PDF');
-    await pumpFormatUntil(tester, () => button.evaluate().length == 1);
-    await tester.tap(button);
-    await pumpFormatUntil(tester, () => tabs.opens.isNotEmpty);
-    expect((tabs.opens.single.tab as PdfBookTab).book, same(pdf));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text(ref.reference), findsOneWidget);
+    expect(find.byTooltip('פתח בתצוגת PDF'), findsNothing);
   });
 
   formatTestWidgets('לחיצה רגילה נשארת טקסט גם כשמוצע PDF', (tester) async {
