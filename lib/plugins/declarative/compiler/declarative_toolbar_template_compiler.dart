@@ -3,6 +3,7 @@ import 'package:otzaria/plugins/declarative/compiler/declarative_value_checks.da
 import 'package:otzaria/plugins/declarative/models/declarative_program.dart';
 import 'package:otzaria/plugins/declarative/models/declarative_toolbar_template.dart';
 import 'package:otzaria/plugins/models/plugin_book_filter.dart';
+import 'package:otzaria/plugins/models/plugin_toolbar_item.dart';
 import 'package:otzaria/plugins/services/plugin_toolbar_registry.dart';
 
 class DeclarativeToolbarTemplateCompiler {
@@ -65,64 +66,13 @@ class DeclarativeToolbarTemplateCompiler {
         'Declarative toolbar type must be button, menu, or split',
       );
     }
-    final basePayload = <String, dynamic>{
-      for (final field in const [
-        'id',
-        'type',
-        'title',
-        'icon',
-        'contexts',
-        'placement',
-        'order',
-        'when',
-        ...PluginBookFilter.fields,
-      ])
-        if (json.containsKey(field)) field: json[field],
-      if (type != 'button')
-        'children': [
-          {'id': '__validation__', 'title': 'validation'},
-        ],
-    };
-    final baseItem = PluginToolbarRegistry.detached().registerPayload(
-      pluginId,
-      basePayload,
-    );
-    final binding = _requiredMap(
-      json['binding'],
-      'toolbarItems[$index].binding',
-    );
-    assertOnlyKeys(
-      binding,
-      const {'program', 'visibleOutput'},
-      'toolbarItems[$index].binding',
-    );
-    final programId = _requiredString(binding['program'], 'binding.program');
-    final program = programs[programId];
-    if (program == null) {
-      throw DeclarativeProgramException(
-        'declarative.program_not_found',
-        'Toolbar item references unknown program "$programId"',
-      );
-    }
-    final visibleOutput = _outputPath(
-      binding['visibleOutput'],
-      program,
-      'binding.visibleOutput',
+    final baseItem = _registerBaseItem(pluginId, json, type);
+    final (:programId, :program, :visibleOutput) = _compileBinding(
+      json,
+      index,
     );
 
-    final openPlugin = json['openPlugin'];
-    if (openPlugin != null && openPlugin is! bool) {
-      throw const DeclarativeProgramException(
-        'declarative.invalid_toolbar_item',
-        'openPlugin must be a bool',
-      );
-    }
-    if (openPlugin == true && type != 'button') {
-      throw const DeclarativeProgramException(
-        'declarative.invalid_toolbar_item',
-        'openPlugin is only allowed on a button',
-      );
-    }
+    final openPlugin = _readOpenPlugin(json, type);
 
     if (type != 'menu') {
       if (type == 'button' && json['childrenBinding'] != null) {
@@ -133,7 +83,7 @@ class DeclarativeToolbarTemplateCompiler {
       }
       // כפתור שפותח את דף התוסף: binding קובע מתי הוא מוצג, והלחיצה
       // נמסרת לדף (כמו openPlugin בכפתור רגיל) — בלי פעולת host.
-      if (openPlugin == true) {
+      if (openPlugin) {
         if (json['action'] != null) {
           throw const DeclarativeProgramException(
             'declarative.invalid_toolbar_item',
@@ -182,6 +132,91 @@ class DeclarativeToolbarTemplateCompiler {
       actionTemplate: null,
       childrenBinding: _compileChildrenBinding(json, program, index),
     );
+  }
+
+  /// הפריט בלי ה-binding, נרשם ברישום מנותק כדי לבדוק את השדות שלו כמו פריט
+  /// רגיל. לתפריט ול-split נוסף ילד זמני (`__validation__`).
+  PluginToolbarItem _registerBaseItem(
+    String pluginId,
+    Map<String, dynamic> json,
+    Object type,
+  ) {
+    final basePayload = <String, dynamic>{
+      for (final field in const [
+        'id',
+        'type',
+        'title',
+        'icon',
+        'contexts',
+        'placement',
+        'order',
+        'when',
+        ...PluginBookFilter.fields,
+      ])
+        if (json.containsKey(field)) field: json[field],
+      if (type != 'button')
+        'children': [
+          {'id': '__validation__', 'title': 'validation'},
+        ],
+    };
+    return PluginToolbarRegistry.detached().registerPayload(
+      pluginId,
+      basePayload,
+    );
+  }
+
+  /// התוכנית שה-binding מפנה אליה, והפלט שקובע אם הפריט מוצג.
+  ({
+    String programId,
+    CompiledDeclarativeProgram program,
+    String visibleOutput,
+  })
+  _compileBinding(Map<String, dynamic> json, int index) {
+    final binding = _requiredMap(
+      json['binding'],
+      'toolbarItems[$index].binding',
+    );
+    assertOnlyKeys(
+      binding,
+      const {'program', 'visibleOutput'},
+      'toolbarItems[$index].binding',
+    );
+    final programId = _requiredString(binding['program'], 'binding.program');
+    final program = programs[programId];
+    if (program == null) {
+      throw DeclarativeProgramException(
+        'declarative.program_not_found',
+        'Toolbar item references unknown program "$programId"',
+      );
+    }
+    final visibleOutput = _outputPath(
+      binding['visibleOutput'],
+      program,
+      'binding.visibleOutput',
+    );
+    return (
+      programId: programId,
+      program: program,
+      visibleOutput: visibleOutput,
+    );
+  }
+
+  /// openPlugin הוא bool, ומותר רק על כפתור.
+  bool _readOpenPlugin(Map<String, dynamic> json, Object type) {
+    final openPlugin = json['openPlugin'];
+    if (openPlugin != null && openPlugin is! bool) {
+      throw const DeclarativeProgramException(
+        'declarative.invalid_toolbar_item',
+        'openPlugin must be a bool',
+      );
+    }
+    if (openPlugin == true && type != 'button') {
+      throw const DeclarativeProgramException(
+        'declarative.invalid_toolbar_item',
+        'openPlugin is only allowed on a button',
+      );
+    }
+    return openPlugin == true;
   }
 
   CompiledDeclarativeChildrenBinding _compileChildrenBinding(
