@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show compute, visibleForTesting;
+import 'package:otzaria/utils/file/private_work_directory.dart';
 import 'package:path/path.dart' as p;
 import 'package:win32_registry/win32_registry.dart';
 
@@ -174,8 +175,8 @@ Future<String> _resolveFace(String path, int index) async {
   try {
     final stat = await File(path).stat();
     if (stat.type != FileSystemEntityType.file) return path;
-    final directory = Directory(
-      p.join(Directory.systemTemp.path, 'otzaria_font_faces'),
+    final directory = await ensurePrivateWorkDirectory(
+      privateWorkDirectory('otzaria_font_faces'),
     );
     final name =
         '${_fnv1a(path)}_${stat.size}_${stat.modified.millisecondsSinceEpoch}_$index';

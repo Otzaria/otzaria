@@ -98,6 +98,7 @@ import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/plugins/services/plugin_trusted_link_targets.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
+import 'package:otzaria/utils/file/private_work_directory.dart';
 
 // ignore: depend_on_referenced_packages
 import 'package:url_launcher_platform_interface/link.dart';
@@ -5225,7 +5226,7 @@ Future<void> main() async {
       expect(fileServer.activeUploadsFor('test.plugin'), 0);
       expect(
         File(
-          '${Directory.systemTemp.path}/otzaria_plugin_uploads/'
+          '${privateWorkDirectory('otzaria_plugin_uploads').path}/'
           '${ticket['writeToken']}.part',
         ).existsSync(),
         isFalse,
@@ -5353,7 +5354,7 @@ Future<void> main() async {
       expect(fileServer.activeUploadsFor('test.plugin'), 0);
       expect(
         File(
-          '${Directory.systemTemp.path}/otzaria_plugin_uploads/'
+          '${privateWorkDirectory('otzaria_plugin_uploads').path}/'
           '${ticket['writeToken']}.part',
         ).existsSync(),
         isFalse,
@@ -5458,7 +5459,7 @@ Future<void> main() async {
       final ticket = await adapter.execute('fs', 'beginBinaryWrite', {}) as Map;
       await upload(ticket['uploadUrl'] as String, 'DOCX');
       final temp = File(
-        '${Directory.systemTemp.path}/otzaria_plugin_uploads/'
+        '${privateWorkDirectory('otzaria_plugin_uploads').path}/'
         '${ticket['writeToken']}.part',
       );
       expect(temp.existsSync(), isTrue);
@@ -5728,7 +5729,7 @@ Future<void> main() async {
       final ticket = await adapter.execute('fs', 'beginBinaryWrite', {}) as Map;
       await upload(ticket['uploadUrl'] as String, 'DOCX');
       final temp = File(
-        '${Directory.systemTemp.path}/otzaria_plugin_uploads/'
+        '${privateWorkDirectory('otzaria_plugin_uploads').path}/'
         '${ticket['writeToken']}.part',
       );
       expect(temp.existsSync(), isTrue);
