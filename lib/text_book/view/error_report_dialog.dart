@@ -1221,17 +1221,25 @@ class ErrorReportHelper {
         : null;
     final libraryVersion = await version;
     final captured = linkContext.data;
-    final targetBook = captured['targetBook'] as Map<String, dynamic>;
-    final targetFolder = await resolveLinkTargetSourceFolder(targetBook);
+    // בקישור חסר (#7372) אין ספר יעד, והדיווח נשאר אצל אוצריא.
+    final targetBook = captured['targetBook'] as Map<String, dynamic>?;
+    final targetFolder = targetBook == null
+        ? null
+        : await resolveLinkTargetSourceFolder(targetBook);
     if (!context.mounted) return;
     final sourceDescription = [
       book.title,
       if (currentRef.isNotEmpty) currentRef,
     ].join(', ');
+    final missing = linkContext.isMissingLink;
     final details = [
       '$sourceLabel: $sourceDescription',
-      '$linkedTextLabel: ${linkContext.linkedText}',
-      '$targetLabel: ${linkContext.targetReference}',
+      if (missing)
+        '${reportText(context, 'הטקסט שסומן')}: ${linkContext.linkedText}'
+      else ...[
+        '$linkedTextLabel: ${linkContext.linkedText}',
+        '$targetLabel: ${linkContext.targetReference}',
+      ],
     ].join('\n');
     final target = <String, dynamic>{
       'capturedAt': capturedAt.toIso8601String(),
@@ -1248,12 +1256,12 @@ class ErrorReportHelper {
       'linkContext': {
         ...captured,
         'sourceReference': currentRef,
-        if (targetFolder != null)
+        if (targetBook != null && targetFolder != null)
           'targetBook': {...targetBook, 'sourceFolder': targetFolder},
       },
       'contextText': [
         '$sourceLabel: $sourceDescription',
-        '$targetLabel: ${linkContext.targetReference}',
+        if (!missing) '$targetLabel: ${linkContext.targetReference}',
         if (linkContext.readerReference case final reader?)
           '$readerLabel: $reader',
         if (line != null) sanitizeReportText(line),
@@ -1615,9 +1623,11 @@ class _TabbedReportDialogState extends State<TabbedReportDialog> {
     return AppDialogFrame(
       icon: OtzariaIcons.book_exclamation_24_regular,
       title: context.settingsText(
-        widget.linkContext != null
-            ? 'הצעת יעד מדויק לקישור'
-            : 'דיווח על טעות בספר',
+        widget.linkContext == null
+            ? 'דיווח על טעות בספר'
+            : _isMissingLinkContext(widget.linkContext!)
+            ? 'דיווח על קישור חסר'
+            : 'הצעת יעד מדויק לקישור',
       ),
       subtitle: widget.bookTitle,
       subtitleMaxLines: 1,
@@ -1772,24 +1782,38 @@ class RegularReportTab extends StatefulWidget {
 
 const String _sendShortcut = 'ctrl+enter';
 
+/// "קישור חסר כאן": בהקשר אין קישור קיים (חוזה §2.6.1).
+bool _isMissingLinkContext(Map<String, dynamic> context) =>
+    !context.containsKey('targetBook');
+
 /// מה המשתמש מדווח על קישור (#7976), כשדה `link_problem` בדיווח (חוזה §2.6.1).
 /// רק בהגדרת היעד הנכון נדרש יעד.
 enum LinkProblem {
   notALink(LinkTargetReportData.notALink, 'זה לא קישור'),
   wrongTarget(LinkTargetReportData.wrongTarget, 'קישור לא נכון'),
-  correctTarget(LinkTargetReportData.target, 'הגדרת היעד הנכון');
+  correctTarget(LinkTargetReportData.target, 'הגדרת היעד הנכון'),
+
+  /// "קישור חסר כאן" (#7372): אין קישור, ולכן אין בחירה; היעד רשות.
+  missingLink(LinkTargetReportData.missingLink, 'קישור חסר כאן');
 
   const LinkProblem(this.apiName, this.label);
 
   final String apiName;
   final String label;
 
-  /// הדיווח המובנה: יעד נשלח רק בהגדרת היעד הנכון.
+  /// יש שדה יעד: חובה בהגדרת היעד הנכון, רשות בקישור חסר.
+  bool get asksTarget => this == correctTarget || this == missingLink;
+
+  /// הדיווח המובנה: יעד נשלח רק כשיש שדה יעד (בקישור חסר רק אם נכתב).
   LinkTargetReportData data(Map<String, dynamic> context, String typed) =>
       LinkTargetReportData(
         context: context,
         linkProblem: apiName,
-        proposedTarget: this == correctTarget ? typed : null,
+        proposedTarget: switch (this) {
+          correctTarget => typed,
+          missingLink when typed.trim().isNotEmpty => typed,
+          _ => null,
+        },
       );
 
   static LinkProblem of(LinkTargetReportData data) => values.firstWhere(
@@ -1851,6 +1875,9 @@ class _RegularReportTabState extends State<RegularReportTab> {
 
   bool get _isLinkTarget => widget.linkContext != null;
 
+  bool get _isMissingLink =>
+      _isLinkTarget && _isMissingLinkContext(widget.linkContext!);
+
   bool get _isCorrection => !_isLinkTarget && widget.correctionTemplate != null;
 
   bool get _validTarget =>
@@ -1871,13 +1898,19 @@ class _RegularReportTabState extends State<RegularReportTab> {
         editedProposal ||
         (_isLinkTarget &&
             (_targetController.text.isNotEmpty ||
-                _linkProblem != LinkProblem.correctTarget));
+                (!_isMissingLink &&
+                    _linkProblem != LinkProblem.correctTarget)));
   }
 
   void _reportDirty() => widget.onDirtyChanged?.call(_isDirty);
 
   bool get _canSubmit {
     if (_validating) return false;
+    if (_isMissingLink) {
+      return _targetController.text.length <=
+              LinkTargetReportData.maxProposedTargetLength &&
+          !hasLoneSurrogate(_targetController.text);
+    }
     if (_isLinkTarget) {
       return _linkProblem != LinkProblem.correctTarget || _validTarget;
     }
@@ -1892,10 +1925,12 @@ class _RegularReportTabState extends State<RegularReportTab> {
     final form = widget.initialForm;
     _detailsController.text = form?['details'] as String? ?? '';
     _targetController.text = form?['proposedTarget'] as String? ?? '';
-    _linkProblem = LinkProblem.values.firstWhere(
-      (problem) => problem.name == form?['linkProblem'],
-      orElse: () => LinkProblem.correctTarget,
-    );
+    _linkProblem = _isMissingLink
+        ? LinkProblem.missingLink
+        : LinkProblem.values.firstWhere(
+            (problem) => problem.name == form?['linkProblem'],
+            orElse: () => LinkProblem.correctTarget,
+          );
     // לא נשמרת בטיוטה: טיוטה ישנה לא תדרוס כתובת שהשתנתה מאז בהגדרות.
     _emailController.text = _savedSenderEmail;
     _editorText =
@@ -2184,6 +2219,7 @@ class _RegularReportTabState extends State<RegularReportTab> {
   }
 
   Widget _buildLinkTargetFields() {
+    if (_isMissingLink) return _buildMissingLinkFields();
     final captured = widget.linkContext!;
     final source = captured['sourceBook'] as Map;
     final target = captured['targetBook'] as Map;
@@ -2245,6 +2281,50 @@ class _RegularReportTabState extends State<RegularReportTab> {
             ),
           ),
         ],
+      ],
+    );
+  }
+
+  /// "קישור חסר כאן" (#7372): הטקסט שסומן, ויעד מוצע רשות.
+  Widget _buildMissingLinkFields() {
+    final captured = widget.linkContext!;
+    final source = captured['sourceBook'] as Map;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(context.settingsText(ReportMessages.missingLinkReview)),
+        if (_offline) ...[
+          const SizedBox(height: AppTokens.spaceSM),
+          Text(context.settingsText(ReportMessages.linkTargetOffline)),
+        ],
+        const SizedBox(height: AppTokens.spaceSM),
+        _LinkDetailsCard(
+          rows: [
+            (
+              'מקום הקישור החסר',
+              [
+                source['title'] as String,
+                if (captured['sourceReference'] case final String ref) ref,
+              ].where((part) => part.isNotEmpty).join(', '),
+            ),
+            ('הטקסט שסומן', widget.selectedText),
+          ],
+        ),
+        const SizedBox(height: AppTokens.spaceMD),
+        RtlTextField(
+          key: const ValueKey('link-proposed-target-field'),
+          controller: _targetController,
+          onChanged: _handleDetailsChanged,
+          autofocus: true,
+          minLines: 2,
+          maxLines: 4,
+          decoration: InputDecoration(
+            labelText: context.settingsText('לאן הקישור צריך להוביל (רשות)'),
+            hintText: context.settingsText(
+              'ציינו ספר, פרק או סימן ופסקה, או קישור לקטע המדויק',
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -2320,7 +2400,11 @@ class _RegularReportTabState extends State<RegularReportTab> {
         if (!_canSubmit && !_validating && (_isLinkTarget || _isCorrection))
           Text(
             context.settingsText(
-              _isLinkTarget ? ReportMessages.linkTargetRequired : 'כדי לשלוח או לשמור בתור, נדרשת הצעת תיקון תקינה ששונה מהמקור.',
+              _isMissingLink
+                  ? ReportMessages.missingLinkTargetTooLong
+                  : _isLinkTarget
+                  ? ReportMessages.linkTargetRequired
+                  : 'כדי לשלוח או לשמור בתור, נדרשת הצעת תיקון תקינה ששונה מהמקור.',
             ),
             style: Theme.of(context).textTheme.bodySmall,
           ),

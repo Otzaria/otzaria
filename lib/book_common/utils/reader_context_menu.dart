@@ -35,6 +35,7 @@ List<AppContextMenuEntry> buildReaderContextMenu({
   required String bookmarkLabel,
   required VoidCallback onAddBookmark,
   VoidCallback? onReportError,
+  VoidCallback? onReportMissingLink,
   ({bool enabled, VoidCallback onTap})? copyParagraph,
   List<AppContextMenuEntry> pluginEntries = const [],
 }) {
@@ -64,7 +65,12 @@ List<AppContextMenuEntry> buildReaderContextMenu({
       icon: FluentIcons.bookmark_add_24_regular,
       onTap: onAddBookmark,
     ),
-    if (onReportError != null)
+    if (onReportMissingLink != null)
+      ?buildReportMenuEntry(
+        onReportBookError: onReportError,
+        onReportMissingLink: onReportMissingLink,
+      )
+    else if (onReportError != null)
       AppContextMenuEntry(
         label: 'דווח על טעות בספר',
         icon: FluentIcons.error_circle_24_regular,
@@ -86,11 +92,19 @@ List<AppContextMenuEntry> buildReaderContextMenu({
 /// שורת "דווח על שגיאה" אחת עם תת-תפריט — "על טעות בספר" ו"על יעד הקישור" — לכל
 /// תפריט שיש בו קישור שאפשר לדווח על יעדו (#7384). פעולה שאינה זמינה מוצגת
 /// מושבתת, כדי שמקום הפריטים לא ישתנה; null כששתיהן אינן זמינות.
+///
+/// [onReportMissingLink] ("קישור חסר כאן", #7372) מוצג רק כשניתן: בתפריט של
+/// טקסט מסומן בספר, ושם אין קישור ולכן גם אין "על יעד הקישור".
 AppContextMenuEntry? buildReportMenuEntry({
   VoidCallback? onReportBookError,
   VoidCallback? onReportLinkTarget,
+  VoidCallback? onReportMissingLink,
 }) {
-  if (onReportBookError == null && onReportLinkTarget == null) return null;
+  if (onReportBookError == null &&
+      onReportLinkTarget == null &&
+      onReportMissingLink == null) {
+    return null;
+  }
   return AppContextMenuEntry(
     label: kReportMenuLabel,
     icon: FluentIcons.error_circle_24_regular,
@@ -101,12 +115,19 @@ AppContextMenuEntry? buildReportMenuEntry({
         enabled: onReportBookError != null,
         onTap: onReportBookError,
       ),
-      AppContextMenuEntry(
-        label: 'על יעד הקישור',
-        icon: kReaderLinksMenuIcon,
-        enabled: onReportLinkTarget != null,
-        onTap: onReportLinkTarget,
-      ),
+      if (onReportMissingLink == null)
+        AppContextMenuEntry(
+          label: 'על יעד הקישור',
+          icon: kReaderLinksMenuIcon,
+          enabled: onReportLinkTarget != null,
+          onTap: onReportLinkTarget,
+        )
+      else
+        AppContextMenuEntry(
+          label: 'קישור חסר כאן',
+          icon: kReaderLinksMenuIcon,
+          onTap: onReportMissingLink,
+        ),
     ],
   );
 }

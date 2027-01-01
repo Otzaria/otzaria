@@ -2062,4 +2062,134 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  // #7372: "קישור חסר כאן" על טקסט מסומן. אין קישור, ולכן אין בחירת סוג;
+  // היעד רשות, והדיווח הולך לאוצריא גם בספר מספריא (חוזה §2.6.1).
+  LinkTargetReportContext missingCapture() =>
+      LinkTargetReportContext.missingLink(
+        sourceBook: TextBook(id: 7, title: _sourceTitle, categoryId: 2),
+        lineIndex: 1,
+        selectedText: 'ראה שם',
+        sourceReference: 'פרק א',
+        sourceLine: _sourceLine,
+      );
+
+  for (final typed in ['', 'ספר יעד, סימן ב']) {
+    reportTest(
+      'a missing link is queued with ${typed.isEmpty ? 'no' : 'a'} proposed target',
+      (
+        tester,
+        harness,
+      ) async {
+        await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
+        await Settings.setValue<String>(
+          SettingsRepository.keyErrorReportSenderEmail,
+          'qa@example.com',
+        );
+        await harness.open(missingCapture());
+        expect(find.text('דיווח על קישור חסר'), findsOneWidget);
+        expect(find.text('הצעת יעד מדויק לקישור'), findsNothing);
+        expect(find.byKey(const ValueKey('link-problem-choice')), findsNothing);
+        expect(find.text('הטקסט שסומן'), findsOneWidget);
+        final send = find.widgetWithText(ActionButton, 'שמור לשליחה מאוחרת');
+        expect(tester.widget<ActionButton>(send).onPressed, isNotNull);
+        if (typed.isNotEmpty) {
+          await tester.enterText(
+            find.byKey(const ValueKey('link-proposed-target-field')),
+            typed,
+          );
+          await tester.pump();
+        }
+        await tester.ensureVisible(send);
+        await tester.tap(send);
+        await finishReportDialog(
+          tester,
+          dialog: find.byType(TabbedReportDialog),
+          reporting: harness.pendingReports.last,
+        );
+        final queued = (await reportIo(
+          tester,
+          () => DirectErrorReportService().getPendingReports(),
+        )).single;
+        expect(queued.reportKind, DirectErrorReportKind.linkTarget);
+        expect(
+          queued.linkTarget!.linkProblem,
+          LinkTargetReportData.missingLink,
+        );
+        expect(
+          queued.linkTarget!.proposedTarget,
+          typed.isEmpty ? isNull : typed,
+        );
+        final context = queued.linkTarget!.context;
+        expect(context['selectedText'], 'ראה שם');
+        expect(context['sourceLines'], {'first': 2, 'last': 2});
+        expect(context.containsKey('targetBook'), isFalse);
+        expect(queued.toApiPayload()['link_problem'], 'missing_link');
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  reportTest('a queued missing link is edited without the problem choice', (
+    tester,
+    harness,
+  ) async {
+    final previousInline = UserStateDatabase.debugWriteInline;
+    UserStateDatabase.debugWriteInline = true;
+    addTearDown(() => UserStateDatabase.debugWriteInline = previousInline);
+    final fixture = buildLinkTargetReport();
+    final original = fixture.copyWith(
+      linkTarget: LinkTargetReportData(
+        context: missingCapture().data,
+        proposedTarget: null,
+        linkProblem: LinkTargetReportData.missingLink,
+      ),
+    );
+    final service = DirectErrorReportService();
+    await reportIo(tester, () => service.queueReport(original));
+    await harness.mount(
+      content: const SingleChildScrollView(
+        child: ErrorReportsPanel(isOfflineMode: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ניהול דיווחים שמורים'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('קישור חסר כאן'), findsWidgets);
+    // בלי יעד מוצע, סוג הבעיה לא נכתב בשורת הסיכום פעמיים.
+    final summary = tester
+        .widgetList<Text>(find.textContaining(' · '))
+        .map((text) => text.data ?? text.textSpan?.toPlainText() ?? '')
+        .single;
+    expect('קישור חסר כאן'.allMatches(summary), hasLength(1), reason: summary);
+    final edit = find.text('ערוך');
+    await tester.ensureVisible(edit);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('link-problem-choice')), findsNothing);
+    await tester.enterText(
+      find.byKey(const ValueKey('book-report-edit-proposed-target')),
+      'ספר יעד, סימן ג',
+    );
+    await tester.pump();
+    await tester.tap(find.text('שמור'));
+    for (
+      var i = 0;
+      i < 100 && find.text('עריכת דיווח שמור').evaluate().isNotEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(find.text('עריכת דיווח שמור'), findsNothing);
+    final updated = (await reportIo(
+      tester,
+      service.getPendingReportsSnapshot,
+    )).reports.single;
+    expect(updated.linkTarget!.linkProblem, LinkTargetReportData.missingLink);
+    expect(updated.linkTarget!.proposedTarget, 'ספר יעד, סימן ג');
+    expect(tester.takeException(), isNull);
+  });
 }

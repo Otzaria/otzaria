@@ -38,16 +38,7 @@ class LinkTargetReportContext {
              : utils.getTitleFromPath(link.path2),
          // The menu identifies a merged Link, not a clicked anchor span.
          'selectedAnchorIndex': null,
-         'sourceBook': {
-           'id': sourceBook.id,
-           'title': sourceBook.title,
-           'source': sourceBook.source.wireKey,
-           'categoryId': sourceBook.categoryId,
-           'versionTitle': sourceBook.versionTitle,
-           'fileType': sourceBook.fileType,
-           'filePath': sourceBook.filePath,
-           'externalLibraryId': sourceBook.externalLibraryId,
-         },
+         'sourceBook': _sourceBookData(sourceBook),
          'sourceLines': {
            'first': link.index1,
            'last': link.index1End ?? link.index1,
@@ -97,7 +88,48 @@ class LinkTargetReportContext {
                },
            ],
          },
+       }),
+       isMissingLink = false;
+
+  /// "קישור חסר כאן" (#7372): אין קישור, ולכן אין בהקשר אף שדה של יעד
+  /// (חוזה §2.6.1). [selectedText] הוא הטקסט שהמשתמש סימן.
+  LinkTargetReportContext.missingLink({
+    required TextBook sourceBook,
+    required int lineIndex,
+    required String selectedText,
+    this.sourceReference = '',
+    this.sourceLine,
+  }) : sourceBook = sourceBook.copyWith(),
+       sourceLineIndex = lineIndex,
+       sourceLastLineIndex = lineIndex,
+       readerReference = null,
+       linkedText = selectedText,
+       targetReference = '',
+       isMissingLink = true,
+       identityDetails = const JsonEncoder.withIndent('  ').convert({
+         'version': LinkTargetReportData.contextVersion,
+         'line_index_base': 1,
+         'sourceReference': sourceReference,
+         'sourceText': sourceLine,
+         'readerReference': null,
+         'selectedText': selectedText,
+         'sourceBook': _sourceBookData(sourceBook),
+         'sourceLines': {'first': lineIndex + 1, 'last': lineIndex + 1},
        });
+
+  static Map<String, dynamic> _sourceBookData(TextBook book) => {
+    'id': book.id,
+    'title': book.title,
+    'source': book.source.wireKey,
+    'categoryId': book.categoryId,
+    'versionTitle': book.versionTitle,
+    'fileType': book.fileType,
+    'filePath': book.filePath,
+    'externalLibraryId': book.externalLibraryId,
+  };
+
+  /// דיווח על מקום שחסר בו קישור, ולא על קישור קיים.
+  final bool isMissingLink;
 
   /// Only identity fields from the reader's own book are used to resolve
   /// metadata. Neither the current tab nor the link target supplies the source.
@@ -157,6 +189,11 @@ class LinkTargetReportContext {
         },
       });
     }
-    return LinkTargetReportData.freezeContext(data);
+    return LinkTargetReportData.freezeContext(
+      data,
+      linkProblem: data.containsKey('targetBook')
+          ? LinkTargetReportData.target
+          : LinkTargetReportData.missingLink,
+    );
   }
 }

@@ -129,7 +129,14 @@ void main() {
           .single;
       expect((active.start, active.end), (start, start + 'מילה'.length));
       await _openMenuAt(tester, word);
-      await tester.tap(find.text('דווח על טעות בספר'));
+      if (simple) {
+        await tester.tap(find.text('דווח על טעות בספר'));
+      } else {
+        // בעיון, עם טקסט מסומן, הדיווח נמצא תחת "דווח על שגיאה" (#7372).
+        await tester.tap(find.text('דווח על שגיאה'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('על טעות בספר'));
+      }
       await _pumpUntil(
         tester,
         () => find.byType(TextCorrectionEditor).evaluate().isNotEmpty,

@@ -1992,6 +1992,25 @@ class _CombinedViewState extends State<CombinedView> {
                     ),
             )
           : null,
+      onReportMissingLink:
+          state.book.isOfficialLibraryBook &&
+              (sourceText?.trim().isNotEmpty ?? false)
+          ? () => ErrorReportHelper.showLinkTargetReportDialog(
+              context: context,
+              linkContext: LinkTargetReportContext.missingLink(
+                sourceBook: state.book,
+                lineIndex: paragraphIndex,
+                selectedText: sourceText!,
+                sourceLine:
+                    paragraphIndex >= 0 &&
+                        paragraphIndex < state.content.length &&
+                        state.isContentLineLoaded(paragraphIndex)
+                    ? state.content[paragraphIndex]
+                    : null,
+              ),
+              fontSize: widget.textSize,
+            )
+          : null,
       copyParagraph: (
         enabled: paragraphIndex >= 0 && paragraphIndex < widget.data.length,
         onTap: () => _copyParagraphByIndex(paragraphIndex),

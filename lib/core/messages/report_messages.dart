@@ -16,6 +16,9 @@ abstract class ReportMessages {
 
   static const linkTargetReview =
       'ההצעה תישלח לצוות אוצריא לבדיקת יעד הקישור. השינוי ייבחן בידי עורך.';
+  static const missingLinkReview =
+      'הדיווח יישלח לצוות אוצריא לבדיקה. הקישור ייבחן בידי עורך.';
+  static const missingLinkTargetTooLong = 'היעד המוצע ארוך מ-2000 תווים.';
   static const linkTargetRequired =
       'יש לכתוב בשדה את היעד המדויק המוצע (אורך הטקסט: עד 2,000 תווים). אפשר לשמור טיוטה חלקית בכל עת.';
 

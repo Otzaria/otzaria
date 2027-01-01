@@ -485,6 +485,60 @@ void main() {
     });
   }
 
+  // "קישור חסר כאן" (#7372) מול שרת שאינו מכיר missing_link: אין לו צורה
+  // ישנה, ולכן אין שליחה חוזרת; הדיווח נשאר בתור עם סיבת הדחייה.
+  for (final (target, error) in [
+    (null, 'proposed_target_required'),
+    ('ברכות ב ע״א', 'digest_mismatch'),
+    ('ברכות ב ע״א', 'invalid_link_problem'),
+  ]) {
+    test(
+      'an old server keeps a missing link report pending ($error)',
+      () async {
+        var requests = 0;
+        final sender = service((_) async {
+          requests++;
+          return http.Response('{"success":false,"error":"$error"}', 400);
+        });
+        // הקשר של קישור חסר: רק שדות המקור, בלי יעד (חוזה §2.6.1).
+        final report = buildLinkTargetReport();
+        const sourceKeys = {
+          'version',
+          'line_index_base',
+          'sourceBook',
+          'sourceLines',
+          'sourceReference',
+          'sourceText',
+          'readerReference',
+        };
+        final result = await sender.submitReport(
+          report.copyWith(
+            linkTarget: LinkTargetReportData(
+              context: {
+                for (final key in sourceKeys)
+                  key: report.linkTarget!.context[key],
+                'selectedText': 'ברכות',
+              },
+              proposedTarget: target,
+              linkProblem: LinkTargetReportData.missingLink,
+            ),
+          ),
+        );
+        expect(result.isSent, isFalse);
+        expect(requests, 1);
+        expect(result.message, ReportMessages.reportRejectedPreserved);
+        final pending = (await sender.getPendingReports()).single;
+        expect(
+          pending.linkTarget!.linkProblem,
+          LinkTargetReportData.missingLink,
+        );
+        expect(pending.linkTarget!.proposedTarget, target);
+        expect(pending.rejectionReason, ReportMessages.reportRejectedPreserved);
+        expect(await sender.getSentReportsTotal(), 0);
+      },
+    );
+  }
+
   test(
     'other rejections of a link problem are not retried as a fixed target',
     () async {
