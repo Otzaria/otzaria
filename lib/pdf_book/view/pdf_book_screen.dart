@@ -5211,8 +5211,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
           BlocBuilder<PdfBookBloc, PdfBookState>(
             buildWhen: (prev, curr) {
               if (prev is PdfBookLoaded && curr is PdfBookLoaded) {
-                return prev.showZoomBar != curr.showZoomBar ||
-                    prev.zoom != curr.zoom;
+                return prev.showZoomBar != curr.showZoomBar;
               }
               return true;
             },
@@ -5227,7 +5226,11 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                 right: 0,
                 child: Center(
                   child: PdfZoomBar(
-                    currentZoom: state.zoom,
+                    zoomLabel: BlocSelector<PdfBookBloc, PdfBookState, double>(
+                      selector: (state) =>
+                          state is PdfBookLoaded ? state.zoom : 1.0,
+                      builder: (context, zoom) => PdfZoomPercentage(zoom: zoom),
+                    ),
                     onZoomIn: _zoomIn,
                     onZoomOut: _zoomOut,
                     onResetZoom: _resetZoom,
