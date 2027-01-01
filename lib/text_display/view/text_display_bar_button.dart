@@ -439,7 +439,9 @@ class TextBookDisplayPanel extends StatelessWidget {
           ],
           footer: settings.enablePerBookSettings
               ? 'השינויים נשמרים לספר זה'
-              : 'השינויים חלים על כרטיסייה זו בלבד; ציוני המפרשים נשמרים לספר',
+              : context.settingsText(
+                  'השינויים חלים על כרטיסייה זו בלבד; ציוני המפרשים נשמרים לספר',
+                ),
           onReset: state.displayOverrides.isNotEmpty
               ? () => context.read<TextBookBloc>().add(
                   const ClearDisplayOverrides(),

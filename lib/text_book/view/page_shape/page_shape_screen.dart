@@ -3127,7 +3127,10 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
             child: OtzariaEmptyState(
               isCompact: true,
-              title: 'אין ${widget.commentatorName} בקטע זה',
+              title: context.settingsText(
+                'אין {commentator} בקטע זה',
+                args: {'commentator': widget.commentatorName},
+              ),
             ),
           );
         }

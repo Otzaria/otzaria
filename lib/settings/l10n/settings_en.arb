@@ -2240,5 +2240,16 @@
   "הסר מסומנים ({count})": "Remove selected ({count})",
   "למחוק את התוסף?": "Delete the plugin?",
   "האם למחוק את \"{name}\"?": "Delete \"{name}\"?",
-  "תפריט הקשר": "Context menu"
+  "תפריט הקשר": "Context menu",
+  "הוסף סימניה לספר (פתיחה במקום האחרון)": "Add a book bookmark (opens at the last place)",
+  "מילה חילופית יכולה להיות מילה אחת בלבד": "An alternative word can be one word only",
+  "טען תוצאות קודמות ({count})": "Load earlier results ({count})",
+  "טען תוצאות נוספות ({count})": "Load more results ({count})",
+  "ייתכן שהתוצאות חלקיות: החיפוש הגיע למגבלת העיבוד. נסו לכבות הרחבות מילים או לפשט את החיפוש.": "The results may be incomplete: the search reached its processing limit. Try turning off word expansions or simplifying the search.",
+  "אין {commentator} בקטע זה": "No {commentator} in this section",
+  "המפרשים והטורים המוסתרים יחולו על כל ספרי \"{category}\"": "The hidden commentaries and columns will apply to every sefer in \"{category}\"",
+  "החל את רוחב העמוד": "Apply the page width",
+  "הגבלת רוחב העמוד שבהגדרות תחול גם על הדף כולו": "The page width limit from the settings will also apply to the whole page",
+  "השינויים חלים על כרטיסייה זו בלבד; ציוני המפרשים נשמרים לספר": "Changes apply to this tab only; commentary markers are saved for the sefer",
+  "אין מפרשים לשורה זו": "No commentaries for this line"
 }

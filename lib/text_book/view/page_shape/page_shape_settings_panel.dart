@@ -529,7 +529,10 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
     }
     if (_commentatorSaveScope == CommentatorSaveScope.category &&
         _selectedCategory != null) {
-      return 'המפרשים והטורים המוסתרים יחולו על כל ספרי "${categoryDisplayName(_selectedCategory!)}"';
+      return context.settingsText(
+        'המפרשים והטורים המוסתרים יחולו על כל ספרי "{category}"',
+        args: {'category': categoryDisplayName(_selectedCategory!)},
+      );
     }
     return 'המפרשים והטורים המוסתרים יחולו על "${widget.bookTitle}" בכל שולחנות העבודה';
   }
@@ -657,8 +660,10 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
         ),
         SettingsSwitchTile(
           icon: FluentIcons.text_align_distributed_24_regular,
-          title: 'החל את רוחב העמוד',
-          subtitle: 'הגבלת רוחב העמוד שבהגדרות תחול גם על הדף כולו',
+          title: context.settingsText('החל את רוחב העמוד'),
+          subtitle: context.settingsText(
+            'הגבלת רוחב העמוד שבהגדרות תחול גם על הדף כולו',
+          ),
           value: _applyTextMaxWidth,
           onChanged: _onApplyTextMaxWidthChanged,
         ),
