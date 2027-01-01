@@ -116,6 +116,12 @@ class PdfLocationHistory extends ChangeNotifier {
   PdfReadingLocation? takePrevious([PdfReadingLocation? current]) =>
       _travel(_locations, _forward, current);
 
+  /// האם [target] עדיין במקום [index] ב-[previous].
+  bool hasPreviousAt(int index, PdfReadingLocation target) {
+    final at = _locations.length - 1 - index;
+    return index >= 0 && at >= 0 && _locations[at] == target;
+  }
+
   /// חוזר ל-[target], מקום [index] ב-[previous], כמו חזרות עוקבות; null
   /// כשההיסטוריה השתנתה מאז שנלקח [previous].
   PdfReadingLocation? takePreviousAt(
@@ -123,8 +129,7 @@ class PdfLocationHistory extends ChangeNotifier {
     PdfReadingLocation target, [
     PdfReadingLocation? current,
   ]) {
-    final at = _locations.length - 1 - index;
-    if (index < 0 || at < 0 || _locations[at] != target) return null;
+    if (!hasPreviousAt(index, target)) return null;
     for (; index > 0; index--) {
       final skipped = _locations.removeLast();
       if (current != null && current != skipped) _push(_forward, current);

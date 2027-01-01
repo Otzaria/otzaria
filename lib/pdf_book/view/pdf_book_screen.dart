@@ -5910,14 +5910,17 @@ class _PdfBookScreenState extends State<PdfBookScreen>
               for (final location in previous)
                 _describePage(context, location.pageNumber),
             ],
-            go: (index) => _travelToLocation(
-              previous[index],
-              (current) => pdf_events.ReturnToPreviousPdfLocation(
-                current,
-                previous[index],
-                index,
-              ),
-            ),
+            // רשימה ישנה: גם יעד PageDown לא זז.
+            go: (index) => history.hasPreviousAt(index, previous[index])
+                ? _travelToLocation(
+                    previous[index],
+                    (current) => pdf_events.ReturnToPreviousPdfLocation(
+                      current,
+                      previous[index],
+                      index,
+                    ),
+                  )
+                : null,
           );
         },
       ),
