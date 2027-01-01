@@ -477,6 +477,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: otzaria-library-parts
+          overwrite: true
           path: library-release-parts/*
           compression-level: 0
           if-no-files-found: error
@@ -485,6 +486,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: otzaria-library-manifests
+          overwrite: true
           path: library-release-parts/*.manifest.json
           if-no-files-found: error
 
@@ -847,6 +849,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: otzaria-engine-pin-x64
+          overwrite: true
           path: engine-pin/engine-sha256-x64.txt
 
       - name: Zip Windows build
@@ -1032,12 +1035,14 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: otzaria-windows-installer-tools
+          overwrite: true
           path: installer-tools/*
 
       - name: Upload Windows ZIP
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: otzaria-windows-zip
+          overwrite: true
           path: otzaria-windows.zip
 
       - name: Upload Dart symbols (x64)
@@ -1087,6 +1092,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: otzaria-app-file-manifest-x64
+          overwrite: true
           path: otzaria-app-files-windows-x64.json
           if-no-files-found: warn
 
@@ -1371,6 +1377,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: otzaria-engine-pin-arm64
+          overwrite: true
           path: engine-pin/engine-sha256-arm64.txt
 
       - name: Zip Windows ARM64 build
@@ -1394,6 +1401,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: otzaria-windows-arm64-zip
+          overwrite: true
           path: otzaria-windows_arm64.zip
 
       - name: Upload Dart symbols (ARM64)
@@ -1440,6 +1448,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: otzaria-app-file-manifest-arm64
+          overwrite: true
           path: otzaria-app-files-windows-arm64.json
           if-no-files-found: warn
 
@@ -2388,6 +2397,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: otzaria-app-file-manifest-linux-${{ matrix.arch == 'aarch64' && 'arm64' || 'x64' }}
+          overwrite: true
           path: otzaria-app-files-linux-${{ matrix.arch == 'aarch64' && 'arm64' || 'x64' }}.json
           if-no-files-found: warn
 
@@ -2396,6 +2406,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: otzaria-linux-full${{ matrix.arch == 'aarch64' && '-arm64' || '' }}
+          overwrite: true
           path: otzaria-linux-full${{ matrix.arch == 'aarch64' && '-arm64' || '' }}.tar.zst
 
       # המאמת העצמאי שנארז במסייע ל-Linux (ריק = בלי מאמת, כמו היום). לא חוסם: כמו המסייע עצמו.
@@ -2779,6 +2790,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: otzaria-android.apk
+          overwrite: true
           path: build/android-release/
           if-no-files-found: error
 
@@ -2999,6 +3011,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: otzaria-verify-macos
+          overwrite: true
           path: ${{ runner.temp }}/verifier
           if-no-files-found: error
 
@@ -3328,6 +3341,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: otzaria-app-file-manifest-macos
+          overwrite: true
           path: otzaria-app-files-macos-universal.json
           if-no-files-found: warn
 
@@ -3493,6 +3507,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: otzaria-macos-update
+          overwrite: true
           path: otzaria-macos.zip
 
       - name: Upload macOS FULL bundle
