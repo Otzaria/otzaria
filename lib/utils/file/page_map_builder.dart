@@ -117,10 +117,10 @@ int? hebrewNumeralValue(String letters) {
   for (final ch in letters.split('')) {
     final value = hebrewLetterValues[ch];
     if (value == null || value > previous) return null;
-    // שתי אותיות מאותה דרגה מתחת למאה: רק ט"ו וט"ז.
+    // שתי אותיות מאותה דרגה מתחת למאה: רק ט"ו וט"ז, בלי עשרות לפניהם.
     if (previous < 100 &&
         (value < 10) == (previous < 10) &&
-        !(previous == 9 && (value == 6 || value == 7))) {
+        !(sum % 100 == 9 && (value == 6 || value == 7))) {
       return null;
     }
     sum += value;
