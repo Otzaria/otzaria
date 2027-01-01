@@ -839,10 +839,8 @@ class IndexingRepository {
         indexedBooks: 0,
       );
     }
-    if (await diagnostics.measure(
-      IndexingStage.engineWait,
-      _blockIndexingOnOpenFailure,
-    )) {
+    // מה שהריצה הייתה מחליפה ובודקת נשמר לריצה שאחרי פתיחת האינדקס.
+    Future<IndexingRunResult> waitForIndex() async {
       await rememberChangedBooks(
         changedBooks,
         checkBooks: check.books,
@@ -853,6 +851,13 @@ class IndexingRepository {
         totalBooks: 0,
         indexedBooks: 0,
       );
+    }
+
+    if (await diagnostics.measure(
+      IndexingStage.engineWait,
+      _blockIndexingOnOpenFailure,
+    )) {
+      return waitForIndex();
     }
 
     final coversLibrary =
@@ -890,14 +895,21 @@ class IndexingRepository {
           failures: run.failures,
         );
       }
-      if (!await _buildLibraryIndex(
-        diagnostics,
-        cancellationGeneration: cancellationGeneration,
-        onWorkListReady: onWorkListReady,
-        onActualIndexingStarted: onActualIndexingStarted,
-        onProgress: onProgress,
-        onFinalizing: onFinalizing,
-      )) {
+      final bool built;
+      try {
+        built = await _buildLibraryIndex(
+          diagnostics,
+          cancellationGeneration: cancellationGeneration,
+          onWorkListReady: onWorkListReady,
+          onActualIndexingStarted: onActualIndexingStarted,
+          onProgress: onProgress,
+          onFinalizing: onFinalizing,
+        );
+      } on HeldForExternalWrite {
+        // עדכון ספרייה התחיל אחרי הבדיקה שלמעלה; הריצה שאחריו ממשיכה
+        return waitForIndex();
+      }
+      if (!built) {
         return IndexingRunResult.cancelled(
           processedBooks: 0,
           totalBooks: scope.length,

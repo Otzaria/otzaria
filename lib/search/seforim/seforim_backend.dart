@@ -1181,7 +1181,7 @@ class SeforimBackend {
       await _load.phase('indexReplace', _indexReplaced);
     }
     check();
-    if (_held) throw StateError('seforim.db is held for an external write');
+    if (_held) throw HeldForExternalWrite();
     final dbPath = DatabaseConstants.getDatabasePath();
     if (!File(dbPath).existsSync()) throw StateError('seforim.db not found');
     final dir = await indexDir();
@@ -1200,7 +1200,7 @@ class SeforimBackend {
     // [close] waits for this part, so it must not wait for the app to open
     // the database again after an external write
     if (SqliteDataProvider.instance.isClosedForExternalWrite) {
-      throw StateError('seforim.db is held for an external write');
+      throw HeldForExternalWrite();
     }
     return _holdingFiles(() async {
       final (needs, lib) = await _guardedOpen(dir, (_) async {
@@ -1527,6 +1527,12 @@ class SeforimBackend {
     );
     return opening;
   }
+}
+
+/// The library is not opened while the app writes seforim.db (library update,
+/// import); it opens when the write is done.
+class HeldForExternalWrite extends StateError {
+  HeldForExternalWrite() : super('seforim.db is held for an external write');
 }
 
 class _ClosedWhileOpening extends StateError {
