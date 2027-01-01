@@ -2056,6 +2056,8 @@ void main() {
       await tester.tap(find.text('בשימוש'));
       await tester.pumpAndSettle();
       expect(find.text('3 נבחרו'), findsOneWidget);
+      usage.tracker.recordUse('org.verified');
+      await tester.pumpAndSettle();
 
       await tester.tap(find.text('מחק'));
       await tester.pumpAndSettle();
@@ -2066,8 +2068,9 @@ void main() {
         event.plugins.map((p) => p.pluginId),
         contains('org.used'),
       );
-      // עם onlyIfUnused הבלוק מדלג על תוסף שבשימוש, אף שהמשתמש בחר בו ואישר
-      expect(event.onlyIfUnused, isFalse);
+      // האישור לתוסף שסומן כשהיה בשימוש אינו מבטל את ההגנה של חבריו.
+      expect(event.requiresUnused('org.used'), isFalse);
+      expect(event.requiresUnused('org.verified'), isTrue);
     });
 
     testWidgets(
@@ -2100,6 +2103,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('לא בשימוש (2)'));
       await tester.pumpAndSettle();
+      usage.tracker.recordUse('org.verified');
+      await tester.pumpAndSettle();
       await tester.tap(find.text('בחר הכל'));
       await tester.pumpAndSettle();
       expect(find.text('3 נבחרו'), findsOneWidget);
@@ -2110,7 +2115,8 @@ void main() {
       await tester.pumpAndSettle();
       final event = pluginBloc.dispatched.single as UninstallPluginsRequested;
       expect(event.plugins.map((p) => p.pluginId), contains('org.used'));
-      expect(event.onlyIfUnused, isFalse);
+      expect(event.requiresUnused('org.used'), isFalse);
+      expect(event.requiresUnused('org.verified'), isTrue);
     });
 
     testWidgets('תוסף שבשימוש שנבחר ובוטל שוב: ההגנה חוזרת', (tester) async {
@@ -2137,10 +2143,10 @@ void main() {
       final selection = PluginSelection()..enter(onlyIfUnused: true);
       addTearDown(selection.dispose);
       selection.toggle('a', selected: true, inUse: true);
-      expect(selection.onlyIfUnused, isFalse);
+      expect(selection.chosenInUse, {'a'});
       selection.toggle('a', selected: false);
       selection.toggle('a', selected: true);
-      expect(selection.onlyIfUnused, isTrue);
+      expect(selection.chosenInUse, isEmpty);
     });
 
     testWidgets('ביטול הסינון בלי לבחור תוסף שבשימוש: ההגנה נשארת', (

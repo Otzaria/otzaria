@@ -731,9 +731,10 @@ class PluginSelection extends ChangeNotifier {
   bool _onlyIfUnused = false;
   final Set<String> _chosenInUse = {};
 
-  /// האם הבחירה התחילה מרשימת התוספים שאינם בשימוש, ולא נבחר בה תוסף שהיה
-  /// בשימוש ברגע הבחירה (אחרי ביטול הסינון): מה שהמשתמש בחר ואישר נמחק.
-  bool get onlyIfUnused => _onlyIfUnused && !_chosenInUse.any(ids.contains);
+  /// האם הבחירה התחילה מרשימת התוספים שאינם בשימוש.
+  bool get onlyIfUnused => _onlyIfUnused;
+
+  Set<String> get chosenInUse => Set.unmodifiable(_chosenInUse);
 
   /// האם מצב הבחירה פעיל.
   bool get active => _ids != null;
@@ -784,13 +785,18 @@ class PluginSelection extends ChangeNotifier {
     Iterable<String> toSelect, {
     bool Function(String id)? inUse,
   }) {
-    if (inUse != null) _chosenInUse.addAll(toSelect.where(inUse));
+    if (inUse != null) {
+      _chosenInUse.addAll(
+        toSelect.where((id) => !ids.contains(id) && inUse(id)),
+      );
+    }
     _ids = {...ids, ...toSelect};
     notifyListeners();
   }
 
   void retain(Set<String> valid) {
     _ids = ids.intersection(valid);
+    _chosenInUse.retainAll(valid);
     notifyListeners();
   }
 }
@@ -1159,6 +1165,7 @@ class _ActionBar extends StatelessWidget {
       context,
       plugins,
       onlyIfUnused: selection.onlyIfUnused,
+      chosenInUse: selection.chosenInUse,
     )) {
       selection.exit();
     }
