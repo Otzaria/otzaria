@@ -27,6 +27,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const signalTimeout = Duration(seconds: 10);
+  final realTemp = Directory.systemTemp;
   late Directory tempDir;
 
   Future<String> seedWorkerDb() async {
@@ -78,8 +79,11 @@ void main() {
   late Duration previousLifecycleTimeout;
 
   setUp(() async {
-    tempDir = await Directory.systemTemp.createTemp('otzaria-busy-4490-');
+    tempDir = await realTemp.createTemp('otzaria-busy-4490-');
     EmptyLibraryBloc.tempRootOverride = tempDir.path;
+    // הספרייה על אותו כונן, ולכן קובצי ההורדה (ונעילותיהם) נכתבים ל-systemTemp
+    // בשם קבוע, המשותף לכל תהליכי הבדיקות. כאן ה-temp פרטי לבדיקה.
+    IOOverrides.global = _TempOverrides(tempDir);
     await Settings.init(cacheProvider: MemoryCacheProvider());
     previousLifecycleTimeout = DbReadWorker.lifecycleCommandTimeout;
     // ה-resume שנדחה להתאוששות ממתין לקריאה העצורה; בלי תקרה קצרה הוא היה
@@ -89,6 +93,7 @@ void main() {
 
   tearDown(() async {
     DbReadWorker.lifecycleCommandTimeout = previousLifecycleTimeout;
+    IOOverrides.global = null;
     EmptyLibraryBloc.tempRootOverride = null;
     await DbReadWorker.resumeAfterExternalWrite();
     DbReadWorker.disposeForTesting();
@@ -227,4 +232,12 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 60)),
   );
+}
+
+final class _TempOverrides extends IOOverrides {
+  _TempOverrides(this.root);
+  final Directory root;
+
+  @override
+  Directory getSystemTempDirectory() => root;
 }
