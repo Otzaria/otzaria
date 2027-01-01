@@ -94,7 +94,12 @@ class LibraryChangesNotes {
     }
     _showing = true;
     try {
-      await beforeAutoShow?.call();
+      // חלון שהתפרק בזמן ההמתנה (RestartWidget) מוסר, והחלון החדש רושם את שלו.
+      Future<void> Function()? waited;
+      while (beforeAutoShow != waited) {
+        waited = beforeAutoShow;
+        await waited?.call();
+      }
       do {
         _showAgain = false;
         final pending = await store.readPending();

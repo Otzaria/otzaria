@@ -31,6 +31,7 @@ import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
+import 'package:otzaria/library_update/changes_notes/library_changes_notes.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
@@ -56,6 +57,7 @@ import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/reading_screen.dart';
 import 'package:otzaria/tools/tools_launcher_controller.dart';
 import 'package:otzaria/tools/view/tools_launcher_panel.dart';
+import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
 import 'package:otzaria/work_status/work_status_cubit.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
@@ -100,6 +102,41 @@ void main() {
 
     expect(tester.takeException(), isNull);
     verifyNever(() => harness.indexing.add(any()));
+  });
+
+  testWidgets('חלון שנסגר בזמן הסיור משחרר את ההמתנה של "מה חדש בספרים"', (
+    tester,
+  ) async {
+    final harness = await _pumpMainWindow(
+      tester,
+      Future.value(Library(categories: [])),
+      isLoading: false,
+    );
+    // משתמש חדש: הסיור מתחיל אחרי בדיקת הספרייה.
+    harness.navigationChanges.add(
+      NavigationState(currentScreen: Screen.reading, hasCheckedLibrary: true),
+    );
+    await tester.pump();
+    await tester.pump();
+    final tour = tester
+        .element(find.byType(CustomTitleBar, skipOffstage: false).first)
+        .read<TourCubit>();
+    expect(tour.state.isActive, isTrue);
+    final waitForTour = LibraryChangesNotes.instance.beforeAutoShow;
+    expect(waitForTour, isNotNull);
+    Object? error;
+    var finished = false;
+    waitForTour!().then<void>(
+      (_) => finished = true,
+      onError: (Object e) => error = e,
+    );
+
+    // RestartWidget (החלפת מיקום הספרייה, איפוס הגדרות) מפרק את החלון באמצע.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+
+    expect(error, isNull);
+    expect(finished, isTrue);
   });
 
   testWidgets('טעינת ספרייה שהצליחה מפעילה את החלטת האינדוקס', (tester) async {

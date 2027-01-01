@@ -1061,7 +1061,11 @@ class MainWindowScreenState extends State<MainWindowScreen>
 
   Future<void> _tourFinished() async {
     if (!_tourCubit.state.isActive) return;
-    await _tourCubit.stream.firstWhere((state) => !state.isActive);
+    // חלון שמתפרק סוגר את ה-cubit, והסיור שלו כבר לא יסתיים.
+    await _tourCubit.stream.firstWhere(
+      (state) => !state.isActive,
+      orElse: () => _tourCubit.state,
+    );
   }
 
   Future<bool> _confirmLibraryMirrorUpdate(String mirrorPath) async {
