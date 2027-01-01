@@ -5697,12 +5697,20 @@ void main() {
         expect(compare, contains('CompareText(RemoveBackslash('));
       });
 
-      test('$name: שדרוג שומר את שפת ההתקנה הקודמת', () {
-        // UsePreviousLanguage=yes (ברירת המחדל): בלעדיו עדכון שקט מחליף שפה.
+      test('$name: גם בשדרוג השפה לפי שפת הממשק של Windows (issue #8725)', () {
+        // השפה השמורה אינה בחירה של המשתמש: עד 0.9.98 הייתה רק עברית, ואין
+        // במתקין שאלת שפה. UsePreviousLanguage=yes (ברירת המחדל) השאיר כל מי
+        // שהתקין לפני כן בעברית גם ב-Windows באנגלית. /LANG= עדיין גובר.
+        final script = _script(name);
         expect(
-          _script(name),
-          isNot(matches(RegExp(r'^UsePreviousLanguage=', multiLine: true))),
+          RegExp(
+            r'^UsePreviousLanguage=(\w+)',
+            multiLine: true,
+          ).allMatches(script).map((m) => m[1]),
+          ['no'],
         );
+        expect(script, contains('LanguageDetectionMethod=uilanguage'));
+        expect(script, contains('ShowLanguageDialog=no'));
       });
     }
 

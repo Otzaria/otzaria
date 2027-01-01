@@ -146,9 +146,10 @@ SetupLogging=yes
 ; רץ שוב בכל שדרוג שקט ומוחק את נתוני המשתמש (issue #941).
 UsePreviousTasks=no
 ; עברית כשממשק Windows בעברית, ואנגלית בכל שפה אחרת: english ראשונה ולכן היא הנסיגה.
-; בשדרוג Inno שומר את שפת ההתקנה הקודמת (UsePreviousLanguage).
+; גם בשדרוג: השפה השמורה אינה בחירה של המשתמש (עד 0.9.98 הייתה רק עברית, issue #8725).
 LanguageDetectionMethod=uilanguage
 ShowLanguageDialog=no
+UsePreviousLanguage=no
 
 [InstallDelete]
 ; ניקוי מסד הנתונים הישן של Isar שהוחלף על ידי hive_ce — מחיקה מכוונת בעת שדרוג.
