@@ -33,6 +33,18 @@ var
 
 function NativePath(const Value: String): String;
 begin Result := StringReplace(Value, '\', PathDelim, [rfReplaceAll]); end;
+// כמו Lowercase של Inno Setup 6.7.1 (נמדד על Windows): תו שאינו ASCII הופך ל-'?'.
+function Lowercase(const S: String): String;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 1 to Length(S) do
+    if Ord(S[I]) < $80 then
+      Result := Result + SysUtils.LowerCase(S[I])
+    else if Ord(S[I]) >= $C0 then
+      Result := Result + '?';
+end;
 function DirExists(const Path: String): Boolean;
 begin Result := DirectoryExists(NativePath(Path)); end;
 function FileExists(const Path: String): Boolean;

@@ -59,14 +59,19 @@ end;
 // הקבצים שהתוכנה מנהלת בתיקיית הספרייה (DatabaseConstants.libraryManagedEntryNames),
 // וקובצי לוואי וארכיונים של המסדים; כל השאר שייך למשתמש.
 function IsManagedLibraryEntry(const Name: String): Boolean;
+var
+  Names: String;
 begin
-  Result := Pos('|' + Lowercase(Name) + '|',
+  Names :=
     '|seforim.db|seforim.db-wal|seforim.db-shm|seforim.db-journal|seforim.db.zst' +
     '|lexical.db|lexical.db.version|lexical.db.next|lexical.db.next.version|lexical.db.zst' +
     '|otzar-hb_catalog.db|otzar-hb_catalog.db-wal|otzar-hb_catalog.db-shm' +
     '|otzar-hb_catalog.db-journal|otzar-hb_catalog.db.zst' +
     '|version.txt|files_manifest.json|תלמוד בבלי|תלמוד בבלי.update-old' +
-    '|meivin-qa491-onnx|') > 0;
+    '|meivin-qa491-onnx|';
+  // Lowercase של Inno הופך אותיות עבריות ל-'?', ולכן השם נבדק גם כמו שהוא.
+  Result := (Pos('|' + Name + '|', Names) > 0) or
+    (Pos('|' + Lowercase(Name) + '|', Names) > 0);
 end;
 
 // מוחק את הספרייה שהוחלפה אחרי שקובצי המשתמש שבה עברו לספרייה החדשה.
