@@ -8,6 +8,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
@@ -21,11 +22,12 @@ class _FakeTextBookRepository extends TextBookRepository {
 
 class _FakeSettingsBloc extends Bloc<SettingsEvent, SettingsState>
     implements SettingsBloc {
-  _FakeSettingsBloc([TextDisplayPolicy? policy])
+  _FakeSettingsBloc([TextDisplayPolicy? policy, bool perBook = false])
     : super(
-        policy == null
-            ? SettingsState.initial()
-            : SettingsState.initial().copyWith(textDisplayPolicy: policy),
+        (policy == null
+                ? SettingsState.initial()
+                : SettingsState.initial().copyWith(textDisplayPolicy: policy))
+            .copyWith(enablePerBookSettings: perBook),
       );
 
   @override
@@ -53,13 +55,15 @@ void main() {
   Future<TextBookBloc> pumpPanel(
     WidgetTester tester, {
     TextDisplayPolicy? settingsPolicy,
+    SettingsLanguage language = SettingsLanguage.hebrew,
+    bool perBook = false,
   }) async {
     final book = TextBook(title: 'ספר בדיקה');
     final bloc = TextBookBloc(
       repository: _FakeTextBookRepository(),
       initialState: TextBookInitial.named(book, 0, true, const []),
     );
-    final settings = _FakeSettingsBloc(settingsPolicy);
+    final settings = _FakeSettingsBloc(settingsPolicy, perBook);
     addTearDown(bloc.close);
     addTearDown(settings.close);
     // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
@@ -84,16 +88,19 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: MultiBlocProvider(
-              providers: [
-                BlocProvider<TextBookBloc>.value(value: bloc),
-                BlocProvider<SettingsBloc>.value(value: settings),
-              ],
-              child: const TextBookDisplayPanel(
-                targets: [TextTarget.body, TextTarget.commentary],
+      SettingsTextScope(
+        language: language,
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: MultiBlocProvider(
+                providers: [
+                  BlocProvider<TextBookBloc>.value(value: bloc),
+                  BlocProvider<SettingsBloc>.value(value: settings),
+                ],
+                child: const TextBookDisplayPanel(
+                  targets: [TextTarget.body, TextTarget.commentary],
+                ),
               ),
             ),
           ),
@@ -134,6 +141,21 @@ void main() {
           .showAnchorMarkers,
       isFalse,
     );
+  });
+
+  testWidgets('בממשק באנגלית שם התצוגה והערת השמירה לספר מתורגמים', (
+    tester,
+  ) async {
+    await pumpPanel(tester, language: SettingsLanguage.english, perBook: true);
+    // בגופן הבדיקות כל אות היא ריבוע מלא, והשבב "כמו הניקוד" של שורת הטעמים חורג
+    // מ-300 הפיקסלים של החלונית. זה לא הנושא כאן.
+    final overflow = tester.takeException();
+    expect(overflow == null || '$overflow'.contains('overflowed'), isTrue);
+
+    expect(find.text('Regular View'), findsOneWidget);
+    expect(find.text('Changes are saved for this sefer'), findsOneWidget);
+    expect(find.text('תצוגה רגילה'), findsNothing);
+    expect(find.text('השינויים נשמרים לספר זה'), findsNothing);
   });
 
   testWidgets('שינוי שבוטל נמחק מהעקיפה, ו"איפוס" נעלם', (tester) async {
