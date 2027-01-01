@@ -22,6 +22,8 @@ import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/search/view/search_scope_menu.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/widgets/back_to_reading_item.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
@@ -33,6 +35,7 @@ import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
 import 'package:otzaria/widgets/layout/floating_panel.dart';
 import 'package:otzaria/widgets/layout/resizable_drag_handle.dart';
 import 'package:otzaria/widgets/navigation/nav_rail_item.dart';
+import 'package:otzaria/widgets/navigation/sidebar_nav_item.dart';
 
 import '../../helpers/memory_settings_cache.dart';
 import '../../support/side_panel_harness.dart';
@@ -124,7 +127,7 @@ void main() {
   ) async {
     await pumpWindow(tester);
     expect(contents, findsNothing);
-    expect(selectedItems(tester), {'עיון'});
+    expect(selectedItems(tester), isEmpty);
 
     navItem(tester, 'ספרייה').onTap();
     await settle(tester);
@@ -141,7 +144,7 @@ void main() {
     navItem(tester, 'איתור').onTap();
     await settle(tester);
     expect(contents, findsNothing);
-    expect(selectedItems(tester), {'עיון'});
+    expect(selectedItems(tester), isEmpty);
     expect(tester.takeException(), isNull);
   }, variant: windows);
 
@@ -149,18 +152,94 @@ void main() {
     tester,
   ) async {
     await pumpWindow(tester);
-    for (final (label, screen) in [
-      ('עיון', Screen.reading),
-      ('הגדרות', Screen.settings),
-    ]) {
+    for (final reason in ['מעבר למסך', 'המסך כבר מוצג']) {
       testSidePanels.open(SidePanel.tools);
       await settle(tester);
-      navItem(tester, label).onTap();
+      navItem(tester, 'הגדרות').onTap();
       await settle(tester);
-      expect(testSidePanels.isOpen, isFalse, reason: label);
-      expect(currentScreen(tester), screen);
-      expect(selectedItems(tester), {label});
+      expect(testSidePanels.isOpen, isFalse, reason: reason);
+      expect(currentScreen(tester), Screen.settings);
+      expect(selectedItems(tester), {'הגדרות'});
     }
+  }, variant: windows);
+
+  testWidgets('לחיצה שנייה על "הגדרות" סוגרת אותן', (tester) async {
+    await pumpWindow(tester);
+    for (var round = 0; round < 2; round++) {
+      navItem(tester, 'הגדרות').onTap();
+      await settle(tester);
+      expect(currentScreen(tester), Screen.settings);
+
+      navItem(tester, 'הגדרות').onTap();
+      await settle(tester);
+      expect(currentScreen(tester), Screen.reading);
+      expect(selectedItems(tester), isEmpty);
+    }
+    expect(tester.takeException(), isNull);
+  }, variant: windows);
+
+  testWidgets('לחיצה שנייה על "הגדרות" מחזירה לתוצאות החיפוש הפתוחות', (
+    tester,
+  ) async {
+    await pumpWindow(tester, screen: SmallScreen.search);
+    navItem(tester, 'הגדרות').onTap();
+    await settle(tester);
+    navItem(tester, 'הגדרות').onTap();
+    await settle(tester);
+    expect(currentScreen(tester), Screen.search);
+    expect(selectedItems(tester), {'חיפוש'});
+  }, variant: windows);
+
+  testWidgets('הקיצור שעל "חזרה לקריאה" מגיע לאותו מקום כמו הכפתור', (
+    tester,
+  ) async {
+    final originalIsMac = ShortcutHelper.isMacForTesting;
+    ShortcutHelper.isMacForTesting = false;
+    addTearDown(() => ShortcutHelper.isMacForTesting = originalIsMac);
+    await pumpWindow(tester, screen: SmallScreen.search);
+    for (final leave in <Future<void> Function()>[
+      () => tester.tap(find.byType(BackToReadingItem)),
+      () async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+      },
+    ]) {
+      navItem(tester, 'הגדרות').onTap();
+      await settle(tester);
+      expect(currentScreen(tester), Screen.settings);
+      await leave();
+      await settle(tester);
+      expect(currentScreen(tester), Screen.search);
+    }
+  }, variant: windows);
+
+  testWidgets('"חזרה לקריאה" בראש ההגדרות מחזירה לקריאה, ו"עיון" אינו בסרגל', (
+    tester,
+  ) async {
+    await pumpWindow(tester);
+    final back = find.widgetWithText(BackToReadingItem, 'חזרה לקריאה');
+    expect(back.hitTestable(), findsNothing);
+    expect(
+      tester
+          .widgetList<NavRailItem>(find.byType(NavRailItem))
+          .map((item) => item.label),
+      isNot(contains('עיון')),
+    );
+
+    navItem(tester, 'הגדרות').onTap();
+    await settle(tester);
+    // מעל הלשוניות, ולכן לא נגלל איתן.
+    expect(
+      tester.getRect(back.hitTestable()).bottom,
+      lessThan(
+        tester.getRect(find.widgetWithText(SidebarNavItem, 'מראה')).top,
+      ),
+    );
+    await tester.tap(back);
+    await settle(tester);
+    expect(currentScreen(tester), Screen.reading);
+    expect(back.hitTestable(), findsNothing);
   }, variant: windows);
 
   testWidgets('מעבר מסך שלא מהסרגל סוגר את החלונית', (tester) async {
@@ -363,7 +442,7 @@ void main() {
   }, variant: windows);
 
   testWidgets('מקש החזרה: מסך מלא, חלונית צד, חלונית צפה, הגדרות תצוגה, '
-      'חזרה לעיון ויציאה בלחיצה כפולה', (tester) async {
+      'חזרה לקריאה ויציאה בלחיצה כפולה', (tester) async {
     await pumpWindow(tester);
     var exits = 0;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

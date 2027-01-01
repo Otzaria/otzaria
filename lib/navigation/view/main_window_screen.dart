@@ -42,7 +42,9 @@ import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/core/windowing/window_title_sync.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/core/windowing/window_role.dart';
+import 'package:otzaria/navigation/utils/leave_settings.dart';
 import 'package:otzaria/navigation/utils/refresh_indexing_plan.dart';
+import 'package:otzaria/navigation/view/main_navigation_bar.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
@@ -439,14 +441,6 @@ class MainWindowScreenState extends State<MainWindowScreen>
       iconFilled: OtzariaIcons.book_search_24_filled,
       label: 'איתור',
       shortcutKey: 'key-shortcut-open-find-ref',
-    ),
-    (
-      screen: Screen.reading,
-      panel: null,
-      icon: OtzariaIcons.book_open_iyun_24_regular,
-      iconFilled: OtzariaIcons.book_open_iyun_24_filled,
-      label: 'עיון',
-      shortcutKey: 'key-shortcut-open-reading-screen',
     ),
     (
       screen: Screen.search,
@@ -2165,7 +2159,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     }
     final navigationBloc = context.read<NavigationBloc>();
     if (navigationBloc.state.currentScreen == Screen.settings) {
-      navigationBloc.add(const NavigateToScreen(Screen.reading));
+      leaveSettings(context);
       return;
     }
     final now = DateTime.now();
@@ -4119,7 +4113,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
     return !blocked;
   }
 
-  /// הפריט המודגש ב-[_navData]: החלונית הפתוחה, ובלעדיה המסך.
+  /// הפריט המודגש ב-[_navData]: החלונית הפתוחה, ובלעדיה המסך. ‎-1 בקריאת
+  /// ספר, שאין לה פריט.
   int _getActiveNavigationIndex(Screen currentScreen) {
     final panel = _sidePanels.panel;
     return panel == null
@@ -4130,8 +4125,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// אינדקס נבחר ב-NavigationBar בפורטרט. תוספים מוצמדים-לסרגל מוזרקים
   /// בין "כלים" ל"הגדרות", ולכן אינדקס "הגדרות" זז ל-`_settingsNavIndex + N`.
   /// אם המשתמש על מסך הכלים ובחר לשונית של תוסף-מוצמד-לסרגל, מודגש
-  /// פריט התוסף ולא "כלים".
-  int _getBarSelectedIndex(
+  /// פריט התוסף ולא "כלים". null בקריאת ספר, שאין לה פריט.
+  int? _getBarSelectedIndex(
     Screen currentScreen,
     List<_PinnedToolNavItem> pinnedItems,
     String? activeToolId, {
@@ -4155,7 +4150,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
       );
       if (index >= 0) return settingsIndex + index;
     }
-    return _navIndexForScreen(currentScreen);
+    final index = _navIndexForScreen(currentScreen);
+    return index < 0 ? null : index;
   }
 
   Future<void> _onBarNavTap(
@@ -4197,9 +4193,15 @@ class MainWindowScreenState extends State<MainWindowScreen>
       _sidePanels.toggle(panel);
       return;
     }
+    final coveredByPanel = _sidePanels.isOpen;
     _sidePanels.close();
     final screen = item.screen!;
     if (screen == currentScreen) {
+      // לחיצה שנייה על "הגדרות" סוגרת אותן, כמו בחלוניות.
+      if (screen == Screen.settings && !coveredByPanel) {
+        leaveSettings(context);
+        return;
+      }
       await _syncPageWithState();
       return;
     }
@@ -4313,7 +4315,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
                 hideTools: hideTools,
               );
               return LayoutBuilder(
-                builder: (context, constraints) => NavigationBar(
+                builder: (context, constraints) => MainNavigationBar(
                   // צבע הסרגל, כמו עמודת הניווט במחשב (q10 Q18 A).
                   backgroundColor: AppSurfaces.navPanelBackground(context),
                   surfaceTintColor: Colors.transparent,

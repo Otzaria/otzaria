@@ -134,6 +134,10 @@ class AppSurfaces {
   /// מסומן גם במשקל הגופן או באייקון, לא רק בצבע.
   static Color selectedRow(ColorScheme cs) => cs.secondaryContainer;
 
+  /// מילוי כפתור החזרה שמעל רשימה: חלש מ-[selectedRow], כדי שלא ייראה נבחר.
+  static Color backButtonFill(ColorScheme cs) =>
+      cs.secondaryContainer.withValues(alpha: 0.4);
+
   /// טקסט ואייקון על [selectedRow].
   static Color onSelectedRow(ColorScheme cs) => cs.onSecondaryContainer;
 

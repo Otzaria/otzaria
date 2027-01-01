@@ -11,6 +11,7 @@ import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
+import 'package:otzaria/navigation/utils/leave_settings.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
@@ -187,7 +188,13 @@ class MacMenuBar extends StatelessWidget {
   static bool _navigate(Screen screen) {
     final context = navigatorKey.currentContext;
     if (context == null || !_closeOverlayRoutes(context)) return false;
-    context.read<NavigationBloc>().add(NavigateToScreen(screen));
+    final navigation = context.read<NavigationBloc>();
+    if (screen == Screen.reading &&
+        navigation.state.currentScreen == Screen.settings) {
+      leaveSettings(context);
+    } else {
+      navigation.add(NavigateToScreen(screen));
+    }
     return true;
   }
 
