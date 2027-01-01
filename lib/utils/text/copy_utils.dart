@@ -513,6 +513,7 @@ class CopyUtils {
       RegExp(r'<br\s*/?>', caseSensitive: false),
       ' ',
     );
+    debugHtmlParseCount++;
     return html_parser.parseFragment(withBreaks).text ?? '';
   }
 
