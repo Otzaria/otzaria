@@ -2092,6 +2092,47 @@ void main() {
       },
     );
 
+    testWidgets('ביטול הסינון ו"בחר הכל": גם התוסף שבשימוש נמחק', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.tap(find.text('הסרה מרוכזת'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('לא בשימוש (2)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('בחר הכל'));
+      await tester.pumpAndSettle();
+      expect(find.text('3 נבחרו'), findsOneWidget);
+
+      await tester.tap(find.text('מחק'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('מחק').last);
+      await tester.pumpAndSettle();
+      final event = pluginBloc.dispatched.single as UninstallPluginsRequested;
+      expect(event.plugins.map((p) => p.pluginId), contains('org.used'));
+      expect(event.onlyIfUnused, isFalse);
+    });
+
+    testWidgets('תוסף שבשימוש שנבחר ובוטל שוב: ההגנה חוזרת', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('הסרה מרוכזת'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('לא בשימוש (2)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('בשימוש'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('בשימוש'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 נבחרו'), findsOneWidget);
+
+      await tester.tap(find.text('מחק'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('מחק').last);
+      await tester.pumpAndSettle();
+      final event = pluginBloc.dispatched.single as UninstallPluginsRequested;
+      expect(event.onlyIfUnused, isTrue);
+    });
+
     testWidgets('ביטול הסינון בלי לבחור תוסף שבשימוש: ההגנה נשארת', (
       tester,
     ) async {

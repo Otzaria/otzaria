@@ -352,8 +352,11 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
     }
   }
 
-  void _toggleSelection(String id, bool? value) =>
-      widget.selection.toggle(id, selected: value == true);
+  void _toggleSelection(String id, bool? value) => widget.selection.toggle(
+    id,
+    selected: value == true,
+    inUse: !_unused.contains(id),
+  );
 
   // ── פעולות כלי מובנה (לחצן בשורה) ───────────────────────────────────────────
 
@@ -726,9 +729,11 @@ class PluginSelection extends ChangeNotifier {
   Set<String>? _ids;
   Set<String>? _shown;
   bool _onlyIfUnused = false;
+  final Set<String> _chosenInUse = {};
 
-  /// האם הבחירה התחילה מרשימת התוספים שאינם בשימוש.
-  bool get onlyIfUnused => _onlyIfUnused;
+  /// האם הבחירה התחילה מרשימת התוספים שאינם בשימוש, ולא נבחר בה תוסף שהיה
+  /// בשימוש ברגע הבחירה (אחרי ביטול הסינון): מה שהמשתמש בחר ואישר נמחק.
+  bool get onlyIfUnused => _onlyIfUnused && !_chosenInUse.any(ids.contains);
 
   /// האם מצב הבחירה פעיל.
   bool get active => _ids != null;
@@ -746,20 +751,24 @@ class PluginSelection extends ChangeNotifier {
 
   void enter({bool onlyIfUnused = false}) {
     _onlyIfUnused = onlyIfUnused;
+    _chosenInUse.clear();
     _ids = <String>{};
     notifyListeners();
   }
 
   void exit() {
     _onlyIfUnused = false;
+    _chosenInUse.clear();
     _ids = null;
     notifyListeners();
   }
 
-  void toggle(String id, {required bool selected}) {
+  /// [inUse]: התוסף בשימוש ברגע הבחירה.
+  void toggle(String id, {required bool selected, bool inUse = false}) {
     final next = {...ids};
     if (selected) {
       next.add(id);
+      if (inUse) _chosenInUse.add(id);
     } else {
       next.remove(id);
     }
@@ -767,7 +776,11 @@ class PluginSelection extends ChangeNotifier {
     notifyListeners();
   }
 
-  void selectAll(Iterable<String> toSelect) {
+  void selectAll(
+    Iterable<String> toSelect, {
+    bool Function(String id)? inUse,
+  }) {
+    if (inUse != null) _chosenInUse.addAll(toSelect.where(inUse));
     _ids = {...ids, ...toSelect};
     notifyListeners();
   }
@@ -884,7 +897,14 @@ class _SelectionHeader extends StatelessWidget {
             ),
             onPressed: shown.every(selection.ids.contains)
                 ? null
-                : () => selection.selectAll(shown),
+                : () => selection.selectAll(
+                    shown,
+                    inUse: (id) => !plugins.any(
+                      (p) =>
+                          p.pluginId == id &&
+                          PluginUsageTracker.instance.isUnused(p),
+                    ),
+                  ),
           ),
         ],
       ),
@@ -1129,16 +1149,12 @@ class _ActionBar extends StatelessWidget {
     );
   }
 
-  /// הבדיקה החוזרת של "לא בשימוש" נועדה למי שנבחר מתוך הרשימה הזו. אם
-  /// נבחר גם תוסף שבשימוש (אחרי ביטול הסינון), מה שהדיאלוג מציג ומאושר נמחק.
   Future<void> _onDelete(BuildContext context) async {
     final plugins = _selectedPlugins.toList();
     if (await showDeletePluginsDialog(
       context,
       plugins,
-      onlyIfUnused:
-          selection.onlyIfUnused &&
-          plugins.every(PluginUsageTracker.instance.isUnused),
+      onlyIfUnused: selection.onlyIfUnused,
     )) {
       selection.exit();
     }
