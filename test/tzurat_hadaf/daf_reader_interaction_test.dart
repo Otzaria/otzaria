@@ -11,6 +11,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 
 import '../helpers/memory_settings_cache.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -50,6 +51,8 @@ void main() {
     FocusNode? fieldFocus,
     FakeDafSource? source,
     DafReaderCommands? commands,
+    String initialStem = 'ב-ב',
+    ValueListenable<double>? width,
   }) => MaterialApp(
     theme: AppThemeData.light(
       AppThemeData.createColorScheme(
@@ -65,18 +68,23 @@ void main() {
           children: [
             if (fieldFocus != null) TextField(focusNode: fieldFocus),
             Expanded(
-              child: TalmudDafView.withBloc(
-                focusKey: focusKey,
-                commands: commands,
-                createBloc: () => TalmudDafBloc(
-                  tract: 'ברכות',
-                  initialStem: 'ב-ב',
-                  openSource: () async =>
-                      source ??
-                      FakeDafSource({
-                        'ברכות': ['ב-א', 'ב-ב', 'ג-א', 'ג-ב', 'ד-א', 'ד-ב'],
-                      }),
-                  loadFonts: () async => fakeFonts,
+              child: ValueListenableBuilder<double>(
+                valueListenable: width ?? const AlwaysStoppedAnimation(0),
+                builder: (_, value, child) =>
+                    SizedBox(width: width == null ? null : value, child: child),
+                child: TalmudDafView.withBloc(
+                  focusKey: focusKey,
+                  commands: commands,
+                  createBloc: () => TalmudDafBloc(
+                    tract: 'ברכות',
+                    initialStem: initialStem,
+                    openSource: () async =>
+                        source ??
+                        FakeDafSource({
+                          'ברכות': ['ב-א', 'ב-ב', 'ג-א', 'ג-ב', 'ד-א', 'ד-ב'],
+                        }),
+                    loadFonts: () async => fakeFonts,
+                  ),
                 ),
               ),
             ),
@@ -147,6 +155,211 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await settle(t);
   });
+
+  testWidgets('גרירת כפולה צרה מהחלון וגבוהה ממנו משאירה אותה במרכז (#8572)', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1200, 500);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(app());
+    await settle(t);
+    await t.tap(find.byTooltip('בחר מצב תצוגה').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('תצוגת ספר').last);
+    await settle(t);
+    await t.tap(find.byTooltip('הקטנה').first);
+    await settle(t);
+    void expectCentered(String reason) {
+      final matrix = state(t).transformationController.value;
+      final scale = matrix.getMaxScaleOnAxis();
+      expect(scale, lessThan(1), reason: reason);
+      expect(
+        matrix.getTranslation().x,
+        closeTo(1200 * (1 - scale) / 2, .01),
+        reason: reason,
+      );
+    }
+
+    expectCentered('לפני הגרירה');
+    final gesture = await t.startGesture(const Offset(300, 400));
+    for (var i = 0; i < 5; i++) {
+      await gesture.moveBy(const Offset(4, -20));
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    expect(
+      state(t).transformationController.value.getTranslation().y,
+      lessThan(0),
+      reason: 'הגרירה גללה את הכפולה',
+    );
+    expectCentered('בזמן הגרירה');
+    await gesture.up();
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+      expectCentered('אחרי השחרור');
+    }
+    await t.pumpWidget(const SizedBox());
+    await settle(t);
+  });
+
+  testWidgets('שינוי רוחב הדף באמצע הספר לא מזיז את מקום הקריאה (#8571)', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1200, 700);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final stems = [
+      for (final daf in 'בגדהוזחטיכלמנסעפצקרש'.split(''))
+        for (final side in ['א', 'ב']) '$daf-$side',
+    ];
+    final width = ValueNotifier<double>(1200);
+    addTearDown(width.dispose);
+    await t.pumpWidget(
+      app(
+        source: FakeDafSource({'ברכות': stems}),
+        initialStem: 'ק-א',
+        width: width,
+      ),
+    );
+    await settle(t);
+
+    /// העמוד והמקום בתוכו שבראש אזור הקריאה.
+    double readingPlace() {
+      final top = t.getTopLeft(find.byType(DafContinuousView)).dy;
+      for (final element in find.byType(DafPageView).evaluate()) {
+        final box = element.renderObject! as RenderBox;
+        final y = box.localToGlobal(Offset.zero).dy;
+        final height = box.localToGlobal(Offset(0, box.size.height)).dy - y;
+        if (y + height > top) {
+          final page = (element.widget as DafPageView).page.page.page;
+          return stems.indexOf(page) + (top - y) / height;
+        }
+      }
+      return double.nan;
+    }
+
+    await t.drag(find.byType(DafContinuousView), const Offset(0, -300));
+    await settle(t);
+    final before = readingPlace();
+    expect(before, closeTo(stems.indexOf('ק-א'), 1));
+    for (var i = 1; i <= 10; i++) {
+      width.value = 1200 - i * 40;
+      await t.pump(const Duration(milliseconds: 16));
+      expect(readingPlace(), closeTo(before, .02), reason: 'פריים $i');
+    }
+    await settle(t);
+    expect(readingPlace(), closeTo(before, .02));
+    await t.pumpWidget(const SizedBox());
+    await settle(t);
+  });
+
+  testWidgets(
+    'מקום הקריאה בכפולה מוגדלת נשמר בפתיחה ובסגירה של החלונית (#8571)',
+    (t) async {
+      t.view.physicalSize = const Size(1200, 500);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final commands = DafReaderCommands();
+      final width = ValueNotifier<double>(1200);
+      addTearDown(width.dispose);
+      await t.pumpWidget(
+        app(focusKey: Object(), commands: commands, width: width),
+      );
+      await settle(t);
+      commands.setLayout(DafBookLayout.cover);
+      await settle(t);
+      commands.zoomIn();
+      commands.zoomIn();
+      commands.zoomIn();
+      await settle(t);
+      t.binding.handlePointerEvent(
+        const PointerScrollEvent(
+          position: Offset(600, 300),
+          scrollDelta: Offset(0, 160),
+        ),
+      );
+      await settle(t);
+
+      double verticalFraction() {
+        final page = find
+            .byType(DafPageView)
+            .first
+            .evaluate()
+            .single
+            .renderObject!;
+        final bounds = MatrixUtils.transformRect(
+          page.getTransformTo(null),
+          page.paintBounds,
+        );
+        final view = t.getRect(find.byType(TalmudDafPager));
+        return (view.top - bounds.top) / bounds.height;
+      }
+
+      final original = verticalFraction();
+      expect(original, greaterThan(.10), reason: 'the page was scrolled');
+      for (var i = 1; i <= 5; i++) {
+        width.value = 1200 - i * 50;
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      final resized = verticalFraction();
+      expect(commands.scale, closeTo(1.2 * 1.2 * 1.2, .001));
+      for (var i = 4; i >= 0; i--) {
+        width.value = 1200 - i * 50;
+        await t.pump(const Duration(milliseconds: 16));
+        expect(verticalFraction(), closeTo(original, .02));
+      }
+      await t.pumpWidget(const SizedBox());
+      await settle(t);
+      expect(resized, closeTo(original, .02));
+    },
+  );
+
+  for (final layout in [DafBookLayout.single, DafBookLayout.cover]) {
+    testWidgets(
+      'עמוד שלם נשאר באותו גובה ובמרכז בכל פריים של שינוי הרוחב (#8571, ${layout.name})',
+      (t) async {
+        t.view.physicalSize = const Size(1200, 700);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        final commands = DafReaderCommands();
+        final width = ValueNotifier<double>(1200);
+        addTearDown(width.dispose);
+        await t.pumpWidget(
+          app(focusKey: Object(), commands: commands, width: width),
+        );
+        await settle(t);
+        commands.setLayout(layout);
+        await settle(t);
+        commands.fitHeight();
+        await settle(t);
+
+        Rect pages() => [
+          for (final element in find.byType(DafPageView).evaluate())
+            MatrixUtils.transformRect(
+              element.renderObject!.getTransformTo(null),
+              element.renderObject!.paintBounds,
+            ),
+        ].reduce((a, b) => a.expandToInclude(b));
+
+        final height = pages().height;
+        for (var i = 1; i <= 5; i++) {
+          width.value = 1200 - i * 40;
+          await t.pump(const Duration(milliseconds: 16));
+          final view = t.getRect(find.byType(TalmudDafPager));
+          expect(view.width, width.value);
+          expect(pages().height, closeTo(height, 2), reason: 'פריים $i');
+          expect(
+            pages().center.dx,
+            closeTo(view.center.dx, .5),
+            reason: 'פריים $i',
+          );
+        }
+        expect(t.takeException(), isNull);
+        await t.pumpWidget(const SizedBox());
+        await settle(t);
+      },
+    );
+  }
 
   testWidgets(
     'registered tab focus reaches pager; editable fields keep arrows',

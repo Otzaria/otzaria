@@ -338,4 +338,29 @@ void main() {
     expect(regular, 20);
     expect(alef, lessThan(regular));
   });
+
+  testWidgets('רקע הלחצן הנבחר באותן פינות של הריחוף (#8569)', (tester) async {
+    await tester.pumpWidget(
+      host(
+        BarSplitButton<String>(
+          icon: FluentIcons.bookmark_24_regular,
+          tooltip: 'שמור',
+          selected: true,
+          onPressed: () {},
+          entries: const [AppMenuEntry(value: 'a', label: 'אפשרות א')],
+          onSelected: (_) {},
+        ),
+      ),
+    );
+    final background = tester.widget<AnimatedContainer>(
+      find.descendant(
+        of: find.byType(BarSplitButton<String>),
+        matching: find.byType(AnimatedContainer),
+      ),
+    );
+    expect(
+      (background.decoration! as BoxDecoration).borderRadius,
+      BorderRadius.circular(AppTokens.radius),
+    );
+  });
 }

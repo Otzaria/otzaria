@@ -303,7 +303,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     if (state.selectedIndex != line) tab.bloc.add(UpdateSelectedIndex(line));
   }
 
-  /// לחיצה על קטע בוחרת אותו ופותחת את החלונית; סימן הפניה פותח את לשונית המפרשים.
+  /// לחיצה על קטע רק בוחרת אותו; סימן הפניה פותח גם את לשונית המפרשים.
   void _segmentTapped(List<DafTextSource> sources, {required bool isMark}) {
     if (widget.tab == null) return;
     if (sources.isEmpty || sources.any((s) => s is! DafCoveredTextSource)) {
@@ -311,7 +311,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       return;
     }
     _scope.showTapped(sources);
-    _pane.open(isMark ? kCommentaryTabIndex : null);
+    if (isMark) _pane.open(kCommentaryTabIndex);
   }
 
   /// לחיצה על ריצה עם יעד פותחת אותו כמו כל קישור. כשהכתובת אינה בספר נפתח הספר

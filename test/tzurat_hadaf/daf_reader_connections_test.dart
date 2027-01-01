@@ -868,7 +868,7 @@ void main() {
   );
 
   testWidgets(
-    'tapping a segment opens the pane on its line; a foreign source loads separately',
+    'tapping a segment selects it without opening the pane (#8573); a foreign source loads separately',
     (t) async {
       final dir = tempDir();
       final path = '${dir.path}/tap.db';
@@ -974,9 +974,25 @@ void main() {
         3,
         ownLine.ref,
       );
+      final paneClosed = find.byType(PanelOpenHandle);
       reader.onSegmentTap!([ownLine], isMark: false);
       await settle(t);
       expect(bloc.events.whereType<UpdateSelectedIndex>().last.index, 3);
+      expect(paneClosed, findsOneWidget);
+      expect(tab.commentaryPane!.isOpen, isFalse);
+
+      // לחיצה על סימן הפניה היא בקשה לראות את המפרש, ולכן פותחת.
+      reader.onSegmentTap!([ownLine], isMark: true);
+      await settle(t);
+      expect(paneClosed, findsNothing);
+      tab.toggleCommentatorsPaneNotifier.value++;
+      await settle(t);
+      reader.onSegmentTap!([ownLine], isMark: false);
+      await settle(t);
+      expect(paneClosed, findsOneWidget, reason: 'סגירה נשמרת בלחיצה הבאה');
+
+      await t.tap(paneClosed);
+      await settle(t);
       expect(
         t.widget<CommentaryListBase>(find.byType(CommentaryListBase)).indexes,
         [3],
