@@ -8,6 +8,7 @@
 library;
 
 import 'package:bidi/bidi.dart' as bidi;
+import 'package:meta/meta.dart';
 import 'package:opentype_shaper/opentype_shaper.dart';
 
 enum ShapedTextAlign { start, end, center, justify }
@@ -124,6 +125,10 @@ class ShapedTextLayout {
   final double? heightFactor;
 
   static final RegExp _whitespace = RegExp(r'\s+');
+
+  /// בדיקות בלבד: כמה מילים נסרקו בחיפוש מספר או מילה לועזית.
+  @visibleForTesting
+  static int debugLtrPartScans = 0;
 
   /// Characters that give a word its direction. Everything else is neutral and
   /// inherits the paragraph's direction.
@@ -257,6 +262,7 @@ class ShapedTextLayout {
     }
     final parts = <ShapedWord>[];
     var offset = 0;
+    debugLtrPartScans++;
     for (final match in _ltrPart.allMatches(text)) {
       if (match.start > offset) {
         parts.add(_shapeWord(paragraph, start + offset, start + match.start));
