@@ -203,13 +203,14 @@ class CalendarWidgetState extends State<CalendarWidget> {
   /// ממיר מחרוזת קיצור (כגון 'ctrl+shift+f') ל-[ShortcutActivator].
   ///
   /// מחזיר [SingleActivator] עם modifiers מתאימים.
-  /// אם המחרוזת אינה ניתנת לניתוח, מחזיר `null` ולא קושר קיצור שגוי.
+  /// אם המחרוזת אינה ניתנת לניתוח, או שהמשתמש הסיר את הקיצור, מחזיר `null`.
   ShortcutActivator? _shortcutActivator(
     Map<String, String> shortcuts,
     String key,
     String fallback,
   ) {
     final configuredShortcut = shortcuts[key];
+    if (configuredShortcut == '') return null;
     final configuredActivator = configuredShortcut == null
         ? null
         : ShortcutHelper.activatorFromShortcut(

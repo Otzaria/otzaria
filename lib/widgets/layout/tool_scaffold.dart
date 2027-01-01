@@ -24,10 +24,7 @@ class ToolScaffold extends StatelessWidget {
     this.onSearchShortcut,
     this.searchShortcut,
     this.centerContent = true,
-  }) : assert(
-         onSearchShortcut == null || searchShortcut != null,
-         'onSearchShortcut צריך searchShortcut',
-       );
+  });
 
   /// בדרך כלל `AppTopBar` עם `OtzariaSearchField`.
   final Widget topBar;
@@ -50,6 +47,8 @@ class ToolScaffold extends StatelessWidget {
   /// נקרא ב-[searchShortcut] (בדרך כלל "חפש בחלון" מההגדרות,
   /// `currentWindowSearchActivator`). null: המסך מטפל בקיצור בעצמו.
   final VoidCallback? onSearchShortcut;
+
+  /// null: המשתמש הסיר את הקיצור.
   final ShortcutActivator? searchShortcut;
 
   /// מרכוז הגוף והגבלת רוחבו ([ToolPanelWrapper]).

@@ -77,6 +77,9 @@ class ShortcutValidator {
     {'key-shortcut-prev-toc', prevTocReaderKey},
   };
 
+  /// מפתח המפה שמרכזת את כל הקיצורים ששונו.
+  static const String centralShortcutsKey = 'shortcuts';
+
   static const Map<String, List<String>> legacyShortcutAliases = {
     currentWindowSearchKey: [legacySearchInBookKey],
   };
@@ -518,25 +521,12 @@ class ShortcutValidator {
       final value = _normalizedShortcutValue(dynamic.key);
       return value.isEmpty ? null : value;
     }
-    final directValue = Settings.getValue<String>(normalizedKey);
+    final stored = storedShortcut(normalizedKey);
+    if (stored != null) {
+      return stored.isEmpty ? null : _normalizedShortcutValue(stored);
+    }
+
     final declared = _pluginShortcuts[normalizedKey];
-    if (directValue != null && directValue.isNotEmpty) {
-      return _normalizedShortcutValue(directValue);
-    }
-
-    // ערך ריק שנשמר במפורש = ביטול הקיצור. נשאר לא-מוגדר כדי לחזור לרשימת
-    // "פעולות זמינות לקיצור", במקום ליפול לברירת המחדל.
-    if (directValue != null) {
-      return null;
-    }
-
-    for (final legacyKey in legacyShortcutAliases[normalizedKey] ?? const []) {
-      final legacyValue = Settings.getValue<String>(legacyKey);
-      if (legacyValue != null && legacyValue.isNotEmpty) {
-        return _normalizedShortcutValue(legacyValue);
-      }
-    }
-
     if (declared != null) {
       if (declared.defaultKey.isEmpty) return null;
       if (_pluginDefaultKeyTaken(normalizedKey, declared.defaultKey)) {
@@ -548,6 +538,41 @@ class ShortcutValidator {
     return _normalizedShortcutValue(defaultShortcuts[normalizedKey]);
   }
 
+  /// האם ברירת המחדל של [key], כל עוד לא נשמרה במפורש, מפנה מקום לתוסף.
+  static bool yieldsDefaultToPlugins(String key) =>
+      key == refreshBookKey || key == toggleAutoScrollKey;
+
+  /// הערך ששמור עבור [settingKey]: ריק = בוטל במפורש, `null` = לא נשמר, והפעולה
+  /// בברירת המחדל שלה.
+  static String? storedShortcut(String settingKey) => resolveStoredShortcut(
+    settingKey,
+    direct: Settings.getValue<String>,
+    central: () =>
+        Settings.getValue<Map<dynamic, dynamic>>(centralShortcutsKey),
+  );
+
+  /// הכלל היחיד לסדר הקדימות: המפתח של הקיצור, מפת הקיצורים (שבה ברירת מחדל
+  /// אינה בחירה), ואז מפתח ישן. גיבוי עשוי להכיל קיצור במפה בלבד.
+  static String? resolveStoredShortcut(
+    String settingKey, {
+    required String? Function(String key) direct,
+    required Map<dynamic, dynamic>? Function() central,
+  }) {
+    final key = canonicalSettingKey(settingKey);
+    final own = direct(key);
+    if (own != null) return own;
+    final mapped = central();
+    if (mapped?[key] case final String value
+        when value != defaultShortcuts[key]) {
+      return value;
+    }
+    for (final legacyKey in legacyShortcutAliases[key] ?? const <String>[]) {
+      final value = direct(legacyKey) ?? mapped?[legacyKey];
+      if (value is String && value.isNotEmpty) return value;
+    }
+    return null;
+  }
+
   /// האם קיצור ברירת המחדל של תוסף תפוס כבר על ידי קיצור קיים (בנוי, פתיחת
   /// תוסף או העתקת קישור). קיצורי תוספים אחרים נפתרים ברישום, ולכן מדלגים
   /// עליהם כאן כדי להימנע מרקורסיה.
@@ -557,13 +582,13 @@ class ShortcutValidator {
     for (final key in shortcutKeys) {
       if (key == settingKey) continue;
       // ברירות המחדל של רענון וגלילה אוטומטית מפנות מקום לקיצור של תוסף.
-      if ((key == refreshBookKey || key == toggleAutoScrollKey) &&
+      if (yieldsDefaultToPlugins(key) &&
           normalizedDefaultKey == _defaultShortcuts[key] &&
-          !Settings.containsKey(key)) {
+          storedShortcut(key) == null) {
         continue;
       }
       if (_pluginShortcuts.containsKey(key)) {
-        final userValue = Settings.getValue<String>(key);
+        final userValue = storedShortcut(key);
         if (userValue != null &&
             userValue.isNotEmpty &&
             _normalizedShortcutValue(userValue) == normalizedDefaultKey) {

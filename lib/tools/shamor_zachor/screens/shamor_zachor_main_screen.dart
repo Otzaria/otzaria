@@ -27,9 +27,6 @@ import '../widgets/add_books_to_tracking_dialog.dart';
 import '../models/book_model.dart';
 import 'book_detail_screen.dart';
 
-import 'package:otzaria/settings/settings_exports.dart';
-import 'package:otzaria/shortcuts/shortcut_helper.dart';
-import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/controls/segmented_control.dart';
 import 'package:otzaria/widgets/layout/side_pane_specs.dart';
@@ -435,25 +432,17 @@ class _ShamorZachorMainScreenState extends State<ShamorZachorMainScreen>
   Widget build(BuildContext context) {
     super.build(context);
 
-    final cycleFilterShortcutSetting = context.select(
-      (SettingsBloc bloc) =>
-          bloc.state.shortcuts['key-shortcut-shamor-zachor-cycle-filter'] ??
-          ShortcutValidator
-              .defaultShortcuts['key-shortcut-shamor-zachor-cycle-filter'] ??
-          'ctrl+s',
-    );
-
     return CallbackShortcuts(
       bindings: {
-        ShortcutHelper.activatorFromShortcut(
-              cycleFilterShortcutSetting,
-              mapCtrlToMeta: false,
-            ) ??
-            const SingleActivator(LogicalKeyboardKey.keyS, control: true): () {
+        ?configuredActivator(
+          context,
+          'key-shortcut-shamor-zachor-cycle-filter',
+          mapCtrlToMeta: false,
+        ): () {
           if (_isTextFieldFocused()) return;
           _cycleFilter();
         },
-        currentWindowSearchActivator(context, mapCtrlToMeta: false): () {
+        ?currentWindowSearchActivator(context, mapCtrlToMeta: false): () {
           _focusSearchField();
         },
       },
