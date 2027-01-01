@@ -23,44 +23,18 @@ extension _DafPagerToolbar on TalmudDafPagerState {
       actionId: id,
       selected: selected,
     );
-    final spreads = _spreadsAllowed;
-    final modes = [
-      for (final mode in DafBookLayout.values)
-        action(
-          DafToolbarLabels.layoutIcon(mode),
-          mode == DafBookLayout.single || spreads
-              ? t(DafToolbarLabels.layout(mode))
-              : '${t(DafToolbarLabels.layout(mode))} — '
-                    '${t(DafToolbarLabels.spreadsNeedWiderWindow)}',
-          mode == DafBookLayout.single || spreads
-              ? () => unawaited(_setMode(mode))
-              : null,
-          ToolbarActionId.bookLayout,
-          selected: _mode == mode,
-        ),
-    ];
     return FloatingPanel(
       child: ResponsiveActionBar(
         alwaysInMenu: const [],
         actions: [
-          ActionButtonData.split(
-            icon: FluentIcons.book_open_24_regular,
-            tooltip: spreads
-                ? t(DafToolbarLabels.bookView)
-                : t(DafToolbarLabels.spreadsNeedWiderWindow),
-            onPressed: spreads || _mode != DafBookLayout.single
-                ? () => unawaited(
-                    _setMode(
-                      _mode == DafBookLayout.single
-                          ? DafBookLayout.cover
-                          : DafBookLayout.single,
-                    ),
-                  )
-                : null,
-            menuItems: modes,
-            compact: compact,
-            selected: _mode != DafBookLayout.single,
-            actionId: ToolbarActionId.bookLayout,
+          buildDafLayoutAction(
+            context,
+            layout: _mode,
+            onSelected: (layout) {
+              unawaited(_setMode(layout));
+              _requestFocus();
+            },
+            spreadsAllowed: _spreadsAllowed,
           ),
           action(
             FluentIcons.zoom_out_24_regular,
@@ -95,13 +69,6 @@ extension _DafPagerToolbar on TalmudDafPagerState {
             compact: compact,
             translate: context.settingsText,
           ),
-          if (widget.onToggleCommentary != null)
-            action(
-              FluentIcons.panel_right_24_regular,
-              t(DafToolbarLabels.commentaryPane),
-              widget.onToggleCommentary!,
-              ToolbarActionId.commentaryPane,
-            ),
           if (widget.onPrint != null)
             ActionButtonData.split(
               icon: FluentIcons.print_24_regular,

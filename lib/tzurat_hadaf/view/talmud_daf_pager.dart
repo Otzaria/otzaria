@@ -37,6 +37,7 @@ import 'package:otzaria/text_display/models/text_display_profile.dart';
 
 import 'daf_selection_actions.dart';
 import 'daf_highlights.dart';
+import 'daf_layout_action.dart';
 import 'daf_toolbar_labels.dart';
 
 import 'package:otzaria/core/ui_snack.dart';
@@ -95,7 +96,6 @@ class TalmudDafPager extends StatefulWidget {
     this.onTargetTap,
     this.requireCoveredSources = false,
     this.onVisiblePagesChanged,
-    this.onToggleCommentary,
     this.onPrint,
     this.copyText,
     this.commands,
@@ -115,7 +115,6 @@ class TalmudDafPager extends StatefulWidget {
   final ValueChanged<DafTextSource>? onTargetTap;
   final bool requireCoveredSources;
   final void Function(TalmudDafRef, List<TalmudDafRef>)? onVisiblePagesChanged;
-  final VoidCallback? onToggleCommentary;
   final Future<bool> Function(DafPrintJob)? onPrint;
   final Future<String> Function(DafSelectionController)? copyText;
   final DafReaderCommands? commands;
@@ -254,10 +253,12 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
           : Settings.getValue<String>(_preferenceKey!);
       _mode = _preferredMode =
           DafBookLayout.values.where((m) => m.name == saved).firstOrNull ??
-          ((Settings.getValue<bool>(
-                    SettingsRepository.keyPdfBookViewByDefault,
-                  ) ??
-                  false)
+          // 'pairs' הוא ערך שמור של תצוגת ספר בזיווג הפוך, שאינה מוצעת עוד.
+          (saved == 'pairs' ||
+                  (Settings.getValue<bool>(
+                        SettingsRepository.keyPdfBookViewByDefault,
+                      ) ??
+                      false)
               ? DafBookLayout.cover
               : DafBookLayout.single);
       _restoreZoom();
@@ -816,6 +817,13 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     );
   }
 
+  void _changeMode(DafBookLayout mode) {
+    if (mode == _mode) return;
+    _mode = mode;
+    // העברת עמוד קיים בין התצוגות בזמן שתפריט פתוח מעליו שוברת את עץ הנגישות.
+    _pageKeys.clear();
+  }
+
   Future<void> _setMode(DafBookLayout mode) async {
     final latest = context.read<TalmudDafBloc>().state;
     final moved = latest is TalmudDafReady && latest.index != _ready.index;
@@ -824,7 +832,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     _preferredMode = mode;
     setState(() {
       if (latest is TalmudDafReady) _ready = latest;
-      _mode = _spreadsAllowed ? mode : DafBookLayout.single;
+      _changeMode(_spreadsAllowed ? mode : DafBookLayout.single);
       _continuousVisible = [_ready.index];
       _reportedPages = null;
       _manualZoom = false;
@@ -1229,7 +1237,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     if (mode == _mode) return;
     _navigationRevision++;
     _scrollTarget = null;
-    _mode = mode;
+    _changeMode(mode);
     _continuousVisible = [_ready.index];
     _reportedPages = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {

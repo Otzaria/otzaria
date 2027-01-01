@@ -23,6 +23,23 @@ class ReleaseIndexBuilderCliExitCode {
   static const int usageError = 64;
 }
 
+/// שורת התקדמות ליומן, אחת לכל 500 ספרים; null כשאין מה לרשום. הבנייה שולחת
+/// ספירה לכל היותר פעם ב-100ms, ולכן נרשמת הספירה הראשונה של כל 500.
+@visibleForTesting
+String? Function(IndexBuildProgress state) releaseProgressLines() {
+  var lastLine = '', lastStep = '';
+  return (state) {
+    final line = '${state.stage.name} ${state.done}/${state.total}';
+    final step = '${state.stage.name} ${state.done ~/ 500}';
+    if (line == lastLine || step == lastStep && state.done != state.total) {
+      return null;
+    }
+    lastLine = line;
+    lastStep = step;
+    return line;
+  };
+}
+
 /// הגדרות בניית אינדקס הספרייה עבור חבילת ההפצה המלאה.
 class ReleaseIndexBuilderConfig {
   final String libraryPath;
@@ -185,14 +202,9 @@ class ReleaseIndexBuilderCli {
     // הבנייה של האפליקציה עצמה, בסדר הספרים שלה, עד סוף המיזוג
     log('נמצאו ${books.length} ספרים; מתחיל אינדוקס...');
     final backend = SeforimBackend.instance;
-    var lastLine = '';
+    final lineOf = releaseProgressLines();
     void report(IndexBuildProgress state) {
-      final line = '${state.stage.name} ${state.done}/${state.total}';
-      if (line != lastLine &&
-          (state.done % 500 == 0 || state.done == state.total)) {
-        lastLine = line;
-        log('התקדמות: $line');
-      }
+      if (lineOf(state) case final line?) log('התקדמות: $line');
     }
 
     try {

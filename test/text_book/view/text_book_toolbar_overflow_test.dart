@@ -1,4 +1,6 @@
+import 'package:otzaria/widgets/navigation/book_layout_action.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -143,8 +145,15 @@ void main() {
           isNot(contains(actions.menuHeaderActions!.first.icon)),
         );
         expect(
-          actions.actions.any((a) => a.tooltip == 'מפרשים, קישורים והערות'),
-          isTrue,
+          actions.actions
+              .singleWhere((a) => a.actionId == ToolbarActionId.bookLayout)
+              .widget,
+          isA<BookLayoutMenuButton>(),
+        );
+        // המפרשים נפתחים מידית הצד, כמו ב"מפרשים בצד".
+        expect(
+          actions.actions.map((a) => a.icon),
+          isNot(contains(FluentIcons.panel_right_24_regular)),
         );
       }
       final exception = tester.takeException();

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 /// מידות של חלונית צד אחת: כמה מקום נשמר לתוכן הראשי, והטווח של רוחב החלונית.
 ///
 /// מקור האמת היחיד לכל החלוניות באפליקציה. מסך לא כותב מספרי רוחב בעצמו אלא
@@ -43,6 +45,31 @@ class SidePaneSpec {
   /// כמה רוחב נשאר לתוכן כשהחלונית רחבה ככל האפשר: התקרה של הרוחב הפנוי
   /// פחות הערך הזה (בלי תלות ב-[minMainContentWidth], שמכריע בין דחיקה ושכבה).
   final double? dragLeavesForMain;
+
+  /// רוחב החלונית וגבולות הגרירה בשטח [availableWidth], לפי הרוחב השמור
+  /// [savedWidth]. למפרטים שהתקרה בהם היא [maxPaneFraction] ו-[dragLeavesForMain].
+  ({
+    double paneWidth,
+    double minPaneWidth,
+    double maxPaneWidth,
+    double maxFittingPaneWidth,
+  })
+  widthsFor(
+    double availableWidth,
+    double savedWidth,
+  ) {
+    final maxWidth = math.max(minPaneWidth, availableWidth * maxPaneFraction!);
+    final fitting = (availableWidth - dragLeavesForMain!).clamp(
+      minPaneWidth,
+      maxWidth,
+    );
+    return (
+      paneWidth: savedWidth.clamp(minPaneWidth, fitting),
+      minPaneWidth: minPaneWidth,
+      maxPaneWidth: maxWidth,
+      maxFittingPaneWidth: fitting,
+    );
+  }
 }
 
 /// טבלת המידות של חלוניות הצד, לפי מסך.
@@ -84,7 +111,7 @@ abstract final class SidePaneSpecs {
     fixedPaneWidth: 320,
   );
 
-  /// חלונית המפרשים בקורא טקסט בתצוגה מפוצלת. התקרה היא חלק מהרוחב הפנוי.
+  /// חלונית המפרשים בקורא טקסט: מפרשים בצד וצורת הדף. התקרה היא חלק מהרוחב הפנוי.
   static const splitView = SidePaneSpec(
     minMainContentWidth: 200,
     minPaneWidth: 280,

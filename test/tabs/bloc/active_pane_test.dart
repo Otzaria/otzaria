@@ -122,6 +122,49 @@ void main() {
     });
   });
 
+  group('חלונית שנסגרה אינה מוחזקת', () {
+    // החלונית מחזיקה את הטאב ואת כל תוכנו (הספר, הקישורים, תוצאות חיפוש).
+    // אחרי "סגור הכול" היא נשארה ב-state עד לחיצה בחלונית אחרת.
+    test('שינוי הטאבים מוריד חלונית שאינה באף טאב', () {
+      final closed = pdf('נסגרה');
+      final kept = pdf('נשארה');
+      final state = TabsState(
+        tabs: [closed, kept],
+        currentTabIndex: 0,
+        rawActivePane: closed,
+      );
+
+      expect(state.copyWith(tabs: const []).rawActivePane, isNull);
+      expect(state.copyWith(tabs: [kept]).rawActivePane, isNull);
+      expect(state.copyWith(tabs: [kept, closed]).rawActivePane, same(closed));
+    });
+
+    test('CloseAllTabs ו-RemoveTab אינם משאירים את החלונית שנסגרה', () async {
+      Future<(TabsBloc, CombinedTab, PdfBookTab)> splitWithActive() async {
+        final second = pdf('ב');
+        final split = CombinedTab(rightTab: pdf('א'), leftTab: second);
+        final bloc = await blocWith([split, pdf('ג')]);
+        bloc.add(SetActivePane(second));
+        await bloc.stream.firstWhere(
+          (s) => identical(s.rawActivePane, second),
+        );
+        return (bloc, split, second);
+      }
+
+      final (removing, split, _) = await splitWithActive();
+      removing.add(RemoveTab(split));
+      await removing.stream.firstWhere((s) => s.tabs.length == 1);
+      expect(removing.state.rawActivePane, isNull);
+      await removing.close();
+
+      final (closing, _, _) = await splitWithActive();
+      closing.add(CloseAllTabs());
+      await closing.stream.firstWhere((s) => s.tabs.isEmpty);
+      expect(closing.state.rawActivePane, isNull);
+      await closing.close();
+    });
+  });
+
   group('SetActivePane', () {
     test('מסמן חלונית קיימת', () async {
       final second = pdf('ב');

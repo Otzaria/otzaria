@@ -19,7 +19,6 @@ import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:otzaria/models/links.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -52,6 +51,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../../test_helpers/memory_cache_provider.dart';
+import '../../../test_helpers/no_links_text_book_repository.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
 
 const _content = [
@@ -70,19 +70,7 @@ class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>
 
   final selected = <UpdateSelectedTextForNote>[];
   @override
-  final TextBookRepository repository = _Repository();
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _Repository implements TextBookRepository {
-  @override
-  Future<List<Link>> getBookLinksInRange(
-    TextBook book, {
-    required int startIndex,
-    required int endIndex,
-    Iterable<String>? targetBookTitles,
-  }) async => const [];
+  final TextBookRepository repository = NoLinksTextBookRepository();
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

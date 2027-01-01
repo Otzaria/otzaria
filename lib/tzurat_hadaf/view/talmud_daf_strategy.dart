@@ -34,12 +34,16 @@ import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/utils/open_personal_notes_target.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
+import 'package:otzaria/utils/text/ref_helper.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
+import 'package:otzaria/widgets/layout/side_pane_specs.dart';
+import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
 import 'package:otzaria/widgets/commentary/links_list_view.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:otzaria/theme/theme_exports.dart';
@@ -185,6 +189,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   /// הבחירה המפורשת של המשתמש בין "לפי עמוד" ל"לפי קטע"; לחיצה על קטע לא דורסת אותה.
   bool? _chosenScope;
   int _paneIndex = 0;
+
+  /// הרוחב מגרירה בלשונית הזו; null — הרוחב השמור בהגדרות.
+  double? _paneWidth;
   List<int> _pageLines = const [];
   String? _visibleTitle;
   int _visibleRequest = 0, _navigationRequest = 0;
@@ -456,6 +463,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     unawaited(_refreshPagesProtection(refs));
     final lines = <int>{};
     var currentLines = const <int>[];
+    String? sourceTitle;
     if (location.map.hasSourceRanges) {
       final held = _held;
       if (held == null) return;
@@ -472,6 +480,10 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           if (ref == current) currentLines = verified;
           lines.addAll(verified);
         }
+        sourceTitle = await location.map.titleForPages(
+          [for (final ref in refs) location.map.stems.indexOf(ref.stem)],
+          (line) => heRefFromDbLine(widget.book, line),
+        );
       } catch (_) {
         if (mounted && request == _visibleRequest) {
           UiSnack.showError(CommonMessages.loadFailed);
@@ -500,9 +512,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       }
     }
     final ordered = lines.toList()..sort();
-    final title = refs
-        .map((ref) => location.map.labelForStem(ref.stem))
-        .join('–');
+    final title =
+        sourceTitle ??
+        refs.map((ref) => location.map.labelForStem(ref.stem)).join('–');
     final currentLine = currentLines.firstOrNull;
     if (currentLine != null) widget.tab?.lastFixedPage = current;
     if (ordered.isNotEmpty) {
@@ -520,6 +532,15 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     if (ordered.isNotEmpty) {
       widget.tab?.bloc.add(UpdateVisibleIndecies(ordered, currentTitle: title));
       widget.onVisibleLinesChanged?.call(ordered);
+    } else if (sourceTitle != null) {
+      // עמוד בלי שורה של הספר (הקדמות, פירושים): רק הכותרת מתעדכנת.
+      final bloc = widget.tab?.bloc;
+      final state = bloc?.state;
+      if (state is TextBookLoaded) {
+        bloc!.add(
+          UpdateVisibleIndecies(state.visibleIndices, currentTitle: title),
+        );
+      }
     }
     if (_paneOpen && !_segmentScope) _refreshCommentary();
   }
@@ -1324,7 +1345,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           onBackToText: back,
           copyText: (selection) async =>
               (await _copyText(selection, location)).text,
-          onToggleCommentary: widget.tab == null ? null : _toggleCommentary,
           onTextSources: _textSources,
           onSegmentTap: widget.tab == null ? null : _segmentTapped,
           onTargetTap: widget.openBookCallback == null ? null : _openTarget,
@@ -1353,48 +1373,80 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           ),
         );
         final settings = context.read<SettingsBloc>().state;
-        return AdaptiveSidePane(
-          isOpen: _paneOpen,
-          mainContent:
-              BlocSelector<TextBookBloc, TextBookState, BookProtection>(
-                bloc: widget.tab!.bloc,
-                selector: (state) => state is TextBookLoaded
-                    ? state.protection
-                    : BookProtection.none,
-                builder: (context, protection) {
-                  final banner = combineDafOutputProtection(
-                    protection,
-                    _pagesProtection,
-                  ).bannerText;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (banner != null) BookSourceBanner(text: banner),
-                      Expanded(
-                        key: const ValueKey('daf-reader'),
-                        child: reader,
-                      ),
-                    ],
-                  );
-                },
+        final mainContent = Stack(
+          fit: StackFit.expand,
+          children: [
+            BlocSelector<TextBookBloc, TextBookState, BookProtection>(
+              bloc: tab.bloc,
+              selector: (state) => state is TextBookLoaded
+                  ? state.protection
+                  : BookProtection.none,
+              builder: (context, protection) {
+                final banner = combineDafOutputProtection(
+                  protection,
+                  _pagesProtection,
+                ).bannerText;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (banner != null) BookSourceBanner(text: banner),
+                    Expanded(
+                      key: const ValueKey('daf-reader'),
+                      child: reader,
+                    ),
+                  ],
+                );
+              },
+            ),
+            if (!_paneOpen)
+              PositionedPanelOpenHandle(
+                onTap: () => _openSidebarTab(kCommentaryTabIndex),
               ),
-          paneContent: TabbedCommentaryPanel(
-            openBookCallback: widget.openBookCallback!,
-            fontSize: commentatorsFontSizeOf(context, settings),
-            showSearch: true,
-            tab: widget.tab,
-            isPaneOpen: _paneOpen,
-            initialTabIndex: _paneIndex,
-            onTabChanged: (index) {
-              _paneIndex = index;
-              _commands.reportSidebar(_paneOpen ? index : null);
-            },
-            onClosePane: _toggleCommentary,
-            commentaryContent: _commentaryPane(),
-          ),
-          paneWidth: settings.commentaryPaneWidth,
-          alignment: AlignmentDirectional.centerStart,
-          onClose: _toggleCommentary,
+          ],
+        );
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            const spec = SidePaneSpecs.splitView;
+            final widths = spec.widthsFor(
+              constraints.maxWidth,
+              _paneWidth ?? settings.commentaryPaneWidth,
+            );
+            return AdaptiveSidePane(
+              isOpen: _paneOpen,
+              mainContent: mainContent,
+              paneContent: TabbedCommentaryPanel(
+                openBookCallback: widget.openBookCallback!,
+                fontSize: commentatorsFontSizeOf(context, settings),
+                showSearch: true,
+                tab: tab,
+                isPaneOpen: _paneOpen,
+                initialTabIndex: _paneIndex,
+                onTabChanged: (index) {
+                  _paneIndex = index;
+                  _commands.reportSidebar(_paneOpen ? index : null);
+                },
+                onClosePane: _toggleCommentary,
+                commentaryContent: _commentaryPane(),
+              ),
+              paneWidth: widths.paneWidth,
+              minPaneWidth: widths.minPaneWidth,
+              maxPaneWidth: widths.maxFittingPaneWidth,
+              minMainContentWidth: spec.minMainContentWidth,
+              alignment: AlignmentDirectional.centerStart,
+              isResizable: true,
+              onPaneWidthChanged: (width) => _paneWidth = width,
+              onPaneResizeEnd: () {
+                final width = _paneWidth;
+                if (width == null) return;
+                context.read<SettingsBloc>().add(
+                  UpdateCommentaryPaneWidth(width),
+                );
+              },
+              autoHandleResponsiveVisibility: false,
+              scrollbarTopMargin: 0,
+              onClose: _toggleCommentary,
+            );
+          },
         );
       },
     );

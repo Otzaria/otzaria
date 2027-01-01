@@ -47,7 +47,6 @@ class TalmudDafView extends StatelessWidget {
     this.onTargetTap,
     this.requireCoveredSources = false,
     this.onVisiblePagesChanged,
-    this.onToggleCommentary,
     this.onPrint,
     this.copyText,
     this.commands,
@@ -73,7 +72,6 @@ class TalmudDafView extends StatelessWidget {
     this.onTargetTap,
     this.requireCoveredSources = false,
     this.onVisiblePagesChanged,
-    this.onToggleCommentary,
     this.onPrint,
     this.copyText,
     this.commands,
@@ -109,7 +107,6 @@ class TalmudDafView extends StatelessWidget {
   /// פעולות הספרייה דורשות זהות ספר מאומתת, לרבות כשכתובות ref זהות.
   final bool requireCoveredSources;
   final void Function(TalmudDafRef, List<TalmudDafRef>)? onVisiblePagesChanged;
-  final VoidCallback? onToggleCommentary;
   final Future<bool> Function(DafPrintJob)? onPrint;
   final Future<String> Function(DafSelectionController)? copyText;
   final DafReaderCommands? commands;
@@ -163,7 +160,6 @@ class TalmudDafView extends StatelessWidget {
           onTargetTap: onTargetTap,
           requireCoveredSources: requireCoveredSources,
           onVisiblePagesChanged: onVisiblePagesChanged,
-          onToggleCommentary: onToggleCommentary,
           onPrint: onPrint,
           copyText: copyText,
           commands: commands,

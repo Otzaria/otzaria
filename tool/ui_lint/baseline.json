@@ -877,7 +877,7 @@
         {"scope":"_TantivyFullTextSearchState._buildFacetFilterBanner","fp":"89f0467d","n":3}
       ],
       "lib/search/view/tantivy_search_results.dart": [
-        {"scope":"_MergedSiblingsSectionState.build","fp":"89f0467d","n":2}
+        {"scope":"_MergedSiblingsSectionState.build","fp":"89f0467d","n":1}
       ],
       "lib/semantic_search/view/widgets/semantic_result_card.dart": [
         {"scope":"SemanticResultCard._buildContent","fp":"89f0467d","n":1},

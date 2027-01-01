@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/models/books.dart';
-import 'package:otzaria/models/links.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_event.dart';
@@ -28,6 +27,7 @@ import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 
 import '../../../test_helpers/memory_cache_provider.dart';
+import '../../../test_helpers/no_links_text_book_repository.dart';
 import '../../../test_helpers/stub_navigation_bloc.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
 import '../../../test_helpers/stub_tabs_bloc.dart';
@@ -39,19 +39,6 @@ class _Book extends TextBook {
   Future<List<TocEntry>> get tableOfContents async => const [];
 }
 
-class _Repository implements TextBookRepository {
-  @override
-  Future<List<Link>> getBookLinksInRange(
-    TextBook book, {
-    required int startIndex,
-    required int endIndex,
-    Iterable<String>? targetBookTitles,
-  }) async => const [];
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 class _Reader extends Bloc<TextBookEvent, TextBookState>
     implements TextBookBloc {
   _Reader(super.initialState) {
@@ -59,7 +46,7 @@ class _Reader extends Bloc<TextBookEvent, TextBookState>
   }
 
   @override
-  final TextBookRepository repository = _Repository();
+  final TextBookRepository repository = NoLinksTextBookRepository();
   Future<void>? closing;
 
   @override

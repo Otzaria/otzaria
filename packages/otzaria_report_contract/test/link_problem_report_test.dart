@@ -42,7 +42,7 @@ void main() {
   test(
     'every shared link-problem case gives the server payload and digest',
     () {
-      expect(_cases().length, greaterThanOrEqualTo(5));
+      expect(_cases().length, greaterThanOrEqualTo(6));
       for (final c in _cases()) {
         final name = c['name'] as String;
         final payload = c['payload'] as Map<String, dynamic>;
@@ -111,6 +111,35 @@ void main() {
       ),
       throwsArgumentError,
     );
+  });
+
+  test('the target book may name its text provider (#8507)', () {
+    LinkTargetReportData wrongTarget(Map<String, dynamic> context) =>
+        LinkTargetReportData(
+          context: context,
+          proposedTarget: null,
+          linkProblem: LinkTargetReportData.wrongTarget,
+        );
+    final context = _contextOf('wrong_target_sefaria_link');
+    expect(
+      (wrongTarget(context).context['targetBook'] as Map)['sourceFolder'],
+      'sefaria',
+    );
+    // A queued report of an older client has no such field.
+    final old = _contextOf('wrong_target_sefaria_link');
+    (old['targetBook'] as Map).remove('sourceFolder');
+    expect(
+      wrongTarget(old).context['targetBook'],
+      isNot(contains('sourceFolder')),
+    );
+    for (final bad in ['x' * 201, 7]) {
+      final invalid = _contextOf('wrong_target_sefaria_link');
+      (invalid['targetBook'] as Map)['sourceFolder'] = bad;
+      expect(() => wrongTarget(invalid), throwsArgumentError, reason: '$bad');
+    }
+    final onSource = _contextOf('wrong_target_sefaria_link');
+    (onSource['sourceBook'] as Map)['sourceFolder'] = 'sefaria';
+    expect(() => wrongTarget(onSource), throwsArgumentError);
   });
 
   test(
