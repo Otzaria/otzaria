@@ -47,8 +47,8 @@ class SystemCaretPosition {
 /// וכלים אחרים שקוראים את סמן המערכת לא ידעו איפה המשתמש כותב.
 ///
 /// אחרי כל פריים השירות קורא את מקום הסמן של ה-[EditableText] שבפוקוס, ושולח
-/// אותו ל-runner (windows/runner/system_caret.cpp) רק כשהוא השתנה. כשהפוקוס
-/// עוזב את שדות הכתיבה הסמן חוזר ל-(0,0), כמו לפני.
+/// אותו ל-runner (windows/runner/system_caret.cpp) כשהוא השתנה או כשהמנוע
+/// עשוי להזיז את הסמן. כשהפוקוס עוזב את שדות הכתיבה, הסמן חוזר ל-(0,0).
 class WindowsSystemCaret with WidgetsBindingObserver {
   WindowsSystemCaret({MethodChannel? channel, bool? isSupported})
     : _channel = channel ?? const MethodChannel('otzaria/system_caret'),
@@ -64,6 +64,7 @@ class WindowsSystemCaret with WidgetsBindingObserver {
   // זוכרים גם בקשה שנדחתה כדי לא לשלוח אותה בכל פריים. שינוי מיקום,
   // פוקוס או סיום הרכבה מאפשרים לשלוח שוב.
   SystemCaretPosition? _requested;
+  Object? _requestedEngineGeometry;
   bool _accepted = false;
   int _requestGeneration = 0;
   bool _needsResendAfterComposition = false;
@@ -121,6 +122,7 @@ class WindowsSystemCaret with WidgetsBindingObserver {
 
   void _clearRequest() {
     _requested = null;
+    _requestedEngineGeometry = null;
     _accepted = false;
     _requestGeneration++;
   }
@@ -135,13 +137,19 @@ class WindowsSystemCaret with WidgetsBindingObserver {
       _needsResendAfterComposition = true;
       return;
     }
-    final position = state == null ? null : _caretOf(state);
-    if (position == _requested && !_needsResendAfterComposition) return;
-    if (position != null) {
+    final caret = state == null ? null : _caretOf(state);
+    if (caret?.position == _requested &&
+        caret?.engineGeometry == _requestedEngineGeometry &&
+        !_needsResendAfterComposition) {
+      return;
+    }
+    if (caret != null) {
+      final (:position, :engineGeometry) = caret;
       final arguments = _windowArguments(position.viewId);
       if (arguments == null) return;
       _needsResendAfterComposition = false;
       _requested = position;
+      _requestedEngineGeometry = engineGeometry;
       _accepted = false;
       final generation = ++_requestGeneration;
       _invoke(
@@ -177,7 +185,9 @@ class WindowsSystemCaret with WidgetsBindingObserver {
     return state;
   }
 
-  SystemCaretPosition? _caretOf(EditableTextState state) {
+  ({SystemCaretPosition position, Object engineGeometry})? _caretOf(
+    EditableTextState state,
+  ) {
     final selection = state.textEditingValue.selection;
     if (!selection.isValid) return null;
     final editable = state.renderEditable;
@@ -185,15 +195,26 @@ class WindowsSystemCaret with WidgetsBindingObserver {
     final view = View.maybeOf(state.context);
     if (view == null) return null;
     final caret = editable.getLocalRectForCaret(selection.extent);
-    final topLeft = editable.localToGlobal(caret.topLeft);
-    final bottom = editable.localToGlobal(caret.bottomLeft).dy;
+    final transform = editable.getTransformTo(null);
+    final topLeft = MatrixUtils.transformPoint(transform, caret.topLeft);
+    final bottom = MatrixUtils.transformPoint(transform, caret.bottomLeft).dy;
+    if (!topLeft.isFinite || !bottom.isFinite) return null;
     final ratio = view.devicePixelRatio;
     final height = ((bottom - topLeft.dy) * ratio).round();
-    return SystemCaretPosition(
-      viewId: view.viewId,
-      x: (topLeft.dx * ratio).round(),
-      y: (topLeft.dy * ratio).round(),
-      height: height < 1 ? 1 : height,
+    // המנוע יכול להזיז את הסמן גם כשמתחילים לערוך שדה אחר, או כשגודל
+    // השדה, הטרנספורמציה או מלבן ה-IME משתנים בלי שמיקום הסמן השתנה.
+    final composing = state.textEditingValue.composing;
+    final marked = editable.getLocalRectForCaret(
+      TextPosition(offset: composing.isValid ? composing.start : 0),
+    );
+    return (
+      position: SystemCaretPosition(
+        viewId: view.viewId,
+        x: (topLeft.dx * ratio).round(),
+        y: (topLeft.dy * ratio).round(),
+        height: height < 1 ? 1 : height,
+      ),
+      engineGeometry: (editable, editable.size, transform, marked),
     );
   }
 

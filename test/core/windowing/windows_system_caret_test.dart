@@ -304,6 +304,39 @@ void main() {
     expect(order.lastIndexOf('set'), greaterThan(order.lastIndexOf('marked')));
   });
 
+  testWidgets('resizing a field restores an unchanged caret after the engine', (
+    tester,
+  ) async {
+    final order = <String>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      order.add(call.method);
+      return true;
+    });
+    messenger.setMockMethodCallHandler(SystemChannels.textInput, (call) async {
+      if (call.method == 'TextInput.setEditableSizeAndTransform') {
+        order.add('geometry');
+      }
+      return null;
+    });
+    addTearDown(() => tester.testTextInput.register());
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await pumpFields(tester);
+    await tester.tap(find.byKey(const Key('field')));
+    await tester.pump();
+    final position = sets().last.arguments;
+    order.clear();
+
+    final size = tester.view.physicalSize;
+    tester.view.physicalSize = Size(size.width + 100, size.height);
+    await tester.pump();
+    expect(expectedCaret(tester), position);
+    expect(order, ['geometry', 'set']);
+  });
+
   testWidgets('IME composition: wait for the commit, then send', (
     tester,
   ) async {
