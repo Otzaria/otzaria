@@ -449,11 +449,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         : _navTabIndex;
 
     // יוצרים את בקר הלשוניות עם האינדקס ההתחלתי שקבענו
-    tabController = TabController(
+    tabController = AppTabController(
       length: _tabCount,
       vsync: this,
       initialIndex: initialIndex,
-      animationDuration: AppMotion.tabSwitch,
     );
     tabController.addListener(_handleTabChange);
     // ה-listener נורה רק על שינוי, ובלי סימון מיידי סרגל החיפוש מושבת
@@ -689,11 +688,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
   void _replaceTabController(int index) {
     tabController.dispose();
-    tabController = TabController(
+    tabController = AppTabController(
       length: _tabCount,
       vsync: this,
       initialIndex: index.clamp(0, _tabCount - 1),
-      animationDuration: AppMotion.tabSwitch,
     );
     tabController.addListener(_handleTabChange);
     _syncSearchHostActiveTab();

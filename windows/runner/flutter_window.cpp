@@ -571,6 +571,35 @@ FlutterWindow::~FlutterWindow() {
   }
 }
 
+// "אפקטי הנפשה" ו"משך הצגת הודעות" (הגדרות > נגישות > אפקטים חזותיים).
+// שתי קריאות Win32 של מיקרו-שניות; בכישלון — ברירת המחדל של Windows.
+bool FlutterWindow::ReadSystemMotion() {
+  BOOL animations = TRUE;
+  if (!SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0)) {
+    animations = TRUE;
+  }
+  ULONG seconds = 5;
+  if (!SystemParametersInfoW(SPI_GETMESSAGEDURATION, 0, &seconds, 0)) {
+    seconds = 5;
+  }
+  const bool animations_on = animations != FALSE;
+  const int32_t message_ms = static_cast<int32_t>(seconds) * 1000;
+  const bool changed = animations_on != system_animations_ ||
+                       message_ms != system_message_ms_;
+  system_animations_ = animations_on;
+  system_message_ms_ = message_ms;
+  return changed;
+}
+
+flutter::EncodableValue FlutterWindow::SystemMotionValues() const {
+  flutter::EncodableMap values;
+  values[flutter::EncodableValue("animations")] =
+      flutter::EncodableValue(system_animations_);
+  values[flutter::EncodableValue("messageDurationMs")] =
+      flutter::EncodableValue(system_message_ms_);
+  return flutter::EncodableValue(values);
+}
+
 bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
     return false;
@@ -1031,6 +1060,22 @@ bool FlutterWindow::OnCreate() {
         }
       });
 
+  system_motion_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "otzaria/system_motion",
+          &flutter::StandardMethodCodec::GetInstance());
+  system_motion_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() == "read") {
+          ReadSystemMotion();
+          result->Success(SystemMotionValues());
+          return;
+        }
+        result->NotImplemented();
+      });
+
   // Channel for closing the native floating-icon splash window (created in
   // main.cpp before the engine started). Dart invokes "close" when it reveals
   // the main window, so the splash icon disappears exactly as the main window
@@ -1209,6 +1254,7 @@ void FlutterWindow::OnDestroy() {
   taskbar_concealer::Stop();
   snap_layouts_channel_.reset();
   splash_channel_.reset();
+  system_motion_channel_.reset();
   multiwindow_channel_.reset();
   jumplist_channel_.reset();
   touch_keyboard_channel_.reset();
@@ -1265,6 +1311,15 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   if (IsAltEnterMenuCommand(message, wparam, lparam)) return 0;
   if (taskbar_concealer::IsTaskbarCreatedMessage(message)) {
     taskbar_concealer::Refresh();
+  }
+  // לפני Flutter: המנוע מטפל ב-WM_SETTINGCHANGE בעצמו (גודל טקסט). שולחים
+  // רק כשהערכים השתנו, כי ההודעה מגיעה על כל שינוי הגדרה במערכת.
+  if (message == WM_SETTINGCHANGE && system_motion_channel_) {
+    if (ReadSystemMotion()) {
+      system_motion_channel_->InvokeMethod(
+          "changed",
+          std::make_unique<flutter::EncodableValue>(SystemMotionValues()));
+    }
   }
   // נשלחת רק לחלון הראשי: ל-Dart שלו יש את ה-Navigator להצעת הדיווח.
   if (message == hang_monitor::kMsgAppHangRecovered) {

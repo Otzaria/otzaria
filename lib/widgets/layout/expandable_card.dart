@@ -56,7 +56,7 @@ class _ExpandableCardState extends State<ExpandableCard>
     super.initState();
     if (widget.isExpanded) _displayChildren = widget.children;
     _controller = AnimationController(
-      duration: AppTokens.animNormal,
+      duration: AppMotion.controller(AppTokens.animNormal),
       vsync: this,
       value: widget.isExpanded ? 1.0 : 0.0,
     );
