@@ -132,6 +132,56 @@ class PickerActionWaiterTest {
         assertTrue(clock.pauses.isEmpty())
     }
 
+    @Test
+    fun timeoutMessageCarriesTheDiagnosticsTakenAtTheDeadline() {
+        val clock = Clock()
+        var takenAt = -1L
+        val error = expectTimeout {
+            awaitPickerAction<Any>(
+                description = "fixture root",
+                acquire = { null },
+                act = { true },
+                nowMillis = { clock.now },
+                pauseMillis = clock::pause,
+                timeoutMillis = 60,
+                describeOnTimeout = { takenAt = clock.now; "Active window: launcher" },
+            )
+        }
+        assertEquals(60L, takenAt)
+        assertTrue(error.message!!.endsWith("\nActive window: launcher"))
+    }
+
+    @Test
+    fun acceptedActionDoesNotTakeDiagnostics() {
+        val clock = Clock()
+        awaitPickerAction(
+            description = "fixture root",
+            acquire = { Any() },
+            act = { true },
+            nowMillis = { clock.now },
+            pauseMillis = clock::pause,
+            describeOnTimeout = { throw AssertionError("Diagnostics are for timeouts only") },
+        )
+    }
+
+    @Test
+    fun failingDiagnosticsDoNotHideTheTimeout() {
+        val clock = Clock()
+        val error = expectTimeout {
+            awaitPickerAction<Any>(
+                description = "fixture root",
+                acquire = { null },
+                act = { true },
+                nowMillis = { clock.now },
+                pauseMillis = clock::pause,
+                timeoutMillis = 60,
+                describeOnTimeout = { throw IllegalStateException("tree is gone") },
+            )
+        }
+        assertTrue(error.message!!.contains("fixture root"))
+        assertTrue(error.message!!.contains("tree is gone"))
+    }
+
     private fun expectTimeout(action: () -> Unit): IllegalStateException {
         try {
             action()
