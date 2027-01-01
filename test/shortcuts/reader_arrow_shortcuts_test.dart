@@ -38,14 +38,12 @@ const _readerDefaults = [
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late MemorySettingsCache cache;
   late RecordingSettingsBloc settingsBloc;
 
   setUp(() async {
     ShortcutHelper.isMacForTesting = false;
     addTearDown(() => ShortcutHelper.isMacForTesting = null);
-    cache = MemorySettingsCache();
-    await Settings.init(cacheProvider: cache);
+    await Settings.init(cacheProvider: MemorySettingsCache());
   });
 
   Future<void> pumpShortcutsTab(
@@ -201,7 +199,7 @@ void main() {
     };
     for (final mac in [false, true]) {
       ShortcutHelper.isMacForTesting = mac;
-      await Settings.init(cacheProvider: cache = MemorySettingsCache());
+      await Settings.init(cacheProvider: MemorySettingsCache());
       final repository = SettingsRepository();
       for (final MapEntry(:key, :value) in saved.entries) {
         await storeShortcut(key, value);
@@ -211,7 +209,11 @@ void main() {
 
       final shortcuts = settings['shortcuts'] as Map<String, String>;
       for (final MapEntry(:key, :value) in saved.entries) {
-        expect(cache.getString(key), value, reason: 'mac=$mac $key');
+        expect(
+          StoredShortcut.read(key),
+          StoredShortcut.value(key, value),
+          reason: 'mac=$mac $key',
+        );
         expect(shortcuts[key], value, reason: 'mac=$mac $key');
       }
     }
