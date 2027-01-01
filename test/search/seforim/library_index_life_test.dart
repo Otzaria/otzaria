@@ -1008,7 +1008,11 @@ void main() {
     await backend.close();
     final database = File(library.dbPath);
     final away = database.renameSync('${library.dbPath}.away');
-    await expectLater(library.search('שורה'), throwsStateError);
+    // בלי seforim.db: "אין ספרייה", שהחיפוש מציג כך ולא כשגיאה (nolib0101).
+    await expectLater(
+      library.search('שורה'),
+      throwsA(isA<LibraryMissingError>()),
+    );
     away.renameSync(library.dbPath);
     expect(await found('שורה'), linesOf([1, 2, 3, 4]));
   });

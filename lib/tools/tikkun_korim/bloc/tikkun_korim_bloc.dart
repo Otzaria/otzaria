@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:kosher_dart/kosher_dart.dart';
+import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/messages/tools_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/tools/tikkun_korim/data/tikkun_data.dart';
 import 'package:otzaria/tools/tikkun_korim/engine/official_pages_builder.dart';
 import 'package:otzaria/tools/tikkun_korim/engine/stam_width_model.dart';
@@ -162,7 +164,9 @@ class TikkunKorimBloc extends Bloc<TikkunKorimEvent, TikkunKorimState> {
       emit(
         state.copyWith(
           isLoading: false,
-          error: ToolsMessages.tikkunLoadError(error),
+          error: error is LibraryMissingError
+              ? CommonMessages.libraryMissing
+              : ToolsMessages.tikkunLoadError(error),
           pages: const [],
         ),
       );

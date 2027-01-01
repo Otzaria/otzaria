@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' show Random, max, min;
 
@@ -1445,8 +1444,7 @@ class FindRefRepository {
   /// וקובץ חסר שמדווח כ"לא מוכן" משאיר את המשתמש בהמתנה לנצח.
   Future<Never> _throwLibraryUnavailable() async {
     final dbExists = await _awaitCurrent(
-      libraryDatabaseExists?.call() ??
-          File(DatabaseConstants.getDatabasePath()).exists(),
+      libraryDatabaseExists?.call() ?? DatabaseConstants.databaseExists(),
     );
     if (!dbExists) throw const ReferenceLibraryMissingException();
     throw const ReferenceLibraryNotReadyException();

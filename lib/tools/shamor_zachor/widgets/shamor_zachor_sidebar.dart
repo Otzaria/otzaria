@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 import 'package:provider/provider.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
+
 import '../providers/shamor_zachor_data_provider.dart';
 import '../models/book_model.dart';
+import '../models/error_model.dart';
 
 class ShamorZachorSidebar extends StatefulWidget {
   final Function(
@@ -41,9 +44,12 @@ class _ShamorZachorSidebarState extends State<ShamorZachorSidebar> {
         if (dataProvider.isLoading) {
           return const LoadingIndicator();
         }
-        if (dataProvider.error != null) {
-          return const OtzariaErrorState(
-            title: 'שגיאה בטעינת נתונים',
+        final error = dataProvider.error;
+        if (error != null) {
+          return OtzariaErrorState(
+            title: error.type == ShamorZachorErrorType.libraryMissing
+                ? CommonMessages.libraryMissing
+                : 'שגיאה בטעינת נתונים',
             isCompact: true,
           );
         }

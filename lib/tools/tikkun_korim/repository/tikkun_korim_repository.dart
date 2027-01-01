@@ -6,6 +6,7 @@ import 'dart:isolate';
 
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/text_book/repository/book_notes_repository.dart';
+import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/models/books.dart';
@@ -49,6 +50,9 @@ class LibraryTikkunTextLoader implements TikkunTextLoader {
         versionTitle: match.versionTitle,
       );
       return rehydrateInlineNotesInText(content, notes);
+    }
+    if (match == null && !await DatabaseConstants.databaseExists()) {
+      throw LibraryMissingError();
     }
     return DataRepository.instance.getBookText(hebrewBookName);
   }
