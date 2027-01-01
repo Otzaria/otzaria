@@ -269,6 +269,30 @@ void main() {
     expect(PageShapeSettingsManager.loadConfiguration('בראשית'), isNull);
   });
 
+  testWidgets('הסבר תחום שמירת המפרשים מתורגם בממשק באנגלית', (tester) async {
+    await pumpPanel(
+      tester,
+      language: SettingsLanguage.english,
+      currentWorkspaceId: 'workspace-1',
+    );
+
+    expect(
+      find.textContaining(
+        RegExp(r'will apply to ".?בראשית.?" in every workspace'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Workspace Sefer'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining(
+        RegExp(r'will apply to ".?בראשית.?" in the current workspace only'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('יחולו על'), findsNothing);
+  });
+
   testWidgets('בלי שולחן פעיל, בורר שמירת המפרשים אינו מוצג', (tester) async {
     await pumpPanel(tester);
 

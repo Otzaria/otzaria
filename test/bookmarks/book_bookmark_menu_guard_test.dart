@@ -40,11 +40,15 @@ class _MemoryBookmarkRepository
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// קטלוג התרגום המחולל מכיל את התווית כמפתח, ואינו מקום שמוסיף סימנייה.
+const _generatedCatalog = 'lib/settings/l10n/settings_catalogs.g.dart';
+
 /// קובצי lib שמכילים את [needle], ביחס לשורש הפרויקט.
 Set<String> _libFilesContaining(String needle) => {
   for (final file in Directory('lib').listSync(recursive: true))
     if (file is File &&
         file.path.endsWith('.dart') &&
+        file.path.replaceAll(r'\', '/') != _generatedCatalog &&
         file.readAsStringSync().contains(needle))
       file.path.replaceAll(r'\', '/'),
 };

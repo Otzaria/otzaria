@@ -711,10 +711,12 @@ class _CommentatorsSelectionPanelState
                               title: 'לא נמצאו מפרשים תואמים',
                             )
                           // בלי סינון, רק מפרשים נדירים מוסתרים (#7927).
-                          : const OtzariaEmptyState(
+                          : OtzariaEmptyState(
                               isCompact: true,
                               icon: OtzariaIcons.links_24_regular,
-                              title: 'אין מפרשים לשורה זו',
+                              title: context.settingsText(
+                                'אין מפרשים לשורה זו',
+                              ),
                             ),
                     );
                   }

@@ -465,7 +465,7 @@ class _BookmarkViewState extends State<BookmarkView> {
         icon: OtzariaIcons.search_in_bookmarks_24_regular,
         title: 'אין סימניות בספר זה',
         action: ActionButton.neutral(
-          text: _addBookBookmarkText,
+          text: context.settingsText(_addBookBookmarkText),
           icon: FluentIcons.bookmark_add_24_regular,
           onPressed: () => _addBookBookmark(context, bookFilter),
         ),
@@ -654,7 +654,7 @@ class _BookmarkViewState extends State<BookmarkView> {
     if (bookFilter != null) {
       return CompactListFooter(
         icon: FluentIcons.bookmark_add_24_regular,
-        text: _addBookBookmarkText,
+        text: context.settingsText(_addBookBookmarkText),
         onPressed: () => _addBookBookmark(context, bookFilter),
       );
     }
@@ -679,7 +679,7 @@ class _BookmarkViewState extends State<BookmarkView> {
     children: [
       TitleBarFlyoutButton(
         icon: FluentIcons.bookmark_add_24_regular,
-        tooltip: _addBookBookmarkText,
+        tooltip: context.settingsText(_addBookBookmarkText),
         onPressed: () => _addBookBookmark(context, book),
       ),
       _buildSortButton(context),
