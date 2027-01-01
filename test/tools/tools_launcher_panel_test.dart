@@ -3140,6 +3140,20 @@ void main() {
           final emptyCell = direction == TextDirection.rtl
               ? last.centerLeft - Offset(last.width / 2, 0)
               : last.centerRight + Offset(last.width / 2, 0);
+          final first = tester.getRect(find.byType(ToolTile).first);
+          final gapX = direction == TextDirection.rtl
+              ? (first.left + last.right) / 2
+              : (first.right + last.left) / 2;
+          final gap = Offset(gapX, last.center.dy);
+          await gesture.moveTo(gap);
+          await tester.pump();
+          expect(find.byKey(kToolDropIndicatorKey), findsNothing);
+          await gesture.moveTo(emptyCell);
+          await tester.pump();
+          expect(find.byKey(kToolDropIndicatorKey), findsOneWidget);
+          await gesture.moveTo(gap);
+          await tester.pump();
+          expect(find.byKey(kToolDropIndicatorKey), findsNothing);
           await gesture.moveTo(emptyCell);
           await tester.pump();
           expect(find.byKey(kToolDropIndicatorKey), findsOneWidget);

@@ -725,6 +725,15 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
   /// היעד לשחרור בשטח הריק: הקובייה האחרונה בקבוצה של [source], או `null`
   /// כשהמקור כבר אחרון ואין מה להזיז.
   ToolCatalogEntry? _endOfGroupTarget(ToolCatalogEntry source) {
+    if (!_isReorderEnabled ||
+        !_keyboardEntries.any(
+          (entry) =>
+              entry.toolId == source.toolId &&
+              entry.launcherGroup == source.launcherGroup &&
+              (entry is! PluginGroupCatalogEntry || entry.members.isNotEmpty),
+        )) {
+      return null;
+    }
     final last = _keyboardEntries.lastWhereOrNull(
       (entry) =>
           entry.launcherGroup == source.launcherGroup &&
@@ -755,19 +764,23 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
         : pointer.dx > lastTile.crossAxisOffset + lastTile.crossAxisExtent;
   }
 
-  bool _acceptEndOfGridDrop(DragTargetDetails<ToolCatalogEntry> details) {
-    final target = _isReorderEnabled && _isAfterGridTiles(details.offset)
-        ? _endOfGroupTarget(details.data)
-        : null;
+  ToolCatalogEntry? _endOfGridDropTarget(
+    DragTargetDetails<ToolCatalogEntry> details,
+  ) => _isAfterGridTiles(details.offset)
+      ? _endOfGroupTarget(details.data)
+      : null;
+
+  void _moveOverGrid(DragTargetDetails<ToolCatalogEntry> details) {
+    final target = _endOfGridDropTarget(details);
     _setEndDropIndicator(target?.toolId);
-    return target != null;
+    _updateDragAutoScroll(details.offset);
   }
 
-  void _dropAtEndOfGroup(ToolCatalogEntry source) {
+  void _dropAtEndOfGroup(DragTargetDetails<ToolCatalogEntry> details) {
+    final target = _endOfGridDropTarget(details);
     _onDragEnded();
-    final target = _endOfGroupTarget(source);
     if (target == null) return;
-    _reorder(source: source, target: target, placeAfter: true);
+    _reorder(source: details.data, target: target, placeAfter: true);
   }
 
   void _setEndDropIndicator(String? toolId) {
@@ -1726,10 +1739,12 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
       // את גלילת הקצה בכל מקום שאין בו קובייה קולטת.
       child: DragTarget<ToolCatalogEntry>(
         key: _gridAreaKey,
-        onWillAcceptWithDetails: _acceptEndOfGridDrop,
-        onMove: (details) => _updateDragAutoScroll(details.offset),
+        // Flutter בודק קבלה בכניסה ליעד. המעבר מרווח לתא ריק נבדק בזמן התנועה.
+        onWillAcceptWithDetails: (details) =>
+            _endOfGroupTarget(details.data) != null,
+        onMove: _moveOverGrid,
         onLeave: (_) => _onDragEnded(),
-        onAcceptWithDetails: (details) => _dropAtEndOfGroup(details.data),
+        onAcceptWithDetails: _dropAtEndOfGroup,
         // הרשת שומרת לפס רצועה קבועה משלה (kToolGridScrollbarGutter).
         builder: (context, _, _) => ScrollConfiguration(
           behavior: const EdgeScrollbarBehavior.right(reserveGutter: false),
