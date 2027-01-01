@@ -12,6 +12,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 
 void main() {
+  test('רוחב חלונית המפרשים: נחתך כשהטקסט צר, ולא יורד מהמינימום', () {
+    const spec = SidePaneSpecs.splitView;
+    expect(spec.widthsFor(1200, 350), (
+      paneWidth: 350.0,
+      minPaneWidth: 280.0,
+      maxPaneWidth: 900.0,
+      maxFittingPaneWidth: 900.0,
+    ));
+    expect(spec.widthsFor(1200, 2000).paneWidth, 900);
+    expect(spec.widthsFor(700, 600).paneWidth, 400);
+    expect(spec.widthsFor(300, 600).paneWidth, 280);
+  });
+
   group('הערכים בטבלה הם אלה שהיו בכל מסך לפני האיחוד', () {
     void expectSpec(
       SidePaneSpec spec, {

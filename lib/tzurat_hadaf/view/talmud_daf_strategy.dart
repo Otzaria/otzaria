@@ -39,8 +39,11 @@ import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
+import 'package:otzaria/widgets/layout/side_pane_specs.dart';
+import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
 import 'package:otzaria/widgets/commentary/links_list_view.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:otzaria/theme/theme_exports.dart';
@@ -186,6 +189,9 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
   /// הבחירה המפורשת של המשתמש בין "לפי עמוד" ל"לפי קטע"; לחיצה על קטע לא דורסת אותה.
   bool? _chosenScope;
   int _paneIndex = 0;
+
+  /// הרוחב מגרירה בלשונית הזו; null — הרוחב השמור בהגדרות.
+  double? _paneWidth;
   List<int> _pageLines = const [];
   String? _visibleTitle;
   int _visibleRequest = 0, _navigationRequest = 0;
@@ -1339,7 +1345,6 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           onBackToText: back,
           copyText: (selection) async =>
               (await _copyText(selection, location)).text,
-          onToggleCommentary: widget.tab == null ? null : _toggleCommentary,
           onTextSources: _textSources,
           onSegmentTap: widget.tab == null ? null : _segmentTapped,
           onTargetTap: widget.openBookCallback == null ? null : _openTarget,
@@ -1368,48 +1373,80 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
           ),
         );
         final settings = context.read<SettingsBloc>().state;
-        return AdaptiveSidePane(
-          isOpen: _paneOpen,
-          mainContent:
-              BlocSelector<TextBookBloc, TextBookState, BookProtection>(
-                bloc: widget.tab!.bloc,
-                selector: (state) => state is TextBookLoaded
-                    ? state.protection
-                    : BookProtection.none,
-                builder: (context, protection) {
-                  final banner = combineDafOutputProtection(
-                    protection,
-                    _pagesProtection,
-                  ).bannerText;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (banner != null) BookSourceBanner(text: banner),
-                      Expanded(
-                        key: const ValueKey('daf-reader'),
-                        child: reader,
-                      ),
-                    ],
-                  );
-                },
+        final mainContent = Stack(
+          fit: StackFit.expand,
+          children: [
+            BlocSelector<TextBookBloc, TextBookState, BookProtection>(
+              bloc: tab.bloc,
+              selector: (state) => state is TextBookLoaded
+                  ? state.protection
+                  : BookProtection.none,
+              builder: (context, protection) {
+                final banner = combineDafOutputProtection(
+                  protection,
+                  _pagesProtection,
+                ).bannerText;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (banner != null) BookSourceBanner(text: banner),
+                    Expanded(
+                      key: const ValueKey('daf-reader'),
+                      child: reader,
+                    ),
+                  ],
+                );
+              },
+            ),
+            if (!_paneOpen)
+              PositionedPanelOpenHandle(
+                onTap: () => _openSidebarTab(kCommentaryTabIndex),
               ),
-          paneContent: TabbedCommentaryPanel(
-            openBookCallback: widget.openBookCallback!,
-            fontSize: commentatorsFontSizeOf(context, settings),
-            showSearch: true,
-            tab: widget.tab,
-            isPaneOpen: _paneOpen,
-            initialTabIndex: _paneIndex,
-            onTabChanged: (index) {
-              _paneIndex = index;
-              _commands.reportSidebar(_paneOpen ? index : null);
-            },
-            onClosePane: _toggleCommentary,
-            commentaryContent: _commentaryPane(),
-          ),
-          paneWidth: settings.commentaryPaneWidth,
-          alignment: AlignmentDirectional.centerStart,
-          onClose: _toggleCommentary,
+          ],
+        );
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            const spec = SidePaneSpecs.splitView;
+            final widths = spec.widthsFor(
+              constraints.maxWidth,
+              _paneWidth ?? settings.commentaryPaneWidth,
+            );
+            return AdaptiveSidePane(
+              isOpen: _paneOpen,
+              mainContent: mainContent,
+              paneContent: TabbedCommentaryPanel(
+                openBookCallback: widget.openBookCallback!,
+                fontSize: commentatorsFontSizeOf(context, settings),
+                showSearch: true,
+                tab: tab,
+                isPaneOpen: _paneOpen,
+                initialTabIndex: _paneIndex,
+                onTabChanged: (index) {
+                  _paneIndex = index;
+                  _commands.reportSidebar(_paneOpen ? index : null);
+                },
+                onClosePane: _toggleCommentary,
+                commentaryContent: _commentaryPane(),
+              ),
+              paneWidth: widths.paneWidth,
+              minPaneWidth: widths.minPaneWidth,
+              maxPaneWidth: widths.maxFittingPaneWidth,
+              minMainContentWidth: spec.minMainContentWidth,
+              alignment: AlignmentDirectional.centerStart,
+              isResizable: true,
+              onPaneWidthChanged: (width) => _paneWidth = width,
+              onPaneResizeEnd: () {
+                final width = _paneWidth;
+                if (width == null) return;
+                context.read<SettingsBloc>().add(
+                  UpdateCommentaryPaneWidth(width),
+                );
+              },
+              autoHandleResponsiveVisibility: false,
+              scrollbarTopMargin: 0,
+              onClose: _toggleCommentary,
+            );
+          },
         );
       },
     );

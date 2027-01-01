@@ -23,7 +23,6 @@ enum ToolbarActionId {
   zoomIn,
   fitMode,
   bookLayout,
-  commentaryPane,
   // היקף המפרשים בחלונית צורת הדף: לפי עמוד או לפי קטע
   commentaryScopePage,
   commentaryScopeSegment,
@@ -80,7 +79,6 @@ const List<ToolbarActionId> toolbarOverflowOrder = [
   ToolbarActionId.zoomIn,
   ToolbarActionId.fitMode,
   ToolbarActionId.bookLayout,
-  ToolbarActionId.commentaryPane,
   ToolbarActionId.commentaryScopePage,
   ToolbarActionId.commentaryScopeSegment,
   ToolbarActionId.continuousReading,
