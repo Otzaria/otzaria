@@ -596,6 +596,37 @@ void main() {
       expect(await file.exists(), isFalse);
     });
 
+    test('תיקיית ההעלאות פרטית למשתמש, גם כש-/tmp משותף', () async {
+      // בלינוקס /tmp משותף לכל המשתמשים. תיקייה בשם קבוע שנוצרה ע"י משתמש
+      // אחר (0755) אינה ניתנת לכתיבה, וכל PUT של המשתמש השני ענה 500.
+      final ticket = await server.beginUpload(pluginId: 'p1');
+      final response = await put(ticket.uploadUrl, utf8.encode('x'));
+      expect(response.statusCode, HttpStatus.noContent);
+      await response.drain();
+      final file = await server.takeUpload(
+        pluginId: 'p1',
+        writeToken: ticket.writeToken,
+      );
+      addTearDown(
+        () =>
+            server.finishCommit(pluginId: 'p1', writeToken: ticket.writeToken),
+      );
+
+      expect(file!.parent.parent.path, Directory.systemTemp.path);
+      expect(
+        file.parent.path.split(Platform.pathSeparator).last,
+        Platform.isLinux
+            ? 'otzaria_plugin_uploads-${linuxUidForTest()}'
+            : 'otzaria_plugin_uploads',
+      );
+      expect(
+        PluginRemoteFileCache().root.path.split(Platform.pathSeparator).last,
+        Platform.isLinux
+            ? 'otzaria_plugin_remote_files-${linuxUidForTest()}'
+            : 'otzaria_plugin_remote_files',
+      );
+    });
+
     test('PUT ללא Content-Length נדחה ב-411', () async {
       final ticket = await server.beginUpload(pluginId: 'p1');
       final response = await put(
@@ -1080,3 +1111,10 @@ void main() {
     });
   });
 }
+
+/// ה-uid האמיתי של התהליך, נקרא ישירות מהקרנל ולא דרך קוד האפליקציה.
+String linuxUidForTest() =>
+    File('/proc/self/status')
+        .readAsLinesSync()
+        .firstWhere((line) => line.startsWith('Uid:'))
+        .split(RegExp(r'\s+'))[1];
