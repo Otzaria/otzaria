@@ -12,6 +12,7 @@ import 'package:otzaria/text_book/utils/reader_build_policy.dart';
 import 'package:otzaria/text_book/utils/section_search_utils.dart'
     show noteAnchorFractionInLine;
 import 'package:otzaria/text_book/view/selected_line_links_view.dart';
+import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/widgets/personal_notes_sidebar.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
@@ -47,6 +48,9 @@ class TabbedCommentaryPanel extends StatefulWidget {
   final double fontSize;
   final bool showSearch;
   final VoidCallback? onClosePane;
+
+  /// אחרי מעבר אל שורת הערה, כשרשימת ההערות אינה מסוננת בחיפוש.
+  final VoidCallback? onNoteNavigated;
   final int? initialTabIndex; // אינדקס הכרטיסייה הראשונית
   final Function(int)? onTabChanged; // callback כשהטאב משתנה
   final bool showSplitView; // האם במצב מפוצל (true) או מפרשים למטה (false)
@@ -81,6 +85,7 @@ class TabbedCommentaryPanel extends StatefulWidget {
     required this.fontSize,
     required this.showSearch,
     this.onClosePane,
+    this.onNoteNavigated,
     this.initialTabIndex,
     this.onTabChanged,
     this.showSplitView = true,
@@ -335,5 +340,8 @@ class _TabbedCommentaryPanelState extends State<TabbedCommentaryPanel>
     final bloc = context.read<TextBookBloc>();
     bloc.add(UpdateSelectedIndex(targetIndex));
     bloc.add(HighlightLine(targetIndex));
+    if (context.read<PersonalNotesBloc>().state.searchQuery.isEmpty) {
+      widget.onNoteNavigated?.call();
+    }
   }
 }

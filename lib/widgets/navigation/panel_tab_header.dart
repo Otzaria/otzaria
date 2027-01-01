@@ -80,7 +80,15 @@ class PanelTab extends StatelessWidget {
 class PositionedPanelOpenHandle extends StatelessWidget {
   final VoidCallback onTap;
 
-  const PositionedPanelOpenHandle({super.key, required this.onTap});
+  /// העכבר נכנס לידית או יצא ממנה. מי שמציג בריחוף את החלונית עצמה מוותר על
+  /// ה-tooltip, שהיה מסתיר אותה.
+  final ValueChanged<bool>? onHoverChanged;
+
+  const PositionedPanelOpenHandle({
+    super.key,
+    required this.onTap,
+    this.onHoverChanged,
+  });
 
   /// המרחק מראש המכל, כחלק מגובהו.
   static const double topFraction = 0.10;
@@ -97,7 +105,14 @@ class PositionedPanelOpenHandle extends StatelessWidget {
         child: Align(
           // ui-lint: allow UIL-021 — באותו צד פיזי של הידית (q10 Q15 A, ראו למעלה)
           alignment: Alignment.topLeft,
-          child: PanelOpenHandle(onTap: onTap),
+          child: MouseRegion(
+            onEnter: (_) => onHoverChanged?.call(true),
+            onExit: (_) => onHoverChanged?.call(false),
+            child: PanelOpenHandle(
+              onTap: onTap,
+              showTooltip: onHoverChanged == null,
+            ),
+          ),
         ),
       ),
     ),
@@ -107,8 +122,13 @@ class PositionedPanelOpenHandle extends StatelessWidget {
 /// כפתור "הצג מפרשים" — רצועה מונפשת בשולי המסך שמתרחבת עם hover ועם פוקוס.
 class PanelOpenHandle extends StatefulWidget {
   final VoidCallback onTap;
+  final bool showTooltip;
 
-  const PanelOpenHandle({super.key, required this.onTap});
+  const PanelOpenHandle({
+    super.key,
+    required this.onTap,
+    this.showTooltip = true,
+  });
 
   @override
   State<PanelOpenHandle> createState() => _PanelOpenHandleState();
@@ -133,7 +153,7 @@ class _PanelOpenHandleState extends State<PanelOpenHandle> {
       excludeSemantics: true,
       onTap: widget.onTap,
       child: Tooltip(
-        message: label,
+        message: widget.showTooltip ? label : '',
         child: FocusableActionDetector(
           onShowHoverHighlight: (v) => setState(() => _hovered = v),
           onShowFocusHighlight: (v) => setState(() => _focused = v),

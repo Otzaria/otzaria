@@ -2977,7 +2977,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                   index: 0,
                   child: BookmarkView(
                     bookFilter: widget.tab.book,
-                    onOpened: _closeLeftPaneIfCovering,
+                    onOpened: _closeLeftPaneAfterNavigation,
                     useNavigationSearch: true,
                   ),
                 ),
@@ -2996,7 +2996,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                     dibburim: _dibburim,
                     tableOfContents: state.tableOfContents,
                     focusNode: altTitlesSearchFocusNode,
-                    closeLeftPaneCallback: _closeLeftPaneIfCovering,
+                    closeLeftPaneCallback: _closeLeftPaneAfterNavigation,
                     lines: widget.tab.lines,
                   ),
                 ),
@@ -3087,8 +3087,19 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     return _tocView = TocViewer(
       lines: lines,
       focusNode: navigationSearchFocusNode,
-      closeLeftPaneCallback: _closeLeftPaneIfCovering,
+      closeLeftPaneCallback: _closeLeftPaneAfterNavigation,
     );
+  }
+
+  /// מעבר למקום סוגר חלונית שנפתחה בריחוף; כשמוצגות בה תוצאות חיפוש היא נשארת
+  /// עד שהעכבר יוצא, כדי לעבור מתוצאה לתוצאה.
+  void _closeLeftPaneAfterNavigation() {
+    if (!mounted) return;
+    if (_navPeek.value) {
+      if (!_searchHost.isSearching(tabController.index)) _navPeek.dismiss();
+      return;
+    }
+    _closeLeftPaneIfCovering();
   }
 
   /// אחרי מעבר מחלונית הניווט: סוגרים רק חלונית שמכסה את התוכן (overlay);

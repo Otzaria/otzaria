@@ -5275,11 +5275,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                     child: BookmarkView(
                       bookFilter: widget.tab.book,
                       onOpenPosition: (page) => unawaited(_jumpToPage(page)),
-                      onOpened: () {
-                        if (!_leftPaneUsesPushLayout) {
-                          _setLeftPaneVisibility(false);
-                        }
-                      },
+                      onOpened: _closeNavPaneAfterNavigation,
                       useNavigationSearch: true,
                     ),
                   ),
@@ -5472,11 +5468,24 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   /// מעבר מחלונית הניווט: חלונית שמכסה את הדף נסגרת, ודוחקת נשארת (DD-26).
   Future<void> _jumpFromNavPane(int pageNumber) {
     final jump = _jumpToPage(pageNumber);
-    if (!_leftPaneUsesPushLayout) _setLeftPaneVisibility(false);
+    _closeNavPaneAfterNavigation();
     return jump;
   }
 
+  /// חלונית שנפתחה בריחוף נסגרת, אלא אם מוצגות בה תוצאות חיפוש.
+  void _closeNavPaneAfterNavigation() {
+    if (_navPeek.value) {
+      if (!_searchHost.isSearching(_currentLeftPaneTabIndex)) {
+        _navPeek.dismiss();
+      }
+      return;
+    }
+    if (!_leftPaneUsesPushLayout) _setLeftPaneVisibility(false);
+  }
+
   void _onSearchResultNavigated() {
+    // בריחוף התוצאות נשארות עד שהעכבר יוצא מהחלונית.
+    if (_navPeek.value) return;
     if (_leftPaneUsesPushLayout) {
       _ensureSearchTabIsActive();
     } else {

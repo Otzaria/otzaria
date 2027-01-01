@@ -27,6 +27,7 @@ import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
 import 'package:otzaria/widgets/layout/side_pane_specs.dart';
+import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
 import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/models/links.dart';
@@ -67,13 +68,23 @@ class SplitedViewScreen extends StatefulWidget {
 }
 
 class _SplitedViewScreenState extends State<SplitedViewScreen>
+    with SidePanePeekMixin<SplitedViewScreen>
     implements PersonalNotesPanelVisibility {
   bool _paneOpen = false;
+  // ריחוף על הידית מציץ בחלונית מעל הטקסט, בלי לשנות את שבירת השורות.
+  final _peek = NavPanelPeekController();
+  bool _handleHovered = false;
   // סגירה ידנית או פתיחה אוטומטית מונעות פתיחה מאוחרת באותה טעינה.
   bool _didAutoOpenCommentary = false;
   // מונח החיפוש להדגשה בטאב המפרשים (התוצאה שנחתה בהערה).
   late final ValueNotifier<String> _searchHighlightNotifier;
   int? _currentTabIndex;
+
+  @override
+  NavPanelPeekController get panePeek => _peek;
+
+  @override
+  bool get isPaneOpen => _paneOpen;
 
   @override
   bool get isPersonalNotesPanelOpen =>
@@ -161,6 +172,10 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
 
   void _setPaneOpen(bool open) {
     _paneOpen = open;
+    if (open) {
+      endPeekForOpenPane();
+      _handleHovered = false;
+    }
     // חלונית קישורים/הערות במצב "מפרשים מתחת" אינה משנה את מצב הצד השמור.
     if (widget.showSplitView) {
       widget.tab.commentaryPaneOpen = open;
@@ -300,25 +315,34 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
       return;
     }
 
-    int targetTab;
-
-    if (widget.showSplitView) {
-      // מצב "מפרשים בצד" - תמיד פתח על מפרשים
-      targetTab = kCommentaryTabIndex;
-    } else {
-      // מצב "מפרשים מתחת הטקסט" - פתח קישורים (אם יש)
-      final hasLinks = state.visibleLinks.isNotEmpty;
-      if (hasLinks) {
-        targetTab = kLinksTabIndex;
-      } else {
-        targetTab = kNotesTabIndex;
-      }
-    }
-
     setState(() {
       _setPaneOpen(true);
-      _currentTabIndex = targetTab;
+      _currentTabIndex = _smartTabIndex(state);
     });
+  }
+
+  int _smartTabIndex(TextBookLoaded state) {
+    // מצב "מפרשים בצד" - תמיד פתח על מפרשים
+    if (widget.showSplitView) return kCommentaryTabIndex;
+    // מצב "מפרשים מתחת הטקסט" - פתח קישורים (אם יש)
+    return state.visibleLinks.isNotEmpty ? kLinksTabIndex : kNotesTabIndex;
+  }
+
+  void _onHandleHoverChanged(bool inside) {
+    if (!mounted) return;
+    setState(() {
+      _handleHovered = inside;
+      final state = context.read<TextBookBloc>().state;
+      if (inside && !isPaneFloating && state is TextBookLoaded) {
+        _currentTabIndex = _smartTabIndex(state);
+      }
+    });
+    _peek.buttonHoverChanged(inside);
+  }
+
+  /// מעבר למקום אחר מתוך חלונית מציצה סוגר אותה.
+  void _closePeekAfterNavigation() {
+    if (isPanePeeking) _peek.dismiss();
   }
 
   void _openPane() {
@@ -470,6 +494,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
     widget.tab.commentaryPaneRequest.removeListener(
       _maybeAutoOpenCommentaryPane,
     );
+    _peek.dispose();
     _searchHighlightNotifier.dispose();
     _savedSelectedText.dispose();
     _selectionSyncController.dispose();
@@ -528,13 +553,18 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
                 _leftPaneWidth,
               );
 
-              return AdaptiveSidePane(
-                isOpen: _paneOpen,
+              final pane = AdaptiveSidePane(
+                isOpen: _paneOpen || isPanePeeking,
+                floatOverContent: isPaneFloating,
+                showScrim: !isPaneFloating,
+                onPaneHoverChanged: isPaneFloating
+                    ? _peek.paneHoverChanged
+                    : null,
                 alignment: AlignmentDirectional.centerStart,
                 paneWidth: paneWidths.paneWidth,
                 minMainContentWidth:
                     SidePaneSpecs.splitView.minMainContentWidth,
-                onClose: _closePane,
+                onClose: isPaneFloating ? _peek.dismiss : _closePane,
                 paneContent: ValueListenableBuilder<String?>(
                   valueListenable: _savedSelectedText,
                   // אין SelectionArea חיצוני כאן: CommentaryListBase (בתוך
@@ -543,12 +573,16 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
                   // מקלדת (Shift+חץ) מדלגת עליו.
                   child: TabbedCommentaryPanel(
                     fontSize: state.fontSize,
-                    openBookCallback: widget.openBookCallback,
+                    openBookCallback: (tab) {
+                      _closePeekAfterNavigation();
+                      widget.openBookCallback(tab);
+                    },
+                    onNoteNavigated: _closePeekAfterNavigation,
                     showSearch: true,
                     highlightQueryListenable: _searchHighlightNotifier,
                     selectionSyncController: _selectionSyncController,
                     openFilterRequest: _openFilterRequest,
-                    onClosePane: _togglePane,
+                    onClosePane: isPanePeeking ? _peek.dismiss : _togglePane,
                     initialTabIndex: _currentTabIndex,
                     showSplitView: widget.showSplitView,
                     tab: widget.tab,
@@ -561,7 +595,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
                     notesCategoryIdOverride: _notesCategoryIdOverride,
                     notesFocusLineNumber: _notesFocusLineNumber,
                     commentaryScrollTarget: _commentaryScrollTarget,
-                    isPaneOpen: _paneOpen,
+                    isPaneOpen: _paneOpen || isPanePeeking,
                     onTabChanged: (index) {
                       debugPrint(
                         'DEBUG: Tab changed to $index, showSplitView: ${widget.showSplitView}',
@@ -585,96 +619,89 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
                   ),
                   builder: (context, selectedText, child) => child!,
                 ),
-                mainContent: Stack(
-                  children: [
-                    _memoReader(
-                      [
-                        widget.tab,
-                        widget.content,
-                        state.fontSize,
-                        widget.showSplitView,
-                        widget.openBookCallback,
-                        widget.openLeftPaneTab,
-                        widget.onSelectedTextChanged,
-                      ],
-                      () => Listener(
-                        onPointerDown: (_) => _focusMainBookNotes(),
-                        child: PluginTextReader(
-                          key: ValueKey(widget.tab),
-                          tab: widget.tab,
-                          nativeReader: CombinedView(
-                            data: widget.content,
-                            textSize: state.fontSize,
-                            openBookCallback: widget.openBookCallback,
-                            openLeftPaneTab: widget.openLeftPaneTab,
-                            onSelectedTextChanged: widget.onSelectedTextChanged,
-                            selectionSyncController: _selectionSyncController,
-                            showCommentaryAsExpansionTiles:
-                                !widget.showSplitView,
-                            tab: widget.tab,
-                            onOpenPersonalNotes: () {
+                mainContent: _memoReader(
+                  [
+                    widget.tab,
+                    widget.content,
+                    state.fontSize,
+                    widget.showSplitView,
+                    widget.openBookCallback,
+                    widget.openLeftPaneTab,
+                    widget.onSelectedTextChanged,
+                  ],
+                  () => Listener(
+                    onPointerDown: (_) => _focusMainBookNotes(),
+                    child: PluginTextReader(
+                      key: ValueKey(widget.tab),
+                      tab: widget.tab,
+                      nativeReader: CombinedView(
+                        data: widget.content,
+                        textSize: state.fontSize,
+                        openBookCallback: widget.openBookCallback,
+                        openLeftPaneTab: widget.openLeftPaneTab,
+                        onSelectedTextChanged: widget.onSelectedTextChanged,
+                        selectionSyncController: _selectionSyncController,
+                        showCommentaryAsExpansionTiles: !widget.showSplitView,
+                        tab: widget.tab,
+                        onOpenPersonalNotes: () {
+                          setState(() {
+                            _notesBookIdOverride = null;
+                            _notesCategoryIdOverride = null;
+                            _notesFocusLineNumber = null;
+                            _setPaneOpen(true);
+                            _currentTabIndex = kNotesTabIndex;
+                          });
+                        },
+                        onOpenCommentaryPersonalNote:
+                            _openCommentaryPersonalNote,
+                        onOpenCommentatorsPane: () {
+                          setState(() {
+                            _setPaneOpen(true);
+                          });
+                          // אחרי שהחלונית סיימה להיפתח.
+                          Future.delayed(
+                            AppMotion.duration(
+                              context,
+                              AppTokens.animPanelSlide,
+                            ),
+                            () {
+                              if (!mounted) return;
+                              _closeCommentatorsFilterNotifier.value++;
                               setState(() {
-                                _notesBookIdOverride = null;
-                                _notesCategoryIdOverride = null;
-                                _notesFocusLineNumber = null;
-                                _setPaneOpen(true);
-                                _currentTabIndex = kNotesTabIndex;
-                              });
-                            },
-                            onOpenCommentaryPersonalNote:
-                                _openCommentaryPersonalNote,
-                            onOpenCommentatorsPane: () {
-                              setState(() {
-                                _setPaneOpen(true);
-                              });
-                              // אחרי שהחלונית סיימה להיפתח.
-                              Future.delayed(
-                                AppMotion.duration(
-                                  context,
-                                  AppTokens.animPanelSlide,
-                                ),
-                                () {
-                                  if (!mounted) return;
-                                  _closeCommentatorsFilterNotifier.value++;
-                                  setState(() {
-                                    _currentTabIndex = kCommentaryTabIndex;
-                                  });
-                                },
-                              );
-                            },
-                            onCommentaryPaneScrollRequested:
-                                _requestCommentaryScroll,
-                            onOpenCommentatorsPaneWithFilter: () {
-                              setState(() {
-                                _setPaneOpen(true);
                                 _currentTabIndex = kCommentaryTabIndex;
                               });
-                              _openCommentatorsFilterNotifier.value++;
-                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                if (!mounted) return;
-                                _openFilterRequest.value++;
-                              });
                             },
-                            onOpenLinksPane: () {
-                              setState(() {
-                                _setPaneOpen(true);
-                                _currentTabIndex = kLinksTabIndex;
-                              });
-                            },
-                            isCommentatorsTabActive: () =>
-                                _paneOpen &&
-                                _currentTabIndex == kCommentaryTabIndex,
-                            isLinksTabActive: () =>
-                                _paneOpen && _currentTabIndex == kLinksTabIndex,
-                            isPersonalNotesTabActive: () =>
-                                _paneOpen && _currentTabIndex == kNotesTabIndex,
-                          ),
-                        ),
+                          );
+                        },
+                        onCommentaryPaneScrollRequested:
+                            _requestCommentaryScroll,
+                        onOpenCommentatorsPaneWithFilter: () {
+                          setState(() {
+                            _setPaneOpen(true);
+                            _currentTabIndex = kCommentaryTabIndex;
+                          });
+                          _openCommentatorsFilterNotifier.value++;
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (!mounted) return;
+                            _openFilterRequest.value++;
+                          });
+                        },
+                        onOpenLinksPane: () {
+                          setState(() {
+                            _setPaneOpen(true);
+                            _currentTabIndex = kLinksTabIndex;
+                          });
+                        },
+                        isCommentatorsTabActive: () =>
+                            _paneOpen &&
+                            _currentTabIndex == kCommentaryTabIndex,
+                        isLinksTabActive: () =>
+                            _paneOpen && _currentTabIndex == kLinksTabIndex,
+                        isPersonalNotesTabActive: () =>
+                            _paneOpen && _currentTabIndex == kNotesTabIndex,
                       ),
                     ),
-                    if (!_paneOpen)
-                      PositionedPanelOpenHandle(onTap: _togglePane),
-                  ],
+                  ),
                 ),
                 isResizable: true,
                 minPaneWidth: paneWidths.minPaneWidth,
@@ -689,6 +716,18 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
                 },
                 autoHandleResponsiveVisibility: false,
                 scrollbarTopMargin: 0,
+              );
+              return Stack(
+                children: [
+                  Positioned.fill(child: pane),
+                  // הידית מעל החלונית המציצה כל עוד העכבר עליה, כדי שלחיצה
+                  // עליה תפתח בקביעות ולא תיפול על תוכן החלונית.
+                  if (!_paneOpen && (!isPanePeeking || _handleHovered))
+                    PositionedPanelOpenHandle(
+                      onTap: _togglePane,
+                      onHoverChanged: _onHandleHoverChanged,
+                    ),
+                ],
               );
             },
           );
