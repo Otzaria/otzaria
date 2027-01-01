@@ -547,6 +547,12 @@ void main() {
       [3, 4],
       [5, null],
     ]);
+    expect(sheets(DafBookLayout.pairs), [
+      [0, 1],
+      [2, null],
+      [3, 4],
+      [5, null],
+    ]);
   });
 
   testWidgets('each page is printed in the style of its edition', (t) async {

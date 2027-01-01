@@ -239,6 +239,11 @@ class DafReaderCommands extends ChangeNotifier {
   void fitWidth() => _fitWidth?.call();
   void fitHeight() => _fitHeight?.call();
   void setLayout(DafBookLayout layout) => _setLayout?.call(layout);
+  void toggleBook() => setLayout(
+    _layout == DafBookLayout.single
+        ? DafBookLayout.cover
+        : DafBookLayout.single,
+  );
 
   /// הדפסת הבחירה, ובהיעדרה העמוד הנוכחי.
   Future<void> printCurrent() async {
