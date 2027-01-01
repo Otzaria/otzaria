@@ -272,7 +272,7 @@ void main() {
     expect(reports, 2);
     await report(1.5, spreadsAllowed: false);
     expect(reports, 3);
-    await report(1.5, spreadsAllowed: false, layout: DafBookLayout.pairs);
+    await report(1.5, spreadsAllowed: false, layout: DafBookLayout.cover);
     expect(reports, 4);
   });
 
