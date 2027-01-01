@@ -1293,6 +1293,153 @@ void main() {
           await tester.pumpAndSettle();
         });
 
+        group('גלילה אוטומטית: מקרי קצה (#8467)', () {
+          final many = [for (var i = 0; i < 60; i++) _Item('פריט $i')];
+          double topOf(WidgetTester tester, String text) =>
+              find.text(text).evaluate().isEmpty
+              ? double.negativeInfinity
+              : tester.getTopLeft(find.text(text).first).dy;
+          Future<TestGesture> dragFrom(
+            WidgetTester tester,
+            Rect list,
+            String ref,
+          ) async {
+            final x = direction == TextDirection.rtl
+                ? list.right - 1
+                : list.left + 1;
+            final gesture = await tester.startGesture(
+              Offset(x, tester.getCenter(find.text(ref)).dy),
+              kind: PointerDeviceKind.mouse,
+            );
+            await tester.pump(const Duration(milliseconds: 60));
+            await gesture.moveBy(const Offset(0, 10));
+            await tester.pump();
+            return gesture;
+          }
+
+          Future<void> frames(WidgetTester tester, int n) async {
+            for (var i = 0; i < n; i++) {
+              await tester.pump(const Duration(milliseconds: 16));
+            }
+          }
+
+          testWidgets(
+            'הרשימה נהרסת באמצע גלילה: אין חריגה, ואין גלילה אחר כך',
+            (
+              tester,
+            ) async {
+              final list = await pumpList(
+                tester,
+                testItems: many,
+                onReorder: (_, _) {},
+              );
+              final gesture = await dragFrom(tester, list, 'פריט 0');
+              await gesture.moveTo(Offset(list.center.dx, list.bottom - 6));
+              await frames(tester, 10);
+              await tester.pumpWidget(const SizedBox());
+              await frames(tester, 10);
+              await gesture.moveBy(const Offset(0, -3));
+              await frames(tester, 5);
+              await gesture.up();
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+            },
+          );
+
+          testWidgets('ביטול הגרירה (pointer cancel) עוצר את הגלילה מיד', (
+            tester,
+          ) async {
+            final moves = <int>[];
+            final list = await pumpList(
+              tester,
+              testItems: many,
+              onReorder: (_, i) => moves.add(i),
+            );
+            final gesture = await dragFrom(tester, list, 'פריט 0');
+            await gesture.moveTo(Offset(list.center.dx, list.bottom - 6));
+            await frames(tester, 10);
+            await gesture.cancel();
+            await tester.pump();
+            final at = topOf(tester, 'פריט 20');
+            await frames(tester, 30);
+            expect(topOf(tester, 'פריט 20'), at);
+            expect(moves, isEmpty);
+            expect(tester.takeException(), isNull);
+          });
+
+          testWidgets('שחרור בקצה וגרירה חדשה מיד באמצע: אין גלילה שנשארה', (
+            tester,
+          ) async {
+            final list = await pumpList(
+              tester,
+              testItems: many,
+              onReorder: (_, _) {},
+            );
+            final g1 = await dragFrom(tester, list, 'פריט 0');
+            await g1.moveTo(Offset(list.center.dx, list.bottom - 6));
+            await frames(tester, 5);
+            await g1.up();
+            // בלי פריים באמצע: גרירה חדשה מיד.
+            final visible = find
+                .descendant(
+                  of: find.byType(CompactListRow),
+                  matching: find.textContaining('פריט '),
+                )
+                .evaluate()
+                .map((e) => (e.widget as Text).data!)
+                .toList();
+            final mid = visible[visible.length ~/ 2];
+            final g2 = await dragFrom(tester, list, mid);
+            await g2.moveTo(list.center);
+            await tester.pump();
+            final at = topOf(tester, mid);
+            await frames(tester, 30);
+            expect(topOf(tester, mid), at);
+            await g2.up();
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+          });
+
+          testWidgets('גלילה למעלה: מסוף הרשימה לראש, שחרור על השורה הראשונה', (
+            tester,
+          ) async {
+            final moves = <(Object?, int)>[];
+            final list = await pumpList(
+              tester,
+              testItems: many,
+              onReorder: (item, i) => moves.add(((item as _Item).ref, i)),
+            );
+            final wheel = TestPointer(98, PointerDeviceKind.mouse);
+            await tester.sendEventToBinding(wheel.hover(list.center));
+            for (var i = 0; i < 40; i++) {
+              await tester.sendEventToBinding(
+                wheel.scroll(const Offset(0, 400)),
+              );
+              await tester.pump();
+            }
+            await tester.pumpAndSettle();
+            expect(find.text('פריט 59'), findsOneWidget);
+            expect(find.text('פריט 0'), findsNothing);
+            final gesture = await dragFrom(tester, list, 'פריט 59');
+            await gesture.moveTo(Offset(list.center.dx, list.top + 4));
+            await frames(tester, 1000);
+            expect(find.text('פריט 0'), findsWidgets);
+            final first = tester.getCenter(
+              find.descendant(
+                of: find.byType(CompactListRow),
+                matching: find.text('פריט 0'),
+              ),
+            );
+            await gesture.moveTo(Offset(list.center.dx, first.dy));
+            await tester.pump();
+            await tester.pump();
+            await gesture.up();
+            await tester.pumpAndSettle();
+            expect(moves, [('פריט 59', 0)]);
+            expect(tester.takeException(), isNull);
+          });
+        });
+
         testWidgets('אזור הידית: מקצה הרשימה עד 12 פיקסלים לתוך השורה (30)', (
           tester,
         ) async {
