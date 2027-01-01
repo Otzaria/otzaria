@@ -514,7 +514,7 @@ final class _TeamimField extends _Field {
         icon: icon,
         title: title,
         responsiveActions: constraints.maxWidth < needed,
-        stacked: constraints.maxWidth < needed,
+        columnBelowWidth: needed,
         actions: [_controls(context, profile, onChanged)],
       );
     },

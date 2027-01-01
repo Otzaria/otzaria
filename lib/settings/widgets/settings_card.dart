@@ -51,8 +51,13 @@ class SettingsCard extends StatelessWidget {
 
   Widget _buildCard(BuildContext context) {
     final theme = Theme.of(context);
+    // גם לשורות ListTile שנבנו ביד: הפקדים בכל הכרטיס נגמרים באותו קו.
+    final body = ListTileTheme.merge(
+      contentPadding: _rowPadding(context),
+      child: AppCard.section(children: children),
+    );
 
-    if (!_hasTitle) return AppCard.section(children: children);
+    if (!_hasTitle) return body;
 
     final titleStyle = titleStyleOf(context);
 
@@ -97,11 +102,19 @@ class SettingsCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         header,
-        AppCard.section(children: children),
+        body,
       ],
     );
   }
 }
+
+// ── Helpers לפריסה אחידה ──────────────────────────────────────────────────────
+
+/// הריפוד האופקי של שורה. ברירת המחדל של [ListTile] רחבה יותר בסוף השורה (24),
+/// ואז פקד שלצד הטקסט אינו מתיישר עם פקד שמתחתיו.
+EdgeInsetsGeometry _rowPadding(BuildContext context) =>
+    ListTileTheme.of(context).contentPadding ??
+    EdgeInsets.symmetric(horizontal: AppTokens.listRowPadding.left);
 
 // ── Helpers לטיפוגרפיה אחידה ──────────────────────────────────────────────────
 
@@ -321,8 +334,8 @@ class SettingsActionTile extends StatelessWidget {
   final bool responsiveActions;
   // ווידג'ט leading מותאם (למשל רדיו) שגובר על האייקון.
   final Widget? leading;
-  // כשהרוחב קטן מזה, ה-actions יורדים מתחת לטקסט. לשורות שהכותרת שלהן
-  // ווידג'ט מורכב, שאין לו טקסט גולמי לבדיקת גלישה.
+  // כשהרוחב קטן מזה, ה-actions יורדים מתחת לטקסט. לשורות שמודדות את עצמן,
+  // או שהכותרת שלהן ווידג'ט מורכב בלי טקסט גולמי לבדיקת גלישה.
   final double? columnBelowWidth;
   // תמיד כותרת למעלה ו-actions מתחתיה, בכל רוחב. לשורות בחלונית צדדית שניתנת
   // להרחבה, שבה הכפתור לא צריך לקפוץ לצד הטקסט כשמרחיבים אותה.
@@ -377,6 +390,7 @@ class SettingsActionTile extends StatelessWidget {
     this.enabled = true,
     this.responsiveActions = true,
     this.leading,
+    this.columnBelowWidth,
     this.stacked = false,
     this.actionsUnderText = false,
     bool narrowHost = false,
@@ -388,7 +402,6 @@ class SettingsActionTile extends StatelessWidget {
          subtitleEmphasis == null ||
              (subtitle != null && subtitle.contains(subtitleEmphasis)),
        ),
-       columnBelowWidth = null,
        _rawTitle = title,
        _rawSubtitle = subtitle,
        title = _settingTitle(title, narrowHost: narrowHost),
@@ -503,9 +516,10 @@ class SettingsActionTile extends StatelessWidget {
     );
   }
 
-  Widget _buildListTile() => _KeyboardFocusRow(
+  Widget _buildListTile(BuildContext context) => _KeyboardFocusRow(
     focusNode: focusNode,
     builder: (node, keyboardFocused, cs) => ListTile(
+      contentPadding: _rowPadding(context),
       focusNode: node,
       focusColor: AppSurfaces.focusedRow(cs, focused: keyboardFocused),
       enabled: enabled,
@@ -563,13 +577,19 @@ class SettingsActionTile extends StatelessWidget {
   }
 
   Widget _buildColumnLayout(BuildContext context) {
+    final theme = Theme.of(context);
     final iconWidget = _buildIcon();
     final actionsWrap = Wrap(
       spacing: 8,
       runSpacing: 8,
-      alignment: WrapAlignment.start,
+      // [stacked] הוא טופס בחלונית צרה, שבו הפקד שייך לכותרת שמעליו.
+      alignment: stacked ? WrapAlignment.start : WrapAlignment.end,
       children: actions,
     );
+    // כמו ב-ListTile: ההסבר והאייקונים שקטים מהכותרת.
+    final quietColor = enabled
+        ? theme.colorScheme.onSurfaceVariant
+        : theme.disabledColor;
     Widget content = Padding(
       padding: AppTokens.listRowPadding,
       child: Column(
@@ -591,7 +611,10 @@ class SettingsActionTile extends StatelessWidget {
                     title,
                     if (subtitle != null) ...[
                       const SizedBox(height: 4),
-                      subtitle!,
+                      DefaultTextStyle.merge(
+                        style: TextStyle(color: quietColor),
+                        child: subtitle!,
+                      ),
                     ],
                     if (actionsUnderText && actions.isNotEmpty) actionsWrap,
                   ],
@@ -610,15 +633,15 @@ class SettingsActionTile extends StatelessWidget {
         ],
       ),
     );
+    content = IconTheme.merge(
+      data: IconThemeData(color: quietColor),
+      child: content,
+    );
     if (!enabled) {
-      // כמו ListTile מושבת: טקסט ואייקונים באפור גם בפריסה האנכית.
-      final disabled = Theme.of(context).disabledColor;
-      content = IconTheme.merge(
-        data: IconThemeData(color: disabled),
-        child: DefaultTextStyle.merge(
-          style: TextStyle(color: disabled),
-          child: content,
-        ),
+      // כמו ListTile מושבת: גם הכותרת אפורה.
+      content = DefaultTextStyle.merge(
+        style: TextStyle(color: quietColor),
+        child: content,
       );
     }
     if (onTap == null) return content;
@@ -638,7 +661,7 @@ class SettingsActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (stacked) return _buildColumnLayout(context);
-    if (!responsiveActions) return _buildListTile();
+    if (!responsiveActions) return _buildListTile(context);
     return LayoutBuilder(
       builder: (context, constraints) =>
           (columnBelowWidth != null &&
@@ -649,7 +672,7 @@ class SettingsActionTile extends StatelessWidget {
                 MediaQuery.textScalerOf(context),
               )
           ? _buildColumnLayout(context)
-          : _buildListTile(),
+          : _buildListTile(context),
     );
   }
 }
@@ -1095,6 +1118,7 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ListTile(
+                contentPadding: _rowPadding(context),
                 leading: _buildSettingIcon(
                   _leadingIcons.icon,
                   _leadingIcons.rtlIcon,
