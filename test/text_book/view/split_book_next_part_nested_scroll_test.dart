@@ -34,18 +34,26 @@ void main() {
     await Settings.init(cacheProvider: MemoryCacheProvider());
   });
 
-  Future<void> pump(WidgetTester tester, {required bool expansionTiles}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    required bool expansionTiles,
+    String title = 'שמואל א',
+    bool cardAtEnd = false,
+  }) async {
     tester.view.physicalSize = const Size(900, 700);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     const lineCount = 200;
-    final book = TextBook(title: 'שמואל א');
+    final book = TextBook(title: title);
+    final card =
+        'פסוק<sup>1</sup><i class="footnote">${List.filled(600, 'הערה').join(' ')}</i>';
+    final last = lineCount - 1;
     final state = TextBookLoaded(
       book: book,
       showLeftPane: false,
       content: [
-        'פסוק 0<sup>1</sup><i class="footnote">${List.filled(600, 'הערה').join(' ')}</i>',
-        for (var i = 1; i < lineCount; i++) 'פסוק $i',
+        for (var i = 0; i < lineCount; i++)
+          if (i == (cardAtEnd ? last : 0)) card else 'פסוק $i',
       ],
       fontSize: 18,
       showSplitView: false,
@@ -60,8 +68,8 @@ void main() {
       removeNikud: false,
       removePunctuation: false,
       visibleIndices: List.generate(lineCount, (i) => i),
-      selectedIndex: 0,
-      selectedIndices: const {0},
+      selectedIndex: cardAtEnd ? last : 0,
+      selectedIndices: {cardAtEnd ? last : 0},
       searchText: '',
       searchMode: SearchMode.exact,
       isTanach: true,
@@ -152,4 +160,37 @@ void main() {
       );
     },
   );
+
+  for (final title in ['שמואל א', 'שמואל ב']) {
+    testWidgets('$title: at the end of the part, scrolling the inline card '
+        'keeps the bars as they are', (tester) async {
+      await pump(tester, expansionTiles: true, title: title, cardAtEnd: true);
+      final outer = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
+      final previousButton = find.byKey(
+        const ValueKey('split-book-previous-part'),
+      );
+      for (var i = 0; i < 20 && outer.position.extentAfter > 0; i++) {
+        outer.position.jumpTo(outer.position.maxScrollExtent);
+        await tester.pump();
+      }
+      final scrollables = find.byType(Scrollable);
+      expect(scrollables, findsNWidgets(2)); // reading list + inline card
+      final inner = tester.state<ScrollableState>(scrollables.last).position;
+      final hasNext = title == 'שמואל א';
+      expect(nextButton, hasNext ? findsOneWidget : findsNothing);
+      expect(previousButton, findsNothing);
+      var wrongFrames = 0;
+      for (var i = 10; i >= 0; i--) {
+        inner.jumpTo(inner.maxScrollExtent * i / 10);
+        await tester.pump();
+        if (nextButton.evaluate().isNotEmpty != hasNext ||
+            previousButton.evaluate().isNotEmpty) {
+          wrongFrames++;
+        }
+      }
+      expect(wrongFrames, 0);
+    });
+  }
 }
