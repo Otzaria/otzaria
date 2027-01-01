@@ -4,21 +4,20 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/ui_snack.dart';
-import 'package:otzaria/history/view/history_screen.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
+import 'package:otzaria/navigation/utils/leave_settings.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/shortcuts/key_map.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
-import 'package:otzaria/tools/tools_launcher_controller.dart';
-import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 /// תפריט המערכת של מק — ה-menu bar שבראש המסך.
 ///
@@ -34,8 +33,8 @@ class MacMenuBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!_isSupported) return child;
-    // הקיצורים נקראים מההגדרות ולא מקובעים: מקש שמוצהר בתפריט נתפס בידי
-    // macOS לפני Flutter, וקיצור מיושן כאן היה חוטף את החדש.
+    // הקיצורים נקראים מההגדרות ולא מקובעים: מקש שמוצהר בתפריט מופעל כש-Flutter
+    // לא טיפל בו, וקיצור מיושן כאן היה ממשיך לפעול אחרי ששונה.
     // התפריט יושב מעל SettingsTextScope של האפליקציה, ולכן השפה נקראת מההגדרות.
     return BlocSelector<
       SettingsBloc,
@@ -128,12 +127,16 @@ class MacMenuBar extends StatelessWidget {
           PlatformMenuItem(
             label: t('חיפוש'),
             shortcut: accel('key-shortcut-open-new-search'),
-            onSelected: () => _navigate(Screen.search),
+            onSelected: () => _openPanel(SidePanel.search),
           ),
           PlatformMenuItem(
             label: t('כלים'),
             shortcut: accel('key-shortcut-open-more'),
-            onSelected: _openTools,
+            onSelected: () => _openPanel(SidePanel.tools),
+          ),
+          PlatformMenuItem(
+            label: t('הרחבות'),
+            onSelected: () => _openPanel(SidePanel.extensions),
           ),
         ],
       ),
@@ -143,12 +146,12 @@ class MacMenuBar extends StatelessWidget {
           PlatformMenuItem(
             label: t('סימניות'),
             shortcut: accel('key-shortcut-open-bookmarks'),
-            onSelected: () => _showDialog(const BookmarksDialog()),
+            onSelected: () => _openFlyout(TitleBarFlyout.bookmarks),
           ),
           PlatformMenuItem(
             label: t('היסטוריה'),
             shortcut: accel('key-shortcut-open-history'),
-            onSelected: () => _showDialog(const HistoryDialog()),
+            onSelected: () => _openFlyout(TitleBarFlyout.history),
           ),
         ],
       ),
@@ -185,7 +188,13 @@ class MacMenuBar extends StatelessWidget {
   static bool _navigate(Screen screen) {
     final context = navigatorKey.currentContext;
     if (context == null || !_closeOverlayRoutes(context)) return false;
-    context.read<NavigationBloc>().add(NavigateToScreen(screen));
+    final navigation = context.read<NavigationBloc>();
+    if (screen == Screen.reading &&
+        navigation.state.currentScreen == Screen.settings) {
+      leaveSettings(context);
+    } else {
+      navigation.add(NavigateToScreen(screen));
+    }
     return true;
   }
 
@@ -194,20 +203,22 @@ class MacMenuBar extends StatelessWidget {
   static void _openLibrary() {
     final context = navigatorKey.currentContext;
     if (context == null) return;
-    if (!_navigate(Screen.library)) return;
+    if (!_openPanel(SidePanel.library)) return;
     context.read<FocusRepository>().requestLibrarySearchFocus(selectAll: true);
   }
 
-  static void _openTools() {
+  /// מחזיר אם החלונית פתוחה אחרי הקריאה.
+  static bool _openPanel(SidePanel panel) {
     final context = navigatorKey.currentContext;
-    if (context == null || !_closeOverlayRoutes(context)) return;
-    ToolsLauncherController.instance.open();
+    if (context == null || !_closeOverlayRoutes(context)) return false;
+    final controller = SidePanelsController.current..open(panel);
+    return controller.shows(panel);
   }
 
-  static void _showDialog(Widget dialog) {
+  static void _openFlyout(TitleBarFlyout flyout) {
     final context = navigatorKey.currentContext;
     if (context == null || !_closeOverlayRoutes(context)) return;
-    showDialogUntilTornDown(context: context, builder: (_) => dialog);
+    TitleBarFlyoutController.current.open(flyout);
   }
 
   /// דיאלוג או תפריט פתוח נסגר לפני המעבר — בדיוק כמו במסלול הקיצורים.
@@ -230,14 +241,10 @@ class MacMenuBar extends StatelessWidget {
 /// הכל, ו-macOS לא מציעה לשדות האפליקציה את אמצעי העריכה שלה.
 ///
 /// הפריטים שולחים את הפעולה לרכיב שבפוקוס, בדיוק כמו המקשים הרגילים של
-/// Flutter. הם **לא מצהירים על מקש**: מקש שמוצהר בתפריט נתפס בידי macOS לפני
-/// Flutter, ובתצוגת WebView של תוסף אין Action של Flutter שיטפל בו, כך ש-Cmd+C
-/// היה נבלע. המקשים נשארים בידי Flutter, כמו עד היום.
+/// Flutter. המקשים שמוצהרים בהם לא חוטפים אותם: Flutter ו-WebView שבפוקוס
+/// מקבלים מקש לפני התפריט.
 @visibleForTesting
-PlatformMenu buildMacEditMenu({
-  required SettingsLanguage language,
-  @visibleForTesting bool shortcutsEnabled = kMacEditMenuShortcutsEnabled,
-}) {
+PlatformMenu buildMacEditMenu({required SettingsLanguage language}) {
   String t(String hebrew) => resolveSettingsText(hebrew, language: language);
   PlatformMenuItem item(
     String hebrew,
@@ -246,9 +253,7 @@ PlatformMenu buildMacEditMenu({
     bool shift = false,
   }) => PlatformMenuItem(
     label: t(hebrew),
-    shortcut: shortcutsEnabled
-        ? SingleActivator(key, meta: true, shift: shift)
-        : null,
+    shortcut: SingleActivator(key, meta: true, shift: shift),
     onSelected: () => _invokeOnFocus(intent),
   );
   const cause = SelectionChangedCause.toolbar;
@@ -289,16 +294,6 @@ PlatformMenu buildMacEditMenu({
     ],
   );
 }
-
-/// האם פריטי תפריט "עריכה" מצהירים על מקשי קיצור (Cmd+X/C/V/A/Z).
-///
-/// כבוי בכוונה. TODO(q114): להדליק רק אחרי בדיקה על Mac אמיתי. החשש: מקש
-/// שמוצהר בתפריט המערכת נתפס בידי macOS לפני Flutter, ולכן Cmd+C עלול להיבלע
-/// לפני תצוגת WebView של תוסף (שאין לה Action של Flutter שיטפל בו) ולא להגיע
-/// אליה. בלי המקשים התפריט עובד בלחיצה בלבד, והמקשים ממשיכים להגיע לרכיבים
-/// כמו עד היום. כל עוד הדגל כבוי הקוד של המקשים לא פעיל; בדיקות מפעילות אותו
-/// דרך הפרמטר `shortcutsEnabled` של [buildMacEditMenu].
-const bool kMacEditMenuShortcutsEnabled = false;
 
 /// מפעיל את [intent] על הרכיב שבפוקוס. בלי פוקוס, או בלי Action שמטפל בו
 /// (למשל כשהפוקוס בתוך WebView), לא קורה דבר.

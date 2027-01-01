@@ -10,6 +10,8 @@ import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/personal_notes/search/personal_notes_search.dart';
 import 'package:otzaria/personal_notes/services/personal_note_draft_service.dart';
+import 'package:otzaria/personal_notes/utils/note_collection_utils.dart';
+import 'package:otzaria/personal_notes/utils/open_personal_notes_target.dart';
 import 'package:otzaria/personal_notes/utils/personal_note_source_link.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
@@ -93,7 +95,10 @@ class PersonalNotesResultActions {
         note,
         subtitleFor: (shown) => shown.isGeneralNote
             ? null
-            : personalNotesBookDisplayTitle(shown.bookId),
+            : [
+                personalNotesBookDisplayTitle(shown.bookId),
+                ?noteEstimatedPlace(shown),
+              ].join(' · '),
         findNote: (id) => _resolve(context, id, generation),
         onEdit: (shown) {
           if (!context.mounted || !_current(generation)) return;
@@ -252,6 +257,7 @@ class PersonalNotesResultActions {
       if (tab is PdfBookTab && linkedLine == null && note.pdfAnchor != null) {
         tab.requestPersonalNoteNavigation(note.pdfAnchor!);
       }
+      if (linkedLine == null) showEstimatedPlace(note);
       coordinator.openTab(tab, navigateToPositionIfReused: true);
     } catch (error) {
       if (context.mounted && _current(generation)) {

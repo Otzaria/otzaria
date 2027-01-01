@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:otzaria/book_common/text_anchor/paragraph_evidence.dart';
 import 'package:otzaria/personal_notes/models/pdf_note_anchor.dart';
 
 export 'pdf_note_anchor.dart';
@@ -14,6 +15,21 @@ enum PersonalNoteStatus {
   /// הערה על הספר כולו, בלי מיקום. נשמרת כ-missing עם `scope: 'book'`, כדי
   /// שגרסה ישנה תציג אותה כחסרת מיקום ולא תיכשל בקריאתה.
   book,
+}
+
+/// למה המיקום השמור של הערה אינו מוצג, בלי לשנות אותו.
+enum NoteWithheld {
+  /// כמה ספרים חולקים את מפתח ההערות, ולא ידוע של מי מהם היא.
+  sharedBookKey,
+
+  /// היא נשמרה בספר אחר באותו מפתח, שאינו בספרייה עכשיו.
+  otherBook,
+  bookUnavailable,
+  loadFailed,
+
+  /// הטקסט כתוב בשורה שגרסה קודמת שמרה, ומה שנלמד אחר כך אינו מצביע עליה.
+  /// אין לדעת אם היא המקור או עותק, ושני המקומות נשארים שמורים.
+  undecided,
 }
 
 /// על מה הערה חלה.
@@ -90,6 +106,10 @@ class PersonalNote extends Equatable {
   /// מיקום תווי (offset) של סוף הביטוי בשורה הגולמית — רמז/fast-path.
   final int? anchorEnd;
 
+  /// השורות שההערה חלה עליהן ומה שסביבן, כפי שהיו כשנקבע המיקום. null בהערה
+  /// שנשמרה בגרסה קודמת.
+  final ParagraphEvidence? evidence;
+
   /// מיקום פיזי ב-PDF, שאינו תלוי במיפוי לשורות של מהדורת הטקסט.
   final PdfNoteAnchor? pdfAnchor;
 
@@ -98,6 +118,9 @@ class PersonalNote extends Equatable {
 
   /// Current status of the note.
   final PersonalNoteStatus status;
+
+  /// לתצוגה בלבד: המיקום לא אומת, והשורה השמורה של ההערה לא השתנתה.
+  final NoteWithheld? withheld;
 
   /// Full user supplied note content (trimmed, can span multiple lines).
   /// For [PersonalNoteContentFormat.plain] this is plain text.
@@ -130,9 +153,11 @@ class PersonalNote extends Equatable {
     this.anchorSuffix,
     this.anchorStart,
     this.anchorEnd,
+    this.evidence,
     this.pdfAnchor,
     required this.lastKnownLineNumber,
     required this.status,
+    this.withheld,
     required this.content,
     required this.contentPlain,
     required this.contentFormat,
@@ -154,6 +179,7 @@ class PersonalNote extends Equatable {
       anchorSuffix: json['anchorSuffix'] as String?,
       anchorStart: json['anchorStart'] as int?,
       anchorEnd: json['anchorEnd'] as int?,
+      evidence: ParagraphEvidence.decode(json['anchorEvidence']),
       pdfAnchor: json['pdfAnchor'] == null
           ? null
           : PdfNoteAnchor.fromJson(
@@ -188,6 +214,7 @@ class PersonalNote extends Equatable {
       'anchorSuffix': anchorSuffix,
       'anchorStart': anchorStart,
       'anchorEnd': anchorEnd,
+      if (evidence != null) 'anchorEvidence': evidence!.encode(),
       'pdfAnchor': pdfAnchor?.toJson(),
       'lastKnownLineNumber': lastKnownLineNumber,
       'status': storedStatusName,
@@ -215,7 +242,15 @@ class PersonalNote extends Equatable {
       : PersonalNoteScope.lines;
 
   /// השורה האחרונה שההערה חלה עליה (1-based), או null כשאין לה מיקום.
-  int? get lastLineNumber => hasLocation ? (endLineNumber ?? lineNumber) : null;
+  int? get lastLineNumber => hasLocation ? lineNumber! + lineSpan - 1 : null;
+
+  /// על כמה שורות ההערה נשמרה, גם כשאין לה מיקום. מילים ונקודה ב-PDF הן בשורה
+  /// אחת, וסוף שנשמר לצדן (גיבוי ישן שמוזג) אינו שלהן.
+  int get lineSpan {
+    final first = lineNumber ?? lastKnownLineNumber;
+    final last = isWordAnchored || !isInText ? null : endLineNumber;
+    return first == null || last == null || last < first ? 1 : last - first + 1;
+  }
 
   /// האם ההערה חלה על השורה [line] (1-based).
   bool coversLine(int line) =>
@@ -233,6 +268,10 @@ class PersonalNote extends Equatable {
 
   bool get hasLocation =>
       status == PersonalNoteStatus.located && lineNumber != null;
+
+  /// המקום המוצג נקבע לפי מה שגרסה קודמת שמרה, ואולי אינו המקור. הוא נשאר
+  /// משוער עד שהמשתמש יאשר אותו או יבחר אחר.
+  bool get isPlaceEstimated => hasLocation && (evidence?.estimated ?? false);
 
   /// Get the title to display
   /// להערה על הספר אין מילים בספר, ולכן כותרתה היא תחילת התוכן.
@@ -256,12 +295,14 @@ class PersonalNote extends Equatable {
     String? anchorSuffix,
     int? anchorStart,
     int? anchorEnd,
+    ParagraphEvidence? evidence,
     bool clearAnchor = false,
     PdfNoteAnchor? pdfAnchor,
     bool clearPdfAnchor = false,
     int? lastKnownLineNumber,
     bool clearLastKnownLineNumber = false,
     PersonalNoteStatus? status,
+    NoteWithheld? withheld,
     String? content,
     String? contentPlain,
     PersonalNoteContentFormat? contentFormat,
@@ -284,11 +325,13 @@ class PersonalNote extends Equatable {
       anchorSuffix: clearAnchor ? null : (anchorSuffix ?? this.anchorSuffix),
       anchorStart: clearAnchor ? null : (anchorStart ?? this.anchorStart),
       anchorEnd: clearAnchor ? null : (anchorEnd ?? this.anchorEnd),
+      evidence: clearAnchor ? null : (evidence ?? this.evidence),
       pdfAnchor: clearPdfAnchor ? null : (pdfAnchor ?? this.pdfAnchor),
       lastKnownLineNumber: clearLastKnownLineNumber
           ? null
           : (lastKnownLineNumber ?? this.lastKnownLineNumber),
       status: status ?? this.status,
+      withheld: withheld ?? this.withheld,
       content: content ?? this.content,
       contentPlain: contentPlain ?? this.contentPlain,
       contentFormat: contentFormat ?? this.contentFormat,
@@ -297,6 +340,42 @@ class PersonalNote extends Equatable {
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
+
+  /// ההערה תלויה במקום בטקסט הספר, ולא בספר כולו או בנקודה ב-PDF.
+  bool get isInText => !isBookNote && pdfAnchor == null;
+
+  /// ההערה בלי מיקום לתצוגה, עם מה שנשמר לה. אינה נכתבת למסד.
+  PersonalNote withhold(NoteWithheld reason) => copyWith(
+    status: PersonalNoteStatus.missing,
+    lastKnownLineNumber: lineNumber,
+    clearLineNumber: true,
+    withheld: reason,
+  );
+
+  /// אותה בחירת טקסט, לצורך שימור ראיות ממסד חדש בשחזור מגיבוי ישן.
+  bool hasSameTextAnchor(PersonalNote other) =>
+      isInText &&
+      other.isInText &&
+      bookId == other.bookId &&
+      lineNumber == other.lineNumber &&
+      endLineNumber == other.endLineNumber &&
+      status == other.status &&
+      displayTitle == other.displayTitle &&
+      (hasLocation || lastKnownLineNumber == other.lastKnownLineNumber) &&
+      anchorText == other.anchorText &&
+      anchorPrefix == other.anchorPrefix &&
+      anchorSuffix == other.anchorSuffix &&
+      anchorStart == other.anchorStart &&
+      anchorEnd == other.anchorEnd;
+
+  /// ההערה עם העוגן שלה, בלי [evidence].
+  PersonalNote withoutEvidence() => copyWith(clearAnchor: true).copyWith(
+    anchorText: anchorText,
+    anchorPrefix: anchorPrefix,
+    anchorSuffix: anchorSuffix,
+    anchorStart: anchorStart,
+    anchorEnd: anchorEnd,
+  );
 
   @override
   List<Object?> get props => [
@@ -310,9 +389,11 @@ class PersonalNote extends Equatable {
     anchorSuffix,
     anchorStart,
     anchorEnd,
+    evidence,
     pdfAnchor,
     lastKnownLineNumber,
     status,
+    withheld,
     content,
     contentPlain,
     contentFormat,

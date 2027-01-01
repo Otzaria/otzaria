@@ -63,6 +63,11 @@ let value;
 if (args[0] === 'api') {
   const route = args.find(arg => arg.startsWith('repos/') || arg.startsWith('users/'));
   if (route.startsWith('users/')) value = { id: 1 };
+  else if (route.includes('/contents/')) {
+    process.stdout.write('# owners\\n/.github/workflows/ @owner\\n/lib/update/ @owner\\n');
+    process.exit(0);
+  }
+  else if (route.includes('/files?')) value = data.files ?? [{ filename: 'lib/main.dart' }];
   else if (route.endsWith('/pulls/42')) value = data.originalPr;
   else if (/\\/pulls\\/\\d+$/.test(route)) value = data.prs?.[route.split('/').pop()] ?? data.pr;
   else if (route.endsWith('/events')) value = [{ event: 'labeled', label: { name: 'automerge' }, actor: { login: 'maintainer' } }];
@@ -79,8 +84,7 @@ if (args[0] === 'api') {
   } else if (route.includes('/attempts/') && route.endsWith('/jobs')) {
     value = { jobs: data.attemptJobs[route.split('/').at(-2)] };
   } else if (route.includes('/actions/runs?')) {
-    const sha = new URLSearchParams(route.split('?')[1]).get('head_sha');
-    value = { workflow_runs: data.workflowRunsByHead?.[sha] ?? data.workflowRuns };
+    value = { workflow_runs: data.workflowRuns };
   }
   else if (route.includes('/check-runs?')) {
     value = { check_runs: data.checks };
@@ -89,10 +93,10 @@ if (args[0] === 'api') {
       fs.writeFileSync(file, JSON.stringify(data));
     }
   }
-  else if (route.endsWith('/status')) value = data.statusByHead?.[route.split('/').at(-2)] ?? data.status;
+  else if (route.endsWith('/status')) value = data.status;
   else if (route.endsWith('/comments')) value = data.comments ?? [];
   else if (route.includes('/compare/')) value = route.endsWith('...' + data.devHead)
-    ? { status: data.devAncestry } : { behind_by: data.behindByHead?.[route.split('...')[1]] ?? data.behind };
+    ? { status: data.devAncestry } : { behind_by: data.behind };
   else throw new Error('Unexpected API route: ' + route);
 } else if (args[0] === 'pr' && args[1] === 'merge') value = 'merged';
 else if (args[0] === 'pr' && args[1] === 'comment') value = 'commented';
@@ -125,11 +129,9 @@ test('merges when the latest completed dev CI and all PR checks pass', t => {
   const s = fixture(t); s.execute(); assert.equal(s.merged(), true);
 });
 
-// GitHub requires CI required on the merged head, and the rebased head has not run CI yet.
-test('a branch behind the base is rebased and merged only after CI passes on the rebased head', t => {
-  const s = fixture(t, { behind: 2, pr: { state: 'open', draft: false, labels: [{ name: 'automerge' }, { name: 'run-ci' }],
-    head: { sha: 'pr-head', ref: 'feature', repo: { full_name: 'Otzaria/otzaria' } }, base: { ref: 'dev' } } });
-  const output = s.execute(`git() {
+const behindPr = { state: 'open', draft: false, labels: [{ name: 'automerge' }, { name: 'run-ci' }],
+  head: { sha: 'pr-head', ref: 'feature', repo: { full_name: 'Otzaria/otzaria' } }, base: { ref: 'dev' } };
+const rebasingGit = `git() {
   echo "$*" >> "$RUNNER_TEMP/git.log"
   case "$1" in
     clone) mkdir -p "\${@: -1}" ;;
@@ -137,14 +139,23 @@ test('a branch behind the base is rebased and merged only after CI passes on the
     rev-parse) [ -f "$RUNNER_TEMP/rebased" ] && echo rebased-head || echo pr-head ;;
   esac
 }
-${mergeScript}`, { BOT_SLUG: 'otzaria-bot' });
+`;
+
+test('a green branch behind the base is rebased and merged at once', t => {
+  const s = fixture(t, { behind: 200, pr: behindPr });
+  s.execute(rebasingGit + mergeScript, { BOT_SLUG: 'otzaria-bot' });
   const log = readFileSync(path.join(s.dir, 'git.log'), 'utf8');
-  assert.match(log, /clone -q --no-tags --single-branch --branch feature/);
-  assert.doesNotMatch(log, /--filter/);
   assert.match(log, /rebase -q FETCH_HEAD/);
   assert.match(log, /push -q --force-with-lease=feature:pr-head origin HEAD:feature/);
-  assert.match(output, /Rebased and pushed rebased-head; merging after CI passes on it/);
-  assert.equal(s.merged(), false);
+  const merge = s.calls().find(args => args[0] === 'pr' && args[1] === 'merge');
+  assert.equal(merge.at(-1), 'rebased-head');
+});
+
+test('a branch with code-owned files is merged without a rebase, which would dismiss the approval', t => {
+  const s = fixture(t, { behind: 2, pr: behindPr, files: [{ filename: '.github/workflows/ci.yml' }] });
+  s.execute(rebasingGit + mergeScript, { BOT_SLUG: 'otzaria-bot' });
+  assert.equal(existsSync(path.join(s.dir, 'git.log')), false);
+  assert.equal(s.calls().find(args => args[0] === 'pr' && args[1] === 'merge').at(-1), 'pr-head');
 });
 
 for (const [name, status] of [
@@ -218,161 +229,64 @@ for (const [name, overrides] of [
   });
 }
 
-for (const conflict of [true, false]) {
-  test(`a rebase failure ${conflict ? 'with' : 'without'} conflicts is reported accurately`, t => {
-    const s = fixture(t, { behind: 2, pr: { state: 'open', draft: false, labels: [{ name: 'automerge' }],
-      head: { sha: 'pr-head', ref: 'feature', repo: { full_name: 'Otzaria/otzaria' } }, base: { ref: 'dev' } } });
-    s.execute(`git() {
+for (const step of ['clone', 'rebase', 'push']) {
+  test(`a failing ${step} does not stop the merge: the branch is merged as it is`, t => {
+    const s = fixture(t, { behind: 2, pr: behindPr });
+    const output = s.execute(`git() {
   case "$1" in
+    ${step}) return 1 ;;
     clone) mkdir -p "\${@: -1}" ;;
     rev-parse) echo pr-head ;;
-    fetch|config) return 0 ;;
-    rebase) [ "$2" = --abort ] && return ${conflict ? '0' : '1'}; return 1 ;;
-    ls-files) [ "$2" = -u ] || return 99; ${conflict ? 'echo unmerged.txt' : ':'} ;;
-    *) return 99 ;;
   esac
 }
-gh() {
+${mergeScript}`, { BOT_SLUG: 'otzaria-bot' });
+    assert.match(output, /Rebase failed; merging without it/);
+    assert.equal(s.calls().find(args => args[0] === 'pr' && args[1] === 'merge').at(-1), 'pr-head');
+    assert.equal(s.calls().some(args => args.includes('DELETE')), false);
+  });
+}
+
+// A PR that GitHub refuses to merge: what `mergeable` says after the attempts decides what happens.
+function refusedMerge(t, mergeable, overrides = {}) {
+  const s = fixture(t, { pr: { state: 'open', draft: false, mergeable, labels: [{ name: 'automerge' }, { name: 'run-ci' }],
+    head: { sha: 'pr-head' }, base: { ref: 'dev' } }, ...overrides });
+  s.output = s.execute(`gh() {
+  if [ "$1" = pr ] && [ "$2" = merge ]; then return 1; fi
   if [ "$1" = api ] && [ "$2" = -X ] && [ "$3" = DELETE ]; then
     touch "$RUNNER_TEMP/label-removed"
     return 0
   fi
   command gh "$@"
 }
-${mergeScript}`, { BOT_SLUG: 'otzaria-bot', GITHUB_RUN_ID: '123456' });
-    const comment = readFileSync(path.join(s.dir, 'comment.md'), 'utf8');
-    assert.equal(comment.includes('יש קונפליקט'), conflict);
-    assert.equal(comment.includes('actions/runs/123456'), !conflict);
-    assert.equal(existsSync(path.join(s.dir, 'label-removed')), true);
-    assert.equal(s.merged(), false);
-  });
-}
-
-// Merging one PR leaves all the others behind again, so CI on more than one rebased head at a time is wasted.
-const testing = { total_count: 1, state: 'pending', statuses: [{ context: 'CI required', state: 'pending' }] };
-const started = hours => new Date(Date.now() - hours * 3600e3).toISOString().replace(/\.\d+Z$/, 'Z');
-function rebaseQueue(t, prs, overrides = {}) {
-  const pr = ({ base = 'dev', labels = ['automerge', 'run-ci'] }, number) => ({ state: 'open', draft: false,
-    labels: labels.map(name => ({ name })), base: { ref: base },
-    head: { sha: `head-${number}`, ref: `feature-${number}`, repo: { full_name: 'Otzaria/otzaria' } } });
-  const s = fixture(t, {
-    queue: Object.keys(prs).map(number => ({ number: Number(number), isDraft: false })),
-    prs: Object.fromEntries(Object.entries(prs).map(([number, value]) => [number, pr(value, number)])),
-    behindByHead: Object.fromEntries(Object.entries(prs).map(([number, { behind = 2 }]) => [`head-${number}`, behind])),
-    statusByHead: Object.fromEntries(Object.entries(prs).filter(([, { runs }]) => runs).map(([number]) => [`head-${number}`, testing])),
-    workflowRunsByHead: Object.fromEntries(Object.entries(prs).filter(([, { runs }]) => runs).map(([number, { runs }]) => [`head-${number}`, runs])),
-    status: { total_count: 1, state: 'success', statuses: [{ context: 'CI required', state: 'success',
-      description: 'passed ' + Object.entries(prs).map(([number, { base = 'dev' }]) => `[#${number} ${base}]`).join('') }] },
-    ...overrides });
-  s.rebased = conflicts => {
-    s.output = s.execute(`git() {
-  case "$1" in
-    clone) mkdir -p "\${@: -1}" ;;
-    rebase) case " ${conflicts ?? ''} " in *" $PR "*) return 1 ;; esac ;;
-    ls-files) echo unmerged.txt ;;
-    rev-parse) echo "head-$PR" ;;
-    push) echo "$PR" >> "$RUNNER_TEMP/pushed" ;;
-  esac
-}
-gh() {
-  if [ "$1" = api ] && [ "$2" = -X ] && [ "$3" = DELETE ]; then return 0; fi
-  command gh "$@"
-}
-${mergeScript}`, { BOT_SLUG: 'otzaria-bot', GITHUB_RUN_ID: '123456' });
-    const pushed = path.join(s.dir, 'pushed');
-    return existsSync(pushed) ? readFileSync(pushed, 'utf8').trim().split('\n').map(Number) : [];
-  };
+sleep() { :; }
+${mergeScript}`);
+  s.labelRemoved = existsSync(path.join(s.dir, 'label-removed'));
+  s.comment = s.labelRemoved ? readFileSync(path.join(s.dir, 'comment.md'), 'utf8') : '';
   return s;
 }
-const running = { ...workflow(1, 10, null), run_started_at: started(1) };
-const passed = { ...workflow(2, 20), run_started_at: started(1) };
 
-test('of several PRs that are ready and behind, only the first is rebased', t => {
-  const s = rebaseQueue(t, { 17: {}, 18: {}, 19: {} });
-  assert.deepEqual(s.rebased(), [17]);
-  assert.equal(s.calls().some(args => args[0] === 'pr' && args[1] === 'comment'), false);
+test('a PR with conflicts loses the label and is told so', t => {
+  const s = refusedMerge(t, false);
+  assert.equal(s.labelRemoved, true);
+  assert.match(s.comment, /יש קונפליקט מול `dev`/);
 });
 
-test('nothing is rebased while CI runs on a PR that contains the current base', t => {
-  const s = rebaseQueue(t, { 17: {}, 18: {}, 19: { behind: 0, runs: [running, passed] } });
-  assert.deepEqual(s.rebased(), []);
-  assert.match(s.output, /#19 contains the current dev and is being tested/);
+test('a refused merge waits while GitHub has not computed mergeability', t => {
+  const s = refusedMerge(t, null);
+  assert.equal(s.labelRemoved, false);
+  assert.match(s.output, /Mergeability is still unknown/);
 });
 
-test('a PR whose runs passed and only waits for the CI required status still counts as being tested', t => {
-  assert.deepEqual(rebaseQueue(t, { 17: {}, 18: { behind: 0, runs: [passed] } }).rebased(), []);
+test('a merge refused because the base moved is retried later', t => {
+  const s = refusedMerge(t, true, { devHeads: ['dev-head', 'new-dev'] });
+  assert.equal(s.labelRemoved, false);
+  assert.match(s.output, /Base moved during the merge/);
 });
 
-for (const [name, other] of [
-  ['is itself behind', { behind: 1, runs: [running] }],
-  ['failed', { behind: 0, runs: [running, workflow(2, 20, 'failure')] }],
-  ['has no runs', { behind: 0, runs: [] }],
-  ['has been stuck for hours', { behind: 0, runs: [{ ...running, run_started_at: started(7) }] }],
-  ['has no run-ci', { behind: 0, runs: [passed], labels: ['automerge'] }],
-  ['targets another base', { behind: 0, runs: [running], base: 'main' }],
-]) {
-  test(`a tested PR that ${name} does not hold the others`, t => {
-    assert.deepEqual(rebaseQueue(t, { 17: {}, 18: other }).rebased(), [17]);
-  });
-}
-
-test('when the first PR conflicts with the base, the next one is rebased', t => {
-  assert.deepEqual(rebaseQueue(t, { 17: {}, 18: {}, 19: {} }).rebased('17'), [18]);
-});
-
-test('each base has its own turn', t => {
-  assert.deepEqual(rebaseQueue(t, { 17: {}, 18: { base: 'main' }, 19: {} }).rebased(), [17, 18]);
-});
-
-test('after a merge the next PR is rebased in the same run', t => {
-  const s = rebaseQueue(t, { 17: {}, 18: { behind: 0 }, 19: {} });
-  assert.deepEqual(s.rebased(), [17]);
-  assert.deepEqual(s.mergedPrs(), ['18']);
-});
-
-test('a rejected rebase push logs scoped diagnostics and never merges', t => {
-  const s = fixture(t, { behind: 791, pr: { state: 'open', draft: false, labels: [{ name: 'automerge' }, { name: 'run-ci' }],
-    head: { sha: 'pr-head', ref: 'feature', repo: { full_name: 'contributor/otzaria' } },
-    base: { ref: 'dev' }, maintainer_can_modify: true } });
-  const output = s.execute(`git() {
-  case "$1" in
-    clone) mkdir -p "\${@: -1}" ;;
-    rebase) touch "$RUNNER_TEMP/rebased" ;;
-    rev-parse)
-      if [ "$2" = FETCH_HEAD ]; then echo dev-head
-      elif [ -f "$RUNNER_TEMP/rebased" ]; then echo rebased-head
-      else echo pr-head; fi ;;
-    push)
-      echo "$*" > "$RUNNER_TEMP/push-args"
-      [ "$GIT_TRACE_CURL_NO_DATA" = 1 ] && [ "$GIT_TRACE_REDACT" = 1 ] || return 99
-      printf '%s\\n' '<= Recv header: HTTP/2 200' '<= Recv header: x-github-request-id: ABCD:1234' '=> Send header: Authorization: secret-sentinel' '<= Recv header: Set-Cookie: secret-cookie' > "$GIT_TRACE_CURL"
-      return 1 ;;
-    rev-list) echo 792 ;;
-    diff) printf 'M\\t.github/workflows/automerge.yml\\n' ;;
-  esac
-}
-gh() {
-  if [ "$1" = api ] && [ "$2" = -X ] && [ "$3" = DELETE ]; then
-    touch "$RUNNER_TEMP/label-removed"
-    return 0
-  fi
-  command gh "$@"
-}
-timeout() {
-  if [ "$2" = gh ] && [ "$3" = api ]; then echo Otzaria/otzaria; else return 1; fi
-}
-${mergeScript}`, { BOT_SLUG: 'otzaria-bot', GITHUB_RUN_ID: '123456' });
-  assert.match(output, /Push failed: exit=1 elapsed=\d+s target=contributor\/otzaria ref=feature/);
-  assert.match(output, /GitHub request ID: ABCD:1234/);
-  assert.match(output, /HTTP status: HTTP\/2 200/);
-  assert.match(output, /Workflow file changes from old head to rebased head:/);
-  assert.match(output, /Target repo is not listed in the installation token's accessible repositories/);
-  assert.doesNotMatch(output, /secret-sentinel|secret-cookie|Authorization:|Set-Cookie:/);
-  assert.equal(existsSync(path.join(s.dir, 'automerge-push.trace')), false);
-  assert.equal(readFileSync(path.join(s.dir, 'push-args'), 'utf8').trim(), 'push -q --force-with-lease=feature:pr-head origin HEAD:feature');
-  assert.equal(existsSync(path.join(s.dir, 'label-removed')), true);
-  assert.match(readFileSync(path.join(s.dir, 'comment.md'), 'utf8'), /actions\/runs\/123456/);
-  assert.equal(s.merged(), false);
+test('a mergeable PR that GitHub still refuses loses the label', t => {
+  const s = refusedMerge(t, true);
+  assert.equal(s.labelRemoved, true);
+  assert.match(s.comment, /נדחה ב-GitHub/);
 });
 
 test('the CI gate discards output from a failed labels request', t => {
@@ -625,9 +539,9 @@ test('an older retry does not block a newer successful dev CI', t => {
   s.execute(); assert.equal(s.merged(), true);
 });
 
-test('a dev update during the PR checks prevents a stale-base merge', t => {
+test('a dev update during the PR checks does not hold a green PR', t => {
   const s = fixture(t, { devHeads: ['dev-head', 'new-dev'] });
-  s.execute(); assert.equal(s.merged(), false);
+  s.execute(); assert.equal(s.merged(), true);
 });
 
 const queued = (...numbers) => numbers.map(number => ({ number, isDraft: false }));

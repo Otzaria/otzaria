@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/theme/app_motion.dart';
 
 /// חוזה המקלדת של דיאלוג (DESIGN_SYSTEM §3.1):
 /// - Escape סוגר דרך [Navigator.maybePop], ולכן עובר בשומר שינויים שלא נשמרו
@@ -221,9 +222,13 @@ class _DialogBodyKeyboardScrollState extends State<DialogBodyKeyboardScroll> {
                   ScrollAction.getDirectionalIncrement(state, intent!))
               .clamp(position.minScrollExtent, position.maxScrollExtent);
     }
+    // משך אפס (הפחתת אנימציות) = moveTo קופץ.
     position.moveTo(
       target,
-      duration: const Duration(milliseconds: 100),
+      duration: AppMotion.duration(
+        state.context,
+        const Duration(milliseconds: 100),
+      ),
       curve: Curves.easeInOut,
     );
     return KeyEventResult.handled;

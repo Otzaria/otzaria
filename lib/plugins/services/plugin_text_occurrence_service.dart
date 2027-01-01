@@ -33,6 +33,7 @@ class PluginTextOccurrenceService {
     String? currentRef,
     int limit = defaultLimit,
     String? cursor,
+    String? bookUid,
   }) {
     if (layer != 'source' && layer != 'rendered') {
       throw const PluginTextOccurrenceException(
@@ -106,6 +107,7 @@ class PluginTextOccurrenceService {
       sourceTextHash: layer == 'source' ? textHash : null,
       renderedTextHash: layer == 'rendered' ? textHash : null,
       normalizationProfile: normalize.profile.name,
+      bookUid: bookUid,
     );
     final results = <PluginTextOccurrence>[];
     for (var i = 0; i < ranges.length; i++) {

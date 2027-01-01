@@ -218,28 +218,31 @@ class _ZmanRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return InkWell(
-      onTap: enabled ? () => onChanged(!checked) : null,
-      borderRadius: AppTokens.borderRadiusAll,
-      child: Row(
-        children: [
-          Checkbox(
-            value: checked,
-            onChanged: enabled ? (v) => onChanged(v ?? false) : null,
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          Expanded(
-            child: Text(
-              definition.fullName,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: enabled
-                    ? theme.colorScheme.onSurface
-                    : theme.colorScheme.onSurfaceVariant,
+    // צומת אחד: שם הזמן ומצב תיבת הסימון.
+    return MergeSemantics(
+      child: InkWell(
+        onTap: enabled ? () => onChanged(!checked) : null,
+        borderRadius: AppTokens.borderRadiusAll,
+        child: Row(
+          children: [
+            Checkbox(
+              value: checked,
+              onChanged: enabled ? (v) => onChanged(v ?? false) : null,
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            Expanded(
+              child: Text(
+                definition.fullName,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: enabled
+                      ? theme.colorScheme.onSurface
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

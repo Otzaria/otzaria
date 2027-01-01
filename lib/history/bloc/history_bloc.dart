@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:isolate';
 
 import 'package:otzaria/search/models/search_engine_types.dart';
@@ -23,6 +24,7 @@ import 'package:otzaria/tabs/models/reading_tab_history.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/utils/file/hive_utils.dart';
 
 /// חיווי קצר להגדרות החיפוש הכלליות שאינן ברירת מחדל, לתצוגה בפריט
 /// ההיסטוריה (מצב, מרחק, טווח, סדר, התאמת מילים, איחוד תוצאות, רגקס). ערכי
@@ -301,10 +303,46 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
     );
   }
 
-  Future<List<Bookmark>> _updateAndSaveHistory(List<Bookmark> snapshots) =>
-      _repository.mutateHistory(
-        (current) => _withSnapshots(current, snapshots),
-      );
+  /// כל ההיסטוריה מפוענחת ונכתבת ב-isolate הכותב, ולא ב-isolate של הממשק.
+  /// רשומות הטאבים חוזרות ל-state כאובייקטים המקוריים, כמו בכתיבה רגילה.
+  Future<List<Bookmark>> _updateAndSaveHistory(List<Bookmark> snapshots) async {
+    final (next, sources) = await _repository.mutateInWorker(
+      _snapshotsApplier(jsonEncode(snapshots)),
+    );
+    return [
+      for (var i = 0; i < next.length; i++)
+        sources[i] < 0 ? next[i] : snapshots[sources[i]],
+    ];
+  }
+
+  // כטקסט JSON: ה-Book של טאב פתוח מצביע על עץ הקטגוריות של הספרייה.
+  // [sources] אומר לכל רשומה מאיזה snapshot היא באה (או -1).
+  static (List<Bookmark>, (List<Bookmark>, List<int>)) Function(List<Bookmark>)
+  _snapshotsApplier(String snapshots) => (current) {
+    final copies = [
+      for (final json in jsonDecode(snapshots) as List)
+        Bookmark.fromJson(castMap(json)),
+    ];
+    final next = _withSnapshots(current, copies);
+    final sources = [
+      for (final b in next) copies.indexWhere((c) => identical(c, b)),
+    ];
+    return (next, (next, sources));
+  };
+
+  /// מוחק ב-isolate הכותב את הרשומות שתואמות ל-[selected] (טקסט JSON, כמו
+  /// ב-[_snapshotsApplier]).
+  static (List<Bookmark>, List<Bookmark>) Function(List<Bookmark>)
+  _withoutMatches(String selected) => (current) {
+    final matches = _historyMatcher(
+      Bookmark.fromJson(castMap(jsonDecode(selected))),
+    );
+    final next = [
+      for (final b in current)
+        if (!matches(b)) b,
+    ];
+    return (next, next);
+  };
 
   /// רשומות ההיסטוריה של טאב: אחת לכל חלונית בטאב מפוצל, בסדר התצוגה.
   ///
@@ -363,6 +401,7 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
         index: 0,
         isSearch: true,
         semanticSearch: search,
+        createdAt: DateTime.now(),
         workspaceName: workspaceName,
         workspaceId: workspaceId,
       );
@@ -398,6 +437,7 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
         book: TextBook(title: text), // Use the original text for the book title
         index: 0, // No specific index for a search
         isSearch: true,
+        createdAt: DateTime.now(),
         // שמירת האפשרויות האפקטיביות (מורחבות מגלובלי לפר-מילה אם רלוונטי)
         // כדי שטעינה חוזרת תייצר את אותו חיפוש בדיוק
         searchOptions: searchingTab.effectiveSearchOptions(query: text),
@@ -434,6 +474,7 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
       historySlot: tab.historySlot,
       navigationHistory: navigationHistory,
       workspaceId: workspaceId,
+      createdAt: DateTime.now(),
     );
   }
 
@@ -591,9 +632,8 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
           (event.index < 0 || event.index >= state.history.length)) {
         return;
       }
-      final matches = _historyMatcher(selected ?? state.history[event.index]);
-      final updatedHistory = await _repository.mutateHistory(
-        (current) => current.where((b) => !matches(b)).toList(),
+      final updatedHistory = await _repository.mutateInWorker(
+        _withoutMatches(jsonEncode(selected ?? state.history[event.index])),
       );
       _emitWritten(emit, updatedHistory);
     } catch (e) {

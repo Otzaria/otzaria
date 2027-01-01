@@ -55,7 +55,7 @@ class PluginGroupMemberTile extends StatelessWidget {
     };
     return Semantics(
       container: true,
-      button: true,
+      // בלי button: אחרת המנוע של Windows מקריא "לחצן" ולא תיבת סימון.
       checked: selected,
       enabled: enabled,
       label: title,

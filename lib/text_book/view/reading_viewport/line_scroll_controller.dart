@@ -13,6 +13,7 @@ import 'package:otzaria/text_book/utils/reading_position.dart';
 import 'package:otzaria/text_book/utils/reading_segment_navigation.dart';
 import 'package:otzaria/text_book/utils/reading_segments.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_render.dart';
+import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/widgets/lists/jump_aware_item_scroll_controller.dart';
 import 'package:otzaria/widgets/lists/scroll_position_reanchor.dart';
 
@@ -159,6 +160,10 @@ class LineScrollController {
 
   /// היעד של [goBack] ושל [goForward], או null כשאין לאן.
   ValueListenable<ReadingHistoryEnds> get history => _history;
+
+  /// זהות הכותרת והסעיף של מקום, כשאפשר לזהות אותם בתוכן העניינים.
+  Object? historyEntryFor(ReadingAnchor anchor) =>
+      _historyEntryOf?.call(anchor);
 
   /// צילום לתפריט שנפתח כעת; ערכים זהים במיקומים שונים אינם מאוחדים.
   ReadingBackHistory get backHistory => ReadingBackHistory._(
@@ -357,6 +362,7 @@ class LineScrollController {
   /// גלילה לשורת המקור [line]. בלי תצוגה מחוברת היעד נשמר ומבוצע בחיבור.
   /// [rememberPosition] false — תנועה שאינה ניווט (החזקת מקש, סנכרון), בלי
   /// נקודת חזרה. [resolveFraction] מחזיר null כל עוד שורת היעד אינה טעונה.
+  /// כשהמערכת מבקשת להפחית אנימציות הגלילה קופצת ליעד (DD-21).
   Future<void> scrollToLine(
     int line, {
     double alignment = kReadingAnchorAlignment,
@@ -653,7 +659,7 @@ class LineScrollController {
         lineIndex: target.line,
         alignment: target.alignment,
         intraLineFraction: fraction,
-        duration: target.duration,
+        duration: AppMotion.controller(target.duration),
         curve: target.curve,
         isCurrent: () => token == _token && !_disposed,
         measure: itemBoxes.lineExtent,

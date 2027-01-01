@@ -21,7 +21,9 @@ add_executable(${BINARY_NAME} WIN32
   "splash_window.cpp"
   "startup_watchdog.cpp"
   "tab_drag_ole.cpp"
+  "system_caret.cpp"
   "taskbar_concealer.cpp"
+  "touch_keyboard.cpp"
   "utils.cpp"
   "win32_window.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
@@ -105,6 +107,8 @@ target_link_libraries(${BINARY_NAME} PRIVATE "propsys.lib")
 target_link_libraries(${BINARY_NAME} PRIVATE "psapi.lib")
 # comctl32 — SetWindowSubclass של phantom_mouse_button_filter.cpp ו-shift_key_normalizer.cpp.
 target_link_libraries(${BINARY_NAME} PRIVATE "comctl32.lib")
+# סמן המערכת: בדיקת הרכבת IME (system_caret.cpp).
+target_link_libraries(${BINARY_NAME} PRIVATE "imm32.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 add_dependencies(${BINARY_NAME} otzaria_crash_wer)

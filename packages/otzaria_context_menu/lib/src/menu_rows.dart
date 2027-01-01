@@ -341,6 +341,47 @@ Iterable<double> _appMenuPreferredWidths<T>(
   }
 }
 
+/// רוחב התווית של כל אחת מ-[labels] בשורת תפריט, בפסקה אחת לכל מנה.
+List<double> measureAppMenuLabelWidths(
+  AppMenuMetrics metrics,
+  List<String> labels,
+  TextScaler textScaler,
+) {
+  final style = TextStyle(
+    fontFamily: _platformFontFamily,
+    fontSize: metrics.fontSize,
+    fontWeight: metrics.itemFontWeight,
+  );
+  final widths = List<double>.filled(labels.length, 0);
+  void measure(List<int> batch) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: batch.map((i) => labels[i]).join('\n'),
+        style: style,
+      ),
+      textDirection: TextDirection.rtl,
+      textScaler: textScaler,
+    )..layout();
+    final lines = painter.computeLineMetrics();
+    for (final (k, i) in batch.indexed) {
+      widths[i] = batch.length == 1 ? painter.width : lines[k].width;
+    }
+    painter.dispose();
+  }
+
+  var batch = <int>[];
+  for (final (i, label) in labels.indexed) {
+    if (_independentParagraphLabel.hasMatch(label)) {
+      measure([i]);
+    } else if ((batch..add(i)).length == _kLabelsPerMeasurement) {
+      measure(batch);
+      batch = [];
+    }
+  }
+  if (batch.isNotEmpty) measure(batch);
+  return widths;
+}
+
 ButtonStyle buildAppSubmenuItemStyle(
   BuildContext context,
   AppMenuMetrics metrics, {

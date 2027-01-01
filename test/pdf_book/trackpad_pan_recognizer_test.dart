@@ -276,6 +276,44 @@ void main() {
       expect(panEndVelocities.single.dx, closeTo(8000 / 129, 0.001));
     });
 
+    // #8664: עדכון אחד של 40px ב-24ms נתן מהירות שזרקה את הדף 470px.
+    for (final (pans, atMs, endMs) in [
+      ([-40.0], [16], 24),
+      ([-512.0], [120], 150),
+      ([-2.0, -128.0], [40, 90], 129),
+      ([-20.0, -40.0, -60.0], [16, 32, 48], 64),
+    ]) {
+      testWidgets(
+        'החלקה אחרי מחווה קצרה עוברת לכל היותר את מרחק האצבעות: $pans',
+        (tester) async {
+          await tester.pumpWidget(buildHarness());
+          await flick(tester, pans: pans, atMs: atMs, endMs: endMs);
+
+          final velocity = panEndVelocities.single.dy;
+          expect(velocity, lessThan(0));
+          expect(
+            ClampingScrollSimulation(
+              position: 0,
+              velocity: velocity,
+            ).x(double.infinity).abs(),
+            lessThanOrEqualTo(-pans.last + 0.01),
+          );
+        },
+      );
+    }
+
+    testWidgets('מחווה רציפה שומרת על מהירות ההרמה המחושבת', (tester) async {
+      await tester.pumpWidget(buildHarness());
+      await flick(
+        tester,
+        pans: [-20, -40, -60, -80],
+        atMs: [16, 32, 48, 64],
+        endMs: 80,
+      );
+
+      expect(panEndVelocities.single.dy, closeTo(-1250, 0.01));
+    });
+
     testWidgets('מחווה ארוכה עם עצירה לפני ההרמה אינה נחשבת החלקה', (
       tester,
     ) async {
@@ -407,6 +445,46 @@ void main() {
     expect(updates.map((event) => event.position), everyElement(center));
     expect(updates.first.panDelta, const Offset(2, 4));
     expect(forwardedEvents.last, isA<PointerPanZoomEndEvent>());
+  });
+
+  testWidgets('scale מרוצד בגלילה אינו הופך אותה לצביטה (#7887)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildHarness(forwardScaling: true));
+    final gesture = await tester.createGesture(
+      kind: PointerDeviceKind.trackpad,
+    );
+    const center = Offset(400, 300);
+    await gesture.panZoomStart(center);
+    await gesture.panZoomUpdate(center, pan: const Offset(0, 8), scale: 1.0001);
+    await gesture.panZoomUpdate(center, pan: const Offset(0, 20), scale: 0.99);
+    await gesture.panZoomUpdate(center, pan: const Offset(0, 30), scale: 1.01);
+    await gesture.panZoomEnd();
+
+    expect(panDeltas, const [Offset(0, 8), Offset(0, 12), Offset(0, 10)]);
+    expect(forwardedEvents, isEmpty);
+    expect(panEnds, 1);
+  });
+
+  testWidgets('צביטה איטית אחרי גלילה מעבירה את כל ה-scale של המחווה (#7887)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildHarness(forwardScaling: true));
+    final gesture = await tester.createGesture(
+      kind: PointerDeviceKind.trackpad,
+    );
+    const center = Offset(400, 300);
+    await gesture.panZoomStart(center);
+    await gesture.panZoomUpdate(center, pan: const Offset(0, 8));
+    await gesture.panZoomUpdate(center, pan: const Offset(0, 8), scale: 1.01);
+    await gesture.panZoomUpdate(center, pan: const Offset(0, 8), scale: 1.02);
+    await gesture.panZoomUpdate(center, pan: const Offset(0, 8), scale: 1.3);
+    await gesture.panZoomEnd();
+
+    final updates = forwardedEvents
+        .whereType<PointerPanZoomUpdateEvent>()
+        .toList();
+    expect(updates.map((event) => event.scale), [1.02, 1.3]);
   });
 
   testWidgets('פירוק בזמן pan מאפס את נעילת הציר פעם אחת', (tester) async {

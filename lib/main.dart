@@ -100,6 +100,8 @@ import 'package:otzaria/core/windowing/dock_progress_listener.dart';
 import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/core/windowing/window_opener.dart';
 import 'package:otzaria/core/windowing/window_manager_app_window_controller.dart';
+import 'package:otzaria/core/windowing/windows_system_caret.dart';
+import 'package:otzaria/core/windowing/windows_touch_keyboard.dart';
 import 'package:otzaria/settings/services/backup_service.dart';
 import 'package:otzaria/core/http_client_registry.dart';
 import 'package:otzaria/plugins/services/plugin_report_service.dart';
@@ -117,6 +119,7 @@ import 'package:otzaria/plugins/database/plugin_database_bootstrap.dart';
 import 'package:logging/logging.dart';
 import 'package:otzaria/update/app_release_version.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:otzaria/theme/system_motion.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/widgets/misc/app_cursors.dart';
 import 'package:otzaria/widgets/misc/restart_widget.dart';
@@ -415,6 +418,9 @@ void main(List<String> args) async {
   // ינהל אותו בעצמו. ראו "ניהול הבהוב הסמן" ב-rtl_text_field.dart.
   EditableText.debugDeterministicCursor = true;
 
+  // "אפקטי הנפשה" ומשך ההודעות של Windows: קריאה אחת בערוץ, לא חוסמת.
+  unawaited(SystemMotion.init());
+
   unawaited(_runDeferredCursorSetup());
 
   await StartupTimeline.instance.phase('earlyInit', () async {
@@ -607,6 +613,9 @@ Future<void> _runAppBootstrap() async {
       windowManager.ensureInitialized,
     );
     if (Platform.isWindows) {
+      WindowsTouchKeyboard.instance.install();
+      // סמן המערכת אחרי שדה הכתיבה (זכוכית מגדלת "עקוב אחרי סמן הטקסט").
+      WindowsSystemCaret.instance.install();
       // בעלי דיאלוגי הקבצים מהחלון הראשי; בלי לעכב את העלייה.
       unawaited(
         windowManager.getId().then<void>(

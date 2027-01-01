@@ -332,6 +332,9 @@ class PdfExportInstrumentation : Instrumentation() {
             },
             nowMillis = SystemClock::uptimeMillis,
             pauseMillis = SystemClock::sleep,
+            // Includes the first DocumentsUI launch on a freshly booted emulator.
+            timeoutMillis = 60_000,
+            describeOnTimeout = ::describeActiveWindow,
         )
         val pickerPackage = root.packageName.toString()
         clickWhenReady("fixture root in real picker", pickerPackage) {
@@ -357,6 +360,16 @@ class PdfExportInstrumentation : Instrumentation() {
             it.text?.toString()?.equals("Allow", true) == true
         }
         return pickerPackage
+    }
+
+    private fun describeActiveWindow(): String {
+        val root = uiAutomation.rootInActiveWindow ?: return "Active window: none"
+        val labels = nodes(root).filter { it.isVisibleToUser }
+            .flatMap { listOfNotNull(it.text, it.contentDescription) }
+            .map { it.toString().take(60) }
+            .filter { it.isNotBlank() }
+            .distinct().take(30)
+        return "Active window: ${root.packageName}; visible: $labels"
     }
 
     private fun documentsUiRoot(expectedPackage: String? = null): AccessibilityNodeInfo? =

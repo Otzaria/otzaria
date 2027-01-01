@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/widgets/layout/app_card.dart';
+import 'package:otzaria/widgets/lists/compact_list_row.dart';
 import 'package:otzaria/core/user_state/user_state_database.dart';
 import 'package:otzaria/core/user_state/user_state_list_store.dart';
 import 'package:otzaria/core/user_state/window_session_store.dart';
@@ -13,6 +13,8 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_dock.dart';
 import 'package:otzaria/navigation/navigation_repository.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
@@ -27,7 +29,7 @@ import 'package:otzaria/plugins/services/plugin_restore_state_store.dart';
 import 'package:otzaria/plugins/services/plugin_unsaved_changes_registry.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_event.dart';
-import 'package:otzaria/workspaces/view/workspace_switcher_dialog.dart';
+import 'package:otzaria/workspaces/view/workspaces_view.dart';
 import 'package:otzaria/workspaces/workspace.dart';
 import 'package:otzaria/workspaces/workspace_repository.dart';
 
@@ -37,6 +39,12 @@ PdfBookTab leaf(String title) => PdfBookTab(
   book: PdfBook(title: title, path: '/nonexistent/$title.pdf'),
   pageNumber: 1,
 );
+
+/// מפרק את המסך, וממתין לשחרור המושהה של הכרטיסיות שהוחלפו.
+Future<void> _unmount(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pump(const Duration(milliseconds: 400));
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -351,23 +359,29 @@ void main() {
     },
   );
 
-  Future<_DialogHarness> openDialog(
+  Future<_FlyoutHarness> openFlyout(
     WidgetTester tester, {
     required List<Workspace> workspaces,
     List<OpenedTab> liveTabs = const [],
-    Screen screen = Screen.library,
+    Screen screen = Screen.settings,
     Completer<void>? replaceGate,
     Completer<void>? afterReplaceGate,
   }) async {
     await repository.replaceWorkspaces(workspaces, workspaces.first.id);
-    final harness = _DialogHarness(repository, replaceGate, afterReplaceGate);
-    addTearDown(harness.close);
+    final harness = _FlyoutHarness(repository, replaceGate, afterReplaceGate);
+    addTearDown(() async {
+      // בדיקה שנכשלה לפני שחרור השער לא תיתקע בסגירת ה-bloc.
+      for (final gate in [?replaceGate, ?afterReplaceGate]) {
+        if (!gate.isCompleted) gate.complete();
+      }
+      await harness.close();
+    });
     if (liveTabs.isNotEmpty) {
       final loaded = harness.tabs.stream.firstWhere((s) => s.tabs.isNotEmpty);
       harness.tabs.add(ReplaceAllTabs(liveTabs, 0));
       await loaded;
     }
-    if (screen != Screen.library) {
+    if (harness.navigation.state.currentScreen != screen) {
       final navigated = harness.navigation.stream.firstWhere(
         (s) => s.currentScreen == screen,
       );
@@ -381,7 +395,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(harness.widget);
-    await tester.tap(find.text('פתח'));
+    final flyouts = TitleBarFlyoutController.current
+      ..open(TitleBarFlyout.workspaces);
+    addTearDown(flyouts.close);
     await tester.pumpAndSettle();
     return harness;
   }
@@ -394,7 +410,7 @@ void main() {
           final liveTabs = snapshotHasBooks
               ? <OpenedTab>[]
               : [leaf('ספר זמני')];
-          final harness = await openDialog(
+          final harness = await openFlyout(
             tester,
             workspaces: [
               Workspace(
@@ -404,18 +420,15 @@ void main() {
               ),
             ],
             liveTabs: liveTabs,
-            screen: snapshotHasBooks ? Screen.library : Screen.reading,
           );
           await tester.tap(_tile('קבוע'));
           await tester.pumpAndSettle();
           final hasBooks = pinned ? snapshotHasBooks : liveTabs.isNotEmpty;
           expect(harness.tabs.state.tabs.isNotEmpty, hasBooks);
-          expect(
-            harness.navigation.state.currentScreen,
-            hasBooks ? Screen.reading : Screen.library,
-          );
-          expect(find.byType(WorkspaceSwitcherDialog), findsNothing);
-          await tester.pumpWidget(const SizedBox.shrink());
+          // גם בלי ספרים: המצב הריק של הקריאה הוא דף הפתיחה.
+          expect(harness.navigation.state.currentScreen, Screen.reading);
+          expect(find.byType(WorkspacesView), findsNothing);
+          await _unmount(tester);
         },
       );
     }
@@ -426,7 +439,7 @@ void main() {
     (tester) async {
       final gate = Completer<void>();
       final target = Workspace(name: 'יעד', tabs: []);
-      final harness = await openDialog(
+      final harness = await openFlyout(
         tester,
         workspaces: [
           Workspace(name: 'מקור', tabs: []),
@@ -446,22 +459,22 @@ void main() {
       await tester.tap(_tile('יעד'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(harness.navigation.state.currentScreen, Screen.library);
-      expect(find.byType(WorkspaceSwitcherDialog), findsOneWidget);
+      expect(harness.navigation.state.currentScreen, Screen.settings);
+      expect(find.byType(WorkspacesView), findsOneWidget);
       gate.complete();
       await tester.pumpAndSettle();
       expect(harness.workspace.state.activeWorkspaceId, target.id);
       expect(harness.tabs.state.tabs.single.title, 'נוסף בחלון אחר');
       expect(harness.navigation.state.currentScreen, Screen.reading);
-      await tester.pumpWidget(const SizedBox.shrink());
+      await _unmount(tester);
     },
   );
 
-  testWidgets('save failure preserves live tabs, screen and dialog', (
+  testWidgets('save failure preserves live tabs, screen and flyout', (
     tester,
   ) async {
     final source = Workspace(name: 'מקור', tabs: []);
-    final harness = await openDialog(
+    final harness = await openFlyout(
       tester,
       workspaces: [
         source,
@@ -477,16 +490,16 @@ void main() {
     expect(harness.workspace.state.activeWorkspaceId, source.id);
     expect(harness.tabs.state.tabs.single.title, 'חי');
     expect(harness.navigation.state.currentScreen, Screen.reading);
-    expect(find.byType(WorkspaceSwitcherDialog), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
+    expect(find.byType(WorkspacesView), findsOneWidget);
+    await _unmount(tester);
   });
 
-  testWidgets('target removed remotely does not navigate or close dialog', (
+  testWidgets('target removed remotely does not navigate or close the flyout', (
     tester,
   ) async {
     final source = Workspace(name: 'מקור', tabs: []);
     final target = Workspace(name: 'יעד', tabs: [leaf('יעד')]);
-    final harness = await openDialog(tester, workspaces: [source, target]);
+    final harness = await openFlyout(tester, workspaces: [source, target]);
     await repository.mutateWorkspaces(
       (ws) => ws.where((w) => w.id != target.id).toList(),
     );
@@ -494,9 +507,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(harness.workspace.state.activeWorkspaceId, source.id);
     expect(harness.tabs.state.tabs, isEmpty);
-    expect(harness.navigation.state.currentScreen, Screen.library);
-    expect(find.byType(WorkspaceSwitcherDialog), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
+    expect(harness.navigation.state.currentScreen, Screen.settings);
+    expect(find.byType(WorkspacesView), findsOneWidget);
+    await _unmount(tester);
   });
 
   testWidgets(
@@ -509,7 +522,7 @@ void main() {
         () => PluginUnsavedChangesRegistry.instance.removeInstance(key),
       );
       final pinned = Workspace(name: 'קבוע', tabs: [], isPinned: true);
-      final harness = await openDialog(
+      final harness = await openFlyout(
         tester,
         workspaces: [pinned],
         liveTabs: [plugin],
@@ -523,14 +536,14 @@ void main() {
       expect(harness.navigation.state.currentScreen, Screen.reading);
       expect(harness.workspace.state.activeWorkspaceId, pinned.id);
       expect((await repository.loadWorkspaces()).$1.single.tabs, isEmpty);
-      expect(find.byType(WorkspaceSwitcherDialog), findsOneWidget);
+      expect(find.byType(WorkspacesView), findsOneWidget);
       PluginUnsavedChangesRegistry.instance.removeInstance(key);
       await tester.tap(_tile('קבוע'));
       await tester.pumpAndSettle();
       expect(harness.tabs.state.tabs, isEmpty);
-      expect(harness.navigation.state.currentScreen, Screen.library);
-      expect(find.byType(WorkspaceSwitcherDialog), findsNothing);
-      await tester.pumpWidget(const SizedBox.shrink());
+      expect(harness.navigation.state.currentScreen, Screen.reading);
+      expect(find.byType(WorkspacesView), findsNothing);
+      await _unmount(tester);
     },
   );
 
@@ -545,7 +558,7 @@ void main() {
     );
     final source = Workspace(name: 'מקור', tabs: [], isPinned: true);
     final target = Workspace(name: 'יעד', tabs: []);
-    final harness = await openDialog(
+    final harness = await openFlyout(
       tester,
       workspaces: [source, target],
       liveTabs: [plugin],
@@ -568,37 +581,40 @@ void main() {
     expect(saved.tabs.map((t) => t.title), ['שינויים', 'נוסף בזמן האישור']);
     expect(saved.activeTabIndex, 1);
     expect(harness.workspace.state.activeWorkspaceId, target.id);
-    expect(harness.navigation.state.currentScreen, Screen.library);
-    await tester.pumpWidget(const SizedBox.shrink());
+    expect(harness.navigation.state.currentScreen, Screen.reading);
+    await _unmount(tester);
   });
 
-  testWidgets('closing dialog during replacement ignores late navigation', (
-    tester,
-  ) async {
-    final gate = Completer<void>();
-    final harness = await openDialog(
+  testWidgets(
+    'closing the flyout during replacement still navigates to the tabs',
+    (
       tester,
-      workspaces: [
-        Workspace(name: 'קבוע', tabs: [leaf('קבוע')], isPinned: true),
-      ],
-      replaceGate: gate,
-    );
-    await tester.tap(_tile('קבוע'));
-    await tester.pump();
-    final dialogContext = tester.element(find.byType(WorkspaceSwitcherDialog));
-    Navigator.of(dialogContext).pop();
-    gate.complete();
-    await tester.pumpAndSettle();
-    expect(harness.navigation.state.currentScreen, Screen.library);
-    expect(find.text('פתח'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
+    ) async {
+      final gate = Completer<void>();
+      final harness = await openFlyout(
+        tester,
+        workspaces: [
+          Workspace(name: 'קבוע', tabs: [leaf('קבוע')], isPinned: true),
+        ],
+        replaceGate: gate,
+      );
+      await tester.tap(_tile('קבוע'));
+      await tester.pump();
+      TitleBarFlyoutController.current.close();
+      await tester.pump();
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(harness.navigation.state.currentScreen, Screen.reading);
+      expect(find.byType(WorkspacesView), findsNothing);
+      await _unmount(tester);
+    },
+  );
 
   testWidgets('multiple taps during replacement perform a single switch', (
     tester,
   ) async {
     final gate = Completer<void>();
-    final harness = await openDialog(
+    final harness = await openFlyout(
       tester,
       workspaces: [
         Workspace(name: 'מקור', tabs: []),
@@ -616,8 +632,8 @@ void main() {
     expect(harness.replacements, 1);
     expect(harness.navigation.state.currentScreen, Screen.reading);
     expect(harness.workspace.state.activeWorkspace!.name, 'יעד');
-    expect(find.text('פתח'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
+    expect(find.byType(WorkspacesView), findsNothing);
+    await _unmount(tester);
   });
 
   for (final pinned in [false, true]) {
@@ -632,7 +648,7 @@ void main() {
         final target = Workspace(name: 'יעד', tabs: []);
         final moving = leaf('מועבר');
         final remaining = leaf('נשאר');
-        final harness = await openDialog(
+        final harness = await openFlyout(
           tester,
           workspaces: [source, target],
           liveTabs: [moving, remaining],
@@ -694,7 +710,7 @@ void main() {
         );
         expect(saved.last.tabs.map((tab) => tab.title), ['מועבר']);
         expect(harness.tabs.state.tabs, [remaining]);
-        await tester.pumpWidget(const SizedBox.shrink());
+        await _unmount(tester);
       },
     );
   }
@@ -709,7 +725,7 @@ void main() {
       );
       final target = Workspace(name: 'יעד', tabs: [leaf('טאבי יעד')]);
       final gate = Completer<void>();
-      final harness = await openDialog(
+      final harness = await openFlyout(
         tester,
         workspaces: [source, target],
         liveTabs: [leaf('חי')],
@@ -748,20 +764,23 @@ void main() {
       final saved = (await repository.loadWorkspaces()).$1;
       expect(saved.first.tabs.single.title, 'קבוע');
       expect(saved.last.tabs.single.title, 'טאבי יעד');
-      await tester.pumpWidget(const SizedBox.shrink());
+      await _unmount(tester);
     },
   );
 }
 
 Finder _tile(String name) => find
     .descendant(
-      of: find.ancestor(of: find.text(name), matching: find.byType(AppCard)),
+      of: find.ancestor(
+        of: find.text(name),
+        matching: find.byType(CompactListRow),
+      ),
       matching: find.byType(InkWell),
     )
     .first;
 
-class _DialogHarness {
-  _DialogHarness(
+class _FlyoutHarness {
+  _FlyoutHarness(
     WorkspaceRepository repository,
     Completer<void>? replaceGate,
     Completer<void>? afterReplaceGate,
@@ -798,15 +817,12 @@ class _DialogHarness {
       BlocProvider<NavigationBloc>.value(value: navigation),
     ],
     child: MaterialApp(
-      home: Builder(
-        builder: (context) => Scaffold(
-          body: TextButton(
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) => const WorkspaceSwitcherDialog(),
-            ),
-            child: const Text('פתח'),
-          ),
+      home: const Scaffold(
+        body: Row(
+          children: [
+            TitleBarFlyoutDock(),
+            Expanded(child: SizedBox()),
+          ],
         ),
       ),
     ),

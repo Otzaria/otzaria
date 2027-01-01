@@ -62,6 +62,7 @@ const Set<String> kValidatorKnownTables = {
   'banner',
   'book_banner',
   'book_protection',
+  'book_partial',
   'line_divine_name',
   'line_note',
   'line_note_divine_name',
@@ -231,6 +232,7 @@ class _Caps {
           col('book_banner', 'bannerId'),
       'hasBookProtection':
           col('book_protection', 'bookId') && col('book_protection', 'level'),
+      'hasPartialBooks': col('book_partial', 'bookId'),
       'hasExternalLinks':
           books &&
           col('external_link', 'sourceBookId') &&

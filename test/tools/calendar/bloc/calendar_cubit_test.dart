@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
@@ -8,6 +9,7 @@ import 'package:googleapis/calendar/v3.dart' as cal;
 import 'package:hive_ce/hive.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/hive_data_provider.dart';
+import 'package:otzaria/plugins/adapters/plugin_calendar_adapter.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/settings_exports.dart';
@@ -56,6 +58,30 @@ class _CountingEvent extends CustomEvent {
 
 /// Mock שמחזיר תשובות מוגדרות מראש לפי סדר הקריאה.
 /// כל תשובה היא Future — אפשר להשתמש ב-Future.delayed כדי להאט קריאה.
+/// רשומות שכל קריאה שלהן תופסת 1ms, כדי שהבדיקה לא תלויה במהירות המחשב.
+class _SlowRecords extends ListBase<Map<String, dynamic>> {
+  _SlowRecords(this.length);
+
+  @override
+  int length;
+
+  @override
+  Map<String, dynamic> operator [](int index) {
+    final busy = Stopwatch()..start();
+    while (busy.elapsedMicroseconds < 1000) {}
+    return {
+      'plugin_id': 'org.example.plugin',
+      'key': '$index',
+      'scope': 'global',
+      'payload_json': '{"title":"$index","startsAt":"2026-12-20T10:00:00"}',
+    };
+  }
+
+  @override
+  void operator []=(int index, Map<String, dynamic> value) =>
+      throw UnsupportedError('read-only');
+}
+
 class _SequencedPluginAdapter implements CalendarPluginSource {
   final List<Future<List<CustomEvent>>> _responses;
   int _call = 0;
@@ -796,6 +822,101 @@ void main() {
         cubit.close();
       },
     );
+  });
+
+  group('schedulePluginEventsRefresh — איחוד פרסומים רצופים', () {
+    Future<CalendarCubit> buildCubit(CalendarPluginSource adapter) async {
+      final cubit = CalendarCubit(
+        settingsRepository: _InMemorySettingsRepository(),
+        notificationService: _FakeNotificationService(),
+        googleCalendarService: _FakeGoogleCalendarService(),
+        pluginCalendarAdapter: adapter,
+      );
+      addTearDown(cubit.close);
+      await cubit.initialized;
+      return cubit;
+    }
+
+    test('מאות פרסומים ברצף טוענים את האירועים פעם אחת', () async {
+      final fresh = _buildUserEvent(id: 'plugin:fresh');
+      final adapter = _SequencedPluginAdapter([
+        Future.value([]),
+        Future.value([fresh]),
+      ]);
+      final cubit = await buildCubit(adapter);
+      final before = adapter._call;
+      for (var i = 0; i < 300; i++) {
+        cubit.schedulePluginEventsRefresh();
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(adapter._call - before, 1);
+      expect(cubit.state.events.single.id, fresh.id);
+    });
+
+    test('פרסום בזמן טעינה גורר טעינה אחת נוספת, רק אחריה', () async {
+      final loading = Completer<List<CustomEvent>>();
+      final fresh = _buildUserEvent(id: 'plugin:fresh');
+      final adapter = _SequencedPluginAdapter([
+        Future.value([]),
+        loading.future,
+        Future.value([fresh]),
+      ]);
+      final cubit = await buildCubit(adapter);
+      final before = adapter._call;
+      cubit.schedulePluginEventsRefresh();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      for (var i = 0; i < 20; i++) {
+        cubit.schedulePluginEventsRefresh();
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(adapter._call - before, 1);
+
+      loading.complete([]);
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(adapter._call - before, 2);
+      expect(cubit.state.events.single.id, fresh.id);
+    });
+
+    test('שינוי ספר בזמן טעינה פוסל אירועים של הספר הקודם', () async {
+      final loading = Completer<List<CustomEvent>>();
+      final previous = _buildUserEvent(id: 'plugin:previous');
+      final fresh = _buildUserEvent(id: 'plugin:fresh');
+      final adapter = _SequencedPluginAdapter([
+        Future.value([]),
+        loading.future,
+        Future.value([fresh]),
+      ]);
+      final cubit = await buildCubit(adapter);
+      final emitted = <String>[];
+      final subscription = cubit.stream.listen(
+        (state) => emitted.addAll(state.events.map((event) => event.id)),
+      );
+      addTearDown(subscription.cancel);
+
+      final before = adapter._call;
+      cubit.schedulePluginEventsRefresh(currentBookUid: 'previous');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(adapter._call - before, 1);
+
+      cubit.schedulePluginEventsRefresh(currentBookUid: 'current');
+      loading.complete([previous]);
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+
+      expect(emitted, isNot(contains(previous.id)));
+      expect(cubit.state.events.single.id, fresh.id);
+    });
+  });
+
+  test('טעינה ארוכה של אירועי תוסף מפנה את חוט הממשק באמצע', () async {
+    final adapter = PluginCalendarAdapter(
+      recordsLoader: (_) async => _SlowRecords(40),
+    );
+    var turns = 0;
+    final timer = Timer.periodic(Duration.zero, (_) => turns++);
+    final events = await adapter.loadAllPluginEvents();
+    timer.cancel();
+    expect(events.map((e) => e.title), [for (var i = 0; i < 40; i++) '$i']);
+    expect(turns, greaterThan(1));
   });
 
   group('refreshPluginEvents — העברת זהות הספר', () {

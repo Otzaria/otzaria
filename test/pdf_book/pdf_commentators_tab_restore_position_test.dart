@@ -65,6 +65,7 @@ void main() {
     );
     addTearDown(tab.dispose);
     await show(tester, tab);
+    // שורת ההתחלה במספור Link.index1: 'משנה ז' בשורה 10 מאפס היא 11.
     int? shownLine() => tester
         .widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel))
         .lineStartOverride;
@@ -77,7 +78,7 @@ void main() {
     }
     await tester.tap(find.widgetWithText(NavTreeTile, 'משנה ז'));
     await tester.pump();
-    expect(shownLine(), 10);
+    expect(shownLine(), 11);
 
     final bookmark = await bookmarkFromReadingTab(tab);
     expect(bookmark?.ref, contains('משנה ז'), reason: 'history on close');
@@ -89,7 +90,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await show(tester, restored);
 
-    expect(shownLine(), 10, reason: 'session restore');
+    expect(shownLine(), 11, reason: 'session restore');
     final historyRecord = Bookmark.fromJson(
       bookmark!.copyWith(label: 'שם תצוגה מותאם').toJson(),
     );
@@ -98,7 +99,7 @@ void main() {
     fromHistory.sourceTab.pdfHeadings = _headings();
     await tester.pumpWidget(const SizedBox.shrink());
     await show(tester, fromHistory);
-    expect(shownLine(), 10, reason: 'history restore without page mapping');
+    expect(shownLine(), 11, reason: 'history restore without page mapping');
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

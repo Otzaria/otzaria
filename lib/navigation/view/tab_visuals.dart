@@ -8,6 +8,7 @@ import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
 import 'package:otzaria/semantic_search/bloc/semantic_results_bloc.dart';
+import 'package:otzaria/settings/l10n/settings_text.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/pdf_commentators_tab.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
@@ -225,7 +226,12 @@ Widget buildFadedTabTitle(
               title.substring(0, title.length - suffix.length),
             ),
           ),
-          Text(suffix, maxLines: 1, softWrap: false),
+          // הפסיק נשאר ליד שם הספר; רק המיקום מבודד (issue #8372).
+          Text(
+            ', ${context.contentText(splitLocation)}',
+            maxLines: 1,
+            softWrap: false,
+          ),
         ],
       );
     },
@@ -233,9 +239,10 @@ Widget buildFadedTabTitle(
 }
 
 /// TextOverflow.fade מציג בעברית את הסוף, לכן משתמשים ב-OverflowBox וב-ClipRect.
-Widget _buildFadedText(String title) => LayoutBuilder(
+Widget _buildFadedText(String rawTitle) => LayoutBuilder(
   builder: (context, constraints) {
     final direction = Directionality.of(context);
+    final title = context.contentText(rawTitle);
     final titleBox = OverflowBox(
       alignment: AlignmentDirectional.centerStart,
       minWidth: 0,
@@ -460,11 +467,11 @@ class TabTitleTooltip extends StatelessWidget {
     );
     final truncated = width > available + 0.5;
     if (!truncated && message == title) return child;
-    return _tooltip;
+    return _tooltip(context);
   }
 
-  Widget get _tooltip => Tooltip(
-    message: message,
+  Widget _tooltip(BuildContext context) => Tooltip(
+    message: context.contentText(message),
     triggerMode: triggerMode,
     child: child,
   );
@@ -475,13 +482,13 @@ class TabTitleTooltip extends StatelessWidget {
     if (thumbnail != null) {
       return TabThumbnailTooltip(
         source: thumbnail,
-        message: message,
+        message: context.contentText(message),
         triggerMode: triggerMode,
         anchorContext: anchorContext,
         child: child,
       );
     }
-    if (alwaysShow) return _tooltip;
+    if (alwaysShow) return _tooltip(context);
     final available = titleWidth;
     if (available != null) {
       return _wrapIfNeeded(

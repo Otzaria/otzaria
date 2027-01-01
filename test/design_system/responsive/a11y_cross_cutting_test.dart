@@ -27,6 +27,7 @@ import 'package:otzaria/widgets/smart_text/raised_markers.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:otzaria/widgets/dialogs/input_dialog.dart';
+import 'package:otzaria/widgets/lists/compact_list_row.dart';
 import 'package:otzaria/widgets/lists/items_list_view.dart';
 
 import '../../helpers/memory_settings_cache.dart';
@@ -51,13 +52,25 @@ late _Log _log;
 Widget _list(_Log log) => ItemsListView(
   items: _items,
   onItemTap: (_, _, _) {},
-  onDelete: (_, index) => log.deleted.add('$index'),
-  onClearAll: (_) {},
-  onEdit: (_, _, index) => log.edited.add('$index'),
+  actionsBuilder: (_, item) {
+    final index = '${_items.indexOf(item as Bookmark)}';
+    return [
+      CompactRowAction(
+        icon: FluentIcons.edit_24_regular,
+        tooltip: 'ערוך תיאור',
+        onPressed: () => log.edited.add(index),
+      ),
+      CompactRowAction(
+        icon: FluentIcons.delete_24_regular,
+        tooltip: 'מחק',
+        isDestructive: true,
+        onPressed: () => log.deleted.add(index),
+      ),
+    ];
+  },
   hintText: 'חיפוש',
   emptyText: 'ריק',
   notFoundText: 'לא נמצא',
-  clearAllText: 'נקה הכל',
 );
 
 FocusNode _focusRow(WidgetTester tester, String title) {

@@ -8,13 +8,19 @@ import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
-import 'package:otzaria/tools/tools_launcher_controller.dart';
+import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/bloc/tabs_state.dart';
+import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/windowing/mac_menu_bar.dart';
+
+import '../../support/side_panel_harness.dart';
 
 class _SettingsBloc extends Cubit<SettingsState> implements SettingsBloc {
   _SettingsBloc()
@@ -25,11 +31,18 @@ class _SettingsBloc extends Cubit<SettingsState> implements SettingsBloc {
 
 class _NavigationBloc extends Bloc<NavigationEvent, NavigationState>
     implements NavigationBloc {
-  _NavigationBloc()
-    : super(const NavigationState(currentScreen: Screen.settings)) {
+  _NavigationBloc([Screen screen = Screen.settings])
+    : super(NavigationState(currentScreen: screen)) {
     on<NavigationEvent>((event, _) => events.add(event));
   }
   final events = <NavigationEvent>[];
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _TabsBloc extends Cubit<TabsState> implements TabsBloc {
+  _TabsBloc(SearchingTab tab)
+    : super(TabsState(tabs: [tab], currentTabIndex: 0));
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -43,6 +56,54 @@ Iterable<PlatformMenuItem> _items(Iterable<PlatformMenuItem> menus) sync* {
 }
 
 void main() {
+  for (final screen in [Screen.settings, Screen.search]) {
+    testWidgets(
+      'תפריט עיון עם כרטיסיית חיפוש, מתוך $screen',
+      (tester) async {
+        final settings = _SettingsBloc();
+        final navigation = _NavigationBloc(screen);
+        final tab = SearchingTab.newSearch('חיפוש', '');
+        final tabs = _TabsBloc(tab);
+        addTearDown(tab.dispose);
+        addTearDown(settings.close);
+        addTearDown(navigation.close);
+        addTearDown(tabs.close);
+        await tester.pumpWidget(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider<SettingsBloc>.value(value: settings),
+              BlocProvider<NavigationBloc>.value(value: navigation),
+              BlocProvider<TabsBloc>.value(value: tabs),
+            ],
+            child: MacMenuBar(
+              child: MaterialApp(
+                navigatorKey: navigatorKey,
+                home: const SizedBox(),
+              ),
+            ),
+          ),
+        );
+        final menu = tester.widget<PlatformMenuBar>(
+          find.byType(PlatformMenuBar),
+        );
+        _items(menu.menus)
+            .singleWhere((item) => item.label == 'עיון')
+            .onSelected!();
+        await tester.pump();
+        expect(
+          navigation.events.single,
+          isA<NavigateToScreen>().having(
+            (event) => event.screen,
+            'screen',
+            screen == Screen.settings ? Screen.search : Screen.reading,
+          ),
+        );
+      },
+      skip: !Platform.isMacOS,
+      variant: TargetPlatformVariant({TargetPlatform.macOS}),
+    );
+  }
+
   for (final extraRoute in [false, true]) {
     testWidgets(
       'תפריט מק מכבד התקנה חסומה, שכבה נוספת: $extraRoute',
@@ -57,8 +118,7 @@ void main() {
         focus.librarySearchController.selection = const TextSelection.collapsed(
           offset: 2,
         );
-        final tools = ToolsLauncherController.instance;
-        final initialTools = tools.openCount;
+        addTearDown(resetTestSidePanels);
         addTearDown(() async {
           await settings.close();
           await navigation.close();
@@ -112,13 +172,20 @@ void main() {
           );
           await tester.pumpAndSettle();
         }
-        for (final label in ['ספרייה', 'כלים', 'סימניות', 'הגדרות…']) {
+        for (final label in [
+          'ספרייה',
+          'כלים',
+          'הרחבות',
+          'סימניות',
+          'הגדרות…',
+        ]) {
           selectMenu(label);
           await tester.pumpAndSettle();
           expect(find.text('התקנה פעילה'), findsOneWidget);
           expect(find.text('שכבה נוספת'), findsNothing);
           expect(navigation.events, isEmpty);
-          expect(tools.openCount, initialTools);
+          expect(testSidePanels.isOpen, isFalse);
+          expect(TitleBarFlyoutController.current.flyout, isNull);
           expect(focus.librarySearchController.selection.baseOffset, 2);
         }
         dismissible.value = true;
@@ -126,8 +193,12 @@ void main() {
         selectMenu('ספרייה');
         await tester.pumpAndSettle();
         expect(find.text('התקנה פעילה'), findsNothing);
-        expect(navigation.events, [const NavigateToScreen(Screen.library)]);
+        expect(testSidePanels.panel, SidePanel.library);
+        expect(navigation.events, isEmpty);
         expect(focus.librarySearchController.selection.baseOffset, 0);
+        selectMenu('הרחבות');
+        await tester.pumpAndSettle();
+        expect(testSidePanels.panel, SidePanel.extensions);
       },
       skip: !Platform.isMacOS,
       variant: TargetPlatformVariant({TargetPlatform.macOS}),

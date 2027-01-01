@@ -13,12 +13,12 @@ class TourTargetKeys {
       AppWindowKeys.of(context).tour;
 
   final List<GlobalKey> mainNavigation = List<GlobalKey>.generate(
-    7,
+    6,
     (index) => GlobalKey(debugLabel: 'tour_main_navigation_$index'),
   );
 
   final List<GlobalKey> mainNavigationItems = List<GlobalKey>.generate(
-    7,
+    6,
     (index) => GlobalKey(debugLabel: 'tour_main_navigation_item_$index'),
   );
 
@@ -37,8 +37,17 @@ class TourTargetKeys {
   final GlobalKey readingSettingsButton = GlobalKey(
     debugLabel: 'tour_reading_settings_button_target',
   );
-  final GlobalKey findRefDialog = GlobalKey(
-    debugLabel: 'tour_find_ref_dialog_target',
+  final GlobalKey libraryPanel = GlobalKey(
+    debugLabel: 'tour_library_panel_target',
+  );
+  final GlobalKey librarySearchField = GlobalKey(
+    debugLabel: 'tour_library_search_field_target',
+  );
+  final GlobalKey libraryTree = GlobalKey(
+    debugLabel: 'tour_library_tree_target',
+  );
+  final GlobalKey findRefPanel = GlobalKey(
+    debugLabel: 'tour_find_ref_panel_target',
   );
   final GlobalKey searchDialog = GlobalKey(
     debugLabel: 'tour_search_dialog_target',

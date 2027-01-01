@@ -1,3 +1,5 @@
+import 'package:otzaria/core/messages/settings_messages.dart';
+
 /// ריכוז הודעות המערכת (UiSnack) של מערכת התוספים.
 abstract class PluginMessages {
   static const String fileExportIncomplete =
@@ -54,7 +56,7 @@ abstract class PluginMessages {
 
   static const String pluginPickerRequiresNewInstallation =
       'כבר קיימת התקנה או נתונים עבור תוסף זה. לעדכון מקובץ, פתח את '
-      '״כלים ותוספים״ ובחר ״התקן תוסף חדש״.';
+      '״הרחבות״ ובחר ״התקן תוסף חדש״.';
 
   static String newerVersionInstalled(
     String pluginName,
@@ -90,6 +92,24 @@ abstract class PluginMessages {
   static String uninstallPluginError(Object error) =>
       'שגיאה בהסרת התוסף: $error';
 
+  static String pluginsUninstalled(List<String> names) => names.length == 1
+      ? '"${names.single}" הוסר'
+      : '${names.length} תוספים הוסרו';
+
+  static String pluginsUninstallIncomplete(List<String> names) =>
+      'ההסרה לא הושלמה עבור:\n${SettingsMessages.errorLines(names)}';
+
+  static String pluginsCleanupUnfinished(List<String> names) =>
+      'הניקוי שאחרי ההסרה יושלם בהפעלה הבאה:\n'
+      '${SettingsMessages.errorLines(names)}';
+
+  static String pluginsUninstallSkipped(
+    List<String> names, {
+    required bool becauseUsed,
+  }) =>
+      'לא הוסרו, כי השתנו ${becauseUsed ? 'או היו בשימוש ' : ''}מאז האישור:\n'
+      '${SettingsMessages.errorLines(names)}';
+
   static String pluginDataReset(String pluginName) =>
       'נתוני התוסף "$pluginName" אופסו';
 
@@ -117,10 +137,10 @@ abstract class PluginMessages {
       'שגיאה בהסרת הצמדת התוסף מסרגל הניווט: $error';
 
   static String showPluginInToolsError(Object error) =>
-      'שגיאה בהצגת התוסף בכלים: $error';
+      'שגיאה בהצגת התוסף בהרחבות: $error';
 
   static String hidePluginFromToolsError(Object error) =>
-      'שגיאה בהסרת התוסף מהכלים: $error';
+      'שגיאה בהסרת התוסף מההרחבות: $error';
 
   static String reorderPluginsError(Object error) =>
       'שגיאה בעדכון סדר התוספים: $error';

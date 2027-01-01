@@ -136,25 +136,17 @@ void main() {
   });
 
   testWidgets(
-    'סינון ספרים מציג "איפוס חיפוש" בשדה, ולחיצה מנקה אותו ושומרת מילים',
+    'סינון ספרים מציג "איפוס חיפוש", ולחיצה מנקה אותו ושומרת מילים',
     (
       tester,
     ) async {
       SearchScopePreferences.saveDimensionFacets(const {'/base'});
       await pumpDialog(tester);
       expect(_resetButton, findsOneWidget);
-      // כפתור אייקון בלבד בתוך שדה החיפוש, כמו כפתור ההיסטוריה שלידו, עם
-      // tooltip קצר (Nathaniel-260 ב-#7436).
+      // בחלונית הוא בתחתית, לצד כפתור החיפוש.
       expect(
-        find.descendant(
-          of: find.byType(EnhancedSearchField),
-          matching: _resetButton,
-        ),
+        find.descendant(of: _resetButton, matching: find.text('איפוס')),
         findsOneWidget,
-      );
-      expect(
-        find.descendant(of: _resetButton, matching: find.byType(Text)),
-        findsNothing,
       );
       expect(
         find.descendant(
@@ -208,4 +200,28 @@ void main() {
       expect(SearchScopePreferences.loadDimensionFacets(), {'/base'});
     },
   );
+
+  testWidgets('בתוך ספר "איפוס חיפוש" נשאר כפתור אייקון בתוך השדה', (
+    tester,
+  ) async {
+    await pumpDialog(tester, bookTitle: 'בראשית');
+    tab.searchBloc.add(
+      UpdateDistanceWithoutSearch(tab.searchBloc.state.distance + 3),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(EnhancedSearchField),
+        matching: _resetButton,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: _resetButton, matching: find.byType(Text)),
+      findsNothing,
+    );
+    await tester.tap(_resetButton);
+    await tester.pumpAndSettle();
+    expect(_resetButton, findsNothing);
+  });
 }

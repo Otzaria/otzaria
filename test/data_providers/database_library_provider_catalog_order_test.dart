@@ -7,7 +7,7 @@ import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/library/models/catalog_order.dart';
 import 'package:otzaria/library/models/library.dart';
-import 'package:otzaria/library/view/library_browser.dart';
+import 'package:otzaria/library/models/library_tree_rows.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/migration/models/book.dart' as migration_models;
@@ -219,8 +219,8 @@ void main() {
       }
 
       // מסך הספרייה (עץ משוטח) מציג אותו סדר בדיוק.
-      final rows = buildFlatLibraryRows(
-        category: forward,
+      final rows = buildLibraryTreeRows(
+        root: forward,
         expandedPaths: const {},
       );
       expect(

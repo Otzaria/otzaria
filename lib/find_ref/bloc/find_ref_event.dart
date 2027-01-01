@@ -10,10 +10,10 @@ abstract class FindRefEvent extends Equatable {
 class SearchRefRequested extends FindRefEvent {
   final String refText;
 
-  /// null = לפי ההגדרה השמורה של מתג הדיאלוג (הבלוק מכריע).
+  /// null = לפי ההגדרה השמורה של מתג החלונית (הבלוק מכריע).
   final bool? includePersonalBooks;
 
-  /// true רק מדיאלוג האיתור: הדירוג משתמש בהעדפות האישיות. קישור וסיור
+  /// true רק מחלונית האיתור: הדירוג משתמש בהעדפות האישיות. קישור וסיור
   /// נשארים בסדר שאינו תלוי במשתמש.
   final bool personalized;
 
@@ -29,7 +29,7 @@ class SearchRefRequested extends FindRefEvent {
 
 class ClearSearchRequested extends FindRefEvent {}
 
-/// סגירת הדיאלוג: מבטל איתור שבדרך בלי לנקות את התוצאות המוצגות.
+/// סגירת החלונית: מבטל איתור שבדרך בלי לנקות את התוצאות המוצגות.
 class CancelSearchRequested extends FindRefEvent {
   const CancelSearchRequested();
 }

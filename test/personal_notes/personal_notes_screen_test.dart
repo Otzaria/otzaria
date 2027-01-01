@@ -38,6 +38,7 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/widgets/layout/app_card.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
@@ -447,7 +448,6 @@ void main() {
     final libraryState = LibraryState(
       library: Library(categories: []),
       isLoading: false,
-      currentCategory: null,
     );
 
     whenListen(
@@ -516,7 +516,6 @@ void main() {
     final libraryState = LibraryState(
       library: Library(categories: []),
       isLoading: false,
-      currentCategory: null,
     );
 
     whenListen(
@@ -613,7 +612,6 @@ void main() {
       initialState: LibraryState(
         library: Library(categories: []),
         isLoading: false,
-        currentCategory: null,
       ),
     );
     addTearDown(personalNotesBloc.close);
@@ -701,7 +699,6 @@ void main() {
       initialState: LibraryState(
         library: Library(categories: []),
         isLoading: false,
-        currentCategory: null,
       ),
     );
     addTearDown(personalNotesBloc.close);
@@ -780,7 +777,6 @@ void main() {
       initialState: LibraryState(
         library: Library(categories: []),
         isLoading: false,
-        currentCategory: null,
       ),
     );
     addTearDown(personalNotesBloc.close);
@@ -824,6 +820,7 @@ void main() {
     int books = 1,
     required int count,
     Stream<LibraryState> libraryStates = const Stream.empty(),
+    String Function(int i)? contentFor,
   }) async {
     String bookIdAt(int b) => books == 1 ? 'ספר עמוס' : 'ספר עמוס $b';
     final notesByBookId = {
@@ -837,8 +834,10 @@ void main() {
               displayTitle: 'כותרת $i',
               lastKnownLineNumber: null,
               status: PersonalNoteStatus.located,
-              content: '[{"insert":"תוכן הערה מספר $i\\n"}]',
-              contentPlain: 'תוכן הערה מספר $i',
+              content: jsonEncode([
+                {'insert': '${contentFor?.call(i) ?? 'תוכן הערה מספר $i'}\n'},
+              ]),
+              contentPlain: contentFor?.call(i) ?? 'תוכן הערה מספר $i',
               contentFormat: PersonalNoteContentFormat.quillDelta,
               createdAt: DateTime(2025, 1, 1),
               updatedAt: DateTime(2025, 1, 2),
@@ -865,7 +864,6 @@ void main() {
       initialState: LibraryState(
         library: Library(categories: []),
         isLoading: false,
-        currentCategory: null,
       ),
     );
     addTearDown(personalNotesBloc.close);
@@ -956,7 +954,6 @@ void main() {
       initialState: LibraryState(
         library: library,
         isLoading: false,
-        currentCategory: null,
       ),
     );
     addTearDown(personalNotesBloc.close);
@@ -1108,7 +1105,6 @@ void main() {
         initialState: LibraryState(
           library: Library(categories: [])..books.addAll(books),
           isLoading: false,
-          currentCategory: null,
         ),
       );
       addTearDown(personalNotesBloc.close);
@@ -1203,7 +1199,7 @@ void main() {
     expect(cards, findsNWidgets(6));
   });
 
-  testWidgets('איתור ועיון במסך הספרייה אינם בונים מחדש את עץ ההערות', (
+  testWidgets('חיפוש וסינון בחלונית הספרייה אינם בונים מחדש את עץ ההערות', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1200, 800);
@@ -1236,15 +1232,15 @@ void main() {
       state = state.copyWith(isSearching: false, searchResults: [book]);
       await emit(state);
     }
-    await emit(state.copyWith(previewBook: book));
-    await emit(state.copyWith(currentCategory: initial.library));
+    await emit(state.copyWith(authorFilter: 'מחבר'));
+    await emit(initial);
     expect(identical(tester.widget(find.byType(NavTreeHeader)), tree), isTrue);
 
     await emit(initial.copyWith(isLoading: true));
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     await emit(initial.copyWith(error: 'שגיאה'));
     expect(find.text(CommonMessages.loadFailed), findsOneWidget);
-    // copyWith מאפס את השגיאה, ולכן ההקשה הבאה במסך הספרייה מחזירה את העץ.
+    // copyWith מאפס את השגיאה, ולכן ההקשה הבאה בחלונית הספרייה מחזירה את העץ.
     await emit(initial.copyWith(searchQuery: 'ב'));
     expect(find.byType(NavTreeHeader), findsOneWidget);
 
@@ -1328,6 +1324,68 @@ void main() {
     );
     expect(find.text('כותרת 39'), findsOneWidget);
   });
+
+  testWidgets(
+    'ספר עם פחות הערות משורה מלאה פורש את כרטיסיו לכל הרוחב (#7982)',
+    (tester) async {
+      tester.view.physicalSize = const Size(1600, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await pumpScreenWithManyNotes(tester, books: 2, count: 1);
+
+      final list = tester.getRect(find.byType(ListView).last);
+      final card = tester.getRect(
+        find
+            .ancestor(of: find.text('כותרת 0'), matching: find.byType(AppCard))
+            .first,
+      );
+      // ריפוד הרשימה 16 מכל צד; הכרטיס היחיד של הספר תופס את כל השורה.
+      expect(card.width, moreOrLessEquals(list.width - 32, epsilon: 1));
+    },
+  );
+
+  testWidgets(
+    'כפתור "פתח" בכרטיס מציג את כל נוסח ההערה ו"סגור" מקצר שוב (#7982)',
+    (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1600, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      String longText(int i) =>
+          '${List.filled(60, 'מילה').join(' ')} סוף ההערה $i';
+      await pumpScreenWithManyNotes(tester, count: 4, contentFor: longText);
+
+      final tail = find.textContaining('סוף ההערה 1', findRichText: true);
+      expect(tail, findsNothing);
+
+      final expand = find.ancestor(
+        of: find.text('כותרת 1'),
+        matching: find.byType(AppCard),
+      );
+      Finder toggle(String tooltip) =>
+          find.descendant(of: expand.first, matching: find.byTooltip(tooltip));
+      final rowHeight = tester.getSize(expand.first).height;
+
+      await tester.tap(toggle('פתח'));
+      await tester.pumpAndSettle();
+      expect(tail, findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(expand.first).height, greaterThan(rowHeight));
+      // שאר הכרטיסים בשורה נשארים בגובהם ובתצוגה המקוצרת.
+      expect(
+        find.textContaining('סוף ההערה 0', findRichText: true),
+        findsNothing,
+      );
+
+      await tester.tap(toggle('סגור'));
+      await tester.pumpAndSettle();
+      expect(tail, findsNothing);
+      expect(tester.getSize(expand.first).height, rowHeight);
+    },
+  );
 
   testWidgets(
     'PageDown, PageUp ו-Ctrl+חצים גוללים את רשימת ההערות כשהסרגל פתוח',

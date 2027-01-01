@@ -1,6 +1,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/widgets/settings_card.dart';
 import 'package:otzaria/theme/theme_exports.dart';
@@ -847,7 +848,7 @@ void main() {
       });
     }
 
-    testWidgets('כותרת titleSmall מעל ההודעה, אייקון 18', (tester) async {
+    testWidgets('כותרת titleSmall מעל ההודעה, אייקון 20', (tester) async {
       await pumpInApp(
         tester,
         const AppInfoBanner(
@@ -861,8 +862,49 @@ void main() {
         tester.getBottomLeft(find.text('כותרת')).dy,
         lessThan(tester.getTopLeft(find.text('הודעה')).dy),
       );
-      expect(tester.widget<Icon>(find.byType(Icon)).size, 18);
+      expect(tester.widget<Icon>(find.byType(Icon)).size, 20);
     });
+
+    for (final textScale in [1.0, 2.0]) {
+      testWidgets('האייקון ממורכז מול השורה הראשונה, טקסט ×$textScale', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final message = 'הודעה ארוכה שנשברת לכמה שורות ' * 6;
+        for (final title in [null, 'כותרת']) {
+          await pumpInApp(
+            tester,
+            SizedBox(
+              width: 380,
+              child: AppInfoBanner(
+                tone: AppInfoBannerTone.warning,
+                title: title,
+                message: message,
+              ),
+            ),
+          );
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(
+              of: find.text(title ?? message),
+              matching: find.byType(RichText),
+            ),
+          );
+          final firstLineCenter = paragraph.localToGlobal(
+            Offset(
+              0,
+              paragraph.getFullHeightForCaret(const TextPosition(offset: 0)) /
+                  2,
+            ),
+          );
+          expect(
+            tester.getCenter(find.byType(Icon)).dy,
+            moreOrLessEquals(firstLineCenter.dy, epsilon: 0.5),
+            reason: '$title',
+          );
+        }
+      });
+    }
   });
 
   group('OtzariaEmptyState.large', () {

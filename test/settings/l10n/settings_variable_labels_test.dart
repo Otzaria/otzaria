@@ -110,8 +110,8 @@ void main() {
   });
 
   group('מסכי הספרייה, החיפוש והכלים (issue #1101)', () {
-    // התיאור של כפתור עדכון הספרייה נבנה ב-libraryUpdateButtonTooltip ונמסר
-    // ל-settingsText דרך משתנה; ענפים דינמיים (state.message) נשארים עברית.
+    // תיאור מצב העדכון נבנה ב-libraryUpdateStatusText ונמסר ל-settingsText
+    // דרך משתנה; ענפים דינמיים (state.message) נשארים עברית.
     // historyTooltip מוסר את הנוסח ל-settingsText דרך משתנה.
     test('תיאורי כפתורי חזרה וקדימה בקורא ובספרייה', () {
       for (final tooltip in [
@@ -125,7 +125,7 @@ void main() {
       }
     });
 
-    test('תיאורי כפתור עדכון הספרייה', () {
+    test('תיאורי מצב עדכון הספרייה', () {
       for (final tooltip in [
         'העדכון הושלם',
         'הספרייה מעודכנת',
@@ -172,7 +172,12 @@ void main() {
     });
 
     test('כותרות הקבוצות ושמות הכלים המובנים בפאנל הכלים', () {
-      for (final label in [kBuiltInToolsGroupLabel, kPluginsGroupLabel]) {
+      for (final label in [
+        kBuiltInToolsGroupLabel,
+        kPluginsGroupLabel,
+        kApprovedPluginsGroupLabel,
+        kUnapprovedPluginsGroupLabel,
+      ]) {
         expect(catalog, contains(label), reason: label);
       }
       for (final meta in kBuiltInToolsCatalog) {
@@ -209,7 +214,6 @@ void main() {
     const navLabels = [
       'ספרייה',
       'איתור',
-      'עיון',
       'חיפוש',
       'כלים',
       'הרחבות',

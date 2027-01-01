@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' show min;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -17,7 +19,6 @@ import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
-import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
@@ -25,6 +26,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../helpers/pdf_non_embedded_hebrew_fixture.dart';
+import '../test_helpers/empty_tabs_repository.dart';
 import '../test_helpers/pdf_document_dispose.dart';
 import '../test_helpers/stub_settings_bloc.dart';
 
@@ -119,7 +121,7 @@ void main() {
         ),
       );
     }
-    final tabsBloc = TabsBloc(repository: _TabsRepository());
+    final tabsBloc = TabsBloc(repository: EmptyTabsRepository());
     // ignore: invalid_use_of_visible_for_testing_member
     tabsBloc.emit(TabsState(tabs: [tab], currentTabIndex: 0));
     final settings = StubSettingsBloc(
@@ -158,7 +160,32 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
   }
 
-  testWidgets('שחזור PDF מציג גופנים בלי החלפות מסמך בשני מצבי התצוגה', (
+  /// מספר הפיקסלים הכהים בפריים האחרון של הצפיין.
+  Future<int> viewerInk(WidgetTester tester) async {
+    final view = tester.binding.renderViews.first;
+    // ignore: invalid_use_of_protected_member
+    final layer = view.layer! as OffsetLayer;
+    final dpr = tester.view.devicePixelRatio;
+    final logical = tester.getRect(find.byType(PdfViewer));
+    final bounds = logical.topLeft * dpr & logical.size * dpr;
+    final pixels = await tester.runAsync(() async {
+      final image = await layer.toImage(bounds, pixelRatio: 1 / dpr);
+      final data = await image.toByteData();
+      image.dispose();
+      return data!;
+    });
+    var ink = 0;
+    for (var i = 0; i < pixels!.lengthInBytes; i += 4) {
+      if (pixels.getUint8(i) < 100 &&
+          pixels.getUint8(i + 1) < 100 &&
+          pixels.getUint8(i + 2) < 100) {
+        ink++;
+      }
+    }
+    return ink;
+  }
+
+  testWidgets('שחזור PDF מציג גופנים בלי הבהוב בשני מצבי התצוגה', (
     tester,
   ) async {
     for (final bookView in [false, true]) {
@@ -184,6 +211,7 @@ void main() {
           blankTrailingPages: 30,
           trailingFontName: 'Hidden6568${bookView ? 'Book' : 'Regular'}',
           fixedPitch: false,
+          variedBlankPages: true,
         ),
         configureTab: (tab) {
           final observedRefs = <PdfDocumentRef>{};
@@ -210,9 +238,28 @@ void main() {
         },
       );
       try {
-        await settle(tester, 60);
         final controller = tab.pdfViewerController;
-        expect(published, hasLength(1));
+        await pumpUntil(
+          tester,
+          () =>
+              controller.isReady &&
+              controller.visibleRenderState.value ==
+                  PdfVisibleRenderState.ready,
+        );
+        await settle(tester, 2);
+        // רענון אחד לכל היותר, והעמוד המוצג נשאר מצויר בכל פריים שלו.
+        final ink = [await viewerInk(tester)];
+        for (var i = 0; i < 60; i++) {
+          await settle(tester, 1);
+          ink.add(await viewerInk(tester));
+        }
+        expect(ink.first, greaterThan(100));
+        expect(
+          ink.reduce(min),
+          greaterThan(ink.first * 0.7),
+          reason: 'documents=${published.length} ink=$ink',
+        );
+        expect(published.length, lessThanOrEqualTo(2));
         final text = await tester.runAsync(
           () => controller.document.pages[8].loadStructuredText(),
         );
@@ -231,13 +278,4 @@ void main() {
       }
     }
   });
-}
-
-class _TabsRepository implements TabsRepository {
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    if (invocation.memberName == #loadTabs) return [];
-    if (invocation.memberName == #loadCurrentTabIndex) return 0;
-    return Future<void>.value();
-  }
 }

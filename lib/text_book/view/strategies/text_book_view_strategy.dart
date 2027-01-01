@@ -16,7 +16,6 @@ class TextBookViewConfig {
   final Key? pageShapeKey;
   final Key? splitViewKey;
   final GlobalKey? pageShapePrintBoundaryKey;
-  final ValueNotifier<int?>? pageShapeSidebarTabNotifier;
 
   /// בקשה לפתיחת דיאלוג הגדרות צורת הדף מתוך PageShapeScreen (עדכון חי)
   final ValueNotifier<int>? pageShapeOpenSettingsNotifier;
@@ -36,7 +35,6 @@ class TextBookViewConfig {
     this.pageShapeKey,
     this.splitViewKey,
     this.pageShapePrintBoundaryKey,
-    this.pageShapeSidebarTabNotifier,
     this.pageShapeOpenSettingsNotifier,
     this.openSearch,
     this.onSidebarTabChanged,

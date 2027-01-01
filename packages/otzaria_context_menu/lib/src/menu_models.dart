@@ -94,6 +94,9 @@ class AppContextMenuEntry {
   final Key? key;
   final String? label;
   final Widget? labelWidget;
+
+  /// הטקסט ש-[labelWidget] יציג כשיגיע; עד אז הוא מציג את [label].
+  final Future<String>? labelFuture;
   final IconData? icon;
   final bool enabled;
   final bool isDivider;
@@ -131,6 +134,7 @@ class AppContextMenuEntry {
     required this.label,
     this.key,
     this.labelWidget,
+    this.labelFuture,
     this.icon,
     this.enabled = true,
     this.isDestructive = false,
@@ -158,6 +162,7 @@ class AppContextMenuEntry {
       key = null,
       label = null,
       labelWidget = null,
+      labelFuture = null,
       icon = null,
       enabled = true,
       isDivider = false,
@@ -182,6 +187,7 @@ class AppContextMenuEntry {
       key = null,
       label = null,
       labelWidget = null,
+      labelFuture = null,
       icon = null,
       enabled = true,
       isDivider = false,
@@ -203,6 +209,7 @@ class AppContextMenuEntry {
     : key = null,
       label = null,
       labelWidget = null,
+      labelFuture = null,
       icon = null,
       enabled = false,
       isDivider = true,

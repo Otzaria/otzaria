@@ -230,7 +230,8 @@ LibraryIndexNeeds _needsOf(
   final stale = {
     for (final MapEntry(:key, :value) in books.entries)
       if ((value as List).first != hashes[int.parse(key)]) int.parse(key),
-    ..._renumberedBooks(payload, db),
+    // a job of this database marked these books in its first commit
+    if (!checked) ..._renumberedBooks(payload, db),
   };
   final toWrite = {
     for (final id in hashes.keys)
@@ -396,6 +397,7 @@ class LibraryIndexJob {
 
   /// [build]: also does the work of [LibraryIndexNeeds.build]; without it the
   /// job ends there with nothing written. [onProgress] counts books.
+  /// [onBooksWritten]: a build committed some of its books.
   /// [onCommitted]: every book is written; a merge may still run.
   static LibraryIndexJob start({
     required String dbPath,
@@ -405,6 +407,7 @@ class LibraryIndexJob {
     required bool build,
     bool economy = false,
     void Function(IndexBuildProgress progress)? onProgress,
+    void Function()? onBooksWritten,
     void Function()? onCommitted,
   }) {
     final job = LibraryIndexJob._(calloc<Uint8>(3))..economy = economy;
@@ -425,6 +428,8 @@ class LibraryIndexJob {
       switch (message) {
         case final IndexBuildProgress progress:
           onProgress?.call(progress);
+        case _JobEvent.booksWritten:
+          onBooksWritten?.call();
         case _JobEvent.committed:
           onCommitted?.call();
         case _JobEvent.databaseReleased:
@@ -448,7 +453,8 @@ class LibraryIndexJob {
           options: options,
           order: order,
           build: build,
-          buildLinesPerCommit: _buildLinesPerCommit,
+          buildLinesPerCommit: buildLinesPerCommit,
+          progressInterval: progressInterval,
         ),
       ),
       onExit: port.sendPort,
@@ -481,6 +487,7 @@ class LibraryIndexJob {
           order: order,
           build: true,
           buildLinesPerCommit: buildLinesPerCommit,
+          progressInterval: Duration.zero,
         ),
         (event) {
           if (event is IndexBuildProgress && event.total > 0) {
@@ -495,7 +502,14 @@ class LibraryIndexJob {
   }
 
   /// Lines per commit of a build: what an interruption can lose.
+  @visibleForTesting
+  static int buildLinesPerCommit = _buildLinesPerCommit;
   static const _buildLinesPerCommit = 200000;
+
+  /// The owner shows a count: one per book is hundreds a second at small
+  /// books. Besides the first and the last book, one per this goes.
+  @visibleForTesting
+  static Duration progressInterval = const Duration(milliseconds: 100);
 
   static const _cancelByte = 0, _pauseByte = 1, _economyByte = 2;
 
@@ -525,7 +539,7 @@ class LibraryIndexJob {
   set economy(bool value) => _set(_economyByte, value);
 }
 
-enum _JobEvent { committed, databaseReleased }
+enum _JobEvent { booksWritten, committed, databaseReleased }
 
 typedef _JobArguments = ({
   int control,
@@ -535,6 +549,7 @@ typedef _JobArguments = ({
   List<int> order,
   bool build,
   int buildLinesPerCommit,
+  Duration progressInterval,
 });
 
 void _runJob((SendPort, _JobArguments) message) {
@@ -559,7 +574,8 @@ class _JobRun {
   final _JobArguments _a;
   final void Function(Object event) _send;
   final Pointer<Uint8> _control;
-  final _work = Stopwatch();
+  final _work = Stopwatch(), _sinceProgress = Stopwatch();
+  IndexBuildProgress? _heldProgress;
   bool _background = false;
   IndexBuildStage _stage = IndexBuildStage.updating;
   int _written = 0, _total = 0;
@@ -626,13 +642,14 @@ class _JobRun {
       // half-way stays a build, or an update
       payload[_database] = _stage == IndexBuildStage.indexing ? '' : '-';
       _commit(index, payload);
+      final builds = _stage == IndexBuildStage.indexing;
       final report = updateChangedBooks(
         index,
         db,
+        // the engine logs after each of its commits
+        log: builds ? (_) => _send(_JobEvent.booksWritten) : null,
         cancelled: _cancelled,
-        linesPerCommit: _stage == IndexBuildStage.indexing
-            ? _a.buildLinesPerCommit
-            : 20000,
+        linesPerCommit: builds ? _a.buildLinesPerCommit : 20000,
       );
       if (!report.applicable) throw StateError(report.reason);
       db.release();
@@ -678,14 +695,31 @@ class _JobRun {
     _setBackground(_economy());
     _rest(_work.elapsed);
     while (_control[LibraryIndexJob._pauseByte] != 0) {
+      if (_heldProgress case final held?) _sendProgress(held, now: true);
       _checkCancelled();
       sleep(const Duration(milliseconds: 100));
     }
     _checkCancelled();
-    _send(IndexBuildProgress(_stage, _written++, _total));
+    _sendProgress(IndexBuildProgress(_stage, _written++, _total));
     _work
       ..reset()
       ..start();
+  }
+
+  void _sendProgress(IndexBuildProgress progress, {bool now = false}) {
+    final last = progress.done + 1 >= progress.total;
+    if (!now &&
+        !last &&
+        _sinceProgress.isRunning &&
+        _sinceProgress.elapsed < _a.progressInterval) {
+      _heldProgress = progress;
+      return;
+    }
+    _heldProgress = null;
+    _sinceProgress
+      ..reset()
+      ..start();
+    _send(progress);
   }
 
   bool _economy() => _control[LibraryIndexJob._economyByte] != 0;

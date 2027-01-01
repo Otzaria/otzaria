@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,6 +13,7 @@ import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/view/widgets/plugin_update_chip.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
@@ -85,6 +87,10 @@ class ToolTabScreenState extends State<ToolTabScreen>
   /// התוכן נבנה רק כשהטאב מוצג, כדי לא ליצור WebView מראש.
   bool _activated = false;
 
+  /// נראות הטאב: ההצגה הראשונה, ובדיקת העדכונים בכל חזרה לטאב תוסף. מאזין
+  /// ולא תלות: תלות ב-TickerMode בנתה מחדש את כל עמוד הכלי בכל מעבר כרטיסיה.
+  ValueListenable<TickerModeData>? _visibility;
+
   /// סריקת המניפסטים של תוספי הפיתוח נעשית פעם אחת לכל טאב — build רץ שוב
   /// ושוב, ואין טעם לקרוא את הקבצים בכל פריים.
   bool _devRescanRequested = false;
@@ -107,6 +113,7 @@ class ToolTabScreenState extends State<ToolTabScreen>
 
   @override
   void dispose() {
+    _visibility?.removeListener(_onVisibilityChanged);
     _focus.unregisterTabContentFocusRequester(widget.tab);
     _contentFocusNode.dispose();
     super.dispose();
@@ -157,6 +164,35 @@ class ToolTabScreenState extends State<ToolTabScreen>
     });
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _updateVisibilityObserver();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    // פיצול טאב מעביר את החלונית הקיימת תחת TickerMode אחר.
+    _updateVisibilityObserver();
+  }
+
+  void _updateVisibilityObserver() {
+    final visibility = TickerMode.getValuesNotifier(context);
+    if (identical(visibility, _visibility)) return;
+    _visibility?.removeListener(_onVisibilityChanged);
+    _visibility = visibility..addListener(_onVisibilityChanged);
+    _onVisibilityChanged();
+  }
+
+  void _onVisibilityChanged() {
+    if (!_isVisible) return;
+    if (!_activated) return _markActivated();
+    if (_lastEntry?.plugin != null) {
+      _requestUpdateCheck(context.read<PluginSystemBloc>().state);
+    }
+  }
+
   void _markActivated() {
     if (_activated) return;
     // עדכון מצב מתוך build נדחה לסוף הפריים.
@@ -168,23 +204,26 @@ class ToolTabScreenState extends State<ToolTabScreen>
   }
 
   /// האם הטאב מוצג כרגע.
-  bool get _isVisible => TickerMode.valuesOf(context).enabled;
+  bool get _isVisible => _visibility?.value.enabled ?? false;
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
 
-    if (_isVisible) _markActivated();
     if (!_activated) return const SizedBox.shrink();
 
-    final settingsState = context.watch<SettingsBloc>().state;
+    // רק מה שהכלי קורא: שינוי הגדרה אחרת לא בונה מחדש כלי פתוח, גם ברקע.
+    final (hiddenBuiltInToolIds, isOfflineMode) = context
+        .select<SettingsBloc, (Set<String>, bool)>(
+          (bloc) => (bloc.state.hiddenBuiltInToolIds, bloc.state.isOfflineMode),
+        );
     final isFullscreen = context.watch<WindowFullscreenCubit>().state;
     final pluginState = context.watch<PluginSystemBloc>().state;
     final lookup = resolveToolLookup(
       lookupTool(
         widget.tab.toolId,
-        hiddenBuiltInToolIds: settingsState.hiddenBuiltInToolIds,
-        isOfflineMode: settingsState.isOfflineMode,
+        hiddenBuiltInToolIds: hiddenBuiltInToolIds,
+        isOfflineMode: isOfflineMode,
         pluginState: pluginState,
       ),
       _lastEntry,
@@ -258,10 +297,14 @@ class ToolTabScreenState extends State<ToolTabScreen>
   Widget _buildToolContent(ToolCatalogEntry entry) {
     final plugin = entry.plugin;
     if (plugin != null) {
-      return buildPluginToolPage(
-        plugin,
-        instanceId: widget.tab.instanceId,
-        isPrimary: !widget.tab.allowMultipleInstances,
+      return Listener(
+        onPointerDown: (_) =>
+            PluginUsageTracker.instance.recordUse(plugin.pluginId),
+        child: buildPluginToolPage(
+          plugin,
+          instanceId: widget.tab.instanceId,
+          isPrimary: !widget.tab.allowMultipleInstances,
+        ),
       );
     }
     return buildBuiltInToolPage(
@@ -282,7 +325,7 @@ class ToolTabScreenState extends State<ToolTabScreen>
     final (message, subtitle) = switch (unavailable.reason) {
       ToolUnavailableReason.builtInHidden => (
         'הכלי "$name" מוסתר',
-        'ניתן להציג אותו דרך הגדרות ← ניהול כלים',
+        'ניתן להציג אותו דרך הגדרות ← כלים',
       ),
       ToolUnavailableReason.pluginDisabled when PluginSafeMode.isActive => (
         'התוסף "$name" מושבת במצב בטוח',
@@ -290,7 +333,7 @@ class ToolTabScreenState extends State<ToolTabScreen>
       ),
       ToolUnavailableReason.pluginDisabled => (
         'התוסף "$name" מושבת',
-        'ניתן להפעיל אותו דרך הגדרות ← ניהול כלים',
+        'ניתן להפעיל אותו דרך הגדרות ← כלים',
       ),
       ToolUnavailableReason.pluginRequiresInternet => (
         'התוסף "$name" דורש חיבור אינטרנט',

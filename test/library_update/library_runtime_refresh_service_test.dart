@@ -321,6 +321,7 @@ void main() {
                   queryTokens: ['א'],
                   fallbackTokens: null,
                   altTocTokens: null,
+                  responsaUnitAlias: false,
                 ),
             ],
             searchScope: searchScope,

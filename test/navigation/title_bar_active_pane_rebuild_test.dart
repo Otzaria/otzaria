@@ -22,12 +22,11 @@ import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
-import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
-import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../test_helpers/stub_settings_bloc.dart';
+import '../test_helpers/stub_text_book_bloc.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -125,7 +124,7 @@ void main() {
 
 TextBookTab _makeTextTab(String title, {String currentTitle = ''}) {
   final book = TextBook(title: title);
-  final bloc = _TestTextBookBloc(
+  final bloc = StubTextBookBloc(
     TextBookLoaded(
       book: book,
       showLeftPane: false,
@@ -150,16 +149,6 @@ TextBookTab _makeTextTab(String title, {String currentTitle = ''}) {
   final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
   tab.currentTitle.value = currentTitle;
   return tab;
-}
-
-class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>
-    implements TextBookBloc {
-  _TestTextBookBloc(super.initialState) {
-    on<TextBookEvent>((event, emit) {});
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _TestTabsBloc extends Cubit<TabsState> implements TabsBloc {

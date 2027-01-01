@@ -40,21 +40,21 @@ import 'package:otzaria/search/search_defaults.dart';
 import 'package:otzaria/search/search_dialog_query.dart';
 import 'package:otzaria/search/in_book_search_settings.dart';
 import 'package:otzaria/search/view/in_book_advanced_search_dialog.dart';
-import 'package:otzaria/search/view/full_text_settings_widgets.dart';
 import 'package:otzaria/search/view/enhanced_search_field.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
-import 'package:otzaria/search/view/search_scope_menu.dart';
+import 'package:otzaria/search/view/search_panel_rows.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
-import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 
 import '../support/golden_fonts.dart';
 import '../support/search_engine_test_init.dart';
 import '../test_helpers/memory_cache_provider.dart';
+import 'scope_menu_harness.dart';
 
 class MockHistoryBloc extends MockBloc<HistoryEvent, HistoryState>
     implements HistoryBloc {}
@@ -123,6 +123,13 @@ Future<void> _openMoreOptions(WidgetTester tester) async {
   await tester.tap(_moreOptionsButton);
   await tester.pumpAndSettle();
 }
+
+/// כפתורי התוספים של שדה החיפוש.
+PluginSearchFieldExtraActions _pluginActions(WidgetTester tester) =>
+    tester
+            .widget<OtzariaSearchField>(find.byType(OtzariaSearchField).first)
+            .extraActions!
+        as PluginSearchFieldExtraActions;
 
 Future<void> main() async {
   // הווידג'טים הנבדקים קוראים ל-sanitizeQuery/splitQueryWords שמאצילים למנוע
@@ -213,13 +220,11 @@ Future<void> main() async {
       final contribution = find.byKey(
         const ValueKey('plugin-search-dialog-test.plugin-include-external'),
       );
-      await _openMoreOptions(tester);
       expect(contribution, findsOneWidget);
       expect(tester.widget<FilterChip>(contribution).selected, isTrue);
 
       await tester.tap(find.text('מתקדם').first);
       await tester.pumpAndSettle();
-      await _openMoreOptions(tester);
       expect(contribution, findsOneWidget);
 
       final partialChip = find.byWidgetPredicate(
@@ -238,7 +243,6 @@ Future<void> main() async {
       await tester.tap(fuzzyMode);
       await tester.pumpAndSettle();
       expect(contribution, findsNothing);
-      expect(_moreOptionsButton, findsNothing);
 
       await tester.pumpWidget(
         _buildDialogHarness(
@@ -258,7 +262,7 @@ Future<void> main() async {
     },
   );
 
-  testWidgets('שורת תוסף מקופלת תחת "אפשרויות נוספות" כשהיא בברירת המחדל', (
+  testWidgets('שורת תוסף מוצגת ישר, תחת הכותרת "מתוספים"', (
     WidgetTester tester,
   ) async {
     final historyBloc = MockHistoryBloc();
@@ -314,10 +318,8 @@ Future<void> main() async {
     final contribution = find.byKey(
       const ValueKey('plugin-search-dialog-test.plugin-include-external'),
     );
-    expect(contribution, findsNothing);
-
-    await _openMoreOptions(tester);
     expect(contribution, findsOneWidget);
+    expect(find.text('מתוספים'), findsOneWidget);
   });
 
   testWidgets('בחירת שורת תוסף נזכרת בדיאלוג הבא', (WidgetTester tester) async {
@@ -380,7 +382,6 @@ Future<void> main() async {
     final contribution = find.byKey(
       const ValueKey('plugin-search-dialog-test.plugin-include-external'),
     );
-    await _openMoreOptions(tester);
     expect(tester.widget<FilterChip>(contribution).selected, isTrue);
 
     await tester.ensureVisible(contribution);
@@ -388,7 +389,6 @@ Future<void> main() async {
     await tester.pumpAndSettle();
     expect(tester.widget<FilterChip>(contribution).selected, isFalse);
 
-    // בחירה ששונה מברירת המחדל פותחת את "אפשרויות נוספות" מעצמה.
     await pumpDialog(const ValueKey('second'));
     expect(tester.widget<FilterChip>(contribution).selected, isFalse);
   });
@@ -467,7 +467,6 @@ Future<void> main() async {
         addTearDown(registry.dispose);
 
         await pumpDialog(tester, const ValueKey('first'));
-        await _openMoreOptions(tester);
         expect(tester.widget<AppTogglePill>(row('sw')).value, isFalse);
         expect(row('tmp'), findsOneWidget);
         expect(tester.widget<FilterChip>(row('tmp')).selected, isFalse);
@@ -541,11 +540,8 @@ Future<void> main() async {
         const ValueKey('first'),
         library: Library(categories: [halacha]),
       );
-      await _openMoreOptions(tester);
       Future<void> setScope(Set<String> scope) async {
-        tester
-            .widget<SearchScopeMenuButton>(find.byType(SearchScopeMenuButton))
-            .onChanged(scope);
+        await setSearchScope(tester, scope);
         await tester.pumpAndSettle();
       }
 
@@ -569,8 +565,6 @@ Future<void> main() async {
       await setMode(SearchMode.advanced.shortLabel);
       expectShown(row_: false, button: true);
       await setMode(SearchMode.exact.shortLabel);
-      // מעבר מצב מקפל את "אפשרויות נוספות".
-      await _openMoreOptions(tester);
       expectShown(row_: true, button: true);
       await setScope({'/הלכה', '/תנ"ך'});
       expectShown(row_: false, button: false);
@@ -592,10 +586,7 @@ Future<void> main() async {
       await tester.enterText(find.byType(EditableText).first, 'שלום עולם');
       await tester.pump();
 
-      final actions = tester.widget<PluginSearchFieldActions>(
-        find.byType(PluginSearchFieldActions),
-      );
-      final context = actions.invocationContext!();
+      final context = _pluginActions(tester).invocationContext!();
       final request =
           context[PluginSearchFieldContext.requestKey] as Map<String, dynamic>;
       expect(request['query'], 'שלום עולם');
@@ -667,10 +658,9 @@ Future<void> main() async {
       );
 
       Map<String, dynamic> currentRequest() {
-        final actions = tester.widget<PluginSearchFieldActions>(
-          find.byType(PluginSearchFieldActions),
-        );
-        return actions.invocationContext!()[PluginSearchFieldContext.requestKey]
+        return _pluginActions(
+              tester,
+            ).invocationContext!()[PluginSearchFieldContext.requestKey]
             as Map<String, dynamic>;
       }
 
@@ -892,14 +882,14 @@ Future<void> main() async {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(SearchScopeMenuButton), findsOneWidget);
+    expect(searchScopeRow, findsOneWidget);
 
     for (final mode in ['מתקדם', 'מקורב', 'מדויק']) {
       await tester.ensureVisible(find.text(mode).first);
       await tester.tap(find.text(mode).first);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'המעבר אל $mode נכשל');
-      expect(find.byType(SearchScopeMenuButton), findsOneWidget);
+      expect(searchScopeRow, findsOneWidget);
     }
   });
 
@@ -1416,7 +1406,7 @@ Future<void> main() async {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('מרווח בין מילים'), findsOneWidget);
+    expect(find.text('מרווח בין המילים'), findsOneWidget);
 
     await tester.longPress(find.text('מקורב').first);
     await tester.pumpAndSettle();
@@ -1483,7 +1473,6 @@ Future<void> main() async {
     );
     await tester.pumpAndSettle();
 
-    await _openMoreOptions(tester);
     expect(typoChip().selected, isFalse);
     await tester.ensureVisible(typoChipFinder);
     await tester.tap(typoChipFinder);
@@ -1520,7 +1509,7 @@ Future<void> main() async {
     );
   });
 
-  testWidgets('במסך קטן כל החיפוש הרגיל נכנס בלי גלילה', (
+  testWidgets('במסך קטן השדה והחיפוש קבועים והאפשרויות נגללות', (
     WidgetTester tester,
   ) async {
     final historyBloc = MockHistoryBloc();
@@ -1543,8 +1532,6 @@ Future<void> main() async {
       initialState: const NavigationState(currentScreen: Screen.search),
     );
 
-    // טסט קודם זוכר לסשן אפשרות נסתרת פעילה, שהייתה פותחת את "אפשרויות נוספות".
-    SearchDefaults.rememberSessionExactOptions(const {});
     tester.view.physicalSize = const Size(800, 560);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() async {
@@ -1567,18 +1554,17 @@ Future<void> main() async {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    final scrollable = tester.state<ScrollableState>(
-      find
-          .descendant(
-            of: find.byType(SearchDialog),
-            matching: find.byType(Scrollable),
-          )
-          .first,
+    final wordForms = find.text('צורות המילה');
+    await tester.ensureVisible(wordForms);
+    await tester.pumpAndSettle();
+    expect(wordForms.hitTestable(), findsOneWidget);
+    expect(
+      find.byType(EnhancedSearchField).hitTestable(at: Alignment.topCenter),
+      findsOneWidget,
     );
-    expect(scrollable.position.maxScrollExtent, 0);
-    expect(_moreOptionsButton.hitTestable(), findsOneWidget);
+    expect(find.text('מתקדם').hitTestable(), findsOneWidget);
     expect(find.byTooltip('חפש').hitTestable(), findsOneWidget);
-    expect(find.text('בחר שאילתה, סוג חיפוש והיקף'), findsOneWidget);
+    expect(find.text('בתוך הטקסט של כל הספרים'), findsOneWidget);
   });
 
   // סקירה שלישית של 4.11, q-ss7: 2×2 רק כשתווית נחתכת גם בלי אייקונים.
@@ -1684,7 +1670,7 @@ Future<void> main() async {
     await tester.pumpAndSettle();
 
     expect(find.text('בחר שאילתה וסוג חיפוש'), findsOneWidget);
-    expect(find.text('בחר שאילתה, סוג חיפוש והיקף'), findsNothing);
+    expect(find.text('בתוך הטקסט של כל הספרים'), findsNothing);
   });
 
   group('ברירות מחדל נפרדות לספרייה ולספר (issue #6047)', () {
@@ -2693,20 +2679,10 @@ Future<void> main() async {
       expect(editedTab.title, 'חיפוש: צדיק גאולה');
       expect(editedTab.titleNotifier.value, 'חיפוש: צדיק גאולה');
     }, skip: !engineReady);
-    Future<void> pickWordDistanceMode(
-      WidgetTester tester,
-      WordMatchMode mode,
-    ) async {
-      await tester.tap(find.byIcon(OtzariaIcons.apps_list_24_regular));
+    Future<void> pickWordMatch(WidgetTester tester, String label) async {
+      await tester.tap(find.byKey(const ValueKey('search-word-match')));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(PopupMenuItem<(SearchScope, WordMatchMode)>),
-          matching: find.text(SearchScope.wordDistance.label),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(mode.label).last);
+      await tester.tap(find.text(label).last);
       await tester.pumpAndSettle();
     }
 
@@ -2714,7 +2690,7 @@ Future<void> main() async {
       'עריכה מחילה על הטאב מצב התאמה חלקית שנבחר בדיאלוג (issue #2006)',
       (WidgetTester tester) async {
         await openEditDialog(tester);
-        await pickWordDistanceMode(tester, WordMatchMode.mostWords);
+        await pickWordMatch(tester, 'רוב המילים');
         expect(editedTab.searchBloc.state.wordMatchMode, WordMatchMode.all);
 
         await tester.tap(find.byTooltip('חפש'));
@@ -2731,9 +2707,7 @@ Future<void> main() async {
       WidgetTester tester,
     ) async {
       await openEditDialog(tester);
-      await tester.tap(
-        find.byKey(const ValueKey('search-word-order-checkbox')),
-      );
+      await tester.tap(find.byKey(const ValueKey('search-word-order')));
       await tester.pumpAndSettle();
       expect(editedTab.searchBloc.state.anyOrder, isFalse);
 
@@ -2745,10 +2719,12 @@ Future<void> main() async {
 
   group('טווח הקרבה וסדר המילים בדיאלוג (issue #2006)', () {
     late MockTabsBloc tabsBloc;
+    SearchDialogResult? result;
 
     Future<void> openDialog(
       WidgetTester tester, {
       SearchMode mode = SearchMode.advanced,
+      String? bookTitle,
     }) async {
       final historyBloc = MockHistoryBloc();
       final indexingBloc = MockIndexingBloc();
@@ -2799,10 +2775,15 @@ Future<void> main() async {
               body: Builder(
                 builder: (context) => Center(
                   child: ElevatedButton(
-                    onPressed: () => showDialog<void>(
-                      context: context,
-                      builder: (_) => SearchDialog(initialSearchMode: mode),
-                    ),
+                    onPressed: () async =>
+                        result = await showDialog<SearchDialogResult>(
+                          context: context,
+                          builder: (_) => SearchDialog(
+                            initialSearchMode: mode,
+                            bookTitle: bookTitle,
+                            returnResultOnSubmit: bookTitle != null,
+                          ),
+                        ),
                     child: const Text('פתח'),
                   ),
                 ),
@@ -2823,17 +2804,14 @@ Future<void> main() async {
     }
 
     SearchBloc dialogBloc(WidgetTester tester) => BlocProvider.of<SearchBloc>(
-      tester.element(find.byType(WordOrderCheckbox)),
+      tester.element(find.byKey(const ValueKey('search-dialog-submit'))),
     );
 
     bool dialogKeepsOrder(WidgetTester tester) => tester
-        .widget<Checkbox>(
-          find.descendant(
-            of: find.byKey(const ValueKey('search-word-order-checkbox')),
-            matching: find.byType(Checkbox),
-          ),
+        .widget<SearchSwitchRow>(
+          find.byKey(const ValueKey('search-word-order')),
         )
-        .value!;
+        .value;
 
     testWidgets('טאב חדש נושא את כל מדיניות ההתאמה שבדיאלוג', (
       WidgetTester tester,
@@ -2860,13 +2838,34 @@ Future<void> main() async {
       expect(config.anyOrder, isTrue);
     }, skip: !engineReady);
 
-    testWidgets('בחיפוש רגיל הסדר הוא צ\'יפ תחת "אפשרויות נוספות"', (
+    testWidgets('בחיפוש רגיל בספרייה הסדר הוא מתג שמוצג תמיד', (
+      WidgetTester tester,
+    ) async {
+      SearchDefaults.rememberSessionAnyOrder(false);
+      await openDialog(tester, mode: SearchMode.exact);
+      expect(dialogKeepsOrder(tester), isTrue);
+      await tester.tap(find.byKey(const ValueKey('search-word-order')));
+      await tester.pumpAndSettle();
+      expect(dialogKeepsOrder(tester), isFalse);
+
+      await tester.enterText(find.byType(TextField).first, 'חכמה בינה');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('חפש'));
+      await tester.pumpAndSettle();
+      final captured = verify(() => tabsBloc.add(captureAny())).captured;
+      final tab = captured.whereType<AddTab>().single.tab as SearchingTab;
+      addTearDown(tab.dispose);
+      expect(tab.searchBloc.state.configuration.searchMode, SearchMode.exact);
+      expect(tab.searchBloc.state.anyOrder, isTrue);
+    }, skip: !engineReady);
+
+    testWidgets('בתוך ספר הסדר הוא צ\'יפ תחת "אפשרויות נוספות"', (
       WidgetTester tester,
     ) async {
       // הסדר שווה לברירת המחדל השמורה — המקטע נשאר מקופל.
       Settings.setValue<bool>('key-search-default-any-order', false);
       SearchDefaults.rememberSessionAnyOrder(false);
-      await openDialog(tester, mode: SearchMode.exact);
+      await openDialog(tester, mode: SearchMode.exact, bookTitle: 'ספר');
       final chip = find.byKey(const ValueKey('search-word-order-chip'));
       expect(chip, findsNothing);
       expect(
@@ -2886,11 +2885,8 @@ Future<void> main() async {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('חפש'));
       await tester.pumpAndSettle();
-      final captured = verify(() => tabsBloc.add(captureAny())).captured;
-      final tab = captured.whereType<AddTab>().single.tab as SearchingTab;
-      addTearDown(tab.dispose);
-      expect(tab.searchBloc.state.configuration.searchMode, SearchMode.exact);
-      expect(tab.searchBloc.state.anyOrder, isTrue);
+      expect(result?.searchMode, SearchMode.exact);
+      expect(result?.matchPolicy.anyOrder, isTrue);
     }, skip: !engineReady);
 
     testWidgets('צ\'יפ "בכל סדר" פעיל פותח את "אפשרויות נוספות" מעצמו', (
@@ -2898,22 +2894,30 @@ Future<void> main() async {
     ) async {
       Settings.setValue<bool>('key-search-default-any-order', false);
       SearchDefaults.rememberSessionAnyOrder(true);
-      await openDialog(tester, mode: SearchMode.exact);
+      await openDialog(tester, mode: SearchMode.exact, bookTitle: 'ספר');
       final chip = find.byKey(const ValueKey('search-word-order-chip'));
       expect(chip, findsOneWidget);
       expect(tester.widget<FilterChip>(chip).selected, isFalse);
     }, skip: !engineReady);
 
-    // issue #7284: בלי שמירה החיפוש נפתח "בכל סדר", ולכן רק "שמור על הסדר"
-    // הוא שינוי שפותח את המקטע מעצמו.
+    // issue #7284: רק סדר ששונה מברירת המחדל פותח את המקטע מעצמו.
     for (final anyOrder in [true, false]) {
-      testWidgets('בלי ברירת מחדל שמורה: anyOrder=$anyOrder', (
+      testWidgets('בתוך ספר בלי ברירת מחדל שמורה: anyOrder=$anyOrder', (
         WidgetTester tester,
       ) async {
-        SearchDefaults.rememberSessionAnyOrder(anyOrder);
-        await openDialog(tester, mode: SearchMode.exact);
+        SearchDefaults.rememberSessionAnyOrder(
+          anyOrder,
+          scope: SearchDefaultsScope.inBook,
+        );
+        addTearDown(
+          () => SearchDefaults.rememberSessionAnyOrder(
+            false,
+            scope: SearchDefaultsScope.inBook,
+          ),
+        );
+        await openDialog(tester, mode: SearchMode.exact, bookTitle: 'ספר');
         final chip = find.byKey(const ValueKey('search-word-order-chip'));
-        expect(chip, anyOrder ? findsNothing : findsOneWidget);
+        expect(chip, anyOrder ? findsOneWidget : findsNothing);
       }, skip: !engineReady);
     }
 
@@ -2955,7 +2959,7 @@ Future<void> main() async {
       // המשתמש שמר "שמור על סדר המילים" כברירת מחדל (בלי שמירה — בכל סדר).
       Settings.setValue<bool>('key-search-default-any-order', false);
       await openDialog(tester);
-      expect(dialogKeepsOrder(tester), isTrue);
+      expect(dialogBloc(tester).state.anyOrder, isFalse);
 
       await openDefaultsMenu(tester);
       await tester.tap(find.text('קביעת ברירת מחדל לחיפוש מתקדם'));
@@ -2990,8 +2994,8 @@ Future<void> main() async {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(dialogBloc(tester).state.anyOrder, isTrue);
-      // בטווח פסקה הסדר אינו חל, ולכן התיבה המושבתת מוצגת "שמור".
-      expect(dialogKeepsOrder(tester), isTrue);
+      // בטווח פסקה הסדר אינו חל, ולכן השורה שלו אינה מוצגת.
+      expect(find.byKey(const ValueKey('search-word-order')), findsNothing);
 
       // חזרה לברירת המחדל מחזירה את מה ששמור כעת.
       Settings.setValue<bool>('key-search-default-any-order', false);
@@ -3301,7 +3305,7 @@ Future<void> main() async {
     }
 
     // תת־התפריט גבוה מהמקום שמעל תחתית השורה: Flutter מצמיד אותו לראש החלון.
-    for (final size in const [Size(1100, 700), Size(1366, 768)]) {
+    for (final size in const [Size(1100, 600), Size(1366, 640)]) {
       testWidgets(
         'חלון רחב ${sizeName(size)} נמוך מתת־התפריט: לצד השורה וצמוד לראש החלון',
         (WidgetTester tester) async {

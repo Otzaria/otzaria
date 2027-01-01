@@ -27,7 +27,7 @@ void main() {
         matching: find.byType(RichText),
       ),
     );
-    expect(text.text.style?.color, cs.onPrimaryContainer);
+    expect(text.text.style?.color, cs.onSecondaryContainer);
 
     final node = tester.getSemantics(find.byType(StatusChip));
     expect(node.label, 'מוריד...');

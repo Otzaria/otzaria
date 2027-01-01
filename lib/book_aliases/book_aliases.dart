@@ -178,6 +178,14 @@ class BookAliasRules {
   /// אינם בגזירה לפי כותרת אלא ב-[categoryAliasesOfCatalog].
   final List<(String, String)> _categories;
 
+  /// הקיצור שכלל `section` נותן ל-[section] ("בבא קמא" ← "בק"), או null.
+  String? sectionAbbreviation(String section) {
+    for (final (name, abbreviation) in _sections) {
+      if (name == section) return abbreviation;
+    }
+    return null;
+  }
+
   /// יש כללי `category`, ולכן הקטלוג הראשי צריך את קטגוריית השורש של ספרי היסוד.
   bool get hasCategoryRules => _categories.isNotEmpty;
 

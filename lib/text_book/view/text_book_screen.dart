@@ -1,3 +1,4 @@
+import 'package:otzaria/navigation/side_panels/content_covered.dart';
 import 'package:otzaria/text_book/utils/view_mode_preferences.dart';
 import 'package:otzaria/migration/models/alt_toc_structure.dart';
 import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
@@ -54,6 +55,8 @@ import 'package:otzaria/widgets/navigation/reader_nav_center.dart';
 import 'package:otzaria/tabs/models/commentators_tab.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
+import 'package:otzaria/tabs/bloc/tabs_state.dart';
+import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/utils/book_versions_action.dart';
 import 'package:otzaria/text_book/utils/dibburim_structure.dart';
@@ -81,6 +84,7 @@ import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_geometry.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
+import 'package:otzaria/tzurat_hadaf/view/daf_layout_action.dart';
 import 'package:otzaria/tzurat_hadaf/view/daf_toolbar_labels.dart';
 import 'package:otzaria/text_book/view/text_book_search_screen.dart';
 import 'package:otzaria/text_book/view/toc_navigator_screen.dart';
@@ -89,6 +93,8 @@ import 'package:otzaria/text_book/view/alt_toc_sidebar_view.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
 import 'package:otzaria/utils/file/page_converter.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
+import 'package:otzaria/book_common/view/partial_book_builder.dart';
+import 'package:otzaria/book_common/view/reader_book_title.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
     show replaceHolyNames;
 import 'package:otzaria/book_common/view/book_source_dialog.dart';
@@ -111,6 +117,7 @@ import 'package:otzaria/plugins/services/context_menu_registry.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/utils/plugin_context_menu_entries.dart';
 import 'package:otzaria/plugins/utils/plugin_filter_book_resolver.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/in_book_search_settings.dart';
 import 'package:otzaria/text_book/view/selection/plugin_selection_payload.dart';
@@ -118,7 +125,6 @@ import 'package:otzaria/text_book/utils/reader_plugin_menu_entries.dart'
     show withSelectionEventDivineNames;
 import 'package:otzaria/core/messages/plugin_messages.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart';
-import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart';
 import 'package:otzaria/core/messages/settings_messages.dart';
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
@@ -172,12 +178,14 @@ class TextBookViewerBloc extends StatefulWidget {
   final void Function(OpenedTab) openBookCallback;
   final TextBookTab tab;
   final bool isInCombinedView;
+  final ValueListenable<Set<OpenedTab>>? visiblePanes;
 
   const TextBookViewerBloc({
     super.key,
     required this.openBookCallback,
     required this.tab,
     this.isInCombinedView = false,
+    this.visiblePanes,
   });
 
   @override
@@ -209,12 +217,55 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   final NavPanelSearchHost _searchHost = NavPanelSearchHost();
   late final ValueNotifier<double> _sidebarWidth;
   late final StreamSubscription<SettingsState> _settingsSub;
+  late final StreamSubscription<TabsState> _tabsSub;
+  double? _pendingBodyFontSize;
+  double? _pendingCommentaryFontSize;
+
+  bool get _hasPendingFontDefaults =>
+      _pendingBodyFontSize != null || _pendingCommentaryFontSize != null;
+
+  bool _isShownIn(TabsState tabs) {
+    final current = tabs.currentTab;
+    return current != null &&
+        leafPanes(current).any((pane) => identical(pane, widget.tab));
+  }
+
+  bool get _isInReadingViewport =>
+      widget.visiblePanes?.value.contains(widget.tab) ?? false;
+
+  bool _isHiddenTab() =>
+      _tickerModeNotifier?.value.enabled == false &&
+      !_isInReadingViewport &&
+      !_isShownIn(context.read<TabsBloc>().state);
+
+  void _onVisiblePanesChange() {
+    if (_isInReadingViewport) _applyFontDefaultsFromHidden();
+  }
+
+  void _applyFontDefaultsFromHidden() {
+    if (!_hasPendingFontDefaults || !mounted) return;
+    widget.visiblePanes?.removeListener(_onVisiblePanesChange);
+    final bloc = context.read<TextBookBloc>();
+    final body = _pendingBodyFontSize;
+    final commentary = _pendingCommentaryFontSize;
+    _pendingBodyFontSize = null;
+    _pendingCommentaryFontSize = null;
+    if (body != null) bloc.add(UpdateFontSize(body));
+    if (commentary != null) {
+      bloc.add(UpdateBookReadingMetrics(commentatorsFontSize: commentary));
+    }
+  }
+
   late final StreamSubscription<TextBookState> _textBookSub;
   StreamSubscription<LibraryState>? _libraryReloadSub;
   StreamSubscription<BookmarkState>? _bookmarksSub;
+  StreamSubscription<WorkspaceScope>? _workspacesSub;
   WorkspaceScope _bookmarkScope = WorkspaceScope.all;
+  ValueListenable<TickerModeData>? _tickerModeNotifier;
+
+  /// בקשת הפוקוס לתוכן מהבנייה האחרונה של הספר הטעון.
+  void Function(Duration)? _focusContentAfterFrame;
   bool _pendingTextDisplayPolicyReload = false;
-  bool _pendingFontFamilyReload = false;
   bool _pendingNikudSettingsReload = false;
   bool _pendingPunctuationSettingsReload = false;
   int? _sidebarTabIndex; // אינדקס הכרטיסייה בסרגל הצדי
@@ -281,11 +332,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   // RepaintBoundary key עבור הדפסה של "צורת הדף" כפי שמוצג
   final GlobalKey _pageShapePrintBoundaryKey = GlobalKey();
 
-  // בקשות לפתיחת חלונית פנימית ב"צורת הדף": 0=קישורים, 1=הערות
-  final ValueNotifier<int?> _pageShapeSidebarTabNotifier = ValueNotifier<int?>(
-    null,
-  );
-
   // Cache לרשימת אינדקסי TOC ממוינת - למניעת חישוב מחדש בכל לחיצה
   List<int>? _cachedTocIndices;
   String? _cachedTocBookTitle;
@@ -323,7 +369,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   void initState() {
     super.initState();
 
-    // טעינת נתוני שמור וזכור ברקע כדי שהמצב יהיה נכון בפתיחת ספר
+    // כפתור שמור וזכור צריך לדעת אם הספר במעקב
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
         return;
@@ -331,11 +377,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
       _resolveBookVersions();
 
-      context.read<ShamorZachorDataProvider>().ensureLoaded().then((_) {
-        if (mounted) {
-          context.read<ShamorZachorProgressProvider>().ensureLoaded();
-        }
-      });
+      context.read<ShamorZachorDataProvider>().ensureCatalogBookIds();
     });
 
     // האזנה לקיצורי הניווט הגלובליים (קטע/דף-פרק קודם והבא).
@@ -401,11 +443,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         : _navTabIndex;
 
     // יוצרים את בקר הלשוניות עם האינדקס ההתחלתי שקבענו
-    tabController = TabController(
+    tabController = AppTabController(
       length: _tabCount,
       vsync: this,
       initialIndex: initialIndex,
-      animationDuration: AppMotion.tabSwitch,
     );
     tabController.addListener(_handleTabChange);
     // ה-listener נורה רק על שינוי, ובלי סימון מיידי סרגל החיפוש מושבת
@@ -422,16 +463,31 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     // שמירת הגדרות נוכחיות כדי לזהות שינויים
     final settingsBloc = context.read<SettingsBloc>();
     final textBookBloc = context.read<TextBookBloc>();
-    String previousFontFamily = settingsBloc.state.fontFamily;
     SettingsState previousSettingsState = settingsBloc.state;
 
     _settingsSub = settingsBloc.stream.listen((state) {
       _sidebarWidth.value = state.sidebarWidth;
 
       if (!mounted) return;
-      applyBookFontDefaults(textBookBloc, previousSettingsState, state);
+      if (textBookBloc.state is TextBookLoaded && _isHiddenTab()) {
+        final wasPending = _hasPendingFontDefaults;
+        if (previousSettingsState.fontSize != state.fontSize) {
+          _pendingBodyFontSize = state.fontSize;
+        }
+        if (previousSettingsState.commentatorsFontSize !=
+            state.commentatorsFontSize) {
+          _pendingCommentaryFontSize = state.commentatorsFontSize;
+        }
+        if (!wasPending && _hasPendingFontDefaults) {
+          widget.visiblePanes?.addListener(_onVisiblePanesChange);
+        }
+      } else {
+        _applyFontDefaultsFromHidden();
+        applyBookFontDefaults(textBookBloc, previousSettingsState, state);
+      }
 
-      // משפחת הגופן או כל חריץ בתצוגת הטקסט (גם העתקה וייצוא) — טעינה מחדש
+      // כל חריץ בתצוגת הטקסט (גם העתקה וייצוא) — טעינה מחדש. משפחת הגופן לא:
+      // הקורא קורא אותה מההגדרות בבנייה.
       final isNikudSettingsChange = shouldReloadForNikudSettingsChange(
         previous: previousSettingsState,
         current: state,
@@ -441,11 +497,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
             previous: previousSettingsState,
             current: state,
           );
-      final isFontFamilyChange = state.fontFamily != previousFontFamily;
       final isTextDisplayPolicyChange =
           state.textDisplayPolicy != previousSettingsState.textDisplayPolicy;
-      if (isFontFamilyChange || isTextDisplayPolicyChange) {
-        previousFontFamily = state.fontFamily;
+      if (isTextDisplayPolicyChange) {
         previousSettingsState = state;
 
         if (!mounted) return;
@@ -460,13 +514,19 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
             punctuationSettingsChanged: isPunctuationSettingsChange,
           );
         } else {
-          _pendingFontFamilyReload |= isFontFamilyChange;
           _pendingTextDisplayPolicyReload |= isTextDisplayPolicyChange;
           _pendingNikudSettingsReload |= isNikudSettingsChange;
           _pendingPunctuationSettingsReload |= isPunctuationSettingsChange;
         }
       } else {
         previousSettingsState = state;
+      }
+    });
+
+    // נבחר בטאב: מחילים לפני הפריים שמציג אותו, כדי שלא יופיע בגופן הישן.
+    _tabsSub = context.read<TabsBloc>().stream.listen((tabs) {
+      if (_hasPendingFontDefaults && _isShownIn(tabs)) {
+        _applyFontDefaultsFromHidden();
       }
     });
 
@@ -477,7 +537,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       final policyIsStale =
           _pendingTextDisplayPolicyReload &&
           state.displayPolicy != latestSettings.textDisplayPolicy;
-      if (!_pendingFontFamilyReload && !policyIsStale) {
+      if (!policyIsStale) {
         _clearPendingTextSettingsReload();
         return;
       }
@@ -497,7 +557,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
   void _clearPendingTextSettingsReload() {
     _pendingTextDisplayPolicyReload = false;
-    _pendingFontFamilyReload = false;
     _pendingNikudSettingsReload = false;
     _pendingPunctuationSettingsReload = false;
   }
@@ -524,10 +583,27 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     );
   }
 
+  /// טאב רקע שנשמר חי לא נבנה מחדש כשהוא מוצג; בלי בקשת הפוקוס כאן הוא
+  /// נשאר חונה בשורש אחרי שהתצוגה איבדה פוקוס (טאב תוסף ב-Windows,
+  /// issue #7323). גם גודל גופן שהשתנה בזמן ההסתרה מוחל כאן.
+  void _onTickerModeChanged() {
+    if (!(_tickerModeNotifier?.value.enabled ?? false)) return;
+    _applyFontDefaultsFromHidden();
+    final focusContent = _focusContentAfterFrame;
+    if (focusContent == null) return;
+    WidgetsBinding.instance.addPostFrameCallback(focusContent);
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _bookmarkScope = WorkspaceScope.of(context, listen: true);
+    final tickerMode = TickerMode.getValuesNotifier(context);
+    if (!identical(tickerMode, _tickerModeNotifier)) {
+      _tickerModeNotifier?.removeListener(_onTickerModeChanged);
+      _tickerModeNotifier = tickerMode..addListener(_onTickerModeChanged);
+    }
+    _bookmarkScope = WorkspaceScope.of(context);
     final bookmarks = context.read<BookmarkBloc?>();
     if (bookmarks != null) _updateBookBookmarks(bookmarks.state);
     _syncSearchHostActiveTab();
@@ -602,11 +678,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
   void _replaceTabController(int index) {
     tabController.dispose();
-    tabController = TabController(
+    tabController = AppTabController(
       length: _tabCount,
       vsync: this,
       initialIndex: index.clamp(0, _tabCount - 1),
-      animationDuration: AppMotion.tabSwitch,
     );
     tabController.addListener(_handleTabChange);
     _syncSearchHostActiveTab();
@@ -619,6 +694,11 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     _bookmarkScope = WorkspaceScope.of(context);
     _hasBookmarks = _hasVisibleBookmarks(bloc.state);
     _bookmarksSub = bloc.stream.listen(_updateBookBookmarks);
+    // מנוי ולא watch: watch בנה מחדש את הקורא בכל עדכון של השולחנות.
+    _workspacesSub = WorkspaceScope.changes(context)?.listen((scope) {
+      _bookmarkScope = scope;
+      _updateBookBookmarks(bloc.state);
+    });
   }
 
   bool _hasVisibleBookmarks(BookmarkState state) {
@@ -661,8 +741,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   void _focusActiveTabSearchField() {
     // במסך צר מיקוד יזום פותח את מקלדת המערכת על ספר שרק רצו לקרוא.
     if (!NavPanelSearch.isWide(context) ||
-        !TickerMode.valuesOf(context).enabled ||
-        ModalRoute.of(context)?.isCurrent == false) {
+        !TickerMode.getValuesNotifier(context).value.enabled ||
+        isContentCovered(context)) {
       return;
     }
     final activePane = context.read<TabsBloc>().state.activePane;
@@ -785,6 +865,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
   @override
   void dispose() {
+    _tickerModeNotifier?.removeListener(_onTickerModeChanged);
+    widget.visiblePanes?.removeListener(_onVisiblePanesChange);
     _navPeek.dispose();
     // ביטול רישום ה-FocusNode מ-FocusRepository (שימוש בהפניה שנשמרה)
     _focusRepository?.unregisterBookContentFocusNode(_bookContentFocusNode);
@@ -806,12 +888,13 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     altTitlesSearchFocusNode.dispose();
     _bookContentFocusNode.dispose();
     _sidebarWidth.dispose();
-    _pageShapeSidebarTabNotifier.dispose();
     _pageShapeOpenSettingsNotifier.dispose();
     _settingsSub.cancel();
+    _tabsSub.cancel();
     _textBookSub.cancel();
     _libraryReloadSub?.cancel();
     _bookmarksSub?.cancel();
+    _workspacesSub?.cancel();
     super.dispose();
   }
 
@@ -831,13 +914,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   }
 
   void _openPersonalNotesForCurrentView(TextBookLoaded state) {
-    if (state.showFixedPageView) {
-      _pageShapeSidebarTabNotifier.value = null;
-      _pageShapeSidebarTabNotifier.value = kNotesTabIndex;
-      return;
-    }
-    if (state.showPageShapeView) {
-      _pageShapeSidebarTabNotifier.value = kNotesTabIndex;
+    if (state.isPagedView) {
+      widget.tab.openNotesTabNotifier.value++;
       return;
     }
 
@@ -852,16 +930,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     context.read<TextBookBloc>().add(
       const ToggleSplitView(true, remember: false),
     );
-  }
-
-  bool _isPersonalNotesPanelOpen(TextBookLoaded state) {
-    if (state.showFixedPageView) {
-      return DafReaderCommands.forTab(widget.tab)?.sidebarTab == kNotesTabIndex;
-    }
-    final Object? paneState =
-        (state.showPageShapeView ? _pageShapeKey : _splitViewKey).currentState;
-    return paneState is PersonalNotesPanelVisibility &&
-        paneState.isPersonalNotesPanelOpen;
   }
 
   void _openLeftPaneTab(int index, {String? searchText}) {
@@ -983,7 +1051,12 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
   Widget _buildReader(BuildContext context) {
     return BlocBuilder<SettingsBloc, SettingsState>(
-      builder: (context, settingsState) {
+      // גודל הגופן מגיע לקורא דרך ה-TextBookBloc (applyBookFontDefaults).
+      buildWhen: (previous, current) => SettingsState.changedForReader(
+        previous.copyWith(fontSize: current.fontSize),
+        current,
+      ),
+      builder: (context, _) {
         return BlocConsumer<TextBookBloc, TextBookState>(
           bloc: context.read<TextBookBloc>(),
           // ה-listener ממשיך לרוץ על כל מצב; רק הבנייה מדלגת.
@@ -1045,6 +1118,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                 });
               }
 
+              // נקרא חי: ה-builder נשמר גם כשרק גודל הגופן השתנה.
+              final settingsState = context.read<SettingsBloc>().state;
               context.read<TextBookBloc>().add(
                 LoadContent(
                   startIndex: widget.tab.index,
@@ -1100,8 +1175,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
             }
 
             if (state is TextBookLoaded) {
-              // בקשת focus אוטומטית כשהספר נטען
-              WidgetsBinding.instance.addPostFrameCallback((_) {
+              // בקשת focus אוטומטית כשהספר נטען, וגם כשהטאב מוצג שוב
+              // (_onTickerModeChanged).
+              _focusContentAfterFrame = (_) {
                 if (!mounted) {
                   return;
                 }
@@ -1122,7 +1198,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                 // פוקוס כשהמשתמש נמצא בדיאלוג מעל המסך (חיפוש/איתור) או
                 // בשדה קלט כלשהו — חטיפה כזו סוגרת את המקלדת מיד אחרי
                 // שנפתחה (ראה תקדים דומה ב-resolveLeftPaneSearchFocus).
-                if (!(ModalRoute.of(context)?.isCurrent ?? true)) {
+                if (isContentCovered(context)) {
                   return;
                 }
                 if (isTextInputFocusNode(FocusManager.instance.primaryFocus)) {
@@ -1159,7 +1235,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                     _bookContentFocusNode.requestFocus();
                   }
                 }
-              });
+              };
+              WidgetsBinding.instance.addPostFrameCallback(
+                _focusContentAfterFrame!,
+              );
 
               return Focus(
                 focusNode: _bookContentFocusNode,
@@ -1175,7 +1254,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                     onPrint: () => _printForView(state),
                     openNotesForCurrentView: () =>
                         _openPersonalNotesForCurrentView(state),
-                    isNotesPanelOpen: _isPersonalNotesPanelOpen(state),
+                    isNotesPanelOpen:
+                        widget.tab.commentaryPane?.isShowing(kNotesTabIndex) ??
+                        false,
                     selectedText: () => (
                       _selectedTextForSearch,
                       _selectedLineForNote,
@@ -1221,6 +1302,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           PluginTextReaderRegistry.instance,
           widget.tab.lines.history,
           TalmudDafAvailability.changes,
+          DafReaderCommands.registry,
         ]),
         builder: (context, _) => _buildReaderAppBar(context, state),
       );
@@ -1292,22 +1374,18 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           ),
       ],
       center: widget.isInCombinedView
-          ? _buildTitle(state, textAlign: TextAlign.center)
+          ? _buildTitle(state)
           : ReaderNavCenter(
               placement: _navPlacement,
-              title: _buildTitle(state, textAlign: TextAlign.center),
-              prevMajorTooltip: state.showFixedPageView
-                  ? 'הדף הקודם'
-                  : 'הדף/פרק הקודם',
+              title: _buildTitle(state),
+              prevMajorTooltip: _prevMajorTooltip(state),
               prevMinorTooltip: state.showFixedPageView
                   ? context.settingsText('העמוד הקודם')
                   : 'הקטע הקודם',
               nextMinorTooltip: state.showFixedPageView
                   ? context.settingsText('העמוד הבא')
                   : 'הקטע הבא',
-              nextMajorTooltip: state.showFixedPageView
-                  ? 'הדף הבא'
-                  : 'הדף/פרק הבא',
+              nextMajorTooltip: _nextMajorTooltip(state),
               onPrevMajor: _onNavPreviousToc,
               onPrevMinor: _onNavPreviousSegment,
               onNextMinor: _onNavNextSegment,
@@ -1336,17 +1414,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     );
   }
 
-  /// כותרת הסרגל. גובה הסרגל קבוע, ולכן היא גדלה עם הגדלת הטקסט רק עד
-  /// [AppTopBar.maxTextScale].
-  Widget _buildTitle(
-    TextBookLoaded state, {
-    TextAlign textAlign = TextAlign.end,
-  }) => AppTopBarTitle(child: _buildTitleContent(state, textAlign: textAlign));
-
-  Widget _buildTitleContent(
-    TextBookLoaded state, {
-    required TextAlign textAlign,
-  }) {
+  /// כותרת הסרגל: המיקום הנוכחי, עם שם הספר, ומתחתיה המחבר או שם המהדורה.
+  Widget _buildTitle(TextBookLoaded state) {
     final currentTitle = state.currentTitle;
     if (currentTitle == null) return const SizedBox.shrink();
 
@@ -1365,135 +1434,27 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         : replaceHolyNames(text, style: holyNameStyle);
 
     final fullTitle = addBookTitleToRef(displayReference, state.book.title);
-    final displayText = hideHolyNames(fullTitle);
 
     // בכרטיסייה של נוסח חלופי הכותרת זהה לזו של הנוסח הראשי; שם המהדורה הוא מה
     // שמבחין ביניהן, ולכן הוא מוצג במקום שם המחבר.
     final versionTitle = state.book.versionDisplayTitle;
-    final subtitle = versionTitle == null
-        ? state.book.author
-        : 'נוסח: $versionTitle';
-
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        // line-height מרוסן כדי ששתי השורות ייכנסו בגובה הסרגל הקומפקטי
-        // (פונטים עבריים בעלי מטריקות גבוהות גרמו לחריגת RenderFlex).
-        final titleStyle = AppTopBar.titleStyle(context).copyWith(height: 1.1);
-        final authorStyle = AppTopBar.subtitleStyle(context)
-            .copyWith(height: 1.1);
-        final painter = TextPainter(
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-          maxLines: 1,
-        );
-        void measure(String text) => painter
-          ..text = TextSpan(text: text, style: titleStyle)
-          ..layout(maxWidth: constraints.maxWidth);
-
-        final namePrefix = hideHolyNames('${state.book.title}, ');
-        final location = displayText.startsWith(namePrefix)
-            ? displayText.substring(namePrefix.length)
-            : null;
-        final hasSubtitle = subtitle != null && subtitle.isNotEmpty;
-        var subtitleFits = true;
-        final bool titleOverflows;
-        var hasSeparateLocation = false;
-        String? elided;
-        try {
-          measure(displayText);
-          titleOverflows = painter.didExceedMaxLines;
-          // מפצלים את שם הספר רק כשנשאר מקום למיקום ולאליפסה (#891).
-          if (location != null) {
-            measure(location);
-            final locationWidth = painter.width;
-            measure('…');
-            hasSeparateLocation =
-                locationWidth + painter.width <= constraints.maxWidth;
-          }
-          if (!hasSeparateLocation &&
-              titleOverflows &&
-              displayHeadings != null) {
-            final titleHeadings = [
-              if (fullTitle != displayReference) state.book.title,
-              ...displayHeadings,
-            ].map(hideHolyNames).toList();
-            if (titleHeadings.join(', ') == displayText) {
-              elided = startTruncatedTitle(titleHeadings, (text) {
-                measure(text);
-                return !painter.didExceedMaxLines;
-              });
-            }
-          }
-          // המחבר נשאר מתחת לכותרת רק כששתי השורות נכנסות בגובה שהסרגל נותן
-          // (הוא קבוע, והגדלת הטקסט מגדילה את השורות). בלי מקום הוא נשאר ב-tooltip.
-          if (hasSubtitle && constraints.hasBoundedHeight) {
-            measure(displayText);
-            final titleHeight = painter.height;
-            painter
-              ..text = TextSpan(text: subtitle, style: authorStyle)
-              ..layout(maxWidth: constraints.maxWidth);
-            subtitleFits =
-                titleHeight + painter.height <= constraints.maxHeight;
-          }
-        } finally {
-          painter.dispose();
-        }
-        final rowAlignment = switch (textAlign) {
-          TextAlign.center => MainAxisAlignment.center,
-          TextAlign.start => MainAxisAlignment.start,
-          _ => MainAxisAlignment.end,
-        };
-
-        final title = hasSeparateLocation
-            ? Row(
-                mainAxisAlignment: rowAlignment,
-                children: [
-                  Flexible(
-                    child: Text(
-                      namePrefix,
-                      style: titleStyle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Text(location!, style: titleStyle, maxLines: 1),
-                ],
-              )
-            : Text(
-                elided ?? displayText,
-                semanticsLabel: elided == null ? null : displayText,
-                style: titleStyle,
-                textAlign: textAlign,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              );
-        // אם יש מחבר (או שם מהדורה), מציגים אותו מתחת לכותרת
-        final child = hasSubtitle && subtitleFits
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  title,
-                  Text(
-                    subtitle,
-                    style: authorStyle,
-                    textAlign: textAlign,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              )
-            : title;
-
-        if (titleOverflows || (hasSubtitle && !subtitleFits)) {
-          return Tooltip(
-            message: subtitle != null ? '$displayText\n$subtitle' : displayText,
-            child: child,
-          );
-        }
-
-        return child;
-      },
+    return PartialBookBuilder.reader(
+      state.book,
+      builder: (context, isPartial) => ReaderBookTitle(
+        isPartial: isPartial,
+        title: hideHolyNames(fullTitle),
+        bookTitle: hideHolyNames(state.book.title),
+        fillWidth: true,
+        subtitle: versionTitle == null
+            ? state.book.author
+            : 'נוסח: $versionTitle',
+        headings: displayHeadings == null
+            ? null
+            : [
+                if (fullTitle != displayReference) state.book.title,
+                ...displayHeadings,
+              ].map(hideHolyNames).toList(),
+      ),
     );
   }
 
@@ -1954,6 +1915,24 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     ];
   }
 
+  /// בצורת הדף בספר בלי עמודי דף גם החץ החיצוני עובר עמוד, וכך הוא נקרא.
+  bool get _stepsByPage =>
+      DafReaderCommands.forTab(widget.tab)?.hasDafPages == false;
+
+  String _prevMajorTooltip(TextBookState state) {
+    if (state is! TextBookLoaded || !state.showFixedPageView) {
+      return 'הדף/פרק הקודם';
+    }
+    return _stepsByPage ? context.settingsText('העמוד הקודם') : 'הדף הקודם';
+  }
+
+  String _nextMajorTooltip(TextBookState state) {
+    if (state is! TextBookLoaded || !state.showFixedPageView) {
+      return 'הדף/פרק הבא';
+    }
+    return _stepsByPage ? context.settingsText('העמוד הבא') : 'הדף הבא';
+  }
+
   /// פעולות הניווט קוראות מצב עדכני כי התפריט נשאר פתוח בין לחיצות.
   /// אלה החיצים של הסרגל, כשאינם נכנסים בו.
   List<ActionButtonData> _buildNavigationActions() {
@@ -1962,7 +1941,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     return buildBookViewNavigationActions(
       firstAction: buildBookViewPreviousTocNavigationAction(
         widget: const SizedBox.shrink(),
-        tooltip: fixed ? 'הדף הקודם' : 'הדף/פרק הקודם',
+        tooltip: _prevMajorTooltip(state),
         onPressed: _onNavPreviousToc,
       ),
       previousAction: buildBookViewPreviousNavigationAction(
@@ -1977,7 +1956,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       ),
       lastAction: buildBookViewNextTocNavigationAction(
         widget: const SizedBox.shrink(),
-        tooltip: fixed ? 'הדף הבא' : 'הדף/פרק הבא',
+        tooltip: _nextMajorTooltip(state),
         onPressed: _onNavNextToc,
       ),
     );
@@ -2077,6 +2056,13 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         state.visibleIndices.firstOrNull ??
         state.selectedIndex ??
         widget.tab.index;
+    if (isFixed != state.showFixedPageView ||
+        (!isFixed && isPage != state.showPageShapeView)) {
+      // הבחירה של התצוגה הקודמת כבר אינה על המסך; הקיצורים לא יפעלו עליה.
+      _selectedTextForSearch = null;
+      _selectedLineForNote = null;
+      _selectedColumnForNote = null;
+    }
     widget.tab.switchFixedPageView(
       state,
       fixed: isFixed,
@@ -2163,49 +2149,20 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   List<ActionButtonData> _buildFixedPageActions(BuildContext context) {
     final commands = DafReaderCommands.forTab(widget.tab);
     final ready = commands?.ready == true;
-    final spreads = commands?.spreadsAllowed ?? true;
     final compact = AppDensity.of(context).isCompact;
-    String t(String hebrew) => context.settingsText(hebrew);
     return [
-      ActionButtonData.simple(
-        icon: FluentIcons.panel_right_24_regular,
-        tooltip: t(DafToolbarLabels.commentaryPane),
-        compact: compact,
-        actionId: ToolbarActionId.commentaryPane,
-        onPressed: () => widget.tab.toggleCommentatorsPaneNotifier.value++,
+      buildDafLayoutAction(
+        context,
+        layout: commands?.layout ?? DafBookLayout.single,
+        onSelected: (layout) => commands?.setLayout(layout),
+        spreadsAllowed: commands?.spreadsAllowed ?? true,
+        enabled: ready,
       ),
       buildBookViewFitAction(
         nextIsPage: commands?.nextFitIsPage ?? false,
         onPressed: ready ? commands!.toggleFit : null,
         compact: compact,
         translate: context.settingsText,
-      ),
-      ActionButtonData.split(
-        icon: FluentIcons.book_open_24_regular,
-        // בחלון צר הכפולות מבוטלות; התיאור מסביר למה במקום שינוי שקט.
-        tooltip: spreads
-            ? t(DafToolbarLabels.bookView)
-            : t(DafToolbarLabels.spreadsNeedWiderWindow),
-        onPressed: ready && spreads ? commands!.toggleBook : null,
-        compact: compact,
-        selected: commands != null && commands.layout != DafBookLayout.single,
-        actionId: ToolbarActionId.bookLayout,
-        menuItems: [
-          for (final layout in DafBookLayout.values)
-            ActionButtonData.simple(
-              icon: commands?.layout == layout
-                  ? FluentIcons.checkmark_24_regular
-                  : DafToolbarLabels.layoutIcon(layout),
-              tooltip: layout == DafBookLayout.single || spreads
-                  ? t(DafToolbarLabels.layout(layout))
-                  : '${t(DafToolbarLabels.layout(layout))} — '
-                        '${t(DafToolbarLabels.spreadsNeedWiderWindow)}',
-              onPressed: ready && (layout == DafBookLayout.single || spreads)
-                  ? () => commands!.setLayout(layout)
-                  : null,
-              compact: compact,
-            ),
-        ],
       ),
     ];
   }
@@ -2947,7 +2904,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
               pageShapeKey: _pageShapeKey,
               splitViewKey: _splitViewKey,
               pageShapePrintBoundaryKey: _pageShapePrintBoundaryKey,
-              pageShapeSidebarTabNotifier: _pageShapeSidebarTabNotifier,
               pageShapeOpenSettingsNotifier: _pageShapeOpenSettingsNotifier,
               openSearch: _openSearchWithText,
             ),
@@ -3680,6 +3636,7 @@ Future<void> _dispatchPluginShortcut({
     return;
   }
   if (target.command == null) return;
+  PluginUsageTracker.instance.recordUse(target.pluginId);
   await PluginRuntimeDispatcher.instance.dispatchEventToPlugin(
     target.pluginId,
     'app.command',
@@ -3974,23 +3931,4 @@ class _NavPanelTourTargetBuilder extends StatelessWidget {
     isActiveTab: TourTargetsScope.enabledOf(context),
     child: child,
   );
-}
-
-/// מקצרת כותרת לפי [headings] (שם הספר והכותרות, מהעליונה לעמוקה) מתחילתה:
-/// "…, " ואחריו הסיפא הארוכה ביותר של כותרות שלמות שנכנסת לפי [fits]. כשאין
-/// מקום אף ל"…, " ולכותרת העמוקה מוצגת הכותרת העמוקה לבדה (ותיחתך מסופה אם
-/// צריך). פחות משתי כותרות — null.
-@visibleForTesting
-String? startTruncatedTitle(
-  List<String> headings,
-  bool Function(String text) fits,
-) {
-  if (headings.length < 2) return null;
-  final last = headings.length - 1;
-  if (!fits('…, ${headings[last]}')) return headings[last];
-  var first = last;
-  while (first > 1 && fits('…, ${headings.sublist(first - 1).join(', ')}')) {
-    first--;
-  }
-  return '…, ${headings.sublist(first).join(', ')}';
 }

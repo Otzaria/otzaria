@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:otzaria/pdf_book/utils/trackpad_fling.dart';
 
 /// מנתב pan לנעילת הציר החכמה, ומשאיר pinch במסלול המקורי של pdfrx.
 /// [onPanZoomEvent] מאפשר להעביר גם מחווה שהופכת מ-pan ל-pinch בהמשכה.
@@ -35,8 +36,12 @@ class TrackpadPanRecognizer extends OneSequenceGestureRecognizer {
   /// מרחק מינימלי להכרעת דחייה אופקית (קטן מ-kTouchSlop=18 כדי שמעבר הטאבים יזכה).
   static const double _horizontalRejectDistance = 12.0;
 
-  /// סטיית scale שממנה המחווה מסווגת כ-pinch ונמסרת ל-pdfrx.
+  /// סטיית scale שממנה המחווה מסווגת כ-pinch ונמסרת ל-pdfrx. גם בגלילה
+  /// רגילה ה-scale מרוצד סביב 1 (DirectManipulation ב-Windows, #7887).
   static const double _pinchScaleDeviation = 0.015;
+
+  static bool _isPinch(PointerPanZoomUpdateEvent event) =>
+      (event.scale - 1.0).abs() > _pinchScaleDeviation;
 
   /// [VelocityTracker] דורש 3 דגימות ברווחים של עד 40ms. בלוחות מגע מסוימים
   /// מגיעים רק 1–3 עדכונים לאורך יותר מ־100ms.
@@ -53,7 +58,6 @@ class TrackpadPanRecognizer extends OneSequenceGestureRecognizer {
   Duration _startTime = Duration.zero;
   int _updateCount = 0;
   Offset _scaleOriginPan = Offset.zero;
-  double _scaleOrigin = 1;
   double _rotationOrigin = 0;
   VelocityTracker _velocity = VelocityTracker.withKind(
     PointerDeviceKind.trackpad,
@@ -92,7 +96,7 @@ class TrackpadPanRecognizer extends OneSequenceGestureRecognizer {
           _forwardScale(event);
           return;
         case _PanClaim.undecided:
-          if ((event.scale - 1.0).abs() > _pinchScaleDeviation) {
+          if (_isPinch(event)) {
             // pinch - משאירים ל-pdfrx לטפל בזום.
             _claim = _PanClaim.rejected;
             resolve(GestureDisposition.rejected);
@@ -115,7 +119,6 @@ class TrackpadPanRecognizer extends OneSequenceGestureRecognizer {
           }
           _claim = _PanClaim.accepted;
           resolve(GestureDisposition.accepted);
-          if (_beginScaleIfNeeded(event)) return;
           // מפצים על התזוזה שנצברה עד התביעה כדי לא "לבלוע" את תחילת המחווה.
           onPanDelta(_pendingPan, event.position);
         case _PanClaim.accepted:
@@ -142,35 +145,41 @@ class TrackpadPanRecognizer extends OneSequenceGestureRecognizer {
     var velocity = _velocity.getVelocity();
     final elapsed = endTime - _startTime;
     final lastUpdate = _lastUpdate;
-    if (velocity == Velocity.zero &&
-        _updateCount <= _sparseUpdateCount &&
+    if (_updateCount <= _sparseUpdateCount &&
         elapsed <= _sparseGestureMaxDuration &&
         lastUpdate != null &&
         endTime >= lastUpdate.timeStamp &&
         endTime - lastUpdate.timeStamp <= _sparseUpdateMaxAge) {
-      final window = elapsed < _sparseGestureMinDuration
-          ? _sparseGestureMinDuration
-          : elapsed;
       final pan = lastUpdate.pan;
-      final delta = lastUpdate.panDelta;
-      final continuingPan = Offset(
-        pan.dx * delta.dx > 0 ? pan.dx : 0,
-        pan.dy * delta.dy > 0 ? pan.dy : 0,
-      );
+      if (velocity == Velocity.zero) {
+        final window = elapsed < _sparseGestureMinDuration
+            ? _sparseGestureMinDuration
+            : elapsed;
+        final delta = lastUpdate.panDelta;
+        final continuingPan = Offset(
+          pan.dx * delta.dx > 0 ? pan.dx : 0,
+          pan.dy * delta.dy > 0 ? pan.dy : 0,
+        );
+        velocity = Velocity(
+          pixelsPerSecond:
+              continuingPan *
+              (Duration.microsecondsPerSecond / window.inMicroseconds),
+        );
+      }
       velocity = Velocity(
-        pixelsPerSecond:
-            continuingPan *
-            (Duration.microsecondsPerSecond / window.inMicroseconds),
+        pixelsPerSecond: TrackpadFling.limitVelocity(
+          velocity.pixelsPerSecond,
+          pan,
+        ),
       );
     }
     return velocity.clampMagnitude(0, kMaxFlingVelocity).pixelsPerSecond;
   }
 
   bool _beginScaleIfNeeded(PointerPanZoomUpdateEvent event) {
-    if (onPanZoomEvent == null || event.scale == 1) return false;
+    if (onPanZoomEvent == null || !_isPinch(event)) return false;
     final previous = _lastUpdate;
     _scaleOriginPan = previous?.pan ?? Offset.zero;
-    _scaleOrigin = previous?.scale ?? 1;
     _rotationOrigin = previous?.rotation ?? 0;
     _claim = _PanClaim.scaling;
     onPanZoomEvent!(
@@ -198,7 +207,7 @@ class TrackpadPanRecognizer extends OneSequenceGestureRecognizer {
         position: event.position,
         pan: event.pan - _scaleOriginPan,
         panDelta: event.panDelta,
-        scale: event.scale / _scaleOrigin,
+        scale: event.scale,
         rotation: event.rotation - _rotationOrigin,
       ),
     );

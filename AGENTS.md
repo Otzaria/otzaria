@@ -284,19 +284,18 @@ line (the tool prints the URL).
 ## Building a Windows Release locally (patched engine)
 
 Windows Release builds must bundle the patched `flutter_windows.dll` pinned in
-`.github/otzaria-engine/releases.json` (`architectures.<arch>.engineBinarySha256`). Its patches include
-`070-d3d-multithread-protection-196991`, which mitigates D3D11 crashes like the ones reported while viewing PDFs
-(`#7061`, `igd10um64xe.DLL`, `0xc0000005` / `0xc0000374`). Stock Flutter 3.50.1 has the same engine revision but
-not the patch, so `flutter --version` cannot tell them apart. Debug and Profile builds use the official engine by
-design (`nativeModeScope`).
+`.github/otzaria-engine/releases.json` (`architectures.<arch>.engineBinarySha256`). Its patches fix crashes and hangs
+in the Windows accessibility bridge and text input, and keyboard bugs. Stock Flutter 3.50.4 has the same engine
+revision but not the patches, so `flutter --version` cannot tell them apart. Debug and Profile builds use the
+official engine by design (`nativeModeScope`).
 
-- **Use the pinned SDK.** Download `flutter-otzaria-3.50.1-windows-<arch>-native-test-candidate.zip` from the
-  `palmoni5/flutter` release `otzaria-3.50.1-sdk.2`, check its SHA-256 against `architectures.<arch>.sdkArchive`
+- **Use the pinned SDK.** Download `flutter-otzaria-3.50.4-windows-<arch>-native-test-candidate.zip` from the
+  `palmoni5/flutter` release `otzaria-3.50.4-sdk.1`, check its SHA-256 against `architectures.<arch>.sdkArchive`
   in `releases.json`, extract it outside the repo and put its `bin` first on `PATH` for Otzaria builds. CI installs
   the same SDK with `tool/ci/setup_flutter_sdk.py` and verifies it with `.github/actions/patched-flutter-engine`.
-- **Engine only.** On an existing stock 3.50.1 SDK, replace the four `flutter_windows.dll*` files in
+- **Engine only.** On an existing stock 3.50.4 SDK, replace the four `flutter_windows.dll*` files in
   `<flutter>/bin/cache/artifacts/engine/windows-<arch>-release/` with those in
-  `flutter_windows-windows-<arch>-release.zip` from release `otzaria-3.50.1-native.2` (archive SHA-256 under
+  `flutter_windows-windows-<arch>-release.zip` from release `otzaria-3.50.4-native.1` (archive SHA-256 under
   `architectures.<arch>.engineArchive`). Keep the originals to switch back.
 - **The build checks it.** The Release install step (`tool/ci/check_flutter_engine.cmake`) hashes the bundled DLL
   and prints `otzaria: warning OTZENGINE: flutter_windows.dll is not the pinned patched engine` when it differs. It
@@ -380,6 +379,7 @@ Never add a raw `AlertDialog`/`Dialog`/`TextButton`/`FilledButton`/`OutlinedButt
 | Text input and search | `RtlTextField`, `OtzariaSearchField` (+ `OtzariaSearchFieldButton`) | `lib/widgets/text/` |
 | Choice | `AppSegmentedControl`, `AppDropdownField`, `AppPopupMenuButton` / `showAnchoredAppMenu` | `lib/widgets/controls/`, `lib/widgets/misc/` |
 | Cards and results | `AppCard`, `ResultCardFrame`, `ToolResultCardShell`, `ToolResultsHeader`, `MetaChip` | `lib/widgets/layout/` |
+| Shadow above a scrolling list in a panel | `ScrollEdgeShadow` | `lib/widgets/layout/` |
 | Section headings | `AppSectionLabel` | `lib/widgets/text/` |
 | Link inside text, colour choice circle | `AppInlineLink` / `AppColorSwatch` | `lib/widgets/text/`, `lib/widgets/controls/` |
 | Loading, empty, error, notices | `LoadingIndicator` / `SkeletonLines`, `OtzariaEmptyState`, `OtzariaErrorState`, `AppInfoBanner`, `UiSnack` | `lib/widgets/feedback/`, `lib/core/ui_snack.dart` |
@@ -627,7 +627,7 @@ The commit status `CI required` (`ci_required.yml`) is the check a merge into `d
 
 A failed run is retried once (except Analyze and the guards); a job that then passes is logged in the open `flaky-ci` issue, and a repeated failure moves the PR to draft. Flutter Tests also runs on every push to `dev`: a commit that fails twice there, after a green one, gets a revert PR from Otzaria Bot. A merge commit reverts its whole PR; a single-parent commit (including squash or rebase) reverts only that commit, never an inferred range based on the original PR's commit count.
 
-The `automerge` label (added by someone with write access) merges the PR with a merge commit as Otzaria Bot once every check passed, including `CI result` and the `CI required` status. One job merges at a time, and every run checks every labelled PR, so one waiting run is enough and a newer one replaces it. `automerge.yml` listens to `CI required` (which runs after every PR check and label) and to Flutter Tests on `dev`, not to the PR: a replaced run would stay on it as cancelled. Merges normally require a successful completed CI run on an ancestor of the current `dev` SHA; a newer retry still blocks merging. If the latest completed `dev` CI failed, timed out or was cancelled, an approved PR targeting `dev` may recover it only when its fully tested head contains the current `dev` SHA, with no automatic rebase. Checks from different workflows remain distinct; only superseded runs of the same workflow and event are replaced. The bot first rebases a branch that is behind and merges it in a later run, once CI passed on the rebased head (its push keeps `run-ci`). Merging one PR leaves the others behind again, so only one PR per base is rebased at a time: the lowest-numbered ready PR, and only when no other labelled PR that contains the current base is still being tested. Any push by a person removes `automerge`.
+The `automerge` label (added by someone with write access) merges the PR with a merge commit as Otzaria Bot once every check passed, including `CI result` and the `CI required` status. One job merges at a time, and every run checks every labelled PR, so one waiting run is enough and a newer one replaces it. `automerge.yml` listens to `CI required` (which runs after every PR check and label) and to Flutter Tests on `dev`, not to the PR: a replaced run would stay on it as cancelled. Merges normally require a successful completed CI run on an ancestor of the current `dev` SHA; a newer retry still blocks merging. If the latest completed `dev` CI failed, timed out or was cancelled, an approved PR targeting `dev` may recover it only when its fully tested head contains the current `dev` SHA, with no automatic rebase. Checks from different workflows remain distinct; only superseded runs of the same workflow and event are replaced. A green PR that is behind is rebased, pushed and merged at once, without waiting for CI on the rebased head (the original rule), so the combination is first tested by Flutter Tests on `dev`, where a broken commit gets a revert PR. A PR with files that have a code owner is merged without a rebase, because the push would dismiss the approval. When the rebase or its push fails (a conflict, or a fork that rejects the push, for example because the rebase brings in workflow changes), the PR is merged without it; a PR that conflicts with the base loses the label. Any push by a person removes `automerge`.
 
 ## Keeping a Branch Up to Date
 

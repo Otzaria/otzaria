@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/book_common/view/reader_book_title.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
@@ -34,7 +35,6 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
-import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tabs/view/pane_drag_handle.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/theme/theme_exports.dart';
@@ -47,6 +47,7 @@ import 'package:pdfrx/pdfrx.dart';
 import '../helpers/memory_settings_cache.dart';
 import '../helpers/pdf_viewer_mounted.dart';
 import '../support/golden_fonts.dart';
+import '../test_helpers/empty_tabs_repository.dart';
 import '../test_helpers/fake_commentary_library_provider.dart';
 import '../test_helpers/pdf_document_dispose.dart';
 import '../test_helpers/stub_settings_bloc.dart';
@@ -127,7 +128,7 @@ void main() {
       book: PdfBook(title: 'ספר בדיקה', path: file.path),
       pageNumber: 1,
     );
-    final tabsBloc = TabsBloc(repository: _TabsRepository());
+    final tabsBloc = TabsBloc(repository: EmptyTabsRepository());
     // ignore: invalid_use_of_visible_for_testing_member
     tabsBloc.emit(TabsState(tabs: [tab], currentTabIndex: 0));
     final settings = StubSettingsBloc();
@@ -969,8 +970,14 @@ void main() {
       await tester.sendKeyEvent(key);
       await settle(tester, rounds: 20);
       expect(tab.pageNumber, page);
+      // כותרת ארוכה עשויה להציג את שם הספר ואת המיקום בנפרד (#891).
       expect(
-        find.descendant(of: find.byType(AppTopBar), matching: find.text(title)),
+        find.descendant(
+          of: find.byType(AppTopBar),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is ReaderBookTitle && widget.title == title,
+          ),
+        ),
         findsOneWidget,
       );
     }
@@ -1427,13 +1434,4 @@ void main() {
       await disposePdfDocument(tester, document);
     }
   });
-}
-
-class _TabsRepository implements TabsRepository {
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    if (invocation.memberName == #loadTabs) return [];
-    if (invocation.memberName == #loadCurrentTabIndex) return 0;
-    return Future<void>.value();
-  }
 }

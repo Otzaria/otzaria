@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 /// בודק האם הטקסט גולש מעבר למספר השורות המרבי ברוחב הנתון.
+/// [requireIntactWords] מחשיב גם שבירה באמצע מילה כגלישה.
 ///
 /// רשימה ארוכה מעבירה [cache] משלה ([newTextOverflowCache]), כדי שלא תדחק
 /// מהמטמון המשותף את המדידות של עצי הניווט.
@@ -14,6 +15,7 @@ bool textOverflows({
   TextAlign textAlign = TextAlign.start,
   TextDirection? textDirection,
   Map<Object, bool>? cache,
+  bool requireIntactWords = false,
 }) => _hasOverflow(
   _textLayoutOf(
     context,
@@ -25,20 +27,27 @@ bool textOverflows({
   ),
   maxWidth,
   cache,
+  requireIntactWords: requireIntactWords,
 );
 
 bool _hasOverflow(
   _TextLayout layout,
   double maxWidth,
-  Map<Object, bool>? cache,
-) {
+  Map<Object, bool>? cache, {
+  bool requireIntactWords = false,
+}) {
   final entries = cache ?? _overflowCache;
-  final key = (layout, maxWidth);
+  final key = (layout, maxWidth, requireIntactWords);
   final cached = entries.remove(key);
   if (cached != null) return entries[key] = cached;
   debugTextOverflowLayouts++;
-  final textPainter = layout.createPainter()..layout(maxWidth: maxWidth);
-  final overflows = textPainter.didExceedMaxLines;
+  final textPainter = layout.createPainter();
+  // בפריסה צרה ייתכן שהרוחב הפנימי יהיה של חלק ממילה שכבר נשברה.
+  final wordBreak =
+      requireIntactWords &&
+      (textPainter..layout()).minIntrinsicWidth > maxWidth;
+  final overflows =
+      wordBreak || (textPainter..layout(maxWidth: maxWidth)).didExceedMaxLines;
   textPainter.dispose();
   if (entries.length >= 2000) {
     entries.remove(entries.keys.first);

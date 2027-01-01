@@ -4,19 +4,19 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 
 /// שאילתות האיתור האחרונות שהובילו לפתיחת מקור, מהחדשה לישנה.
 ///
-/// נשמרות בהגדרות כ-JSON כדי שיישרדו בין הפעלות, ומוצגות בדיאלוג האיתור
+/// נשמרות בהגדרות כ-JSON כדי שיישרדו בין הפעלות, ומוצגות בחלונית האיתור
 /// כהצעות בלחיצה אחת.
 class FindRefRecentStore {
   FindRefRecentStore._();
 
-  static const String _key = 'key-find-ref-recent-queries';
+  static const String settingsKey = 'key-find-ref-recent-queries';
 
-  /// מספר השאילתות שנשמרות. הדיאלוג מציג רק את הראשונות שבהן.
+  /// מספר השאילתות שנשמרות. החלונית מציגה רק את הראשונות שבהן.
   static const int maxEntries = 12;
 
   /// מחזיר את השאילתות השמורות, מהחדשה לישנה. רשימה ריקה אם אין.
   static List<String> load() {
-    final raw = Settings.getValue<String>(_key, defaultValue: '') ?? '';
+    final raw = Settings.getValue<String>(settingsKey, defaultValue: '') ?? '';
     if (raw.isEmpty) return const [];
     try {
       final decoded = jsonDecode(raw);
@@ -26,7 +26,7 @@ class FindRefRecentStore {
           if (entry is String && entry.trim().isNotEmpty) entry,
       ];
     } catch (_) {
-      // ערך פגום בהגדרות לא ימנע את פתיחת הדיאלוג.
+      // ערך פגום בהגדרות לא ימנע את פתיחת החלונית.
       return const [];
     }
   }
@@ -41,15 +41,16 @@ class FindRefRecentStore {
     if (entries.length > maxEntries) {
       entries.removeRange(maxEntries, entries.length);
     }
-    Settings.setValue<String>(_key, jsonEncode(entries));
+    Settings.setValue<String>(settingsKey, jsonEncode(entries));
   }
 
   /// מוחק שאילתה אחת.
   static void forget(String query) {
     final entries = load().where((entry) => entry != query).toList();
-    Settings.setValue<String>(_key, jsonEncode(entries));
+    Settings.setValue<String>(settingsKey, jsonEncode(entries));
   }
 
   /// מוחק את כל השאילתות השמורות.
-  static void clear() => Settings.setValue<String>(_key, jsonEncode(const []));
+  static void clear() =>
+      Settings.setValue<String>(settingsKey, jsonEncode(const []));
 }

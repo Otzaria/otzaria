@@ -110,7 +110,7 @@ jobs:
       - name: Install the permanent SDK with the production action
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache: 'true'
           cache-suffix: permanent-release-integration
 
@@ -124,7 +124,7 @@ jobs:
       - name: Reuse and verify the installed SDK
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache: 'true'
           cache-suffix: permanent-release-integration
 

@@ -5,6 +5,7 @@ import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/utils/file/file_publication_rename.dart';
 import 'package:path/path.dart' as p;
 import 'package:win32/win32.dart' as win32;
 
@@ -364,7 +365,7 @@ void _appendWindows(
   int length,
   Arena arena,
 ) {
-  final name = _windowsLogPath(path).toNativeUtf16(allocator: arena);
+  final name = windowsPublicationPath(path).toNativeUtf16(allocator: arena);
   final opened = win32.CreateFile(
     win32.PCWSTR(name),
     win32.FILE_APPEND_DATA,
@@ -389,15 +390,6 @@ void _appendWindows(
   } finally {
     win32.CloseHandle(opened.value);
   }
-}
-
-String _windowsLogPath(String path) {
-  if (path.startsWith(r'\\?\') || path.startsWith(r'\\.\')) return path;
-  final absolute = p.normalize(p.absolute(path));
-  if (absolute.length < win32.MAX_PATH) return absolute;
-  return absolute.startsWith(r'\\')
-      ? r'\\?\UNC\' + absolute.substring(2)
-      : r'\\?\' + absolute;
 }
 
 void _appendPosix(String path, Pointer<Uint8> buffer, int length, Arena arena) {

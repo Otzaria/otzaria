@@ -11,7 +11,6 @@ import 'package:otzaria/tour/models/tour_step.dart';
 const List<(String label, String settingKey)> _navigationShortcuts = [
   ('ספרייה', 'key-shortcut-open-library-browser'),
   ('איתור', 'key-shortcut-open-find-ref'),
-  ('עיון', 'key-shortcut-open-reading-screen'),
   ('חיפוש', 'key-shortcut-open-new-search'),
   ('כלים', 'key-shortcut-open-more'),
   ('הגדרות', 'key-shortcut-open-settings'),

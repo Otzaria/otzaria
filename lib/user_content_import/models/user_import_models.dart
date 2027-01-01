@@ -119,6 +119,9 @@ const Map<String, String> kHebrewAltTocStructureKeys = {
   'סעיפים': 'Seifim',
   'נושאים': 'Topic',
   'פרשות': 'Parasha',
+  // שם שהמשתמש כתב — נבדל מ-UserImportParser.defaultHeadingStructure שבלי
+  // העמודה, שמבנה יחיד בו מוצג בלי צומת-שורש.
+  'כותרות': 'Headings',
 };
 
 /// שורת כותרת שפוענחה מקובץ כותרות.
@@ -134,6 +137,9 @@ class ParsedHeading {
 
   /// שם המבנה כפי שיוצג בלשונית (למשל "סימנים").
   final String structure;
+
+  /// false — עמודת "מבנה" חסרה או ריקה, ו-[structure] הוא שם ברירת המחדל.
+  final bool structureNamed;
 
   /// רמת הכותרת בעץ (1 = שורש).
   final int level;
@@ -151,6 +157,7 @@ class ParsedHeading {
     this.bookTitle,
     this.categoryId,
     required this.structure,
+    this.structureNamed = true,
     required this.level,
     required this.title,
     this.lineNumber,

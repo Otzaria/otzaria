@@ -332,7 +332,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
       - name: Fetch dependencies
         run: flutter pub get --enforce-lockfile
       - name: Search engine from source (pinned commit)

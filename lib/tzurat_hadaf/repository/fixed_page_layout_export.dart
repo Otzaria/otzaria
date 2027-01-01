@@ -101,10 +101,13 @@ Future<FixedPageTextRelease> fixedPageTextRelease(
     }
     final withheld = <(int, int), FixedPageTextWithheld>{};
     final books = <(int, int), DafCoveredSource>{};
+    final protections = <DafSourceKey, BookProtection>{};
     for (final entry in coverage.verify(page)) {
       final source = entry.source;
       if (source == null) continue;
-      final protection = await policy.protectionOf(source);
+      final protection = protections[source.key] ??= await policy.protectionOf(
+        source,
+      );
       books[(entry.element, entry.run)] = source;
       if (protection.isProtected) {
         withheld[(entry.element, entry.run)] = FixedPageTextWithheld.protected;

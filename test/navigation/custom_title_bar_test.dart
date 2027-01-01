@@ -47,6 +47,7 @@ import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
 import 'package:otzaria/navigation/view/custom_title_bar.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
@@ -55,6 +56,8 @@ import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/settings/l10n/settings_language.dart';
+import 'package:otzaria/settings/l10n/settings_text_scope.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -68,6 +71,9 @@ import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
+import 'package:otzaria/workspaces/bloc/workspace_event.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_dock.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_header.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/workspace.dart';
 import 'package:window_manager/window_manager.dart' show WindowCaptionButton;
@@ -204,6 +210,49 @@ void main() {
     await Settings.init(cacheProvider: MemorySettingsCache());
   });
 
+  testWidgets('כפתורי ההיסטוריה, הסימניות ושולחן העבודה פותחים וסוגרים '
+      'את החלונית שלהם, והכפתור הפתוח מסומן', (tester) async {
+    final flyouts = TitleBarFlyoutController.current;
+    final tabsBloc = _TestTabsBloc(
+      const TabsState(tabs: [], currentTabIndex: 0),
+    );
+    final navigationBloc = _TestNavigationBloc(
+      const NavigationState(currentScreen: Screen.reading),
+    );
+    final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+    addTearDown(() async {
+      flyouts.close();
+      await tabsBloc.close();
+      await navigationBloc.close();
+      await settingsBloc.close();
+    });
+    await _setSurfaceSize(tester, const Size(1200, 800));
+    await _pumpTitleBar(
+      tester,
+      tabsBloc: tabsBloc,
+      navigationBloc: navigationBloc,
+      settingsBloc: settingsBloc,
+    );
+    for (final (flyout, tooltip) in [
+      (TitleBarFlyout.history, 'הצג היסטוריה'),
+      (TitleBarFlyout.bookmarks, 'הצג סימניות'),
+      (TitleBarFlyout.workspaces, 'החלף שולחן עבודה'),
+    ]) {
+      final button = find.descendant(
+        of: find.byKey(flyouts.anchorKey(flyout)),
+        matching: find.byType(IconButton),
+      );
+      expect(tester.widget<IconButton>(button).isSelected, isNot(true));
+      await tester.tap(find.byTooltip(RegExp(tooltip)));
+      await tester.pump();
+      expect(flyouts.flyout, flyout);
+      expect(tester.widget<IconButton>(button).isSelected, isTrue);
+      await tester.tap(find.byTooltip(RegExp(tooltip)));
+      await tester.pump();
+      expect(flyouts.flyout, isNull);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   group('active workspace name in the title bar (issues #5501, #7033)', () {
     final study = Workspace(id: 'a', name: 'עיון', tabs: const []);
     final lesson = Workspace(id: 'b', name: 'שיעור', tabs: const []);
@@ -312,6 +361,98 @@ void main() {
       variant: TargetPlatformVariant.only(TargetPlatform.windows),
     );
 
+    testWidgets(
+      'keyboard focus returns to workspace launcher after count changes',
+      (
+        tester,
+      ) async {
+        final workspaceBloc = blocOf([study]);
+        final tabsBloc = _TestTabsBloc(
+          const TabsState(tabs: [], currentTabIndex: 0),
+        );
+        final navigationBloc = _TestNavigationBloc(
+          const NavigationState(currentScreen: Screen.reading),
+        );
+        final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+        final flyouts = TitleBarFlyoutController.current;
+        addTearDown(() async {
+          flyouts.close();
+          await tabsBloc.close();
+          await navigationBloc.close();
+          await settingsBloc.close();
+        });
+        await _setSurfaceSize(tester, const Size(1400, 800));
+        await _pumpTitleBar(
+          tester,
+          tabsBloc: tabsBloc,
+          navigationBloc: navigationBloc,
+          settingsBloc: settingsBloc,
+          workspaceBloc: workspaceBloc,
+          includeFlyoutDock: true,
+        );
+
+        bool focusWithin(Finder finder) {
+          final focused = FocusManager.instance.primaryFocus?.context;
+          if (focused == null) return false;
+          final target = tester.element(finder);
+          if (identical(focused, target)) return true;
+          var found = false;
+          focused.visitAncestorElements((element) {
+            if (identical(element, target)) {
+              found = true;
+              return false;
+            }
+            return true;
+          });
+          return found;
+        }
+
+        Future<void> tabTo(Finder finder) async {
+          for (var i = 0; i < 100 && !focusWithin(finder); i++) {
+            await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+            await tester.pump();
+          }
+          expect(focusWithin(finder), isTrue, reason: 'keyboard traversal');
+        }
+
+        final launcher = find.byKey(
+          flyouts.anchorKey(TitleBarFlyout.workspaces),
+        );
+        for (final workspaces in [
+          [study, lesson],
+          [study],
+        ]) {
+          await tabTo(launcher);
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pumpAndSettle();
+          expect(flyouts.flyout, TitleBarFlyout.workspaces);
+          await tabTo(find.byType(TitleBarFlyoutButton).first);
+          workspaceBloc.push(
+            WorkspaceState(workspaces: workspaces, activeWorkspaceId: 'a'),
+          );
+          await tester.pumpAndSettle();
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+          expect(flyouts.flyout, isNull);
+          expect(
+            focusWithin(launcher),
+            isTrue,
+            reason: 'focus returns to launcher',
+          );
+        }
+        workspaceBloc.push(
+          WorkspaceState(workspaces: [study, lesson], activeWorkspaceId: 'a'),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          focusWithin(launcher),
+          isTrue,
+          reason: 'focused launcher changes shape',
+        );
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+
     testWidgets('with several workspaces the active name is shown and follows '
         'a switch, a rename and a delete', (tester) async {
       final workspaceBloc = blocOf([study, lesson]);
@@ -336,6 +477,53 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byKey(nameKey), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('English UI: the final geresh of a Hebrew name stays after '
+        'its letter (issue #8372)', (tester) async {
+      final seder = study.copyWith(name: "סדר א'");
+      final tabsBloc = _TestTabsBloc(
+        TabsState(tabs: const [], currentTabIndex: 0),
+      );
+      final navigationBloc = _TestNavigationBloc(
+        const NavigationState(currentScreen: Screen.reading),
+      );
+      final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+      addTearDown(() async {
+        await tabsBloc.close();
+        await navigationBloc.close();
+        await settingsBloc.close();
+      });
+      await _setSurfaceSize(tester, const Size(1200, 800));
+      await _pumpTitleBar(
+        tester,
+        tabsBloc: tabsBloc,
+        navigationBloc: navigationBloc,
+        settingsBloc: settingsBloc,
+        workspaceBloc: blocOf([seder, lesson]),
+        language: SettingsLanguage.english,
+      );
+      final name = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.descendant(
+            of: find.byKey(nameKey),
+            matching: find.byType(Text),
+          ),
+          matching: find.byType(RichText),
+        ),
+      );
+      final text = name.text.toPlainText();
+      double leftOf(int index) => name
+          .getBoxesForSelection(
+            TextSelection(baseOffset: index, extentOffset: index + 1),
+          )
+          .single
+          .left;
+      final geresh = leftOf(text.indexOf("'"));
+      // בכיוון עברי הגרש (סוף השם) הוא הקצה השמאלי של השם.
+      for (final letter in 'סדרא'.split('')) {
+        expect(geresh, lessThan(leftOf(text.indexOf(letter))));
+      }
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
     testWidgets('the name is quieter than the tabs: secondary text colour and '
@@ -532,13 +720,16 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
     testWidgets('a single workspace, no WorkspaceBloc or a narrow window '
-        'show no name', (tester) async {
+        'show no name (issue #8526)', (tester) async {
+      final flyouts = TitleBarFlyoutController.current;
+      addTearDown(flyouts.close);
       await pump(tester, workspaceBloc: blocOf([study]));
       expect(find.byKey(nameKey), findsNothing);
-      expect(
-        find.byIcon(OtzariaIcons.window_overlap_24_regular),
-        findsOneWidget,
-      );
+      await tester.tap(find.byIcon(OtzariaIcons.window_overlap_24_regular));
+      await tester.pump();
+      expect(flyouts.flyout, TitleBarFlyout.workspaces);
+      flyouts.close();
+      await tester.pump();
 
       await pump(tester);
       expect(tester.takeException(), isNull);
@@ -1649,6 +1840,19 @@ void main() {
       ]) {
         expect(find.text(item), findsOneWidget, reason: item);
       }
+      // החלונית נפתחת מתחת ל"עוד", כי הכפתור שלה אינו על המסך.
+      final flyouts = TitleBarFlyoutController.current;
+      addTearDown(flyouts.close);
+      await tester.tap(find.text('סימניות'));
+      await tester.pumpAndSettle();
+      expect(flyouts.flyout, TitleBarFlyout.bookmarks);
+      expect(
+        tester.getRect(find.byKey(flyouts.moreMenuAnchorKey)),
+        tester.getRect(find.byWidget(flyouts.anchorContext!.widget)),
+      );
+
+      await tester.tap(find.byTooltip('עוד פעולות'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('מסך מלא'));
       await tester.pumpAndSettle();
       expect(cubit.state, isTrue);
@@ -5201,9 +5405,39 @@ void main() {
     expect((searchX - bookmarkX).abs(), lessThan((tabX - bookmarkX).abs()));
   });
 
+  // הגדרות צרות מציגות את שמן בסרגל שלהן, ולכן הוא לא חוזר בכותרת החלון.
+  for (final (width, title) in [
+    (420.0, 'אוצריא'),
+    (640.0, 'אוצריא'),
+    (1024.0, 'הגדרות'),
+  ]) {
+    testWidgets('בהגדרות ברוחב $width כותרת החלון היא "$title"', (
+      tester,
+    ) async {
+      final tabsBloc = _TestTabsBloc(TabsState(tabs: [], currentTabIndex: 0));
+      final navigationBloc = _TestNavigationBloc(
+        const NavigationState(currentScreen: Screen.settings),
+      );
+      final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+      addTearDown(() async {
+        await tabsBloc.close();
+        await navigationBloc.close();
+        await settingsBloc.close();
+      });
+      await _setSurfaceSize(tester, Size(width, 800));
+      await _pumpTitleBar(
+        tester,
+        tabsBloc: tabsBloc,
+        navigationBloc: navigationBloc,
+        settingsBloc: settingsBloc,
+      );
+      expect(find.text(title), findsOneWidget);
+    });
+  }
+
   for (final (screen, title) in [
     (Screen.settings, 'הגדרות'),
-    (Screen.reading, 'עיון'),
+    (Screen.reading, 'אוצריא'),
   ]) {
     testWidgets('בהגדלת טקסט ×2 הכותרת "$title" נכנסת בגובה השורה', (
       tester,
@@ -5543,9 +5777,11 @@ Future<void> _pumpTitleBar(
   AppWindowRole? role,
   AppWindowController? controller,
   bool captionScope = false,
+  bool includeFlyoutDock = false,
   TextDirection? textDirection,
   WorkStatusCubit? workStatusCubit,
   VoidCallback? onReadingSettingsPressed,
+  SettingsLanguage language = SettingsLanguage.source,
 }) async {
   await tester.pumpWidget(
     // CustomTitleBar שולף את החלון מ-[AppWindowScope] (maximize בלחיצה
@@ -5587,10 +5823,24 @@ Future<void> _pumpTitleBar(
           home: Scaffold(
             body: SizedBox(
               width: 900,
-              child: Directionality(
-                textDirection: textDirection ?? TextDirection.ltr,
-                child: CustomTitleBar(
-                  onReadingSettingsPressed: onReadingSettingsPressed ?? () {},
+              child: SettingsTextScope(
+                language: language,
+                child: Directionality(
+                  textDirection: textDirection ?? TextDirection.ltr,
+                  child: includeFlyoutDock
+                      ? Column(
+                          children: [
+                            CustomTitleBar(
+                              onReadingSettingsPressed:
+                                  onReadingSettingsPressed ?? () {},
+                            ),
+                            const Expanded(child: TitleBarFlyoutDock()),
+                          ],
+                        )
+                      : CustomTitleBar(
+                          onReadingSettingsPressed:
+                              onReadingSettingsPressed ?? () {},
+                        ),
                 ),
               ),
             ),
@@ -5764,6 +6014,9 @@ class _TestWorkspaceBloc extends Cubit<WorkspaceState>
     : super(initial ?? WorkspaceState.initial());
 
   void push(WorkspaceState state) => emit(state);
+
+  @override
+  void add(WorkspaceEvent event) {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

@@ -8,7 +8,7 @@
 // **מאפיינים:**
 // • פתיחה וסגירה באנימציית slide מהצד
 // • scrim לחיץ לסגירה
-// • גובה מלא של אזור התוכן
+// • גובה מלא של אזור התוכן, או גובה התוכן ([ContextOverlayPanel.fitContentHeight])
 // • רקע חלונית (navPanelBackground), כמו AppTopBar
 // • תמיכה בימין/שמאל
 //
@@ -27,6 +27,7 @@
 // ```
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart' show HitTestResult;
@@ -49,6 +50,9 @@ class ContextOverlayPanel extends StatefulWidget {
 
   /// callback לסגירת הפאנל
   final VoidCallback onClose;
+
+  /// פעולת ESC במקום [onClose], לתוכן שחוזר קודם מעמוד משנה.
+  final VoidCallback? onEscape;
 
   /// תוכן הפאנל
   final Widget child;
@@ -95,10 +99,15 @@ class ContextOverlayPanel extends StatefulWidget {
   /// כש-false (ברירת מחדל): ה-child אחראי לניהול הגלילה שלו.
   final bool scrollable;
 
+  /// האם הפאנל נגמר היכן שהתוכן נגמר (עד הגובה המלא), ולא ממלא את הגובה.
+  /// החלפת הערך בפאנל פתוח מונפשת.
+  final bool fitContentHeight;
+
   const ContextOverlayPanel({
     super.key,
     required this.isOpen,
     required this.onClose,
+    this.onEscape,
     required this.child,
     this.width = SidePaneSpecs.overlayPanelWidth,
     this.alignment = AlignmentDirectional.centerEnd,
@@ -110,6 +119,7 @@ class ContextOverlayPanel extends StatefulWidget {
     this.maxWidth,
     this.title,
     this.scrollable = false,
+    this.fitContentHeight = false,
   });
 
   @override
@@ -131,6 +141,13 @@ class _ContextOverlayPanelState extends State<ContextOverlayPanel> {
   late bool _shouldBuildChild;
   late double _currentWidth;
 
+  /// מתחלף בכל בנייה מחדש של התוכן, כדי שהפאנל ייפתח מיד בגובה הנכון ולא
+  /// יגדל אליו מאפס.
+  int _contentGeneration = 0;
+
+  /// הוחלף [ContextOverlayPanel.fitContentHeight] והגובה בדרך לערך החדש.
+  bool _heightModeChanging = false;
+
   @override
   void initState() {
     super.initState();
@@ -145,6 +162,9 @@ class _ContextOverlayPanelState extends State<ContextOverlayPanel> {
   @override
   void didUpdateWidget(covariant ContextOverlayPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.fitContentHeight != oldWidget.fitContentHeight) {
+      _heightModeChanging = true;
+    }
     if (widget.isOpen && !oldWidget.isOpen) _registerOpen();
     if (!widget.isOpen && oldWidget.isOpen) {
       _unregisterOpen();
@@ -160,9 +180,7 @@ class _ContextOverlayPanelState extends State<ContextOverlayPanel> {
       if (widget.deferChildBuildOnOpen) {
         _scheduleDeferredChildBuild();
       } else {
-        setState(() {
-          _shouldBuildChild = true;
-        });
+        setState(_startBuildingChild);
       }
       return;
     }
@@ -225,7 +243,7 @@ class _ContextOverlayPanelState extends State<ContextOverlayPanel> {
       if (isEditableTextFocusTarget()) {
         return KeyEventResult.ignored;
       }
-      panel.widget.onClose();
+      (panel.widget.onEscape ?? panel.widget.onClose)();
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -233,7 +251,7 @@ class _ContextOverlayPanelState extends State<ContextOverlayPanel> {
 
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
     if (!widget.isOpen || !_isEscapeDown(event)) return KeyEventResult.ignored;
-    widget.onClose();
+    (widget.onEscape ?? widget.onClose)();
     return KeyEventResult.handled;
   }
 
@@ -264,10 +282,32 @@ class _ContextOverlayPanelState extends State<ContextOverlayPanel> {
       if (!mounted || !widget.isOpen || _shouldBuildChild) {
         return;
       }
-      setState(() {
-        _shouldBuildChild = true;
-      });
+      setState(_startBuildingChild);
     });
+  }
+
+  void _startBuildingChild() {
+    _shouldBuildChild = true;
+    _contentGeneration++;
+  }
+
+  Widget _withHeight(BuildContext context, Widget content) {
+    final fit = widget.fitContentHeight;
+    // רק החלפה ותוכן שהשתנה מונפשים; שינוי גודל החלון חייב לעקוב מיד. לא
+    // Duration.zero: ב-AnimatedSize הוא נכשל ב-assert בזמן הפריסה.
+    final animate = (fit || _heightModeChanging) && !AppMotion.reduced(context);
+    return AnimatedSize(
+      key: ValueKey(_contentGeneration),
+      duration: animate
+          ? AppTokens.animNormal
+          : const Duration(milliseconds: 1),
+      curve: AppTokens.curveEnter,
+      alignment: Alignment.topCenter,
+      onEnd: _heightModeChanging
+          ? () => setState(() => _heightModeChanging = false)
+          : null,
+      child: fit ? content : SizedBox(height: double.infinity, child: content),
+    );
   }
 
   /// הצד הפיזי שבו יושב הפאנל, לפי הכיווניות: `centerEnd` הוא שמאל ב-RTL
@@ -425,81 +465,151 @@ class _ContextOverlayPanelState extends State<ContextOverlayPanel> {
             ),
           ),
           // ── הפאנל ──────────────────────────────────────────────────────
-          // ui-lint: allow UIL-021 — הצד הפיזי כבר מחושב מהכיווניות ב־_isLeft (q10 Q17 A)
-          Positioned(
-            top: 10,
-            bottom: 12,
-            left: isLeft ? sideMargin : null,
-            right: isLeft ? null : sideMargin,
-            child: AnimatedOpacity(
-              duration: AppMotion.duration(context, AppTokens.animPanelOpacity),
-              opacity: widget.isOpen ? 1.0 : 0.0,
-              child: AnimatedSlide(
-                duration: AppMotion.duration(context, AppTokens.animPanelSlide),
-                curve: Curves.easeInOut,
-                offset: widget.isOpen
-                    ? Offset.zero
-                    : (isLeft ? const Offset(-1, 0) : const Offset(1, 0)),
-                child: FloatingPanel(
-                  key: _panelKey,
-                  color: effectiveBackgroundColor,
-                  child: SizedBox(
-                    width: effectiveWidth,
-                    child: SafeArea(
-                      child: widget.scrollable
-                          ? (_shouldBuildChild
-                                ? _buildScrollableContent(context)
-                                : const SizedBox.shrink())
-                          : Padding(
-                              padding: widget.contentPadding,
-                              child: _shouldBuildChild
-                                  ? (widget.title != null
-                                        ? _buildChildWithTitle(
-                                            context,
-                                            EdgeInsets.zero,
-                                          )
-                                        : widget.child)
-                                  : const SizedBox.shrink(),
+          Positioned.fill(
+            child: CustomMultiChildLayout(
+              delegate: _PanelLayoutDelegate(
+                isLeft: isLeft,
+                panelInset: sideMargin,
+                handleInset: handleInset,
+              ),
+              children: [
+                LayoutId(
+                  id: _PanelSlot.panel,
+                  child: AnimatedOpacity(
+                    duration: AppMotion.duration(
+                      context,
+                      AppTokens.animPanelOpacity,
+                    ),
+                    opacity: widget.isOpen ? 1.0 : 0.0,
+                    child: AnimatedSlide(
+                      duration: AppMotion.duration(
+                        context,
+                        AppTokens.animPanelSlide,
+                      ),
+                      curve: Curves.easeInOut,
+                      offset: widget.isOpen
+                          ? Offset.zero
+                          : (isLeft ? const Offset(-1, 0) : const Offset(1, 0)),
+                      child: FloatingPanel(
+                        key: _panelKey,
+                        color: effectiveBackgroundColor,
+                        // הידית נמשכת לכל הגובה: בקבוצה אחת איתה Tab מדלג בין השורות.
+                        child: FocusTraversalGroup(
+                          child: SizedBox(
+                            width: effectiveWidth,
+                            child: _withHeight(
+                              context,
+                              SafeArea(
+                                child: widget.scrollable
+                                    ? (_shouldBuildChild
+                                          ? _buildScrollableContent(context)
+                                          : const SizedBox.shrink())
+                                    : Padding(
+                                        padding: widget.contentPadding,
+                                        child: _shouldBuildChild
+                                            ? (widget.title != null
+                                                  ? _buildChildWithTitle(
+                                                      context,
+                                                      EdgeInsets.zero,
+                                                    )
+                                                  : widget.child)
+                                            : const SizedBox.shrink(),
+                                      ),
+                              ),
                             ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+                // ── הוו גרירה (מעל ה-scrim) ────────────────────────────────────
+                if (showHandle)
+                  LayoutId(
+                    id: _PanelSlot.handle,
+                    child: ResizableDragHandle(
+                      isVertical: true,
+                      showDivider: false,
+                      invertSemanticDirection: !isLeft,
+                      gripOffset: paneHandleGripOffset(
+                        context,
+                        paneOnRight: !isLeft,
+                      ),
+                      // רוחב שמור גדול מהחלון: מוצג חתוך, והערך הפנימי חייב להתאים למה
+                      // שנראה, אחרת הגרירה הראשונה לא עושה כלום (אזור מת).
+                      onDragStart: () {
+                        if (_currentWidth > effectiveWidth) {
+                          setState(() => _currentWidth = effectiveWidth);
+                        }
+                      },
+                      onDragDelta: (delta) {
+                        final d = isLeft ? delta : -delta;
+                        setState(() {
+                          _currentWidth = (_currentWidth + d).clamp(
+                            widget.minWidth,
+                            effectiveDragMax,
+                          );
+                        });
+                      },
+                    ),
+                  ),
+              ],
             ),
           ),
-          // ── הוו גרירה (מעל ה-scrim) ────────────────────────────────────
-          if (showHandle)
-            // ui-lint: allow UIL-021 — הצד הפיזי כבר מחושב מהכיווניות ב־_isLeft (q10 Q17 A)
-            Positioned(
-              top: 10,
-              bottom: 12,
-              left: isLeft ? handleInset : null,
-              right: isLeft ? null : handleInset,
-              child: ResizableDragHandle(
-                isVertical: true,
-                showDivider: false,
-                invertSemanticDirection: !isLeft,
-                gripOffset: paneHandleGripOffset(context, paneOnRight: !isLeft),
-                // רוחב שמור גדול מהחלון: מוצג חתוך, והערך הפנימי חייב להתאים למה
-                // שנראה, אחרת הגרירה הראשונה לא עושה כלום (אזור מת).
-                onDragStart: () {
-                  if (_currentWidth > effectiveWidth) {
-                    setState(() => _currentWidth = effectiveWidth);
-                  }
-                },
-                onDragDelta: (delta) {
-                  final d = isLeft ? delta : -delta;
-                  setState(() {
-                    _currentWidth = (_currentWidth + d).clamp(
-                      widget.minWidth,
-                      effectiveDragMax,
-                    );
-                  });
-                },
-              ),
-            ),
         ],
       ),
     );
   }
+}
+
+enum _PanelSlot { panel, handle }
+
+/// ממקם את הפאנל בראש האזור, ואת ידית הרוחב לאורך הגובה שהפאנל תפס בפועל.
+class _PanelLayoutDelegate extends MultiChildLayoutDelegate {
+  _PanelLayoutDelegate({
+    required this.isLeft,
+    required this.panelInset,
+    required this.handleInset,
+  });
+
+  static const double _top = 10;
+  static const double _bottom = 12;
+
+  final bool isLeft;
+  final double panelInset;
+  final double handleInset;
+
+  @override
+  void performLayout(Size size) {
+    final maxHeight = math.max(0.0, size.height - _top - _bottom);
+    void place(_PanelSlot slot, Size child, double inset) => positionChild(
+      slot,
+      Offset(isLeft ? inset : size.width - inset - child.width, _top),
+    );
+
+    final panel = layoutChild(
+      _PanelSlot.panel,
+      BoxConstraints(
+        maxWidth: size.width,
+        maxHeight: maxHeight,
+      ),
+    );
+    place(_PanelSlot.panel, panel, panelInset);
+    if (!hasChild(_PanelSlot.handle)) return;
+    final handle = layoutChild(
+      _PanelSlot.handle,
+      BoxConstraints(
+        maxWidth: size.width,
+        minHeight: panel.height,
+        maxHeight: panel.height,
+      ),
+    );
+    place(_PanelSlot.handle, handle, handleInset);
+  }
+
+  @override
+  bool shouldRelayout(_PanelLayoutDelegate oldDelegate) =>
+      isLeft != oldDelegate.isLeft ||
+      panelInset != oldDelegate.panelInset ||
+      handleInset != oldDelegate.handleInset;
 }

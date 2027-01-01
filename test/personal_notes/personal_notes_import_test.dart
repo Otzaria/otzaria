@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
+import 'package:otzaria/personal_notes/models/notes_book_text.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/services/personal_notes_import_export_service.dart';
 import 'package:otzaria/personal_notes/services/personal_notes_service.dart';
@@ -154,10 +155,10 @@ void main() {
         await database.insertNote(original);
         final revision = database.revision.value;
         final contentStarted = Completer<void>();
-        final content = Completer<String>();
+        final content = Completer<NotesBookText>();
         final loading = PersonalNotesService(database: database).loadNotes(
           bookId: bookId,
-          loadBookContent: () {
+          loadBook: () {
             contentStarted.complete();
             return content.future;
           },
@@ -175,10 +176,10 @@ void main() {
             // הייבוא כבר שמר את הראשונה, ועדיין לא פרסם את הודעת האצווה.
             expect(database.revision.value, revision);
             expect(await database.getNote('first'), incoming);
-            content.complete('מקור');
+            content.complete(const NotesBookText('מקור'));
             final loaded = await loading;
-            expect(loaded, [incoming]);
-            expect(await database.getNote('first'), incoming);
+            expect(loaded.single.withoutEvidence(), incoming);
+            expect(await database.getNote('first'), loaded.single);
           }),
         );
         final file = File('${root.path}/concurrent-import.json');
@@ -198,7 +199,9 @@ void main() {
         );
 
         expectCounts(summary, updated: 1, inserted: 1);
-        expect(await database.getNote('first'), incoming);
+        final first = await database.getNote('first');
+        expect(first?.withoutEvidence(), incoming);
+        expect(first?.evidence, isNotNull);
         expect(
           await database.getNote('second'),
           incoming.copyWith(id: 'second'),
@@ -398,6 +401,41 @@ void main() {
         expectCounts(summary, inserted: 1, updated: 1);
         expect((await database.getNote('same'))!.toJson(), updated.toJson());
         expect((await database.getNote('new'))!.toJson(), added.toJson());
+      });
+
+      test('a line range does not become the end of a word anchor', () async {
+        final incoming = withoutAnchor(note('same', content: 'old', day: 2))
+          ..['endLineNumber'] = 999;
+        expectCounts(await import(backup([incoming]), strategy), updated: 1);
+        final stored = (await database.getNote('same'))!;
+        expect(stored.isWordAnchored, isFalse);
+        expect((stored.lineNumber, stored.endLineNumber), (5, 999));
+      });
+
+      test('evidence of the same place survives an older version', () async {
+        final local = await PersonalNotesService().createNote(
+          bookId: 'ספר אחר',
+          bookContent: 'מבוא\nראשית הדברים\nסיום',
+          lineNumber: 2,
+          content: 'local',
+          contentPlain: 'local',
+          contentFormat: PersonalNoteContentFormat.plain,
+        );
+        Future<PersonalNote> merged(Map<String, Object?> change) async {
+          await database.updateNote(local);
+          final json =
+              local
+                  .copyWith(content: 'edited', updatedAt: DateTime.utc(2030))
+                  .toJson()
+                ..remove('anchorEvidence')
+                ..addAll(change);
+          await import(backup([json]), strategy);
+          return (await database.getNote(local.id))!;
+        }
+
+        expect((await merged({})).evidence, local.evidence);
+        expect((await merged({'lineNumber': 3})).evidence, isNull);
+        expect((await merged({})).content, 'edited');
       });
 
       test(

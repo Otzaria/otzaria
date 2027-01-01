@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
-import 'package:otzaria/history/view/history_screen.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
 import 'package:otzaria/navigation/view/tab_context_menu.dart';
 import 'package:otzaria/navigation/view/tab_visuals.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -23,7 +23,6 @@ import 'package:otzaria_context_menu/otzaria_context_menu.dart'
     show AppMenuMetrics;
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
-import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/widgets/text/app_section_label.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
@@ -418,13 +417,9 @@ class _TabSearchPanelState extends State<TabSearchPanel> {
   }
 
   void _openHistory() {
-    // הדיאלוג נפתח מה-Navigator עצמו: הקונטקסט של החלונית נהרס עם סגירתה.
-    final navigator = Navigator.of(context);
-    navigator.pop();
-    showDialogUntilTornDown<void>(
-      context: navigator.context,
-      builder: (_) => const HistoryDialog(),
-    );
+    final flyouts = TitleBarFlyoutController.of(context);
+    Navigator.of(context).pop();
+    flyouts.open(TitleBarFlyout.history);
   }
 }
 

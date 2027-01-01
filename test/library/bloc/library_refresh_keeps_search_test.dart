@@ -71,7 +71,7 @@ Future<(LibraryBloc, _Files, Library)> _searchedBloc() async {
     TantivyDataProvider.instance = previousIndex;
   });
   bloc.emit(
-    LibraryState(library: before, currentCategory: before, isLoading: false),
+    LibraryState(library: before, isLoading: false),
   );
 
   bloc.add(const UpdateSearchQuery('מבחן'));
@@ -107,16 +107,17 @@ void main() {
     expect(after.searchResults?.map((b) => b.title).toList(), ['מבחן ראשון']);
   });
 
-  test('רענון בזמן עיון בתיקייה אינו מחזיר את תוצאות האיתור', () async {
+  test('רענון בזמן שהעץ מוצג אינו מחזיר את תוצאות האיתור', () async {
     final (bloc, files, before) = await _searchedBloc();
-    // מעבר לתיקייה מאפס את התוצאות, והטקסט נשאר בתיבה.
-    bloc.add(NavigateToCategory(before.subCategories.single));
+    bloc
+      ..add(const UpdateSearchQuery(''))
+      ..add(const ShowAuthorBooks(null));
     await bloc.stream.firstWhere((s) => s.searchResults == null);
 
     files.next = _library(['מבחן ראשון']);
     final after = await _refreshTo(bloc, before);
 
-    expect(after.searchQuery, 'מבחן');
+    expect(after.searchQuery, isEmpty);
     expect(after.searchResults, isNull);
   });
 }

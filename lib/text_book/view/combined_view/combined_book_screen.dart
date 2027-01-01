@@ -476,10 +476,27 @@ class _CombinedViewState extends State<CombinedView> {
   void _setActiveAnchor(int? line, int? index) {
     if (_disposed || !mounted) return;
     if (_activeAnchorLine == line && _activeAnchorIndex == index) return;
+    final lines = {_activeAnchorLine, line}.nonNulls;
     setState(() {
       _activeAnchorLine = line;
       _activeAnchorIndex = index;
     });
+    // רק פריטי הסמן הישן והחדש משתנים: השאר נשמרים (ראו build).
+    if (_readerItemsInputs?.state case final state?) {
+      final layout = readingLayoutOf(state);
+      for (final line in lines) {
+        _readerItems.remove(layout.itemForLine(line));
+      }
+      _preserveReaderItems ??= true;
+    }
+  }
+
+  // שינוי אחר באותו פריים גובר על שינוי העוגן, בכל סדר.
+  bool? _preserveReaderItems;
+
+  void _setReaderState(VoidCallback update) {
+    _preserveReaderItems = false;
+    setState(update);
   }
 
   Map<String, int> _anchorStyles(TextBookLoaded state) {
@@ -822,20 +839,16 @@ class _CombinedViewState extends State<CombinedView> {
         context.read<PersonalNotesBloc>().state.locatedNotes,
       );
       if (notes.isEmpty) return;
-      LinkPreviewOverlay.showContent(
+      showPersonalNotesPreview(
         context,
+        notes: notes,
         globalPosition: globalPosition,
         hoverMode: hoverMode,
-        contentScrolls: true,
-        contentBuilder: (_) => PersonalNotesListView(
-          notes: notes,
-          maxHeight: 220,
-          onLinkTap: (url) => openNoteLink(
-            context,
-            url,
-            notes.first.bookId,
-            (line, {note}) => widget.tab.lines.scrollToLine(line - 1),
-          ),
+        onLinkTap: (url) => openNoteLink(
+          context,
+          url,
+          notes.first.bookId,
+          (line, {note}) => widget.tab.lines.scrollToLine(line - 1),
         ),
       );
       return;
@@ -994,7 +1007,7 @@ class _CombinedViewState extends State<CombinedView> {
     if (!_needsSelectionAreaRefreshOnPointerUp) return;
     _needsSelectionAreaRefreshOnPointerUp = false;
     if (!mounted || _selectionManager.isInSelectionMode) return;
-    setState(() {});
+    _setReaderState(() {});
   }
 
   void _clearSelectionBeforeJump() {
@@ -1023,7 +1036,7 @@ class _CombinedViewState extends State<CombinedView> {
       _needsSelectionAreaRefreshOnPointerUp = true;
       return;
     }
-    setState(() {});
+    _setReaderState(() {});
   }
 
   /// פתיחת חלון הצד של המפרשים רק אם מוסיפים מפרשים ומפרשים מוגדרים בצד הטקסט (לא מתחת)
@@ -1106,7 +1119,10 @@ class _CombinedViewState extends State<CombinedView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<PersonalNotesBloc>().add(
-        LoadPersonalNotes(personalNotesBookKey(widget.tab.book)),
+        LoadPersonalNotes(
+          personalNotesBookKey(widget.tab.book),
+          categoryId: widget.tab.book.categoryId,
+        ),
       );
     });
 
@@ -1261,6 +1277,7 @@ class _CombinedViewState extends State<CombinedView> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _preserveReaderItems = false;
     _updateTextBookBloc();
   }
 
@@ -1302,12 +1319,10 @@ class _CombinedViewState extends State<CombinedView> {
   }
 
   void _handlePluginHighlightReveal() {
-    final highlight = PluginHighlightRevealService.instance.highlight;
-    if (!mounted ||
-        highlight == null ||
-        highlight.bookId != widget.tab.book.title) {
-      return;
-    }
+    final highlight = PluginHighlightRevealService.instance.highlightIn(
+      widget.tab.book,
+    );
+    if (!mounted || highlight == null) return;
     final tab = widget.tab;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !identical(tab, widget.tab)) return;
@@ -1324,6 +1339,7 @@ class _CombinedViewState extends State<CombinedView> {
 
   @override
   void didUpdateWidget(covariant CombinedView oldWidget) {
+    _preserveReaderItems = false;
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selectionSyncController != widget.selectionSyncController) {
       oldWidget.selectionSyncController?.removeListener(
@@ -1335,9 +1351,13 @@ class _CombinedViewState extends State<CombinedView> {
       );
     }
     if (personalNotesBookKey(oldWidget.tab.book) !=
-        personalNotesBookKey(widget.tab.book)) {
+            personalNotesBookKey(widget.tab.book) ||
+        oldWidget.tab.book.categoryId != widget.tab.book.categoryId) {
       context.read<PersonalNotesBloc>().add(
-        LoadPersonalNotes(personalNotesBookKey(widget.tab.book)),
+        LoadPersonalNotes(
+          personalNotesBookKey(widget.tab.book),
+          categoryId: widget.tab.book.categoryId,
+        ),
       );
     }
     final tabChanged =
@@ -1408,7 +1428,7 @@ class _CombinedViewState extends State<CombinedView> {
         _sectionHeadingsByLine.isEmpty) {
       return;
     }
-    setState(() {
+    _setReaderState(() {
       _sectionMarkersByLine = marks.markers;
       _sectionHeadingsByLine = marks.headings;
     });
@@ -1467,7 +1487,7 @@ class _CombinedViewState extends State<CombinedView> {
     _selectionAreaKey.currentState?.selectableRegion.clearSelection();
 
     _selectionManager.exitSelectionMode();
-    setState(() {
+    _setReaderState(() {
       _savedSelectedText.value = null;
       _savedSelectedIndex.value = null;
       _currentSelectedIndex.value = null;
@@ -1719,6 +1739,7 @@ class _CombinedViewState extends State<CombinedView> {
                   endIndex: section?.end,
                 ),
               ),
+        onOpenLink: (link) => openLinkTarget(link, _openTab),
         previewNotes: paragraph.notes,
         notesProtection: state.protection,
         displayProfile: state.commentaryDisplayProfile,
@@ -2372,6 +2393,7 @@ class _CombinedViewState extends State<CombinedView> {
       searchMode: state.searchMode,
       searchDistance: state.searchDistance,
       matchPolicy: state.matchPolicy,
+      localLiteralSearch: state.searchOrigin == InBookSearchOrigin.inBook,
       partialWordHighlight: literalPartialWordMatch(
         state.searchText,
         wholeWord: state.searchWholeWord,
@@ -3557,6 +3579,7 @@ class _CombinedViewState extends State<CombinedView> {
                                 ),
                                 state,
                                 notesForLine,
+                                belowSectionHeadings: sectionHeadings != null,
                               ),
                             );
                       // שומרים מקום לטקסט שטרם נטען בלי להסתיר תוכן נלווה.
@@ -3993,18 +4016,15 @@ class _CombinedViewState extends State<CombinedView> {
   static bool _shouldRebuildLineForSettings(
     SettingsState previous,
     SettingsState current,
-  ) {
-    if (previous.sidebarWidth == current.sidebarWidth &&
-        previous.commentaryPaneWidth == current.commentaryPaneWidth) {
-      return true;
-    }
-    // רוחב החלוניות מגיע לשורות דרך אילוצי הפריסה.
-    return previous.copyWith(
+  ) =>
+      // רוחב החלוניות מגיע לשורות דרך אילוצי הפריסה.
+      SettingsState.changedForReader(
+        previous.copyWith(
           sidebarWidth: current.sidebarWidth,
           commentaryPaneWidth: current.commentaryPaneWidth,
-        ) !=
-        current;
-  }
+        ),
+        current,
+      );
 
   /// כותרות נושא/פרשה שמוזרקות מעל השורה, ברוחב עמודת הטקסט.
   Widget _buildSectionHeadings(
@@ -4159,6 +4179,7 @@ class _CombinedViewState extends State<CombinedView> {
     return buildAnnotatedLineHtml(
       rawLine: data,
       sourceLine: rawText,
+      sourceLines: [rawText],
       notesForLine: notesForLine,
       lineIndex0: lineIndex,
       underlineColor: Theme.of(context).colorScheme.primary,
@@ -4169,8 +4190,9 @@ class _CombinedViewState extends State<CombinedView> {
   Widget _lineTextWidget(
     ReaderLineSpec spec,
     TextBookLoaded state,
-    List<PersonalNote> notesForLine,
-  ) {
+    List<PersonalNote> notesForLine, {
+    bool belowSectionHeadings = false,
+  }) {
     final lineIndex = spec.lineIndex;
     final text = SmartTextWidget(
       text: spec.html,
@@ -4183,6 +4205,7 @@ class _CombinedViewState extends State<CombinedView> {
       highlightSourceText: spec.sourceText,
       widgetKey: ValueKey('html_${widget.tab.book.title}_$lineIndex'),
       settings: spec.settings,
+      belowSectionHeadings: belowSectionHeadings,
       onOpenBook: widget.openBookCallback,
       onNoteTap: notesForLine.isEmpty ? null : (line) => _onInlineNoteTap(line),
       onAnchorTap: _handleAnchorTap,
@@ -4197,6 +4220,7 @@ class _CombinedViewState extends State<CombinedView> {
       sourceText: spec.sourceText,
       settings: spec.settings,
       original: text,
+      belowSectionHeadings: belowSectionHeadings,
       sessionActive: _hasLocalCorrections,
     );
   }
@@ -4252,7 +4276,8 @@ class _CombinedViewState extends State<CombinedView> {
   @override
   Widget build(BuildContext context) {
     // הפריטים קוראים שדות של ה-State ושל ההקשר; כאן הם אולי השתנו.
-    _readerItems.clear();
+    if (_preserveReaderItems != true) _readerItems.clear();
+    _preserveReaderItems = null;
     // קישורים פנימיים מנווטים דרך ה-scope — גם בתצוגה המקדימה, שאינה בתוך הקורא.
     final bloc = context.select<TextBookBloc, TextBookBloc>((bloc) => bloc);
     final awaitingInitialLinks = context.select<TextBookBloc, bool>(
@@ -4312,7 +4337,7 @@ class _CombinedViewState extends State<CombinedView> {
     final active = _hasLocalCorrections;
     if (active == _localCorrectionActive) return;
     _localCorrectionActive = active;
-    setState(() {});
+    _setReaderState(() {});
     if (!active && _focusNode.hasFocus) _focusNode.requestFocus();
     _sourceSelection = null;
     _savedSelectedIndex.value = null;

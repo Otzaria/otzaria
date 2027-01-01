@@ -49,6 +49,7 @@ class _CommentaryGroupHeader extends StatelessWidget {
               SizedBox(width: density.spacing(AppTokens.spaceSM)),
               Expanded(
                 child: BlocBuilder<SettingsBloc, SettingsState>(
+                  buildWhen: SettingsState.changedForReader,
                   builder: (context, settingsState) {
                     return Text(
                       _commentaryGroupHeaderTitle(title, settingsState),
@@ -258,6 +259,7 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             BlocBuilder<SettingsBloc, SettingsState>(
+              buildWhen: SettingsState.changedForReader,
               builder: (context, settingsState) {
                 final previousLink = widget.previousLink;
                 return FutureBuilder<String>(
@@ -749,6 +751,7 @@ class _NotesCommentaryWidgetState extends State<_NotesCommentaryWidget> {
   Widget build(BuildContext context) {
     final density = AppDensity.of(context);
     return BlocBuilder<SettingsBloc, SettingsState>(
+      buildWhen: SettingsState.changedForReader,
       builder: (context, settingsState) {
         final renderSettings = _renderSettings(settingsState);
         // SelectionArea משלו: הרשימה הזו מוחזרת *מחוץ* ל-SelectionArea של

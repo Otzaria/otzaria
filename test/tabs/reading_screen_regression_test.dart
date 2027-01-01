@@ -8,6 +8,8 @@ import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/pdf_headings.dart';
+import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/pdf_book/view/pdf_commentators_tab_screen.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_event.dart';
@@ -24,6 +26,8 @@ import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../support/side_panel_harness.dart';
+import '../test_helpers/stub_navigation_bloc.dart';
 import '../test_helpers/stub_settings_bloc.dart';
 import '../test_helpers/stub_tabs_bloc.dart';
 
@@ -146,7 +150,9 @@ void main() {
   testWidgets('כפתור איתור במסך ריק פותח את חלונית האיתור', (tester) async {
     final historyBloc = _EmptyHistoryBloc();
     addTearDown(historyBloc.close);
-    var findRequests = 0;
+    addTearDown(resetTestSidePanels);
+    final navigationBloc = StubNavigationBloc();
+    addTearDown(navigationBloc.close);
     final tabsBloc = StubTabsBloc(TabsState.initial());
     addTearDown(tabsBloc.close);
 
@@ -156,16 +162,17 @@ void main() {
           providers: [
             BlocProvider<TabsBloc>.value(value: tabsBloc),
             BlocProvider<HistoryBloc>.value(value: historyBloc),
+            BlocProvider<NavigationBloc>.value(value: navigationBloc),
           ],
-          child: ReadingScreen(onFindRefRequested: () => findRequests++),
+          child: const ReadingScreen(),
         ),
       ),
     );
 
-    await tester.tap(find.text('איתור ספר'));
+    await tester.tap(find.text('איתור מקור'));
     await tester.pump();
 
-    expect(findRequests, 1);
+    expect(testSidePanels.panel, SidePanel.findRef);
   });
 }
 

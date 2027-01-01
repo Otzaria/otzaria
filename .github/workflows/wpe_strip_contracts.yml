@@ -27,12 +27,12 @@ jobs:
         include:
           - arch: x86_64
             runner: ubuntu-latest
-            asset_id: 540161229
-            sha256: ca7e706c0ec2f66623fede2c369e3e13339448843e125f2ccd1553f4a3c4bcaf
+            asset_id: 979332877
+            sha256: aba3c8995830b2f8cd715a9c2d22ff92ecaf4df751fd7721150cc83020e82340
           - arch: aarch64
             runner: ubuntu-24.04-arm
-            asset_id: 540319689
-            sha256: d59f7c7a00d2d15370afc805dfa3a2e017c04833320805f5299989865913dc3d
+            asset_id: 979332906
+            sha256: 7ab6160141dbd3c6d04622e4688a869d709715c6c45536a20603cda3b2b8816f
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:

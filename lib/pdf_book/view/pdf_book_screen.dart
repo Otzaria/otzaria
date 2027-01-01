@@ -1,4 +1,6 @@
 import 'package:otzaria/core/external_link_launcher.dart';
+import 'package:otzaria/navigation/side_panels/content_covered.dart';
+import 'package:otzaria/widgets/navigation/book_layout_action.dart';
 import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/pdf_book/view/book_view_turn_button.dart';
@@ -145,6 +147,7 @@ import 'package:otzaria/pdf_book/utils/pdf_shortcut_bindings.dart';
 import 'package:otzaria/pdf_book/models/pdf_reading_location.dart';
 import 'package:otzaria/pdf_book/models/pdf_book_render_observation.dart';
 import 'package:otzaria/book_common/view/reading_history_tooltip.dart';
+import 'package:otzaria/book_common/view/reader_book_title.dart';
 import 'package:otzaria/pdf_book/view/widgets/pdf_navigation_back_scope.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/utils/link_helpers.dart';
@@ -168,11 +171,16 @@ class PdfBookScreen extends StatefulWidget {
   /// מספר חלוניות ה-PDF בטאב — קובע את חלקו של ה-viewer בתקציב הזיכרון.
   final int pdfPaneCount;
 
+  /// מקור חלונות הקישורים; בבדיקות — כדי לספור קריאות.
+  @visibleForTesting
+  final TextBookRepository? linksRepository;
+
   const PdfBookScreen({
     super.key,
     required this.tab,
     this.isInCombinedView = false,
     this.pdfPaneCount = 1,
+    this.linksRepository,
   });
 
   /// תצפית נקודתית לכלי מדידה: אינה רושמת מאזין, מרנדרת או שומרת תמונות.
@@ -397,7 +405,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   bool _trackpadPanZoomed = false;
   bool _trackpadPanShiftedToHorizontal = false;
   late final _trackpadFling = TrackpadFling(
-    onDelta: _scrollPhysicsProvider.pan,
+    onDelta: (delta) => _scrollPhysicsProvider.followFingers(
+      () => _scrollPhysicsProvider.pan(delta),
+    ),
     onInterrupt: _scrollPhysicsProvider.stop,
   );
 
@@ -428,6 +438,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   // Cleared in `_onPdfViewerControllerUpdate` once the controller's spread
   // catches up.
   int? _lastInitiatedTargetPage;
+  // הזום של הצפיין בעדכון הקודם של ה-controller. סרגל הזום מוצג רק כשהזום
+  // עצמו השתנה (גלגלת עם Ctrl, צביטה), ולא כשהמצב רק מתיישר עם ההתאמה לרוחב.
+  double? _lastViewerZoom;
   // Target of the page-turn currently being animated (NOT including queued
   // ones). Set when an animation starts, cleared after its goToPage settles.
   // When we drop the held-key queue, `_lastInitiatedTargetPage` snaps back
@@ -555,7 +568,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     });
   }
 
-  /// מזרים pan דרך נעילת הציר והפיזיקה של הגלגלת, עם תנועה 1:1 וזום ב-Ctrl.
+  /// מזרים pan דרך נעילת הציר, 1:1 עם האצבעות, וזום ב-Ctrl.
   void _handleTrackpadPanDelta(Offset panDelta, Offset globalPosition) {
     final Offset scrollDelta;
     if (HardwareKeyboard.instance.isControlPressed) {
@@ -571,11 +584,13 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       _trackpadPanShiftedToHorizontal =
           scrollDelta.dx == 0 && HardwareKeyboard.instance.isShiftPressed;
     }
-    widget.tab.pdfViewerController.handlePointerSignalEvent(
-      PointerScrollEvent(
-        kind: PointerDeviceKind.trackpad,
-        position: globalPosition,
-        scrollDelta: scrollDelta,
+    _scrollPhysicsProvider.followFingers(
+      () => widget.tab.pdfViewerController.handlePointerSignalEvent(
+        PointerScrollEvent(
+          kind: PointerDeviceKind.trackpad,
+          position: globalPosition,
+          scrollDelta: scrollDelta,
+        ),
       ),
     );
   }
@@ -763,11 +778,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       _currentLeftPaneTabIndex = _navTabIndex;
     }
 
-    _leftPaneTabController = TabController(
+    _leftPaneTabController = AppTabController(
       length: _leftPaneTabCount,
       vsync: this,
       initialIndex: _currentLeftPaneTabIndex,
-      animationDuration: AppMotion.tabSwitch,
     );
     // ה-listener נורה רק על שינוי, ובלי סימון מיידי סרגל החיפוש מושבת
     // (issue #1063). לשונית אוטומטית נסמכת ב-didChangeDependencies, שם ידוע הרוחב.
@@ -790,9 +804,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       _searchTabAutoSelected = false;
       _searchHost.activeTab = _leftPaneTabController!.index;
       if (_currentLeftPaneTabIndex != _leftPaneTabController!.index) {
-        setState(() {
-          _currentLeftPaneTabIndex = _leftPaneTabController!.index;
-        });
+        // רק תצוגת הדפים תלויה בלשונית, והיא מאזינה לבקר בעצמה.
+        _currentLeftPaneTabIndex = _leftPaneTabController!.index;
         if (widget.tab.showLeftPane.value) {
           _focusActiveLeftPaneSearchField();
         } else {
@@ -885,7 +898,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     if (!widget.tab.showLeftPane.value ||
         !TickerMode.valuesOf(context).enabled ||
         !_isActivePane(context.read<TabsBloc>().state) ||
-        ModalRoute.of(context)?.isCurrent == false) {
+        isContentCovered(context)) {
       return;
     }
     final index = _leftPaneTabController!.index;
@@ -933,11 +946,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       _hasBookmarks = has;
       final index = wasShowing ? _navTabIndex : previous.index + (has ? 1 : -1);
       previous.removeListener(_leftPaneTabControllerListener);
-      _leftPaneTabController = TabController(
+      _leftPaneTabController = AppTabController(
         length: _leftPaneTabCount,
         vsync: this,
         initialIndex: index.clamp(0, _leftPaneTabCount - 1),
-        animationDuration: AppMotion.tabSwitch,
       )..addListener(_leftPaneTabControllerListener);
       _currentLeftPaneTabIndex = _leftPaneTabController!.index;
       previous.dispose();
@@ -1500,7 +1512,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       },
       layoutStrategy: layoutMode.isBookView
           ? BookViewLayout(hasCover: layoutMode.hasCoverPage)
-          : const SequentialPagesLayout(),
+          : const ContinuousPagesLayout(),
       calculateCurrentPageNumber: pdfCurrentPageCalculatorFor(layoutMode),
       normalizeMatrix: layoutMode.isBookView
           ? (matrix, viewSize, layout, controller) {
@@ -1882,9 +1894,20 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   }
 
   PdfDocumentRef _createDocumentRef(String path) {
+    final layoutMode = switch (_bloc.state) {
+      PdfBookLoading s => s.layoutMode,
+      _ => _layoutModeBehindErrorOverlay,
+    };
+    final opening = pdfSpreadPageRange(
+      widget.tab.pageNumber,
+      bookView: layoutMode.isBookView,
+      coverPage: layoutMode.hasCoverPage,
+    );
     return PdfFontFallback.documentRef(
       path,
-      initialPageNumber: widget.tab.pageNumber,
+      openingPages: [
+        for (var p = opening.startPage; p < opening.endPageExclusive; p++) p,
+      ],
       // תמיד progressive: pdfrx מציג את העמוד הראשון מיד במקום
       // להמתין למטא-דאטה של כל העמודים.
       useProgressiveLoading: true,
@@ -4375,9 +4398,11 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   int? _linksWindowStart; // 1-based, כולל
   int? _linksWindowEnd;
   int _linksWindowRequestId = 0;
-  late final TextBookRepository _linksRepository = TextBookRepository(
-    fileSystem: FileSystemData.instance,
-  );
+  // החלון שבטעינה: שני מסלולי הפתיחה ביקשו אותו חלון פעמיים.
+  ({int startLine, int endLine, Future<void> load})? _linksWindowPending;
+  late final TextBookRepository _linksRepository =
+      widget.linksRepository ??
+      TextBookRepository(fileSystem: FileSystemData.instance);
 
   /// טוען חלון קישורים חדש אם הטווח הנוכחי מתקרב לקצה החלון הטעון.
   Future<void> _refreshLinksWindow() async {
@@ -4386,21 +4411,27 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     final range = _getCurrentPdfLinesRange();
     if (range == null) return;
 
+    final pending = _linksWindowPending;
     final window = PdfLinksWindowPolicy.nextWindow(
       rangeStart: range.startLine,
       rangeEnd: range.endLine,
-      loadedStart: _linksWindowStart,
-      loadedEnd: _linksWindowEnd,
+      loadedStart: pending?.startLine ?? _linksWindowStart,
+      loadedEnd: pending?.endLine ?? _linksWindowEnd,
     );
-    if (window == null) return;
-    // טעינה מוקדמת לפני הקצה: החלון הישן עדיין מכסה את הטווח המוצג, ובנייה
-    // נוספת של החלונית הייתה מציגה בדיוק אותם מפרשים.
-    final shownRangeCovered =
-        _linksWindowStart != null &&
-        _linksWindowEnd != null &&
-        range.startLine >= _linksWindowStart! &&
-        range.endLine <= _linksWindowEnd!;
+    if (window == null) return pending?.load;
+    final load = _loadLinksWindow(textBook, window);
+    _linksWindowPending = (
+      startLine: window.startLine,
+      endLine: window.endLine,
+      load: load,
+    );
+    return load;
+  }
 
+  Future<void> _loadLinksWindow(
+    TextBook textBook,
+    ({int startLine, int endLine}) window,
+  ) async {
     final requestId = ++_linksWindowRequestId;
     late final List<otz_links.Link> loaded;
     try {
@@ -4455,9 +4486,19 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     } catch (e, stackTrace) {
       debugPrint('Failed to load PDF links window: $e\n$stackTrace');
       return;
+    } finally {
+      if (requestId == _linksWindowRequestId) _linksWindowPending = null;
     }
     // הצרכנים (פאנל מפרשים, תפריט הקשר) מסתמכים על מיון לפי index1.
     loaded.sort((a, b) => a.index1.compareTo(b.index1));
+    // דפדוף בזמן טעינה מוקדמת עשוי לצאת מהחלון הישן ולהצטרף לטעינה.
+    final shownRange = _getCurrentPdfLinesRange();
+    final shownRangeCovered =
+        shownRange != null &&
+        _linksWindowStart != null &&
+        _linksWindowEnd != null &&
+        shownRange.startLine >= _linksWindowStart! &&
+        shownRange.endLine <= _linksWindowEnd!;
     widget.tab.setLinksForSource(loaded, sourceBook: textBook);
     _linksWindowStart = window.startLine;
     _linksWindowEnd = window.endLine;
@@ -4483,11 +4524,18 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
     // Sync wheel/pinch zoom into BLoC so toolbar buttons start from the
     // current zoom, and show the zoom bar just like the toolbar buttons do.
+    final previousViewerZoom = _lastViewerZoom;
+    _lastViewerZoom = newZoom;
     final currentState = _bloc.state;
     if (currentState is PdfBookLoaded &&
         (currentState.zoom - newZoom).abs() > 0.001) {
       _bloc.add(pdf_events.UpdateZoom(newZoom));
-      _bloc.add(const pdf_events.SetShowZoomBar(true));
+      // המצב נפתח בזום 1.0 ו-pdfrx מתאים לרוחב בזום אחר; בלי הבדיקה הזו
+      // הגלילה הראשונה אחרי הפתיחה הציגה את הסרגל בלי שום זום.
+      if (previousViewerZoom != null &&
+          (previousViewerZoom - newZoom).abs() > 0.001) {
+        _bloc.add(const pdf_events.SetShowZoomBar(true));
+      }
     }
 
     final newPage = widget.tab.pdfViewerController.pageNumber;
@@ -5167,8 +5215,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
           BlocBuilder<PdfBookBloc, PdfBookState>(
             buildWhen: (prev, curr) {
               if (prev is PdfBookLoaded && curr is PdfBookLoaded) {
-                return prev.showZoomBar != curr.showZoomBar ||
-                    prev.zoom != curr.zoom;
+                return prev.showZoomBar != curr.showZoomBar;
               }
               return true;
             },
@@ -5183,7 +5230,11 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                 right: 0,
                 child: Center(
                   child: PdfZoomBar(
-                    currentZoom: state.zoom,
+                    zoomLabel: BlocSelector<PdfBookBloc, PdfBookState, double>(
+                      selector: (state) =>
+                          state is PdfBookLoaded ? state.zoom : 1.0,
+                      builder: (context, zoom) => PdfZoomPercentage(zoom: zoom),
+                    ),
                     onZoomIn: _zoomIn,
                     onZoomOut: _zoomOut,
                     onResetZoom: _resetZoom,
@@ -5318,16 +5369,19 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                   child: ValueListenableBuilder(
                     valueListenable: widget.tab.documentRef,
                     builder: (context, documentRef, child) => child!,
-                    child: ThumbnailsView(
-                      documentRef: widget.tab.documentRef.value,
-                      controller: widget.tab.pdfViewerController,
-                      onNavigateToPage: _jumpFromNavPane,
-                      shownPagesFor: _spreadPageRangeFor,
-                      thumbnailCache: _thumbnailCache,
-                      isPaneOpen:
-                          _isPdfVisible &&
-                          isVisible &&
-                          _currentLeftPaneTabIndex == _pagesTabIndex,
+                    child: ListenableBuilder(
+                      listenable: _leftPaneTabController!,
+                      builder: (context, _) => ThumbnailsView(
+                        documentRef: widget.tab.documentRef.value,
+                        controller: widget.tab.pdfViewerController,
+                        onNavigateToPage: _jumpFromNavPane,
+                        shownPagesFor: _spreadPageRangeFor,
+                        thumbnailCache: _thumbnailCache,
+                        isPaneOpen:
+                            _isPdfVisible &&
+                            isVisible &&
+                            _leftPaneTabController!.index == _pagesTabIndex,
+                      ),
                     ),
                   ),
                 ),
@@ -6245,13 +6299,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         if (value.isNotEmpty && !value.contains(widget.tab.book.title)) {
           displayTitle = '${widget.tab.book.title}, $value';
         }
-        return AppTopBarTitle(
-          child: Text(
-            displayTitle,
-            style: AppTopBar.titleStyle(context),
-            textAlign: TextAlign.center,
-            overflow: TextOverflow.ellipsis,
-          ),
+        return ReaderBookTitle(
+          title: displayTitle,
+          bookTitle: widget.tab.book.title,
         );
       },
     );
@@ -6770,54 +6820,20 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     }
   }
 
-  Widget _buildLayoutModeDropdown(BuildContext context, PdfBookLoaded state) {
-    final isBookViewMode = state.layoutMode.isBookView;
-    final iconData = isBookViewMode
-        ? OtzariaIcons.book_open_medium_lines_24_regular
-        : OtzariaIcons.book_24_regular;
+  Widget _buildLayoutModeDropdown(BuildContext context, PdfBookLoaded state) =>
+      BookLayoutMenuButton(
+        mode: state.layoutMode,
+        onSelected: (layoutMode) {
+          _lockedSpreadStartPage = null;
 
-    return AppPopupMenuButton<PdfLayoutMode>(
-      tooltip: 'בחר מצב תצוגה',
-      iconData: iconData,
-      icon: Icon(iconData),
-      position: PopupMenuPosition.under,
-      onSelected: (layoutMode) {
-        if (layoutMode == state.layoutMode) return;
-        _lockedSpreadStartPage = null;
+          final settingsBloc = context.read<SettingsBloc>();
+          if (!settingsBloc.state.enablePerBookSettings) {
+            settingsBloc.add(UpdatePdfBookViewByDefault(layoutMode.isBookView));
+          }
 
-        final settingsBloc = context.read<SettingsBloc>();
-        if (!settingsBloc.state.enablePerBookSettings) {
-          settingsBloc.add(UpdatePdfBookViewByDefault(layoutMode.isBookView));
-        }
-
-        _bloc.add(pdf_events.SetLayoutMode(layoutMode));
-      },
-      initialValue: state.layoutMode,
-      entries: [
-        const AppMenuEntry(
-          value: PdfLayoutMode.regularView,
-          label: 'תצוגה רגילה',
-          icon: OtzariaIcons.book_24_regular,
-        ),
-        AppMenuEntry(
-          // בחירה חוזרת בתצוגת ספר משמרת את כיוון הזוגות שנבחר.
-          value: isBookViewMode ? state.layoutMode : PdfLayoutMode.bookView,
-          label: 'תצוגת ספר',
-          icon: OtzariaIcons.book_open_medium_lines_24_regular,
-        ),
-        if (isBookViewMode)
-          AppMenuEntry(
-            value: state.layoutMode.hasCoverPage
-                ? PdfLayoutMode.bookViewNoCover
-                : PdfLayoutMode.bookView,
-            label: state.layoutMode.hasCoverPage
-                ? 'היפוך כיוון: התחלת הספר מימין (ללא עמוד ריק)'
-                : 'היפוך כיוון: התחלת הספר משמאל (עם עמוד ריק)',
-            icon: FluentIcons.arrow_swap_24_regular,
-          ),
-      ],
-    );
-  }
+          _bloc.add(pdf_events.SetLayoutMode(layoutMode));
+        },
+      );
 }
 
 // ============================================================

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstdio>
 #include <optional>
 #include <string>
@@ -14,6 +15,7 @@
 #include "crash_record.h"
 #include "native_exception_log.h"
 #include "startup_watchdog.h"
+#include "ui_wait_chain.h"
 
 namespace hang_monitor {
 
@@ -41,10 +43,17 @@ constexpr size_t kProcessThreadBytes = 64 * 1024;
 constexpr DWORD kCpuWindowMs = 250;
 constexpr ULONGLONG kLowUiCpuMs = 25;
 constexpr ULONGLONG kExceptionLeadMs = 10000;
+constexpr DWORD kWaitChainTimeoutMs = 1000;
 
 HWND g_window = nullptr;
 HANDLE g_stop_event = nullptr;
 std::thread g_watcher;
+// עותק אחד כדי שהפקודה, הזמנים ומצב הטיפול ייקראו מאותה דגימה.
+constexpr ULONGLONG kSysCommandMask = 0xFFF0;
+constexpr ULONGLONG kSysCommandRunning = 0x10000;
+constexpr unsigned kSysCommandTimeShift = 17;
+static_assert(std::atomic<ULONGLONG>::is_always_lock_free);
+std::atomic<ULONGLONG> g_sys_command{0};
 
 // זמן ערות בלבד: בניגוד ל-GetTickCount64 אינו מתקדם בשינה של המערכת.
 ULONGLONG AwakeMs() {
@@ -461,6 +470,16 @@ void ReportHang(const std::vector<ULONG_PTR>& frames, bool first_report,
   // לפני לכידת שאר ה-threads, כל עוד ה-thread הראשי עדיין בתוך הקריאה.
   std::string webview_call;
   AppendWebViewCall(g_webview_call_reader, ::GetTickCount64(), &webview_call);
+  std::string ui_wait;
+  const ULONGLONG sys_command = g_sys_command.load(std::memory_order_relaxed);
+  if (sys_command != 0) {
+    ui_wait += ui_wait_chain::FormatSysCommand(
+        static_cast<UINT>(sys_command & kSysCommandMask),
+        AwakeMs() - (sys_command >> kSysCommandTimeShift),
+        (sys_command & kSysCommandRunning) != 0);
+  }
+  ui_wait += ui_wait_chain::Describe(
+      ::GetWindowThreadProcessId(g_window, nullptr), kWaitChainTimeoutMs);
   std::string context;
   crash_record::AppendDiagnosticContext(&context);
   const auto exception = native_exception_log::FindStackMatch(
@@ -496,6 +515,7 @@ void ReportHang(const std::vector<ULONG_PTR>& frames, bool first_report,
     report += cpu;
   }
   report += webview_call;
+  report += ui_wait;
   startup_watchdog::AppendBuildIdentity(all_frames, &report);
   startup_watchdog::AppendStack(frames, &report);
   if (exception) {
@@ -645,6 +665,21 @@ void WatcherLoop() {
 }  // namespace
 
 void SetMainWindow(HWND window) { g_window = window; }
+
+void SysCommandScope::Begin(WPARAM command) noexcept {
+  const ULONGLONG current = (AwakeMs() << kSysCommandTimeShift) |
+      kSysCommandRunning | (command & kSysCommandMask);
+  // רק ה-thread של החלון כותב. ה-watcher קורא את הערך בלבד.
+  const ULONGLONG previous =
+      g_sys_command.exchange(current, std::memory_order_relaxed);
+  on_return_ = (previous & kSysCommandRunning) != 0
+                   ? previous
+                   : current & ~kSysCommandRunning;
+}
+
+void SysCommandScope::End() noexcept {
+  g_sys_command.store(on_return_, std::memory_order_relaxed);
+}
 
 void Start() {
   if (g_window == nullptr || g_watcher.joinable()) return;

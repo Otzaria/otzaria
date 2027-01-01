@@ -62,6 +62,8 @@ class _HistoryBloc extends MockBloc<HistoryEvent, HistoryState>
 
 class _EmptyBookIndex extends Fake implements TantivyDataProvider {
   @override
+  final indexedBooksAvailabilityChanges = ValueNotifier<int>(0);
+  @override
   final ValueNotifier<bool> isInitialized = ValueNotifier(true);
   @override
   final ValueNotifier<bool> indexResetFailed = ValueNotifier(false);
@@ -83,6 +85,7 @@ class _EmptyBookIndex extends Fake implements TantivyDataProvider {
     isInitialized.dispose();
     indexResetFailed.dispose();
     isIndexingDeferred.dispose();
+    indexedBooksAvailabilityChanges.dispose();
   }
 }
 

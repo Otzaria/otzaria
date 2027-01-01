@@ -79,6 +79,17 @@ class TantivyDataProvider {
   /// The indexed books' keys (the file path the results carry).
   final Set<String> indexedFilePaths = {};
 
+  /// Signals the first searchable books of a running library build.
+  final indexedBooksAvailabilityChanges = ValueNotifier<int>(0);
+
+  void addBuiltLibraryKeys(Iterable<String> keys) {
+    final wasEmpty = indexedFilePaths.isEmpty;
+    indexedFilePaths.addAll(keys);
+    if (wasEmpty && indexedFilePaths.isNotEmpty) {
+      indexedBooksAvailabilityChanges.value++;
+    }
+  }
+
   /// Bumped whenever [indexedFilePaths] is reloaded from the index, and when the
   /// index is closed.
   int indexedFilePathsGeneration = 0;
@@ -352,33 +363,4 @@ class ReopenGate {
     await current;
     return true;
   }
-}
-
-/// מחזיק את ה-Future של אתחול יקר, ומשחרר אותו כשהוא נכשל.
-///
-/// בלי השחרור, פתיחת מנוע שנכשלה פעם אחת הייתה נענית מהשדה עם אותה שגיאה
-/// עד סגירת התוכנה — גם אחרי שהסיבה הזמנית חלפה.
-@visibleForTesting
-class RetryableInit<T> {
-  Future<T>? current;
-
-  /// פותח ניסיון חדש, גם אם קיים ניסיון שמור.
-  Future<T> start(Future<T> Function() create) {
-    final attempt = create();
-    current = attempt;
-    // then עם onError גם מסמן את הכשל כמטופל — בלעדיו ניסיון שאיש אינו
-    // ממתין לו היה מדווח כשגיאה אסינכרונית לא-מטופלת.
-    unawaited(
-      attempt.then<void>(
-        (_) {},
-        onError: (Object _) {
-          if (identical(current, attempt)) current = null;
-        },
-      ),
-    );
-    return attempt;
-  }
-
-  /// מחזיר את הניסיון השמור, או פותח חדש אם אין (או שהקודם נכשל).
-  Future<T> ensure(Future<T> Function() create) => current ?? start(create);
 }

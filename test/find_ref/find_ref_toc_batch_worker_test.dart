@@ -88,6 +88,7 @@ void main() {
         queryTokens: ['ב'],
         fallbackTokens: null,
         altTocTokens: null,
+        responsaUnitAlias: false,
       ),
       (
         bookId: 1,
@@ -95,6 +96,7 @@ void main() {
         queryTokens: ['חלק', 'א'],
         fallbackTokens: ['א'],
         altTocTokens: ['נח'],
+        responsaUnitAlias: false,
       ),
       (
         bookId: 3,
@@ -102,6 +104,7 @@ void main() {
         queryTokens: ['ב'],
         fallbackTokens: null,
         altTocTokens: ['נח'],
+        responsaUnitAlias: false,
       ),
     ]);
 
@@ -126,6 +129,28 @@ void main() {
     expect(results[2].altToc, isEmpty);
   });
 
+  test('היעד היחיד חוזר מה-worker כערך אחד, ובלי יעד חוזר null', () async {
+    await seedDb(2);
+    final isolate = await FindRefDbIsolate.instance();
+    addTearDown(isolate.disposeForTesting);
+
+    final place = await isolate.getSoleTocLocation(1, 'ספר 1', ['ב']);
+    expect(place?['reference'], 'ספר 1 פרק ב');
+    expect(place?['segment'], 5);
+    expect(place?['locationTokens'], ['ב']);
+    expect(await isolate.getSoleTocLocation(2, 'ספר 2', ['ג']), isNull);
+    // "ב" אחרי סימן עמוד: אין יעד ל"א ב", ובספר אין כותרות עמוד.
+    expect(
+      (await isolate.getSoleTocLocation(
+        2,
+        'ספר 2',
+        ['ב', 'א'],
+        amudTokens: 1,
+      ))?['reference'],
+      'ספר 2 פרק ב',
+    );
+  });
+
   test('נסיגת תוכן העניינים מכבדת את הבקשה לדלג על AltToc', () async {
     await seedDb(1);
     final isolate = await FindRefDbIsolate.instance();
@@ -138,6 +163,7 @@ void main() {
         queryTokens: ['פרק', 'לאקיים'],
         fallbackTokens: ['נח'],
         altTocTokens: null,
+        responsaUnitAlias: false,
       ),
     ]);
 
@@ -165,6 +191,7 @@ void main() {
             queryTokens: ['א'],
             fallbackTokens: null,
             altTocTokens: null,
+            responsaUnitAlias: false,
           ),
       ],
       searchScope: scope,
@@ -189,6 +216,7 @@ void main() {
           queryTokens: ['א'],
           fallbackTokens: null,
           altTocTokens: null,
+          responsaUnitAlias: false,
         ),
       ],
       searchScope: scope,
@@ -205,6 +233,7 @@ void main() {
         queryTokens: ['א'],
         fallbackTokens: null,
         altTocTokens: null,
+        responsaUnitAlias: false,
       ),
   ];
 
@@ -254,7 +283,7 @@ void main() {
     );
     await Future<void>.delayed(perBook * 2.5);
     final stopwatch = Stopwatch()..start();
-    // סדר הסגירה של הדיאלוג: ביטול ואז שחרור.
+    // סדר הסגירה של החלונית: ביטול ואז שחרור.
     FindRefDbIsolate.cancelSearchScopeIfRunning(scope, 2);
     FindRefDbIsolate.releaseSearchScope(scope);
 

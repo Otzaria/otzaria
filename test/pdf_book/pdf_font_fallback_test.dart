@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/pdf_book/utils/pdf_book_layout.dart';
 import 'package:otzaria/pdf_book/utils/pdf_font_fallback.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -68,9 +69,9 @@ void main() {
     },
   );
 
-  // #7670: אירוע הגופנים של עמוד הפתיחה נדחק מה-replay בהכנת השכנים, וגרם
+  // #7670: אירוע הגופנים של עמוד הפתיחה נדחק מה-replay בהכנת העמוד השני, וגרם
   // לסבב גילוי נוסף — סריקה מלאה של הספר ופתיחה שלישית.
-  test('הכנת השכנים אינה מאבדת את גופן עמוד הפתיחה', () async {
+  test('הכנת שני עמודי כפולה אינה מאבדת את גופן הראשון', () async {
     await pdfrxFlutterInitialize();
     final path = '${tempDir.path}/opening-and-neighbour.pdf';
     File(path).writeAsBytesSync(
@@ -84,7 +85,10 @@ void main() {
     PdfrxEntryFunctions.instance = backend;
     addTearDown(() => PdfrxEntryFunctions.instance = originalBackend);
 
-    final listenable = PdfFontFallback.documentRef(path).resolveListenable();
+    final listenable = PdfFontFallback.documentRef(
+      path,
+      openingPages: const [1, 2],
+    ).resolveListenable();
     final release = listenable.addListener(() {});
     await listenable.load();
     final document = listenable.document!;
@@ -110,7 +114,6 @@ void main() {
       nonEmbeddedHebrewPdf(
         'OtzariaProgressFace',
         blankTrailingPages: 40,
-        trailingFontName: 'OtzariaProgressFarFace',
       ),
     );
     var progress = 0;
@@ -128,12 +131,136 @@ void main() {
 
     expect(progress, greaterThan(0));
     expect(listenable.revision, 1);
-    await document.loadPageMetadata(pageNumbers: [document.pages.length]);
     expect(
-      (await document.pages.last.loadStructuredText()).fullText,
+      (await document.pages.first.loadStructuredText()).fullText,
       contains('שלום'),
     );
   });
+
+  // הסריקה לפני הפרסום עיכבה את התצוגה ב-55ms לכל עמוד: שניות רבות במסכת.
+  test('גופן חסר בעמוד הפתיחה אינו מודד את כל הספר לפני ההצגה', () async {
+    await pdfrxFlutterInitialize();
+    final originalBackend = PdfrxEntryFunctions.instance;
+    final backend = _ScanBackend(openingFace: 'OtzariaOpeningScanFace');
+    PdfrxEntryFunctions.instance = backend;
+    addTearDown(() => PdfrxEntryFunctions.instance = originalBackend);
+
+    final listenable = PdfFontFallback.documentRef(
+      '${tempDir.path}/opening-scan.pdf',
+    ).resolveListenable();
+    addTearDown(listenable.addListener(() {}));
+    await listenable.load();
+
+    expect(backend.documents, hasLength(2));
+    expect(listenable.document, same(backend.documents.last));
+    expect(backend.documents.map((document) => document.scanCallbacks), [0, 0]);
+  });
+
+  // פענוח השכנים האט את הפתיחה, ובלי מידותיהם כל טעינת עמוד הזיזה את הפריסה.
+  test('בפתיחה מפוענח עמוד הפתיחה בלבד, ומידות כל העמודים ידועות', () async {
+    await pdfrxFlutterInitialize();
+    final path = '${tempDir.path}/page-sizes.pdf';
+    File(path).writeAsBytesSync(
+      nonEmbeddedHebrewPdf(
+        'OtzariaPageSizesFace',
+        blankTrailingPages: 30,
+        variedBlankPages: true,
+        rotatedBlankPages: true,
+      ),
+    );
+    final listenable = PdfFontFallback.documentRef(path).resolveListenable();
+    final release = listenable.addListener(() {});
+    await listenable.load();
+    final document = listenable.document!;
+    addTearDown(() async {
+      release();
+      await document.dispose();
+    });
+
+    expect(
+      [
+        for (final page in document.pages)
+          if (page.isLoaded) page.pageNumber,
+      ],
+      [1],
+    );
+    final layoutSizes = document.pages.map(PdfFontFallback.layoutSizeOf);
+    final opened = layoutSizes.toList();
+    await document.loadPagesProgressively();
+    expect(document.pages.every((page) => page.isLoaded), isTrue);
+    expect(opened, [
+      for (final page in document.pages) Size(page.width, page.height),
+    ]);
+    expect(opened.toSet().length, greaterThan(5));
+  });
+
+  testWidgets('גופנים של עמודים שאינם מוצגים נאספים לרענון אחד', (
+    tester,
+  ) async {
+    final path = '${tempDir.path}/one-refresh.pdf';
+    File(path).writeAsBytesSync(
+      nonEmbeddedHebrewPdf(
+        'OtzariaOneRefreshFace',
+        blankLeadingPages: 8,
+        blankTrailingPages: 30,
+        trailingFontName: 'OtzariaOneRefreshFarFace',
+        fixedPitch: false,
+      ),
+    );
+    final ref = PdfFontFallback.documentRef(path);
+    final listenable = ref.resolveListenable();
+    final viewport = PdfFontReloadViewport();
+    final release = listenable.addListener(() {});
+    addTearDown(() {
+      viewport.detach();
+      release();
+    });
+    await tester.runAsync(listenable.load);
+    final original = listenable.document!;
+    expect(original.pages[8].isLoaded, isFalse);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PdfViewer(
+          ref,
+          params: PdfViewerParams(
+            layoutStrategy: const SequentialPagesLayout(),
+            calculateInitialPageNumber: viewport.initialPage,
+            onViewerReady: viewport.restore,
+            behaviorControlParams: const PdfViewerBehaviorControlParams(
+              trailingPageLoadingDelay: Duration(hours: 1),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.runAsync(() async {
+      unawaited(original.loadPageMetadata(pageNumbers: [9]));
+    });
+    for (var i = 0; i < 100 && listenable.revision == 1; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    final replacement = listenable.document!;
+    expect(replacement, isNot(same(original)));
+    final last = replacement.pages.length;
+    final texts = await tester.runAsync(() async {
+      await replacement.loadPageMetadata(pageNumbers: [9, last]);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      return [
+        for (final number in [9, last])
+          (await replacement.pages[number - 1].loadStructuredText()).fullText,
+      ];
+    });
+    expect(texts, everyElement(contains('שלום')));
+    expect(listenable.document, same(replacement));
+    expect(listenable.revision, 2);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(hours: 1));
+  }, timeout: const Timeout(Duration(seconds: 16)));
 
   testWidgets('גופן שמתגלה בחילוץ מאוחר מרענן את המסמך הרלוונטי', (
     tester,
@@ -343,7 +470,7 @@ void main() {
     const pageNumbers = [3, 5];
     final refs = [
       for (final page in pageNumbers)
-        PdfFontFallback.documentRef(path, initialPageNumber: page),
+        PdfFontFallback.documentRef(path, openingPages: [page]),
     ];
     final listenable = refs.first.resolveListenable();
     final controllers = [for (var i = 0; i < 2; i++) PdfViewerController()];
@@ -514,6 +641,88 @@ void main() {
     await tester.pump(const Duration(hours: 1));
   }, timeout: const Timeout(Duration(seconds: 16)));
 
+  // הפריים הראשון אחרי ההחלפה מצויר במיקום הישן: פריסה אחרת מקפיצה את העמוד.
+  for (final layoutStrategy in const <PdfPageLayoutStrategy>[
+    ContinuousPagesLayout(),
+    BookViewLayout(hasCover: true),
+  ]) {
+    testWidgets(
+      'החלפת מסמך שטרם נמדד אינה מזיזה עמודים (${layoutStrategy.runtimeType})',
+      (
+        tester,
+      ) async {
+        final path = '${tempDir.path}/stable-layout.pdf';
+        File(path).writeAsBytesSync(
+          nonEmbeddedHebrewPdf(
+            'OtzariaStable${layoutStrategy.runtimeType}',
+            blankLeadingPages: 8,
+            blankTrailingPages: 30,
+            fixedPitch: false,
+            variedBlankPages: true,
+          ),
+        );
+        final ref = PdfFontFallback.documentRef(path);
+        final listenable = ref.resolveListenable();
+        final controller = PdfViewerController();
+        final viewport = PdfFontReloadViewport();
+        final release = listenable.addListener(() {});
+        addTearDown(() {
+          viewport.detach();
+          release();
+        });
+        await tester.runAsync(() async {
+          await listenable.load();
+          await listenable.document!.loadPageMetadata(
+            pageNumbers: [
+              for (var i = 1; i <= 30; i++)
+                if (i != 9) i,
+            ],
+          );
+        });
+        await tester.pumpWidget(
+          MaterialApp(
+            home: PdfViewer(
+              ref,
+              controller: controller,
+              initialPageNumber: 25,
+              params: PdfViewerParams(
+                layoutStrategy: layoutStrategy,
+                calculateInitialPageNumber: viewport.initialPage,
+                onViewerReady: viewport.restore,
+                behaviorControlParams: const PdfViewerBehaviorControlParams(
+                  trailingPageLoadingDelay: Duration(hours: 1),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        final original = controller.document;
+        final layout = controller.layout.pageLayouts;
+        final matrix = controller.value.clone();
+        await tester.runAsync(() async {
+          unawaited(original.loadPageMetadata(pageNumbers: [9]));
+        });
+        for (var i = 0; i < 100 && listenable.revision == 1; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+        await tester.pump();
+        expect(controller.document, isNot(same(original)));
+        expect(controller.document.pages.any((page) => !page.isLoaded), isTrue);
+        expect(controller.layout.pageLayouts, layout);
+        final moved =
+            controller.value.getTranslation() - matrix.getTranslation();
+        expect(moved.length, lessThan(0.5));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(hours: 1));
+      },
+      timeout: const Timeout(Duration(seconds: 16)),
+    );
+  }
+
   // #7931: כל גופן שהתגלה בעמוד אחר גרם לפתיחה ולפרסום נוספים — רענון גלוי לכל אחד.
   test('רענון גופן אוסף את גופני העמודים הבאים בסבב אחד', () async {
     await pdfrxFlutterInitialize();
@@ -627,6 +836,43 @@ void main() {
       expect(backend.documents, hasLength(2));
     });
   }
+
+  test('רענון אוסף גם גופן שמתגלה בזמן רישום הגופן הראשון', () async {
+    await pdfrxFlutterInitialize();
+    final originalBackend = PdfrxEntryFunctions.instance;
+    final backend = _HeldRegistrationBackend();
+    PdfrxEntryFunctions.instance = backend;
+    final listenable = PdfFontFallback.documentRef(
+      '${tempDir.path}/overlapping-fonts.pdf',
+    ).resolveListenable();
+    final release = listenable.addListener(() {});
+    addTearDown(() async {
+      release();
+      if (!backend.finishRegistration.isCompleted) {
+        backend.finishRegistration.complete();
+      }
+      if (!backend.finishReopen.isCompleted) {
+        backend.finishReopen.complete(true);
+      }
+      if (backend.reopening.isCompleted) {
+        await backend.replacement.disposed.future.timeout(
+          const Duration(seconds: 3),
+        );
+      }
+      PdfrxEntryFunctions.instance = originalBackend;
+    });
+
+    await listenable.load();
+    final document = listenable.document! as _FontEventDocument;
+    const first = 'OtzariaFirstOverlappingRegistration';
+    const second = 'OtzariaSecondOverlappingRegistration';
+    document.reportMissingFont(first);
+    await backend.registrationStarted.future;
+    document.reportMissingFont(second);
+    backend.finishRegistration.complete();
+    await backend.reopening.future;
+    expect(backend.registeredFaces, [first, second]);
+  }, timeout: const Timeout(Duration(seconds: 8)));
 
   for (final closeWhileLoading in [false, true]) {
     test('late PDF font replacement after close=$closeWhileLoading', () async {
@@ -845,7 +1091,7 @@ void main() {
     );
     final listenable = PdfFontFallback.documentRef(
       path,
-      initialPageNumber: 9,
+      openingPages: const [9],
     ).resolveListenable();
     addTearDown(listenable.addListener(() {}));
 
@@ -854,10 +1100,31 @@ void main() {
     final document = listenable.document!;
     expect(document.pages[8].isLoaded, isTrue);
     expect(document.pages.last.isLoaded, isFalse);
-    await document.loadPageMetadata(pageNumbers: [document.pages.length]);
-    final text = await document.pages.last.loadStructuredText();
-    expect(text.fullText, contains('שלום'));
+    expect(
+      (await document.pages[8].loadStructuredText()).fullText,
+      contains('שלום'),
+    );
     expect(listenable.revision, 1);
+
+    final replaced = Completer<PdfDocument>();
+    addTearDown(
+      listenable.addListener(() {
+        final current = listenable.document;
+        if (current != null &&
+            !identical(current, document) &&
+            !replaced.isCompleted) {
+          replaced.complete(current);
+        }
+      }),
+    );
+    await document.loadPageMetadata(pageNumbers: [document.pages.length]);
+    final replacement = await replaced.future.timeout(
+      const Duration(seconds: 5),
+    );
+    await replacement.loadPageMetadata(pageNumbers: [replacement.pages.length]);
+    final text = await replacement.pages.last.loadStructuredText();
+    expect(text.fullText, contains('שלום'));
+    expect(listenable.revision, 2);
   });
 
   test('גופן שנרשם במסמך אחר מרענן גם מסמך שדיווח עליו באיחור', () async {
@@ -1091,6 +1358,25 @@ class _HeldFontBackend implements PdfrxEntryFunctions {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _HeldRegistrationBackend extends _HeldFontBackend {
+  final registrationStarted = Completer<void>();
+  final finishRegistration = Completer<void>();
+  final registeredFaces = <String>[];
+
+  @override
+  Future<void> addFontData({
+    required String face,
+    required Uint8List data,
+    String? resolvedFace,
+  }) async {
+    if (!registrationStarted.isCompleted) {
+      registrationStarted.complete();
+      await finishRegistration.future;
+    }
+    registeredFaces.add(face);
+  }
+}
+
 class _FontEventDocument extends PdfDocument {
   _FontEventDocument(String source) : super(sourceName: source);
 
@@ -1130,6 +1416,10 @@ class _FontEventDocument extends PdfDocument {
 
 /// מסמכים שעמודיהם לא נמדדו, וסריקה מלאה שנמשכת עד שמבקשים לעצור אותה.
 class _ScanBackend extends _HeldFontBackend {
+  _ScanBackend({this.openingFace});
+
+  /// גופן שהפתיחה הראשונה מדווחת כחסר בעמוד הפתיחה.
+  final String? openingFace;
   final documents = <_ScanDocument>[];
   final scanStarted = Completer<void>();
 
@@ -1140,7 +1430,11 @@ class _ScanBackend extends _HeldFontBackend {
     bool firstAttemptByEmptyPassword = true,
     bool useProgressiveLoading = false,
   }) async {
-    final document = _ScanDocument('scan-${documents.length}', scanStarted);
+    final document = _ScanDocument(
+      'scan-${documents.length}',
+      scanStarted,
+      openingFace: documents.isEmpty ? openingFace : null,
+    );
     documents.add(document);
     return document;
   }
@@ -1148,9 +1442,10 @@ class _ScanBackend extends _HeldFontBackend {
 
 class _ScanDocument extends _FontEventDocument
     implements PdfPageMetadataLoader {
-  _ScanDocument(super.source, this._scanStarted);
+  _ScanDocument(super.source, this._scanStarted, {this.openingFace});
 
   static const maxCallbacks = 500;
+  final String? openingFace;
   final Completer<void> _scanStarted;
   int scanCallbacks = 0;
   bool scanStopped = false;
@@ -1159,7 +1454,9 @@ class _ScanDocument extends _FontEventDocument
   late final List<PdfPage> pages = List.filled(40, _UnloadedPage());
 
   @override
-  Future<void> loadPageMetadata({required List<int> pageNumbers}) async {}
+  Future<void> loadPageMetadata({required List<int> pageNumbers}) async {
+    if (openingFace case final face?) reportMissingFont(face);
+  }
 
   @override
   Future<void> loadPagesProgressively<T>({

@@ -38,12 +38,7 @@ extension SemanticKeyedUpdate on SemanticSearchRepository {
     }
     if (_jobCancel.isCancelled || !due) return;
     if (offline) return _skipOrThrow(SemanticFailureKind.offline);
-    final client = http.Client();
-    try {
-      await _updateKeyedSet(update, target, client: client);
-    } finally {
-      client.close();
-    }
+    await _updateKeyedSet(update, target);
   }
 
   /// הנתונים שמסייע ההורדה או המתקין הניחו ליד תיקיית הספרייה, או `null`:
@@ -174,7 +169,7 @@ extension SemanticKeyedUpdate on SemanticSearchRepository {
   Future<bool> _updateKeyedSet(
     KeyedVectorsUpdate update,
     _KeyedTarget target, {
-    required http.Client client,
+    http.Client? client,
     bool fromDrive = false,
     void Function(int received, int? total)? onProgress,
   }) async {

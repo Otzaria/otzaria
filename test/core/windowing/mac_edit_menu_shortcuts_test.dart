@@ -3,9 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/windowing/mac_menu_bar.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 
-/// מקשי הקיצור של תפריט "עריכה" במק (q114, 19.11): קיימים בקוד אבל כבויים עד
-/// בדיקה על מק אמיתי. החשש: מקש שמוצהר בתפריט נתפס בידי macOS לפני Flutter,
-/// ועלול לבלוע Cmd+C לפני תצוגת ה-WebView של תוסף.
 Iterable<PlatformMenuItem> _actionItems(PlatformMenu menu) sync* {
   for (final group in menu.menus.whereType<PlatformMenuItemGroup>()) {
     for (final member in group.members) {
@@ -32,49 +29,15 @@ Map<String, String?> _shortcuts(PlatformMenu menu) => {
 };
 
 void main() {
-  test('הדגל כבוי כברירת מחדל', () {
-    expect(kMacEditMenuShortcutsEnabled, isFalse);
-  });
-
-  test('כשהדגל כבוי (ברירת המחדל) אין מקש באף פריט', () {
+  test('פריטי "עריכה" מצהירים על מקשי Cmd כמקובל במק', () {
     final menu = buildMacEditMenu(language: SettingsLanguage.hebrew);
-    expect(_actionItems(menu), hasLength(6));
-    for (final entry in _shortcuts(menu).entries) {
-      expect(entry.value, isNull, reason: entry.key);
-    }
-  });
-
-  test(
-    'כשהוא מופעל דרך הפרמטר, המקשים מוגדרים נכון (Cmd, לפי המוסכמה של מק)',
-    () {
-      final menu = buildMacEditMenu(
-        language: SettingsLanguage.hebrew,
-        shortcutsEnabled: true,
-      );
-      expect(_shortcuts(menu), {
-        'בטל': 'Cmd+Z',
-        'בצע שוב': 'Shift+Cmd+Z',
-        'גזור': 'Cmd+X',
-        'העתק': 'Cmd+C',
-        'הדבק': 'Cmd+V',
-        'בחר הכל': 'Cmd+A',
-      });
-    },
-  );
-
-  test('הפעלת המקשים לא משנה את המבנה והתוויות', () {
-    List<List<String>> labels(PlatformMenu menu) => [
-      for (final group in menu.menus.whereType<PlatformMenuItemGroup>())
-        [for (final member in group.members) member.label],
-    ];
-    expect(
-      labels(
-        buildMacEditMenu(
-          language: SettingsLanguage.hebrew,
-          shortcutsEnabled: true,
-        ),
-      ),
-      labels(buildMacEditMenu(language: SettingsLanguage.hebrew)),
-    );
+    expect(_shortcuts(menu), {
+      'בטל': 'Cmd+Z',
+      'בצע שוב': 'Shift+Cmd+Z',
+      'גזור': 'Cmd+X',
+      'העתק': 'Cmd+C',
+      'הדבק': 'Cmd+V',
+      'בחר הכל': 'Cmd+A',
+    });
   });
 }

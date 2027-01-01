@@ -115,7 +115,7 @@ my-plugin/
 |-----|-----|--------|
 | `schemaVersion` | `number` | תמיד `1` |
 | `id` | `string` | מזהה ייחודי בסגנון reverse-domain: `com.company.plugin-name` |
-| `name` | `string` | שם התוסף כפי שיוצג למשתמש (עד 14 תווים — מוצג בראש לשונית התוסף ב"כלים") |
+| `name` | `string` | שם התוסף כפי שיוצג למשתמש (עד 14 תווים — מוצג בראש לשונית התוסף) |
 | `version` | `string` | גרסה בפורמט SemVer: `major.minor.patch` |
 | `entrypoint` | `string` | נתיב יחסי לקובץ HTML הראשי |
 | `minAppVersion` | `string` | גרסת אוצריא המינימלית הנתמכת |
@@ -147,7 +147,7 @@ my-plugin/
 
 | שדה | חובה | תיאור |
 |-----|------|--------|
-| `name` | ✓ | שם התוסף כפי שיוצג למשתמש (עד 14 תווים — מוצג בראש לשונית התוסף ב"כלים") |
+| `name` | ✓ | שם התוסף כפי שיוצג למשתמש (עד 14 תווים — מוצג בראש לשונית התוסף) |
 | `author` | ✓ | שם המפתח או הגוף המפרסם |
 | `description` | ✓ | תיאור קצר של התוסף, מוצג בכרטיס בחנות (עד 150 תווים) |
 | `version` | ✓ | גרסת התוסף |
@@ -169,9 +169,9 @@ my-plugin/
 | `headless` | `false` | תוסף ללא ממשק: `entrypoint` הוא קובץ JS שרץ רק ברקע. מגרסה 0.9.98. ראו §תוסף ללא ממשק. |
 | `network.enabled` | `false` | האם להצהיר על שימוש ברשת (חובה כדי להפעיל את מנגנון הרשת בתוסף) |
 | `network.allowlist` | `[]` | רשימת ה-URLs שהתוסף מצהיר שהוא צריך. ה-URL חייב להופיע כאן **וגם** להיות מאושר ע"י אוצריא בקובץ `plugin_network_allowlist.txt` שבשורש ריפו אוצריא ב-GitHub (ענף `dev`). הצהרה ב-manifest לבדה **אינה** מספיקה. |
-| `network.required` | `true` | האם התוסף חסר תועלת בלי רשת. `true`: במצב 'מנותק' התוסף מוסתר ואינו נפתח (כשהרשאת הרשת שלו פעילה). `false`: התוסף נשאר גלוי ונפתח גם במצב 'מנותק', וכל פנייה שלו לאינטרנט נחסמת שם (`error.permission_denied`; שירות מקומי לפי `network.localhost` נשאר זמין). מתאים לתוסף שרוב התוכן שלו מקומי. גרסאות אוצריא שלפני השדה מתעלמות ממנו ומתייחסות לתוסף כ-`true`. דוגמה: `"network": { "enabled": true, "required": false, "allowlist": ["https://api.example.com/v1"] }` |
+| `network.required` | `true` | האם התוסף חסר תועלת בלי רשת. `true`: במצב 'מנותק' התוסף מוסתר ואינו נפתח (כשהרשאת הרשת שלו פעילה). `false`: התוסף נשאר גלוי ונפתח גם במצב 'מנותק', וכל פנייה שלו לאינטרנט נחסמת שם (`error.permission_denied`; שירות מקומי לפי `network.localhost` נשאר זמין). מתאים לתוסף שרוב התוכן שלו מקומי. כאשר גם `network.enabled` הוא `true`, חנות התוספים באתר מציגה תוסף כזה כ״עובד חלקית בלי רשת״ (`worksOffline: true` ב-API), כדי שתוכנת העדכון הלא־מקוון תוכל לכלול אותו; לכן יש להגדיר `false` רק כשמשהו שימושי בתוסף באמת עובד בלי חיבור. גרסאות אוצריא שלפני השדה מתעלמות ממנו ומתייחסות לתוסף כ-`true`. דוגמה: `"network": { "enabled": true, "required": false, "allowlist": ["https://api.example.com/v1"] }` |
 | `contributes.toolTab.title` | שם התוסף | כותרת הטאב. אם מגדירים אותה במפורש — חייבת להיות זהה ל-`name` (עד 14 תווים), אחרת התוסף יידחה |
-| `contributes.toolTab.order` | `900` | סדר הופעה בין התוספים (מספר נמוך = קודם). תוספים מוצגים תמיד אחרי הכלים המובנים |
+| `contributes.toolTab.order` | `900` | סדר הופעה בין התוספים (מספר נמוך = קודם). בחלונית "הרחבות" תוספים מאושרים מוצגים תמיד לפני תוספים שלא אושרו |
 | `contributes.toolTab.defaultPinned` | `true` | האם להצמיד אוטומטית בהתקנה |
 | `contributes.toolTab.allowMultipleInstances` | `false` | מאפשר לתוסף לפתוח מופע נוסף של עצמו בכרטיסייה חדשה (`plugin.openSelf` עם `newTab: true`, עד 10 כרטיסיות פתוחות של התוסף בכל חלון). המופעים חולקים אחסון, ולכן יש להצהיר רק אם התוסף יודע לחיות לצד עצמו. |
 | `contributes.toolTab.iconName` | `null` | שם אייקון 24px שיוצג בטאב, מספריית אוצריא או מ-FluentUI, למשל `"book_24_regular"`. ראו [אייקונים לתוספים](#אייקונים-לתוספים) |
@@ -182,7 +182,7 @@ my-plugin/
 | `contributes.startup.searchDialogItems` | `[]` | שורות סטטיות, `checkbox` או `switch` (מגרסה 0.9.98.3); `persist: false` הופך בחירה לחד-פעמית (מגרסה 0.9.98.3); `openPluginOnSubmit` יכול לנתב את אישור החיפוש לתוסף, ו-`resultsAction` (מגרסה 0.9.98.3) מוסיף כפתור בטאב החיפוש שמעביר אליו את החיפוש אחרי שהסתיים, ו-`resultsActionIcon` (מגרסה 0.9.99) קובע את האייקון שלו. `bookCategories` ו-`bookUids` (מגרסה 0.9.99) מציגים את השורה רק בהיקף חיפוש מתאים. |
 | `contributes.startup.searchFieldActions` | `[]` | כפתורים בתוך שדות החיפוש (מגרסה 0.9.98.1). לחיצה פותחת סשן שבו התוסף כותב לשדה דרך `search.setFieldText`. מגרסה 0.9.98.3: `visibleWhen: "nonEmptyText"` (כפתור רק כשיש טקסט), הקשר חיפוש מלא באירוע (`request`, `pluginSelections`, `categoryPath`), ו-`mode: "providerBooksFilter"` לסינון ספרי התוסף באיתור הספרים. מגרסה 0.9.99: תווית קצרה במצבי הסינון, שהתוסף יכול לקבוע (`pluginOnlyLabel`, `libraryOnlyLabel`). וכן `when` שמציג או מסתיר כפתור לפי הגדרה או אחסון התוסף, בלי להעיר את המנוע, ומסנני ספר (`bookTypes`, `bookSources`, `bookUids`, `bookCategories`). יש להצהיר ב-`fields` רק על השדות שבהם הכפתור שימושי. |
 | `contributes.startup.externalEditions` | `[]` | קונפיגורציית מהדורות מקבילות של ספק חיצוני (טבלת מיפוי במקור DB מוכרז); ראו `API_REFERENCE.md` §מהדורות מקבילות חיצוניות. |
-| `contributes.startup.libraryBooks` | `[]` | ספק ספרים שמצטרף לאיתור הספרים במסך הספרייה. לחיצה על ספריו נמסרת לתוסף, או מבצעת `openAction` בלי להעיר את המנוע. מגרסה 0.9.98; ראו `API_REFERENCE.md` §ספרים בחיפוש הספרייה. |
+| `contributes.startup.libraryBooks` | `[]` | ספק ספרים שמצטרף לאיתור הספרים בספרייה. לחיצה על ספריו נמסרת לתוסף, או מבצעת `openAction` בלי להעיר את המנוע. מגרסה 0.9.98; ראו `API_REFERENCE.md` §ספרים בחיפוש הספרייה. |
 | `contributes.startup.activationEvents` | `[]` | אירועים שמעירים את מנוע הרקע בעצלנות; כל נושא דורש גם הרשאת subscribe מתאימה. |
 | `contributes.startup.keepAlive` | `false` | בקשה למנוע כיבוי אוטומטי; דורשת אישור נפרד של `app.background_keep_alive`. |
 
@@ -666,7 +666,7 @@ Otzaria.on('plugin.boot', (payload) => {
 
 | Method | הרשאה | פרמטרים | החזרה |
 |--------|-------|----------|-------|
-| `navigation.goTo` | `navigation.write` | `{ target: 'library'\|'reading'\|'more'\|'settings' }` | `boolean` |
+| `navigation.goTo` | `navigation.write` | `{ target: 'library'\|'reading'\|'more'\|'settings' }` או `{ target: 'tool', tool }` | `boolean` |
 
 > `'more'` נשמר לתאימות אחורה ופותח את פאנל הכלים. כלים ותוספים נפתחים ככרטיסיות בתוך `'reading'`, ולכן `navigation.changed` לא ישדר `'more'` יותר. כדי לדעת אם התוסף מוצג כעת השתמשו באירועי `plugin.suspended` / `plugin.resumed`.
 
@@ -674,12 +674,12 @@ Otzaria.on('plugin.boot', (payload) => {
 
 | Method | הרשאה | פרמטרים | החזרה |
 |--------|-------|----------|-------|
-| `notes.list` | `notes.read` | `{ bookId }` | `Note[]` |
+| `notes.list` | `notes.read` | `{ bookId / bookUid }` | `Note[]` |
 | `notes.getBookNotesSummary` | `notes.read` | — | `{ bookId, noteCount, lastModified }[]` |
-| `notes.add` | `notes.write` | `{ bookId, lineNumber?, content, scope?, endLineNumber?, range?, text?, occurrence?, returnNote? }` | `boolean` / `Note` |
-| `notes.setLocation` | `notes.write` | `{ bookId, noteId, scope?, lineNumber?, endLineNumber?, range?, text?, occurrence? }` | `Note` |
-| `notes.update` | `notes.write` | `{ bookId, noteId, content }` | `boolean` |
-| `notes.delete` | `notes.write` | `{ bookId, noteId }` | `boolean` |
+| `notes.add` | `notes.write` | `{ bookId / bookUid, lineNumber?, content, scope?, endLineNumber?, range?, text?, occurrence?, returnNote? }` | `boolean` / `Note` |
+| `notes.setLocation` | `notes.write` | `{ bookId / bookUid, noteId, scope?, lineNumber?, endLineNumber?, range?, text?, occurrence? }` | `Note` |
+| `notes.update` | `notes.write` | `{ bookId / bookUid, noteId, content }` | `boolean` |
+| `notes.delete` | `notes.write` | `{ bookId / bookUid, noteId }` | `boolean` |
 
 ### ui.*
 
@@ -880,7 +880,7 @@ const { data: keys } = await Otzaria.call('storage.list');
 | `library.content.read` | קריאת תוכן ספרים (TOC + טקסט) |
 | `library.links.read` | קריאת מפרשים וקישורים של ספר (מבנה בלבד, ללא תוכן) |
 | `library.refresh` | סריקה מחדש של התיקיות האישיות ורענון הקטלוג (`library.refreshUserBooks`) |
-| `library.books.provide` | הוספת ספרים מהתוסף לאיתור הספרים במסך הספרייה (`contributes.startup.libraryBooks`); לחיצה על ספר כזה נמסרת לתוסף |
+| `library.books.provide` | הוספת ספרים מהתוסף לאיתור הספרים בספרייה (`contributes.startup.libraryBooks`); לחיצה על ספר כזה נמסרת לתוסף |
 | `search.fulltext.read` | חיפוש טקסט מלא |
 | `search.semantic.read` | חיפוש לפי משמעות במודל ובווקטורים של החיפוש החכם (`semantic.*`); מ־0.9.99 |
 | `reader.open` | פתיחת ספרים + קריאת מצב הקורא |
@@ -1006,7 +1006,7 @@ Otzaria.on('plugin.boot', async (payload) => {
 - בווינדוס, במק ובהתקנות חדשות בלינוקס הקובץ נטען כמודול (`type="module"`) מ-origin נפרד לתוסף (`otzaria-plugin-isolated:` בווינדוס ובלינוקס ו-`otzaria-plugin:` במק; תוספי רקע ותיקים בווינדוס נשארים ב-`otzaria-plugin:`), ולכן `import` ו-`import()` עובדים. באנדרואיד ובהתקנות ותיקות בלינוקס הוא נטען מ-`file://` כסקריפט רגיל, שבו מודולים חסומים — תוסף שצריך לרוץ בכל הפלטפורמות יארוז (bundle) לקובץ אחד בלי `import`.
 - בווינדוס ובלינוקס, התקנות קיימות שומרות את מקור האחסון שלהן. בלינוקס כל תוסף ותיק, עם ממשק או בלעדיו, נשאר ב-`file://`. בווינדוס תוסף ותיק עם ממשק נשאר ב-`file://`; בשתיהן הוא ממשיך לשתף אחסון דפדפן עם תוספים ותיקים אחרים שנטענים כך. בווינדוס, תוסף ותיק שמקבל נקודת כניסה ללא ממשק משתמש בסכימה הקודמת של תוספי הרקע כדי לטעון את מעטפת המודולים. התקנה חדשה מקבלת מקור מבודד לפי מזהה התוסף. הסרה והתקנה מחדש של תוסף ותיק מעבירה אותו למקור המבודד בלי להעתיק את המאגר המשותף. עדכון רגיל שומר את המקור, והתקנה מחדש של תוסף שכבר השתמש במקור מבודד יכולה לגשת לנתוני הדפדפן שנשמרו בו.
 
-- לתוסף אין כרטיסייה: הוא לא מופיע בפאנל הכלים, אי אפשר להצמיד אותו לסרגל הניווט, ו-`plugin.openSelf` / `otzaria://plugin/<id>` לא פותחים דבר. בהגדרות הוא מופיע עם אפשרות השבתה, הרשאות, עדכון ומחיקה.
+- לתוסף אין כרטיסייה: הוא לא מופיע בחלונית "הרחבות", אי אפשר להצמיד אותו לסרגל הניווט, ו-`plugin.openSelf` / `otzaria://plugin/<id>` לא פותחים דבר. בהגדרות הוא מופיע עם אפשרות השבתה, הרשאות, עדכון ומחיקה.
 - **האימות חוסם** תוסף ללא ממשק שאין לו דרך לפעול: חובה `app.run_on_startup`, ו-`contributes.startup` עם `activationEvents` או פקד/פריט תפריט שמפעילים את התוסף. `openPlugin`, `openPluginOnSubmit`, `contributes.toolTab` ו-`contributes.background.entrypoint` אסורים.
 - שתי ההרשאות `app.startup_contributions` ו-`app.run_on_startup` כבויות כברירת מחדל. מסך ההתקנה מסביר למשתמש שבלעדיהן התוסף לא יפעל, ולחיצה על פקד בלי הרשאת רקע מציגה הודעה שמפנה להגדרות.
 
@@ -1310,7 +1310,7 @@ function renderAbout() {
 
 ### הפעלת כלי הפיתוח
 
-כפתורי הפיתוח (טעינת תיקייה, localhost, רענון) מופיעים בפאנל "תוספים" ובפאנל "כלים ותוספים" באחד משני מצבים:
+כפתורי הפיתוח (טעינת תיקייה, localhost, רענון) מופיעים בחלונית "הרחבות" באחד משני מצבים:
 
 - **הרצת אוצריא במצב debug** (דרך IDE או `flutter run`) — הכפתורים מופיעים תמיד.
 - **גרסה רגילה (מותקנת) עם דגל ההפעלה `--dev-plugins`**:
@@ -1329,7 +1329,7 @@ function renderAbout() {
 
 1. **סביבת הרצה**: הפעילו את כלי הפיתוח (מצב debug או דגל `--dev-plugins`, ראו למעלה).
 2. **טעינת התיקייה**:
-   - פתחו את פאנל "תוספים" באוצריא.
+   - פתחו את חלונית "הרחבות" באוצריא.
    - לחצו על אייקון התיקייה בסרגל העליון.
    - בחרו את התיקייה שבה ממוקם `manifest.json`.
 3. **סמל DEV**: התוסף יופיע עם תג `DEV`.
@@ -1355,7 +1355,7 @@ function renderAbout() {
    ```
 
 2. **טען משרת localhost**:
-   - פתחו את פאנל "תוספים" באוצריא (עם כלי הפיתוח פעילים — ראו למעלה).
+   - פתחו את חלונית "הרחבות" באוצריא (עם כלי הפיתוח פעילים — ראו למעלה).
    - לחצו על אייקון הגלובוס בסרגל העליון.
    - הכניסו את כתובת השרת (ברירת מחדל: `http://localhost:3000`).
 
@@ -1367,7 +1367,7 @@ function renderAbout() {
 
 אם עצרת את שרת הפיתוח ורוצה לחדש:
 1. הפעל שוב את השרת המקומי.
-2. בפאנל "תוספים" לחץ על גלגל השיניים של התוסף → "טען מחדש" — או פשוט הפעל מחדש את אוצריא.
+2. בחלונית "הרחבות" לחץ על גלגל השיניים של התוסף → "טען מחדש" — או פשוט הפעל מחדש את אוצריא.
 
 #### הגבלת אבטחה חשובה — port ספציפי בלבד
 
@@ -1639,12 +1639,11 @@ jobs:
 
 ## התקנה ובדיקה
 
-1. פתח את אוצריא ועבור ל-מסך "כלים"
-2. לחץ על כפתור 🧩 (תוספים) בפינה
-3. לחץ "⊕ התקן תוסף חדש"
-4. בחר את קובץ `.otzplugin`
-5. אשר את ההרשאות
-6. התוסף יופיע בפאנל הצדדי; אם `defaultPinned: true` — יוצג כטאב מיד
+1. פתח את אוצריא ולחץ על "הרחבות" בסרגל הניווט
+2. לחץ "התקן תוסף חדש"
+3. בחר את קובץ `.otzplugin`
+4. אשר את ההרשאות
+5. התוסף יופיע בחלונית "הרחבות"; אם `defaultPinned: true` — יוצג כטאב מיד
 
 ### פתיחה ישירה דרך deep-link
 

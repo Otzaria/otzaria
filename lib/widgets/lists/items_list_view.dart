@@ -1,53 +1,73 @@
-import 'package:otzaria/widgets/lists/list_icon_badge.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/theme/theme_exports.dart';
-import 'package:otzaria/widgets/widgets_exports.dart';
+import 'package:otzaria/utils/ui/editable_focus.dart';
+import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
+import 'package:otzaria/widgets/lists/compact_list_row.dart';
+import 'package:otzaria/widgets/lists/compact_row_edit.dart';
 import 'package:otzaria/widgets/misc/app_context_menu.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/lists/list_search_match.dart';
+import 'package:otzaria/widgets/lists/reorder_handle.dart';
 import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
-import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 
 /// שורה ברשימה המוצגת: כותרת קבוצה או פריט. הרשימה משוטחת כדי לאפשר
 /// וירטואליזציה — נבנות רק השורות הנראות.
 class _ListRow {
   final String? headerTitle;
   final MapEntry<int, dynamic>? entry;
-  final bool isFirstInGroup;
-  final bool isLastInGroup;
 
-  const _ListRow.header(this.headerTitle)
-    : entry = null,
-      isFirstInGroup = false,
-      isLastInGroup = false;
+  const _ListRow.header(String this.headerTitle) : entry = null;
 
-  const _ListRow.item(
-    MapEntry<int, dynamic> this.entry, {
-    required this.isFirstInGroup,
-    required this.isLastInGroup,
-  }) : headerTitle = null;
-
-  bool get isHeader => entry == null;
+  const _ListRow.item(MapEntry<int, dynamic> this.entry) : headerTitle = null;
 }
 
+typedef ItemCallback = void Function(
+  BuildContext context,
+  dynamic item,
+  int originalIndex,
+);
+
+/// רשימה צפופה עם חיפוש, קיבוץ וניווט במקלדת: היסטוריה, סימניות ושולחנות.
 class ItemsListView extends StatefulWidget {
   final List<dynamic> items;
-  final Function(BuildContext, dynamic, int originalIndex) onItemTap;
-  final Function(BuildContext, int originalIndex) onDelete;
-  final Function(BuildContext) onClearAll;
+  final ItemCallback onItemTap;
 
-  /// כשמסופק, מתווסף לתפריט ההקשר פריט "ערוך תיאור".
-  final Function(BuildContext, dynamic item, int originalIndex)? onEdit;
+  /// לחיצת גלגל או Ctrl. null — הלחיצה פותחת כרגיל.
+  final ItemCallback? onItemOpenInBackground;
+
+  /// הפעולות של שורה: כפתורים בקצה שלה, ותפריט ההקשר.
+  final List<CompactRowAction> Function(BuildContext context, dynamic item)?
+  actionsBuilder;
+
+  /// טקסט קצר בקצה השורה, למשל שעה.
+  final String? Function(dynamic item)? trailingTextBuilder;
+  final bool Function(dynamic item)? isSelectedBuilder;
+
+  /// עריכה בתוך השורה של הפריט ש-[editKeyBuilder] שלו שווה ל-[CompactRowEdit.key].
+  final CompactRowEdit? edit;
+  final Object Function(dynamic item)? editKeyBuilder;
+  final String Function(dynamic item)? editLabelBuilder;
+  final void Function(dynamic item, String text)? onEditSubmitted;
+
   final String hintText;
   final String emptyText;
   final String notFoundText;
-  final String clearAllText;
+
+  /// לשוניות סינון מתחת לשדה החיפוש.
+  final Widget? belowSearch;
+
+  /// פעולה קבועה בתחתית הרשימה.
+  final Widget? footer;
+
+  /// הגובה לפי התוכן במקום מילוי כל השטח.
+  final bool shrinkWrap;
 
   /// אייקון שדה החיפוש ומצבי הריק — ממוקד לפי מה שמסתנן ברשימה.
   final IconData searchIcon;
@@ -98,17 +118,50 @@ class ItemsListView extends StatefulWidget {
   /// האינדקס המקורי (originalIndex) נשמר גם אחרי מיון.
   final Comparator<dynamic>? itemSortComparator;
 
+  /// סידור ידני: גרירת שורה למקומה של אחרת, ו"הזז למעלה/למטה" בתפריט השורה.
+  /// [newIndex] — המקום של [item] ב-[items] אחרי ההזזה. רק כשהרשימה מוצגת
+  /// כמו שהיא: בלי חיפוש, מיון, קיבוץ או סינון.
+  final void Function(dynamic item, int newIndex)? onReorder;
+
+  /// זהות הפריט, כשהוא יכול להתחלף במופע חדש באמצע גרירה (שולחן עבודה
+  /// שהכרטיסיות שלו נשמרו). בלי — הפריט עצמו.
+  final Object? Function(dynamic item)? itemKeyBuilder;
+
+  /// החלונית מציירת קו של 1 מעל הפיקסל החיצוני של הרשימה בצד ההתחלה, שם
+  /// עומדות הנקודות של רשימה שאפשר לסדר. הריווח שלהן מתחיל אחרי הקו.
+  final bool reorderEdgeLine;
+
+  /// הריווח בצד ההתחלה של השורות ברשימה שאפשר לסדר, משתי שורות ומעלה.
+  /// [CompactListFooter.startInset] של רשימה כזו: `reorderGutter - spaceSM`.
+  /// מהקצה: הקו של החלונית ([edgeLine]), ריווח, תיבת הנקודות, אותו ריווח,
+  /// והרקע של השורה.
+  static double reorderGutter({required bool edgeLine}) =>
+      (edgeLine ? _edgeLine : 0) + _dotsGap + AppTokens.iconSM + _dotsGap;
+
+  static const double _edgeLine = 1;
+
+  /// מתווסף לריווח שבתוך תיבת הנקודות (כ-4.7) משני הצדדים, כך שהריווח הנקי
+  /// מהקצה (או מהקו) לנקודות שווה לריווח הנקי מהנקודות לרקע של השורה.
+  static const double _dotsGap = 1;
+
   const ItemsListView({
     super.key,
     required this.items,
     required this.onItemTap,
-    required this.onDelete,
-    required this.onClearAll,
-    this.onEdit,
+    this.onItemOpenInBackground,
+    this.actionsBuilder,
+    this.trailingTextBuilder,
+    this.isSelectedBuilder,
+    this.edit,
+    this.editKeyBuilder,
+    this.editLabelBuilder,
+    this.onEditSubmitted,
     required this.hintText,
     required this.emptyText,
     required this.notFoundText,
-    required this.clearAllText,
+    this.belowSearch,
+    this.footer,
+    this.shrinkWrap = false,
     this.searchIcon = OtzariaIcons.search_24_regular,
     this.leadingIconBuilder,
     this.subtitleBuilder,
@@ -124,6 +177,9 @@ class ItemsListView extends StatefulWidget {
     this.groupKeyBuilder,
     this.groupTitleBuilder,
     this.itemSortComparator,
+    this.onReorder,
+    this.itemKeyBuilder,
+    this.reorderEdgeLine = false,
     this.titleBuilder,
     this.titleSpanBuilder,
   });
@@ -135,6 +191,9 @@ class ItemsListView extends StatefulWidget {
 class _ItemsListViewState extends State<ItemsListView> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _internalSearchFocusNode = FocusNode();
+
+  /// במגע הרשימה עצמה בפוקוס, כדי שמקלדת חיצונית תפעל בלי לפתוח וירטואלית.
+  final FocusNode _listFocusNode = FocusNode(skipTraversal: true);
   FocusNode get _searchFocusNode =>
       widget.searchFocusNode ?? _internalSearchFocusNode;
   String _searchQuery = '';
@@ -172,126 +231,177 @@ class _ItemsListViewState extends State<ItemsListView> {
     return entries;
   }
 
-  Widget _buildInlineSubtitle(
-    BuildContext context,
-    String text,
-    String? tooltip,
-  ) {
-    final cs = Theme.of(context).colorScheme;
+  bool get _canReorder =>
+      widget.onReorder != null &&
+      _searchQuery.isEmpty &&
+      widget.itemSortComparator == null &&
+      widget.groupKeyBuilder == null &&
+      widget.additionalFilter == null;
 
-    final subtitleWidget = Text(
-      text,
-      style: TextStyle(fontSize: AppTokens.fontMD, color: cs.onSurfaceVariant),
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-    );
-
-    final tooltipMessage = tooltip?.trim();
-    if (tooltipMessage == null || tooltipMessage.isEmpty) {
-      return subtitleWidget;
+  void _openItem(BuildContext context, MapEntry<int, dynamic> entry) {
+    final inBackground = widget.onItemOpenInBackground;
+    final keyboard = HardwareKeyboard.instance;
+    if (inBackground != null &&
+        (keyboard.isControlPressed || keyboard.isMetaPressed)) {
+      inBackground(context, entry.value, entry.key);
+    } else {
+      widget.onItemTap(context, entry.value, entry.key);
     }
-
-    return Tooltip(
-      message: tooltipMessage,
-      waitDuration: const Duration(milliseconds: 250),
-      showDuration: const Duration(seconds: 4),
-      preferBelow: false,
-      verticalOffset: 18,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      margin: const EdgeInsets.symmetric(horizontal: 24),
-      constraints: const BoxConstraints(maxWidth: 360),
-      textStyle: Theme.of(
-        context,
-      ).textTheme.bodySmall?.copyWith(height: 1.4, color: cs.onSurface),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest,
-        borderRadius: AppTokens.borderRadiusAll,
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.55)),
-        boxShadow: AppShadows.floating(cs),
-      ),
-      child: subtitleWidget,
-    );
   }
 
-  Widget _buildItemRow(BuildContext context, dynamic item, int originalIndex) {
-    final onDelete = widget.onDelete;
+  Widget _buildItemRow(BuildContext context, MapEntry<int, dynamic> entry) {
+    final item = entry.value;
+    final edit = widget.edit;
+    if (edit != null && edit.key == widget.editKeyBuilder!(item)) {
+      return _inGutter(
+        CompactRowEditor(
+          edit: edit,
+          label: widget.editLabelBuilder!(item),
+          onSubmit: (text) {
+            widget.onEditSubmitted!(item, text);
+            _finishEdit(entry.key);
+          },
+          onCancel: () => _finishEdit(entry.key),
+        ),
+      );
+    }
+    final titleSpan = widget.titleSpanBuilder?.call(item);
+    final title = titleSpan != null
+        ? Text.rich(titleSpan)
+        : Text(widget.titleBuilder?.call(item) ?? item.book.title as String);
+    final icon = widget.leadingIconBuilder?.call(item);
     final subtitle = widget.subtitleBuilder?.call(item);
     final subtitleTooltip = widget.subtitleTooltipBuilder?.call(item);
-    final titleSpan = widget.titleSpanBuilder?.call(item);
-    final cs = Theme.of(context).colorScheme;
-    final titleStyle = TextStyle(
-      fontSize: AppTokens.fontLG,
-      fontWeight: FontWeight.bold,
-      color: cs.primary,
-    );
-
-    Widget content = InkWell(
-      onTap: () => widget.onItemTap(context, item, originalIndex),
-      hoverColor: AppSurfaces.hoverRow(cs),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.spaceMD,
-          vertical: AppTokens.spaceSMD,
-        ),
-        child: Row(
-          children: [
-            if (widget.leadingIconBuilder?.call(item) case final leadingIcon?)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  end: AppTokens.spaceMD,
-                ),
-                child: ListIconBadge(icon: leadingIcon),
-              ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (titleSpan != null)
-                    Text.rich(titleSpan, style: titleStyle)
-                  else
-                    Text(
-                      widget.titleBuilder?.call(item) ??
-                          item.book.title as String,
-                      style: titleStyle,
-                    ),
-                  if (subtitle != null)
-                    _buildInlineSubtitle(context, subtitle, subtitleTooltip),
-                ],
-              ),
-            ),
-            AppIconButton(
-              icon: const Icon(FluentIcons.delete_24_regular),
-              tooltip: context.settingsText('מחק'),
-              onPressed: () => onDelete(context, originalIndex),
-            ),
-          ],
-        ),
+    final trailingText = widget.trailingTextBuilder?.call(item);
+    final actions = widget.actionsBuilder?.call(context, item) ?? const [];
+    final isSelected = widget.isSelectedBuilder?.call(item) ?? false;
+    final onOpenInBackground = widget.onItemOpenInBackground;
+    final onReorder = _canReorder ? widget.onReorder : null;
+    final row = ValueListenableBuilder<int>(
+      valueListenable: _focusedOriginalIndex,
+      builder: (context, marked, _) => CompactListRow(
+        title: title,
+        icon: icon,
+        subtitle: subtitle,
+        subtitleTooltip: subtitleTooltip,
+        trailingText: trailingText,
+        actions: actions,
+        isSelected: isSelected,
+        isMarked: marked == entry.key,
+        onTap: () => _openItem(context, entry),
+        onOpenInBackground: onOpenInBackground == null
+            ? null
+            : () => onOpenInBackground(context, item, entry.key),
       ),
     );
-
-    final onEdit = widget.onEdit;
-    if (onEdit == null) {
-      return content;
-    }
-
-    return AppContextMenuRegion(
-      menuBuilder: (menuContext, _) => [
-        AppContextMenuEntry(
-          label: context.settingsText('ערוך תיאור'),
-          icon: FluentIcons.edit_24_regular,
-          onTap: () => onEdit(menuContext, item, originalIndex),
-        ),
-        AppContextMenuEntry(
-          label: context.settingsText('מחק'),
-          icon: FluentIcons.delete_24_regular,
-          isDestructive: true,
-          onTap: () => onDelete(menuContext, originalIndex),
-        ),
+    if (actions.isEmpty && onReorder == null) return _inGutter(row);
+    final index = entry.key;
+    final withMenu = AppContextMenuRegion(
+      menuBuilder: (_, _) => [
+        for (final action in actions)
+          if (action.onPressed case final onPressed?)
+            AppContextMenuEntry(
+              label: action.tooltip,
+              icon: action.icon,
+              isDestructive: action.isDestructive,
+              onTap: onPressed,
+            ),
+        if (onReorder != null) ...[
+          AppContextMenuEntry(
+            label: context.settingsText('הזז למעלה'),
+            icon: FluentIcons.arrow_up_24_regular,
+            enabled: index > 0,
+            onTap: () => onReorder(item, index - 1),
+          ),
+          AppContextMenuEntry(
+            label: context.settingsText('הזז למטה'),
+            icon: FluentIcons.arrow_down_24_regular,
+            enabled: index < widget.items.length - 1,
+            onTap: () => onReorder(item, index + 1),
+          ),
+        ],
       ],
-      child: content,
+      child: row,
+    );
+    if (onReorder == null) return _inGutter(withMenu);
+    final target = DragTarget<_ReorderDrag>(
+      // רק שורה מהרשימה הזו; כרטיסייה או ספר שנגררים מעל השורה אינם שלנו.
+      onWillAcceptWithDetails: (details) =>
+          identical(details.data.list, this) &&
+          _keyOf(details.data.item) != _keyOf(item),
+      onAcceptWithDetails: (details) => onReorder(details.data.item, index),
+      builder: (context, candidates, _) {
+        final dragged = candidates.isEmpty
+            ? null
+            : _keyOf(candidates.first!.item);
+        final from = dragged == null
+            ? -1
+            : widget.items.indexWhere((i) => _keyOf(i) == dragged);
+        final cs = Theme.of(context).colorScheme;
+        final edge = BorderSide(color: cs.primary, width: 2);
+        return DecoratedBox(
+          // הקו מסמן איפה השורה הנגררת תעמוד: מעל היעד, או מתחתיו בגרירה למטה.
+          decoration: from == -1
+              ? const BoxDecoration()
+              : BoxDecoration(
+                  color: AppSurfaces.dragTargetHighlight(cs),
+                  border: from < index
+                      ? Border(bottom: edge)
+                      : Border(top: edge),
+                ),
+          child: withMenu,
+        );
+      },
+    );
+    if (widget.items.length < 2) return _inGutter(target);
+    // הנקודות בתחילת הרווח שלפני השורה, והלחיצה עליהן נכנסת לשורה עד האייקון.
+    return ReorderHandleRow(
+      gutter: _reorderGutter,
+      handleWidth: _reorderGutter + AppTokens.spaceSMD,
+      row: target,
+      handle: ReorderHandle<_ReorderDrag>(
+        data: _ReorderDrag(this, item),
+        feedback: _ReorderFeedback(title: title),
+        dotsStart:
+            (widget.reorderEdgeLine ? ItemsListView._edgeLine : 0) +
+            ItemsListView._dotsGap,
+        autoScroll: _autoScroll,
+      ),
     );
   }
+
+  final _autoScroll = ReorderAutoScroll();
+
+  Object? _keyOf(dynamic item) => widget.itemKeyBuilder?.call(item) ?? item;
+
+  /// ברשימה שאפשר לסדר, הריווח שבצד ההתחלה של הרשימה עובר לתוך השורות.
+  /// משתי שורות ומעלה הוא 18 (19 מתחת לקו), והידית עומדת בו כולה, מחוץ לרקע
+  /// של השורה.
+  /// הריווח נשאר גם כשהידיות נעלמות בחיפוש, כדי שהשורות לא יקפצו. בשורה
+  /// אחת אין מה לסדר, והריווח 8 כמו ברשימה רגילה.
+  double get _reorderGutter =>
+      ItemsListView.reorderGutter(edgeLine: widget.reorderEdgeLine);
+
+  Widget _inGutter(Widget child) => widget.onReorder == null
+      ? child
+      : Padding(
+          padding: EdgeInsetsDirectional.only(
+            start: widget.items.length < 2 ? AppTokens.spaceSM : _reorderGutter,
+          ),
+          child: child,
+        );
+
+  /// סוף עריכה: השורה מסומנת והפוקוס חוזר לחיפוש, כך ש-Enter נוסף פותח אותה.
+  void _finishEdit(int originalIndex) {
+    widget.edit!.stop();
+    _focusedRowIndex = -1;
+    _focusedOriginalIndex.value = originalIndex;
+    setState(() {});
+    _focusList();
+  }
+
+  void _focusList() =>
+      (isTouchListPlatform ? _listFocusNode : _searchFocusNode).requestFocus();
 
   /// משטח את הפריטים (עם כותרות קבוצה אם יש) לרשימת שורות לצורך
   /// וירטואליזציה. הקיבוץ שומר על סדר ההופעה הראשון.
@@ -311,91 +421,15 @@ class _ItemsListViewState extends State<ItemsListView> {
       groups = grouped.values.toList();
     }
 
-    final rows = <_ListRow>[];
-    for (final group in groups) {
-      if (grouped) {
-        rows.add(
-          _ListRow.header(widget.groupTitleBuilder?.call(group.first.value)),
-        );
-      }
-      for (var i = 0; i < group.length; i++) {
-        rows.add(
-          _ListRow.item(
-            group[i],
-            isFirstInGroup: i == 0,
-            isLastInGroup: i == group.length - 1,
-          ),
-        );
-      }
-    }
-    return rows;
-  }
-
-  Widget _buildHeaderRow(BuildContext context, String? title) {
-    if (title == null || title.isEmpty) {
-      return const SizedBox(height: 12);
-    }
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(
-        top: AppTokens.spaceMD,
-        bottom: AppTokens.spaceSM,
-      ),
-      child: Text(
-        title,
-        style: theme.textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.bold,
-          color: theme.colorScheme.primary,
-        ),
-      ),
-    );
-  }
-
-  /// מחיל את סגנון [AppCard.section] על כל שורה בנפרד כדי לשמור על וירטואליזציה.
-  Widget _buildCardRow(BuildContext context, _ListRow row) {
-    final entry = row.entry!;
-    final rowContent = _buildItemRow(context, entry.value, entry.key);
-    Widget content = ValueListenableBuilder<int>(
-      valueListenable: _focusedOriginalIndex,
-      child: rowContent,
-      builder: (context, focusedOriginalIndex, child) {
-        final isFocused = entry.key == focusedOriginalIndex;
-        final cs = Theme.of(context).colorScheme;
-        // אותו מבנה בכל מצב, כדי שמעבר פוקוס לא יבנה מחדש את תוכן השורה.
-        return Material(
-          color: AppSurfaces.card(context),
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: isFocused
-                ? AppSurfaces.focusRingDecoration(cs)
-                : const BoxDecoration(),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: isFocused ? AppSurfaces.focusedRow(cs) : null,
-              ),
-              child: child,
-            ),
-          ),
-        );
-      },
-    );
-
-    const radius = Radius.circular(AppTokens.radius);
-    content = ClipRRect(
-      borderRadius: BorderRadius.vertical(
-        top: row.isFirstInGroup ? radius : Radius.zero,
-        bottom: row.isLastInGroup ? radius : Radius.zero,
-      ),
-      child: content,
-    );
-
-    if (!row.isLastInGroup) {
-      content = Padding(
-        padding: const EdgeInsets.only(bottom: AppCard.sectionSpacing),
-        child: content,
-      );
-    }
-    return content;
+    return [
+      for (final group in groups) ...[
+        if (grouped)
+          if (widget.groupTitleBuilder?.call(group.first.value)
+              case final title? when title.isNotEmpty)
+            _ListRow.header(title),
+        for (final entry in group) _ListRow.item(entry),
+      ],
+    ];
   }
 
   Widget _buildRowsList(BuildContext context, List<_ListRow> rows) {
@@ -405,13 +439,22 @@ class _ItemsListViewState extends State<ItemsListView> {
       child: ScrollablePositionedList.builder(
         itemScrollController: _itemScrollController,
         itemPositionsListener: _itemPositionsListener,
-        padding: const EdgeInsets.only(bottom: 8),
+        shrinkWrap: widget.shrinkWrap,
+        padding: widget.onReorder == null
+            ? const EdgeInsets.all(AppTokens.spaceSM)
+            : const EdgeInsetsDirectional.fromSTEB(
+                0,
+                AppTokens.spaceSM,
+                AppTokens.spaceSM,
+                AppTokens.spaceSM,
+              ).resolve(Directionality.of(context)),
         itemCount: rows.length,
         itemBuilder: (context, index) {
           final row = rows[index];
-          return row.isHeader
-              ? _buildHeaderRow(context, row.headerTitle)
-              : _buildCardRow(context, row);
+          final entry = row.entry;
+          return entry == null
+              ? _inGutter(CompactListHeader(title: row.headerTitle!))
+              : _buildItemRow(context, entry);
         },
       ),
     );
@@ -428,10 +471,45 @@ class _ItemsListViewState extends State<ItemsListView> {
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !widget.useNavigationSearch) {
-        _searchFocusNode.requestFocus();
+      if (mounted && !widget.useNavigationSearch) _focusList();
+    });
+    widget.edit?.addListener(_onEditChanged);
+  }
+
+  @override
+  void didUpdateWidget(ItemsListView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.edit == widget.edit) return;
+    oldWidget.edit?.removeListener(_onEditChanged);
+    widget.edit?.addListener(_onEditChanged);
+  }
+
+  void _onEditChanged() {
+    setState(() {});
+    final key = widget.edit!.key;
+    if (key == null) return;
+    int rowOfEdited() => _displayRows.indexWhere(
+      (row) =>
+          row.entry != null && widget.editKeyBuilder!(row.entry!.value) == key,
+    );
+    // פריט חדש שהחיפוש מסתיר: הרשימה המלאה חוזרת כדי שהעריכה תוצג.
+    if (_searchQuery.isNotEmpty && rowOfEdited() == -1) {
+      _searchController.clear();
+    }
+    _ensureVisible(rowOfEdited);
+  }
+
+  /// לחיצה ברשימה מוציאה את הפוקוס מהחיפוש; הוא נשאר ברשימה כדי שהחיצים יפעלו.
+  void _keepFocusInside() {
+    if (widget.useNavigationSearch) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _listFocusNode.hasFocus) return;
+      // תפריט או דיאלוג שנפתח מהלחיצה מחזיק בפוקוס בעצמו.
+      if (ModalRoute.isCurrentOf(context) ?? true) {
+        _listFocusNode.requestFocus();
       }
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _clearFocus() {
@@ -471,25 +549,60 @@ class _ItemsListViewState extends State<ItemsListView> {
       if (entry == null) continue;
       _focusedRowIndex = index;
       _focusedOriginalIndex.value = entry.key;
-      _ensureFocusedVisible();
+      _ensureVisible(() => _focusedRowIndex);
       return;
     }
     if (step < 0) {
       _clearFocus();
     } else if (_focusedRowIndex >= 0) {
-      _ensureFocusedVisible();
+      _ensureVisible(() => _focusedRowIndex);
     }
   }
 
-  void _activateFocusedItem(BuildContext context) {
-    final entry = _displayRows[_focusedRowIndex].entry!;
-    widget.onItemTap(context, entry.value, entry.key);
+  /// פותח את השורה המסומנת, ובלי סימון — את התוצאה הראשונה של החיפוש.
+  bool _activateMarked(BuildContext context) {
+    final entry = _focusedRowIndex >= 0
+        ? _displayRows[_focusedRowIndex].entry
+        : _searchQuery.trim().isEmpty
+        ? null
+        : _displayRows.map((row) => row.entry).nonNulls.firstOrNull;
+    if (entry == null) return false;
+    _openItem(context, entry);
+    return true;
   }
 
-  void _ensureFocusedVisible() {
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final searching = _searchFocusNode.hasFocus;
+    // שדה עריכה בשורה או בתחתית מטפל במקשים בעצמו.
+    if (!searching && isEditableTextFocusTarget()) {
+      return KeyEventResult.ignored;
+    }
+    final step = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowDown => 1,
+      LogicalKeyboardKey.arrowUp => -1,
+      _ => 0,
+    };
+    if (step != 0) {
+      if (!searching) _focusList();
+      _moveFocus(step);
+      return KeyEventResult.handled;
+    }
+    // על שורה או כפתור בפוקוס Enter שייך להם.
+    if (event.logicalKey == LogicalKeyboardKey.enter &&
+        (searching || _listFocusNode.hasPrimaryFocus) &&
+        _activateMarked(context)) {
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _ensureVisible(int Function() findRow) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_itemScrollController.isAttached) return;
-      final rowIndex = _focusedRowIndex;
+      final rowIndex = findRow();
       if (rowIndex == -1) return;
       // אם השורה כבר נראית במלואה — אין מה לגלול.
       for (final position in _itemPositionsListener.itemPositions.value) {
@@ -517,9 +630,12 @@ class _ItemsListViewState extends State<ItemsListView> {
 
   @override
   void dispose() {
+    widget.edit?.removeListener(_onEditChanged);
     _searchController.dispose();
     _internalSearchFocusNode.dispose();
+    _listFocusNode.dispose();
     _focusedOriginalIndex.dispose();
+    _autoScroll.stop();
     super.dispose();
   }
 
@@ -579,7 +695,8 @@ class _ItemsListViewState extends State<ItemsListView> {
     final hasAnyMatching = additionalFilter == null
         ? widget.items.isNotEmpty
         : widget.items.any(additionalFilter);
-    if (!hasAnyMatching) {
+    // בחלונית הניווט אין חיפוש ברשימה ריקה; בחלונית צפה הוא נשאר במקומו.
+    if (!hasAnyMatching && widget.useNavigationSearch) {
       _updateDisplayRows(const []);
       return OtzariaEmptyState(
         icon: widget.searchIcon,
@@ -607,72 +724,100 @@ class _ItemsListViewState extends State<ItemsListView> {
     _updateDisplayRows(displayRows);
 
     return Focus(
-      canRequestFocus: false,
-      onKeyEvent: (node, event) {
-        if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-          return KeyEventResult.ignored;
-        }
-        if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-          _moveFocus(1);
-          return KeyEventResult.handled;
-        }
-        if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-          _moveFocus(-1);
-          return KeyEventResult.handled;
-        }
-        if (event.logicalKey == LogicalKeyboardKey.enter &&
-            _focusedRowIndex >= 0) {
-          _activateFocusedItem(context);
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      },
-      child: _withNavigationSearch(
-        Column(
-          children: [
-            if (!widget.useNavigationSearch)
-              Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Builder(
-                  builder: (context) {
-                    final searchField = OtzariaSearchField(
-                      controller: _searchController,
-                      icon: widget.searchIcon,
-                      focusNode: _searchFocusNode,
-                      hintText: widget.hintText,
-                      onClear: () {
-                        setState(() {
-                          _searchQuery = '';
-                        });
-                      },
-                    );
-                    if (widget.searchFieldTrailing == null) return searchField;
-                    return Row(
-                      children: [
-                        Expanded(child: searchField),
-                        widget.searchFieldTrailing!,
-                      ],
-                    );
-                  },
+      focusNode: _listFocusNode,
+      onKeyEvent: _onKeyEvent,
+      child: Listener(
+        onPointerDown: (_) => _keepFocusInside(),
+        child: _withNavigationSearch(
+          Column(
+            mainAxisSize: widget.shrinkWrap
+                ? MainAxisSize.min
+                : MainAxisSize.max,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!widget.useNavigationSearch)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTokens.spaceSMD,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OtzariaSearchField(
+                          controller: _searchController,
+                          icon: widget.searchIcon,
+                          focusNode: _searchFocusNode,
+                          hintText: widget.hintText,
+                          slim: true,
+                          onSubmitted: (_) {
+                            if (!_activateMarked(context)) _focusList();
+                          },
+                        ),
+                      ),
+                      ?widget.searchFieldTrailing,
+                    ],
+                  ),
                 ),
+              ?widget.belowSearch,
+              Flexible(
+                fit: widget.shrinkWrap ? FlexFit.loose : FlexFit.tight,
+                child: displayRows.isEmpty
+                    ? _buildEmpty(
+                        hasAnyMatching ? widget.notFoundText : widget.emptyText,
+                      )
+                    : _buildRowsList(context, displayRows),
               ),
-            Expanded(
-              child: displayEntries.isEmpty
-                  ? OtzariaEmptyState(
-                      isCompact: true,
-                      icon: widget.searchIcon,
-                      title: widget.notFoundText,
-                    )
-                  : _buildRowsList(context, displayRows),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: ActionButton.neutral(
-                text: widget.clearAllText,
-                onPressed: () => widget.onClearAll(context),
-              ),
-            ),
-          ],
+              ?widget.footer,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmpty(String title) {
+    final state = OtzariaEmptyState(
+      isCompact: true,
+      icon: widget.searchIcon,
+      title: title,
+      padding: const EdgeInsets.all(AppTokens.spaceLG),
+      scrollable: !widget.shrinkWrap,
+    );
+    return widget.shrinkWrap ? SingleChildScrollView(child: state) : state;
+  }
+}
+
+class _ReorderDrag {
+  final _ItemsListViewState list;
+  final Object item;
+
+  const _ReorderDrag(this.list, this.item);
+}
+
+class _ReorderFeedback extends StatelessWidget {
+  final Widget title;
+
+  const _ReorderFeedback({required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.spaceMD,
+          vertical: AppTokens.spaceSM,
+        ),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHighest,
+          borderRadius: AppTokens.borderRadiusAll,
+          boxShadow: AppShadows.floating(cs),
+        ),
+        child: DefaultTextStyle.merge(
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          child: title,
         ),
       ),
     );

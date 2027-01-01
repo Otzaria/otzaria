@@ -66,7 +66,7 @@ void main() {
       final nav = context.read<NavigationBloc>();
 
       Future<ui.Image?> leaveReader() async {
-        nav.add(const NavigateToScreen(Screen.library));
+        nav.add(const NavigateToScreen(Screen.settings));
         ui.Image? image;
         for (var i = 0; i < 100 && image == null; i++) {
           await tester.runAsync(

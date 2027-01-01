@@ -16,6 +16,7 @@ import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
 import 'package:otzaria/core/focus_repository.dart';
@@ -176,13 +177,19 @@ void main() {
     );
     await tester.pumpWidget(wrap?.call(screen) ?? screen);
     await tester.pump(const Duration(milliseconds: 500));
-    // טווח שהוחל מוכיח שהספר נטען בטווחים, תנאי לשחרור התוכן בטאב רקע.
+    // טווח שהוחל מוכיח שהספר נטען בטווחים, תנאי לשחרור התוכן בטאב רקע. כל
+    // הספר עובר דרך ה-bloc, כמו באפליקציה: כך כל שורה שבתוכן מסומנת כטעונה,
+    // ושורה טעונה שנשארה בחלון לא מוצגת כריקה אחרי השחרור.
     for (final tab in tabs) {
       tab.bloc.add(
         ApplyBookContentRanges(
           bookTitle: tab.book.title,
           ranges: [
-            (startLine: 1500, totalLines: _lineCount, lines: [_line(1500)]),
+            (
+              startLine: 0,
+              totalLines: _lineCount,
+              lines: [for (var i = 0; i < _lineCount; i++) _line(i)],
+            ),
           ],
         ),
       );
@@ -508,6 +515,67 @@ void main() {
       await tester.pump();
       expect(keyboardTarget.hasPrimaryFocus, isTrue);
       expect(selectedIn(tester, tabs[0]), selected);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('צורת הדף אינה מחזירה פוקוס מכפתור בחלון אחר', (tester) async {
+      resume(tester);
+      final readerWindow = AppWindowKeys();
+      final otherWindow = AppWindowKeys(id: const AppWindowId('other-view'));
+      final otherView = _OtherView(tester.view);
+      final buttonFocus = FocusNode();
+      addTearDown(AppWindowKeys.resetForTest);
+      addTearDown(buttonFocus.dispose);
+      AppWindowKeys.activate(readerWindow);
+      final window = _Window();
+      await pumpReadingScreen(
+        tester,
+        tabCount: 1,
+        openSearch: false,
+        pageShape: true,
+        wrap: (screen) => ViewAnchor(
+          view: View(
+            view: otherView,
+            child: AppWindowScope(
+              controller: window,
+              geometry: window,
+              keys: otherWindow,
+              child: MaterialApp(
+                home: Scaffold(
+                  body: ActionButton.neutral(
+                    focusNode: buttonFocus,
+                    onPressed: () {},
+                    text: 'כפתור בחלון האחר',
+                  ),
+                ),
+              ),
+            ),
+          ),
+          child: AppWindowScope(
+            controller: window,
+            geometry: window,
+            keys: readerWindow,
+            child: screen,
+          ),
+        ),
+      );
+      final readerFocus = tester
+          .widget<Focus>(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is Focus &&
+                  widget.focusNode?.debugLabel == 'PageShapeContentFocus',
+            ),
+          )
+          .focusNode!;
+      readerFocus.requestFocus();
+      await tester.pump();
+      FocusRepository.of(readerFocus.context!).requestTabContentFocus(tabs[0]);
+      await tester.pump();
+      expect(readerFocus.hasPrimaryFocus, isTrue);
+      AppWindowKeys.activate(otherWindow);
+      buttonFocus.requestFocus();
+      await tester.pumpAndSettle();
+      expect(buttonFocus.hasPrimaryFocus, isTrue);
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
     testWidgets('מעבר הלוך וחזור באותו פריים ממשיך לשמור בחירה', (

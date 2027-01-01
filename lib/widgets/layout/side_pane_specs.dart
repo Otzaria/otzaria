@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 /// מידות של חלונית צד אחת: כמה מקום נשמר לתוכן הראשי, והטווח של רוחב החלונית.
 ///
 /// מקור האמת היחיד לכל החלוניות באפליקציה. מסך לא כותב מספרי רוחב בעצמו אלא
@@ -43,6 +45,27 @@ class SidePaneSpec {
   /// כמה רוחב נשאר לתוכן כשהחלונית רחבה ככל האפשר: התקרה של הרוחב הפנוי
   /// פחות הערך הזה (בלי תלות ב-[minMainContentWidth], שמכריע בין דחיקה ושכבה).
   final double? dragLeavesForMain;
+
+  /// רוחב החלונית וגבולות הגרירה בשטח [availableWidth], לפי הרוחב השמור
+  /// [savedWidth], ובלעדיו לפי [defaultPaneFraction]. למפרטים שהתקרה בהם היא
+  /// [maxPaneFraction], והגרירה נעצרת היכן שנשאר [dragLeavesForMain] לטקסט.
+  ({double paneWidth, double minPaneWidth, double maxPaneWidth}) widthsFor(
+    double availableWidth,
+    double? savedWidth,
+  ) {
+    final maxWidth = math.max(minPaneWidth, availableWidth * maxPaneFraction!);
+    final fitting = switch (dragLeavesForMain) {
+      final leaves? => (availableWidth - leaves).clamp(minPaneWidth, maxWidth),
+      null => maxWidth,
+    };
+    return (
+      paneWidth: savedWidth == null
+          ? availableWidth * defaultPaneFraction!
+          : savedWidth.clamp(minPaneWidth, fitting),
+      minPaneWidth: minPaneWidth,
+      maxPaneWidth: fitting,
+    );
+  }
 }
 
 /// טבלת המידות של חלוניות הצד, לפי מסך.
@@ -84,7 +107,7 @@ abstract final class SidePaneSpecs {
     fixedPaneWidth: 320,
   );
 
-  /// חלונית המפרשים בקורא טקסט בתצוגה מפוצלת. התקרה היא חלק מהרוחב הפנוי.
+  /// חלונית המפרשים בקורא טקסט: מפרשים בצד וצורת הדף. התקרה היא חלק מהרוחב הפנוי.
   static const splitView = SidePaneSpec(
     minMainContentWidth: 200,
     minPaneWidth: 280,
@@ -121,15 +144,6 @@ abstract final class SidePaneSpecs {
     minPaneWidth: 280,
     defaultPaneFraction: 0.4,
     dragLeavesForMain: 320,
-  );
-
-  /// התצוגה המקדימה בספרייה. התקרה נגזרת מהרוחב הפנוי.
-  static const libraryPreview = SidePaneSpec(
-    minMainContentWidth: 200,
-    minPaneWidth: 280,
-    defaultPaneFraction: 0.35,
-    defaultPaneFractionList: 0.60,
-    dragLeavesForMain: 230,
   );
 
   /// לוח השנה. `minMainContentWidth` כמו `LayoutConstraints.mainContentMinWidth`.

@@ -85,7 +85,7 @@ const String _networkLocalhostPermission = 'network.localhost';
 /// פעולות על תוסף בודד — משותפות לפאנל הצד וללוח ניהול הכלים בהגדרות.
 /// (דיאלוג ההרשאות והמחיקה משותפים ב-plugin_settings_screen.dart).
 
-/// מחליף את מצב הצגת [plugin] בלשונית הכלים (הסתרה/הצגה).
+/// מחליף את מצב הצגת [plugin] בחלונית ההרחבות (הסתרה/הצגה).
 void togglePluginShowInTools(BuildContext context, InstalledPlugin plugin) {
   context.read<PluginSystemBloc>().add(
     SetPluginShowInToolsRequested(

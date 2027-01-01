@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
-import 'package:otzaria/find_ref/view/find_ref_dialog.dart';
+import 'package:otzaria/find_ref/view/find_ref_panel.dart';
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/models/library.dart';
@@ -367,7 +367,7 @@ void main() {
         case 'route':
           unawaited(
             showDialog<void>(
-              context: tester.element(find.byType(FindRefDialog)),
+              context: tester.element(find.byType(FindRefPanel)),
               builder: (_) => const AlertDialog(content: Text('חלון אחר')),
             ),
           );
@@ -390,7 +390,7 @@ void main() {
         expect(find.text('חלון אחר'), findsOneWidget);
         AppWindowKeys.current.navigator.currentState!.pop();
         await tester.pumpAndSettle();
-        expect(find.byType(FindRefDialog), findsOneWidget);
+        expect(find.byType(FindRefPanel), findsOneWidget);
       }
     });
   }
@@ -413,6 +413,6 @@ void main() {
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(tabs.opens, isEmpty);
-    expect(find.byType(FindRefDialog), findsOneWidget);
+    expect(find.byType(FindRefPanel), findsOneWidget);
   });
 }

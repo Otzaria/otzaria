@@ -5,13 +5,30 @@ import 'package:characters/characters.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/plugins/models/text_source_map.dart';
+import 'package:otzaria/text_book/utils/inline_notes_utils.dart'
+    show inlineNoteBodyRanges;
+import 'package:otzaria/utils/text/text_manipulation.dart'
+    show HolyNameStyle, replaceHolyNamesMapped;
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
+
+/// ה-HTML לפני החלפת שם הוי"ה והסגנון שהוחלף בו. התצוגה היא ההחלפה בו, ולכן
+/// מקום השמות בה ידוע ואינו משוחזר מיישור הטקסטים.
+typedef HolyNameProjection = ({String html, HolyNameStyle style});
+
+/// החלפה גלויה אחת, ב-graphemes של הטקסט שלפני ההחלפה ושל התצוגה.
+typedef HolyNameDisplayRange = ({
+  int intermediateStart,
+  int intermediateEnd,
+  int renderedStart,
+  int renderedEnd,
+});
 
 /// בונה מיפוי דו־כיווני בין טקסט הספר הקנוני לבין הטקסט המוצג.
 class TextSourceMapService {
   static const int _resyncWindow = 64;
   static const int _maxResyncRunProbe = 8;
+
   static const int _mapCacheMaxChars = 2 * 1024 * 1024;
 
   static final LinkedHashMap<_MapCacheKey, PluginTextSourceMap> _mapCache =
@@ -30,10 +47,26 @@ class TextSourceMapService {
   static int get cachedMapCount => _mapCache.length;
 
   /// מתרגם גבול grapheme מהטקסט המוצג לגבול המקביל בטקסט המקור.
+  /// [selectionStart] — תחילת טווח: טקסט נסתר שצמוד אליה נשאר מחוץ לו.
   int renderedBoundaryToSource(
     PluginTextSourceMap map,
-    int renderedGrapheme,
-  ) {
+    int renderedGrapheme, {
+    bool selectionStart = false,
+  }) {
+    if (selectionStart) {
+      final source = renderedBoundaryToSource(map, renderedGrapheme);
+      final next = _firstSegmentEndingAtOrAfter(
+        map.mappings,
+        source + 1,
+        rendered: false,
+      );
+      if (next >= map.mappings.length) return source;
+      final segment = map.mappings[next];
+      return segment.kind == PluginTextSourceMapKind.hidden &&
+              segment.sourceStart.grapheme == source
+          ? segment.sourceEnd.grapheme
+          : source;
+    }
     final boundary = renderedGrapheme
         .clamp(0, map.renderedGraphemeLength)
         .toInt();
@@ -60,11 +93,28 @@ class TextSourceMapService {
   }
 
   /// מתרגם גבול grapheme מהמקור לגבול המקביל בטקסט המוצג.
+  /// [rangeStart] — תחילת טווח: סמן שהתצוגה הוסיפה לפניה נשאר מחוץ לו.
   int sourceBoundaryToRendered(
     PluginTextSourceMap map,
-    int sourceGrapheme,
-  ) {
+    int sourceGrapheme, {
+    bool rangeStart = false,
+  }) {
     final boundary = sourceGrapheme.clamp(0, map.sourceGraphemeLength).toInt();
+    if (rangeStart) {
+      final rendered = sourceBoundaryToRendered(map, boundary);
+      final next = _firstSegmentEndingAtOrAfter(
+        map.mappings,
+        rendered + 1,
+        rendered: true,
+      );
+      if (next >= map.mappings.length) return rendered;
+      final segment = map.mappings[next];
+      return segment.kind == PluginTextSourceMapKind.inserted &&
+              segment.renderedStart.grapheme == rendered &&
+              segment.sourceStart.grapheme == boundary
+          ? segment.renderedEnd.grapheme
+          : rendered;
+    }
     final index = _firstSegmentEndingAtOrAfter(
       map.mappings,
       boundary,
@@ -122,7 +172,111 @@ class TextSourceMapService {
       sectionIndex: sectionIndex,
       rawText: rawText,
       processedHtml: TextRendererService.processText(rawText, settings),
+      holyNames: holyNamesFor(rawText, settings),
     );
+  }
+
+  /// החלפת שם הוי"ה שהתצוגה של [text] ב-[settings] עושה; null כשאינה מחליפה.
+  static HolyNameProjection? holyNamesFor(
+    String text,
+    RenderSettings settings,
+  ) => settings.replaceHolyNames
+      ? (
+          html: TextRendererService.processText(
+            text,
+            settings.copyWith(replaceHolyNames: false),
+          ),
+          style: settings.holyNameStyle,
+        )
+      : null;
+
+  /// ההחלפות הגלויות של [holyNames] בטקסט המוצג [renderedText], והמפה מהמקור
+  /// לטקסט שלפני ההחלפה. null כשההחלפה אינה נותנת את [renderedText].
+  ({PluginTextSourceMap intermediate, List<HolyNameDisplayRange> replacements})?
+  holyNameMapping({
+    required String bookId,
+    required int sectionIndex,
+    required String rawText,
+    required HolyNameProjection holyNames,
+    required String renderedText,
+  }) {
+    final mapping = _holyNameReplacements(holyNames, renderedText);
+    if (mapping == null) return null;
+    return (
+      intermediate: buildFromProcessedHtml(
+        bookId: bookId,
+        sectionIndex: sectionIndex,
+        rawText: rawText,
+        processedHtml: holyNames.html,
+      ),
+      replacements: mapping.replacements,
+    );
+  }
+
+  /// מקום כל שם שהוחלף, מתוך ההחלפה עצמה; שם בתוך תגית אינו גלוי ומדולג.
+  ({String intermediateText, List<HolyNameDisplayRange> replacements})?
+  _holyNameReplacements(HolyNameProjection holyNames, String renderedText) {
+    final html = holyNames.html;
+    final replaced = replaceHolyNamesMapped(html, style: holyNames.style);
+    if (TextRendererService.stripHtml(replaced.text) != renderedText) {
+      return null;
+    }
+    final intermediateText = TextRendererService.stripHtml(html);
+    final intermediate = _GraphemeText(intermediateText);
+    final result = <HolyNameDisplayRange>[];
+    var htmlOffset = 0;
+    var htmlScanOffset = 0;
+    var insideHtmlTag = false;
+    var visibleOffset = 0;
+    var delta = 0;
+    final projectedText = StringBuffer();
+    for (final replacement in replaced.replacements) {
+      while (htmlScanOffset < replacement.start) {
+        final code = html.codeUnitAt(htmlScanOffset++);
+        if (code == 0x3C) insideHtmlTag = true;
+        if (code == 0x3E) insideHtmlTag = false;
+      }
+      htmlScanOffset = replacement.end;
+      if (insideHtmlTag) continue;
+
+      final precedingText = TextRendererService.stripHtml(
+        html.substring(htmlOffset, replacement.start),
+      );
+      projectedText.write(precedingText);
+      visibleOffset += precedingText.length;
+      final visibleName = TextRendererService.stripHtml(
+        html.substring(replacement.start, replacement.end),
+      );
+      projectedText.write(visibleName);
+      final start = intermediate.graphemeAtUtf16(visibleOffset);
+      final end = intermediate.graphemeAtUtf16(
+        visibleOffset + visibleName.length,
+      );
+      if (start == null || end == null) return null;
+      final length = replaced.text
+          .substring(replacement.outputStart, replacement.outputEnd)
+          .characters
+          .length;
+      result.add((
+        intermediateStart: start,
+        intermediateEnd: end,
+        renderedStart: start - delta,
+        renderedEnd: start - delta + length,
+      ));
+      delta += (end - start) - length;
+      visibleOffset += visibleName.length;
+      htmlOffset = replacement.end;
+    }
+    final trailingText = TextRendererService.stripHtml(
+      html.substring(htmlOffset),
+    );
+    projectedText.write(trailingText);
+    visibleOffset += trailingText.length;
+    if (visibleOffset != intermediateText.length ||
+        projectedText.toString() != intermediateText) {
+      return null;
+    }
+    return (intermediateText: intermediateText, replacements: result);
   }
 
   /// כמו [buildFromProcessedHtml], אך מוגש ממטמון כשהקלט זהה.
@@ -134,8 +288,15 @@ class TextSourceMapService {
     required int sectionIndex,
     required String rawText,
     required String processedHtml,
+    HolyNameProjection? holyNames,
   }) {
-    final key = _MapCacheKey(bookId, sectionIndex, rawText, processedHtml);
+    final key = _MapCacheKey(
+      bookId,
+      sectionIndex,
+      rawText,
+      processedHtml,
+      holyNames,
+    );
     final cached = _mapCache.remove(key);
     if (cached != null) {
       _mapCache[key] = cached;
@@ -146,28 +307,33 @@ class TextSourceMapService {
       sectionIndex: sectionIndex,
       rawText: rawText,
       processedHtml: processedHtml,
+      holyNames: holyNames,
     );
     _mapCache[key] = map;
-    _mapCacheChars += rawText.length + processedHtml.length;
+    _mapCacheChars += key.chars;
     while (_mapCacheChars > _mapCacheMaxChars && _mapCache.length > 1) {
       final oldest = _mapCache.keys.first;
       _mapCache.remove(oldest);
-      _mapCacheChars -= oldest.rawText.length + oldest.processedHtml.length;
+      _mapCacheChars -= oldest.chars;
     }
     return map;
   }
 
+  /// [holyNames]: כש-[processedHtml] הוא החלפת השמות בו, השמות ממופים לפי
+  /// ההחלפה עצמה; כשאינו תואם, המיפוי הרגיל.
   PluginTextSourceMap buildFromProcessedHtml({
     required String bookId,
     required int sectionIndex,
     required String rawText,
     required String processedHtml,
+    HolyNameProjection? holyNames,
   }) {
     final sourceText = TextRendererService.stripHtml(rawText);
     final renderedText = TextRendererService.stripHtml(
       processedHtml,
     );
     final source = _GraphemeText(sourceText);
+    final hidden = _hiddenNotes(rawText, source, sourceText);
     final rendered =
         identical(sourceText, renderedText) || sourceText == renderedText
         ? source
@@ -196,8 +362,256 @@ class TextSourceMapService {
                   PluginTextSourceMapKind.identity,
                 ),
             ]
-          : _buildSegments(source, rendered),
+          : (holyNames == null
+                    ? null
+                    : _holyNameSegments(
+                        source,
+                        sourceText,
+                        rendered,
+                        renderedText,
+                        holyNames,
+                        hidden,
+                      )) ??
+                _segmentsAround(hidden, source, rendered),
     );
+  }
+
+  /// מיפוי המקור לטקסט שלפני החלפת השמות, ומעליו ההחלפות במקומן המדויק.
+  /// null כשההחלפה אינה נותנת את התצוגה, ואז נבנה המיפוי הרגיל.
+  List<PluginTextSourceMapSegment>? _holyNameSegments(
+    _GraphemeText source,
+    String sourceText,
+    _GraphemeText rendered,
+    String renderedText,
+    HolyNameProjection holyNames,
+    List<({int start, int end})> hidden,
+  ) {
+    final mapping = _holyNameReplacements(holyNames, renderedText);
+    if (mapping == null || mapping.replacements.isEmpty) return null;
+    final names = mapping.replacements;
+    final inner = mapping.intermediateText == sourceText
+        ? [
+            if (source.length > 0)
+              _segment(
+                source,
+                source,
+                0,
+                source.length,
+                0,
+                source.length,
+                PluginTextSourceMapKind.identity,
+              ),
+          ]
+        : _segmentsAround(
+            hidden,
+            source,
+            _GraphemeText(mapping.intermediateText),
+          );
+
+    final result = <PluginTextSourceMapSegment>[];
+    var next = 0;
+    // ההפרש בין הטקסט שלפני ההחלפה לתצוגה, אחרי השמות שכבר עברו.
+    var delta = 0;
+    int? nameSourceStart;
+    var sourceCursor = 0, renderedCursor = 0;
+    // מקטע שאינו ממשיך בדיוק את הקודם פוסל את המיפוי, ואז נבנה הרגיל.
+    bool add(int s0, int s1, int r0, int r1, PluginTextSourceMapKind kind) {
+      if (s0 != sourceCursor || r0 != renderedCursor) return false;
+      if (s1 < s0 || r1 < r0 || s1 > source.length || r1 > rendered.length) {
+        return false;
+      }
+      if (s0 == s1 && r0 == r1) return true;
+      result.add(_segment(source, rendered, s0, s1, r0, r1, kind));
+      sourceCursor = s1;
+      renderedCursor = r1;
+      return true;
+    }
+
+    for (final segment in inner) {
+      final s0 = segment.sourceStart.grapheme, s1 = segment.sourceEnd.grapheme;
+      final i0 = segment.renderedStart.grapheme;
+      final i1 = segment.renderedEnd.grapheme;
+      // כמו renderedBoundaryToSource, בתוך המקטע; תחילתו ב-s0 וסופו ב-s1.
+      int sourceAt(int boundary, {required bool end}) {
+        if (end ? boundary >= i1 : boundary <= i0) return end ? s1 : s0;
+        if (s1 - s0 == i1 - i0) return s0 + (boundary - i0);
+        return s0 + ((s1 - s0) * (boundary - i0) / (i1 - i0)).round();
+      }
+
+      var at = i0;
+      var first = true;
+      while (first || at < i1) {
+        first = false;
+        final name = next < names.length ? names[next] : null;
+        if (name != null &&
+            (nameSourceStart != null ||
+                (i1 > i0 &&
+                    name.intermediateStart <= at &&
+                    at < name.intermediateEnd))) {
+          nameSourceStart ??= sourceAt(at, end: false);
+          at = i1 < name.intermediateEnd ? i1 : name.intermediateEnd;
+          if (at < name.intermediateEnd) continue;
+          if (!add(
+            nameSourceStart,
+            sourceAt(at, end: true),
+            name.renderedStart,
+            name.renderedEnd,
+            PluginTextSourceMapKind.substitution,
+          )) {
+            return null;
+          }
+          delta +=
+              (name.intermediateEnd - name.intermediateStart) -
+              (name.renderedEnd - name.renderedStart);
+          nameSourceStart = null;
+          next++;
+          continue;
+        }
+        final stop =
+            name != null &&
+                name.intermediateStart > at &&
+                name.intermediateStart < i1
+            ? name.intermediateStart
+            : i1;
+        final from = sourceAt(at, end: false);
+        final to = sourceAt(stop, end: true);
+        final renderedFrom = at - delta, renderedTo = stop - delta;
+        at = stop;
+        if (!add(
+          from,
+          to,
+          renderedFrom,
+          renderedTo,
+          segment.kind == PluginTextSourceMapKind.identity
+              ? PluginTextSourceMapKind.identity
+              : from == to
+              ? PluginTextSourceMapKind.inserted
+              : renderedFrom == renderedTo
+              ? PluginTextSourceMapKind.hidden
+              : PluginTextSourceMapKind.substitution,
+        )) {
+          return null;
+        }
+      }
+    }
+    final complete =
+        next == names.length &&
+        sourceCursor == source.length &&
+        renderedCursor == rendered.length;
+    return complete ? result : null;
+  }
+
+  /// גופי ההערות המוטמעות שבמקור, ב-graphemes: התצוגה אינה מציגה אותם, ולכן
+  /// מקומם ידוע ואינו משוחזר מיישור הטקסטים.
+  static List<({int start, int end})> _hiddenNotes(
+    String rawText,
+    _GraphemeText source,
+    String sourceText,
+  ) {
+    final result = <({int start, int end})>[];
+    for (final body in inlineNoteBodyRanges(rawText)) {
+      int? boundary(int offset) {
+        final before = TextRendererService.stripHtml(
+          rawText.substring(0, offset),
+        );
+        return sourceText.startsWith(before)
+            ? source.graphemeAtUtf16(before.length)
+            : null;
+      }
+
+      final start = boundary(body.start), end = boundary(body.end);
+      if (start == null || end == null) return const [];
+      if (end > start) result.add((start: start, end: end));
+    }
+    return result;
+  }
+
+  /// [_buildSegments] של המקור בלי [hidden], כשכל טווח כזה מוחזר כמקטע נסתר.
+  List<PluginTextSourceMapSegment> _segmentsAround(
+    List<({int start, int end})> hidden,
+    _GraphemeText source,
+    _GraphemeText rendered,
+  ) {
+    if (hidden.isEmpty) return _buildSegments(source, rendered);
+    final visibleText = StringBuffer();
+    var copied = 0;
+    for (final range in hidden) {
+      visibleText.writeAll(source.values.getRange(copied, range.start));
+      copied = range.end;
+    }
+    visibleText.writeAll(source.values.getRange(copied, source.length));
+    final visible = _GraphemeText(visibleText.toString());
+    final hiddenLength = hidden.fold(0, (sum, r) => sum + r.end - r.start);
+    // ניקוד שהצטרף לאות שלפני ההערה משנה את הספירה.
+    if (visible.length + hiddenLength != source.length) {
+      return _buildSegments(source, rendered);
+    }
+
+    final result = <PluginTextSourceMapSegment>[];
+    var next = 0;
+    // כמה graphemes נסתרים כבר עברו.
+    var skipped = 0;
+    void addHidden(int renderedAt) {
+      final range = hidden[next++];
+      result.add(
+        _changedSegment(
+          source,
+          rendered,
+          range.start,
+          range.end,
+          renderedAt,
+          renderedAt,
+        ),
+      );
+      skipped += range.end - range.start;
+    }
+
+    for (final segment in _buildSegments(visible, rendered)) {
+      var from = segment.sourceStart.grapheme;
+      final to = segment.sourceEnd.grapheme;
+      var renderedFrom = segment.renderedStart.grapheme;
+      final renderedTo = segment.renderedEnd.grapheme;
+      while (next < hidden.length && hidden[next].start - skipped < to) {
+        final cut = hidden[next].start - skipped;
+        if (cut > from) {
+          final renderedCut =
+              renderedFrom +
+              ((renderedTo - renderedFrom) * (cut - from) / (to - from))
+                  .round();
+          result.add(
+            _segment(
+              source,
+              rendered,
+              from + skipped,
+              cut + skipped,
+              renderedFrom,
+              renderedCut,
+              segment.kind,
+            ),
+          );
+          from = cut;
+          renderedFrom = renderedCut;
+        }
+        addHidden(renderedFrom);
+      }
+      if (to > from || renderedTo > renderedFrom) {
+        result.add(
+          _segment(
+            source,
+            rendered,
+            from + skipped,
+            to + skipped,
+            renderedFrom,
+            renderedTo,
+            segment.kind,
+          ),
+        );
+      }
+    }
+    while (next < hidden.length) {
+      addHidden(rendered.length);
+    }
+    return result;
   }
 
   List<PluginTextSourceMapSegment> _buildSegments(
@@ -257,18 +671,50 @@ class TextSourceMapService {
         break;
       }
 
+      var (sourceEnd, renderedEnd) = resync;
+      if (sourceEnd == sourceIndex && result.isNotEmpty) {
+        // סמן שנוסף לפני מילה ונפתח באות שלה: האות שזוהתה היא של הסמן.
+        final back = _lettersOfInsertion(
+          source,
+          rendered,
+          result.last,
+          sourceIndex,
+          renderedIndex,
+          renderedEnd,
+        );
+        if (back > 0) {
+          final before = result.removeLast();
+          sourceIndex -= back;
+          renderedIndex -= back;
+          sourceEnd -= back;
+          renderedEnd -= back;
+          if (sourceIndex > before.sourceStart.grapheme) {
+            result.add(
+              _segment(
+                source,
+                rendered,
+                before.sourceStart.grapheme,
+                sourceIndex,
+                before.renderedStart.grapheme,
+                renderedIndex,
+                before.kind,
+              ),
+            );
+          }
+        }
+      }
       result.add(
         _changedSegment(
           source,
           rendered,
           sourceIndex,
-          resync.$1,
+          sourceEnd,
           renderedIndex,
-          resync.$2,
+          renderedEnd,
         ),
       );
-      sourceIndex = resync.$1;
-      renderedIndex = resync.$2;
+      sourceIndex = sourceEnd;
+      renderedIndex = renderedEnd;
     }
 
     if (sourceIndex < source.length || renderedIndex < rendered.length) {
@@ -284,6 +730,33 @@ class TextSourceMapService {
       );
     }
     return result;
+  }
+
+  /// כמה מהאותיות שלפני התוספת [renderedAt] עד [renderedEnd] הן שלה: אותן
+  /// אותיות כתובות גם בסופה, והתוספת אינה מתחילה באמצע מילה.
+  int _lettersOfInsertion(
+    _GraphemeText source,
+    _GraphemeText rendered,
+    PluginTextSourceMapSegment run,
+    int sourceAt,
+    int renderedAt,
+    int renderedEnd,
+  ) {
+    bool startsWord(int back) =>
+        sourceAt == back || source.values[sourceAt - back - 1].trim().isEmpty;
+    final length = sourceAt - run.sourceStart.grapheme;
+    if (run.renderedEnd.grapheme - run.renderedStart.grapheme != length) {
+      return 0;
+    }
+    for (var back = 0; back <= length; back++) {
+      if (startsWord(back)) return back;
+      if (back == length ||
+          rendered.keys[renderedAt - back - 1] !=
+              rendered.keys[renderedEnd - back - 1]) {
+        return 0;
+      }
+    }
+    return 0;
   }
 
   /// מאתר את נקודת ההיסנכרון הטובה ביותר: העלות היא המרחק פחות אורך הרצף
@@ -332,7 +805,32 @@ class TextSourceMapService {
         }
       }
     }
-    return best;
+    // רצף קצר בתוך החלון יכול להיות צירוף מקרים, והתוספת או ההשמטה ארוכה ממנו.
+    if (best != null &&
+        _runLength(source, rendered, best.$1, best.$2) >= _maxResyncRunProbe) {
+      return best;
+    }
+    return _resyncAfterLongChange(
+          source,
+          rendered,
+          sourceStart,
+          renderedStart,
+        ) ??
+        best;
+  }
+
+  /// נקודת ההיסנכרון אחרי תוספת או השמטה ארוכות: המשך הצד האחד כתוב ברצף בצד
+  /// השני.
+  (int, int)? _resyncAfterLongChange(
+    _GraphemeText source,
+    _GraphemeText rendered,
+    int sourceStart,
+    int renderedStart,
+  ) {
+    final added = rendered.firstLongRun(source, sourceStart, renderedStart);
+    if (added != null) return (sourceStart, added);
+    final removed = source.firstLongRun(rendered, renderedStart, sourceStart);
+    return removed == null ? null : (removed, renderedStart);
   }
 
   int _runLength(
@@ -401,13 +899,18 @@ class _MapCacheKey {
   final int sectionIndex;
   final String rawText;
   final String processedHtml;
+  final HolyNameProjection? holyNames;
 
   const _MapCacheKey(
     this.bookId,
     this.sectionIndex,
     this.rawText,
     this.processedHtml,
+    this.holyNames,
   );
+
+  int get chars =>
+      rawText.length + processedHtml.length + (holyNames?.html.length ?? 0);
 
   @override
   bool operator ==(Object other) =>
@@ -415,10 +918,12 @@ class _MapCacheKey {
       other.sectionIndex == sectionIndex &&
       other.bookId == bookId &&
       other.rawText == rawText &&
-      other.processedHtml == processedHtml;
+      other.processedHtml == processedHtml &&
+      other.holyNames == holyNames;
 
   @override
-  int get hashCode => Object.hash(bookId, sectionIndex, rawText, processedHtml);
+  int get hashCode =>
+      Object.hash(bookId, sectionIndex, rawText, processedHtml, holyNames);
 }
 
 class _GraphemeText {
@@ -434,6 +939,64 @@ class _GraphemeText {
       boundaries = _buildBoundaries(text);
 
   int get length => values.length;
+
+  /// מספר הגרפמות הרצופות הנדרשות כדי לזהות שינוי ארוך.
+  static const int _longChangeProbe = 12;
+
+  // נבנה רק בחיפוש אחר שינוי ארוך. חיפושים נוספים באותה שורה אינם סורקים
+  // שוב את כל הטקסט שאחרי ההבדל.
+  late final Map<String, List<int>> _longRuns = () {
+    final runs = <String, List<int>>{};
+    for (var i = 0; i + _longChangeProbe <= length; i++) {
+      (runs[_longRunKey(i)] ??= []).add(i);
+    }
+    return runs;
+  }();
+
+  String _longRunKey(int start) {
+    final key = StringBuffer();
+    for (var i = start; i < start + _longChangeProbe; i++) {
+      final grapheme = keys[i];
+      key.write(grapheme.length);
+      key.write(':');
+      key.write(grapheme);
+    }
+    return key.toString();
+  }
+
+  int _longRunSearches = 0;
+
+  int? firstLongRun(_GraphemeText probe, int at, int from) {
+    if (at + _longChangeProbe > probe.length ||
+        from + _longChangeProbe > length) {
+      return null;
+    }
+    // שינוי בודד לא מצדיק בניית אינדקס. רק החיפוש הראשון בכל טקסט סורק.
+    if (_longRunSearches++ == 0) {
+      for (var start = from; start + _longChangeProbe <= length; start++) {
+        var run = 0;
+        while (run < _longChangeProbe &&
+            keys[start + run] == probe.keys[at + run]) {
+          run++;
+        }
+        if (run == _longChangeProbe) return start;
+      }
+      return null;
+    }
+    final positions = _longRuns[probe._longRunKey(at)];
+    if (positions == null) return null;
+    var low = 0;
+    var high = positions.length;
+    while (low < high) {
+      final mid = (low + high) >> 1;
+      if (positions[mid] < from) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    return low < positions.length ? positions[low] : null;
+  }
 
   /// בלי הסימנים שנצמדים לאות (כמו `removeAttachedMarks`); מקף, פסק וסוף
   /// פסוק הם תווים בפני עצמם, ונשארים במפתח. נקרא לכל grapheme בכל בניית
@@ -460,6 +1023,23 @@ class _GraphemeText {
       c != 0x05C6;
 
   PluginTextOffset offsetAt(int index) => boundaries[index];
+
+  /// הגרפמה שמתחילה בהיסט UTF-16 [utf16]; null כשההיסט באמצע גרפמה.
+  int? graphemeAtUtf16(int utf16) {
+    var low = 0;
+    var high = boundaries.length;
+    while (low < high) {
+      final mid = (low + high) >> 1;
+      if (boundaries[mid].utf16 < utf16) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    return low < boundaries.length && boundaries[low].utf16 == utf16
+        ? low
+        : null;
+  }
 
   static List<PluginTextOffset> _buildBoundaries(String text) {
     final result = <PluginTextOffset>[

@@ -114,21 +114,11 @@ Future<void> main() async {
       expect(bloc.state.currentScreen, Screen.search);
     });
 
-    test('שינוי טאב ברקע אינו חוטף את מסך הספרייה', () async {
-      bloc.add(const NavigateToScreen(Screen.library));
-      await pump();
-
-      panes.add(_DummyTab());
-      panes.add(searchTab());
-      await pump();
-
-      expect(bloc.state.currentScreen, Screen.library);
-    });
-
     test('שינוי טאב ברקע אינו חוטף את מסך ההגדרות', () async {
       bloc.add(const NavigateToScreen(Screen.settings));
       await pump();
 
+      panes.add(_DummyTab());
       panes.add(searchTab());
       await pump();
 

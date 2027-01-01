@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:positioned_sliver_list/positioned_sliver_list.dart'
     show ListController, SuperSliverList;
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
+import 'package:otzaria/widgets/misc/expanding_chevron.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:flutter/rendering.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -122,6 +123,10 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
   final Map<String, SearchResultBookDisplay> _bookDisplays = {};
   final Set<String> _bookDisplayLoads = {};
   bool _isAutoLoadInFlight = false;
+
+  /// הקפיצה לקטגוריה שכבר בוצעה, ותחילת החלון המוצג (#7625).
+  SearchJump? _handledJump;
+  int _shownStart = 0;
   late SearchResultParashaResolver _parashaResolver;
   StreamSubscription<LibraryState>? _parashaCatalogSubscription;
   List<SearchResult>? _pendingParashaResults;
@@ -186,7 +191,9 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
       display = SearchResultBookDisplay.general;
     }
     if (!mounted) return;
-    setState(() => _bookDisplays[key] = display);
+    _bookDisplays[key] = display;
+    // עד הטעינה הכרטיס הוצג בהגדרות הכלליות; רק תצוגה אחרת מצדיקה בנייה.
+    if (display.isTanach || display.bookLayer.isNotEmpty) setState(() {});
   }
 
   Widget _buildSlowSearchNotice(BuildContext context) => Column(
@@ -349,6 +356,78 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
     }
 
     _maybeLoadMore();
+  }
+
+  /// לחיצה על קטגוריה בעץ: גלילה לתוצאה הראשונה שלה בלי לשנות את הסינון
+  /// (#7625). הבקשה שייכת להרצה שבה נלחצה.
+  void scrollToFacet(String facet) {
+    final bloc = context.read<SearchBloc>();
+    bloc.add(
+      JumpToFacet(
+        facet,
+        run: bloc.searchRunId,
+        customSpacing: widget.tab.spacingValues,
+        alternativeWords: widget.tab.alternativeWords,
+        searchOptions: widget.tab.effectiveSearchOptions(
+          query: bloc.state.searchQuery,
+        ),
+        negativeCustomSpacing: widget.tab.negativeSpacingValues,
+        negativeAlternativeWords: widget.tab.negativeAlternativeWords,
+        negativeSearchOptions: widget.tab.effectiveNegativeSearchOptions(
+          query: bloc.state.negativeQuery,
+        ),
+      ),
+    );
+  }
+
+  void _loadEarlier() {
+    final bloc = context.read<SearchBloc>();
+    bloc.add(
+      LoadEarlierResults(
+        customSpacing: widget.tab.spacingValues,
+        alternativeWords: widget.tab.alternativeWords,
+        searchOptions: widget.tab.effectiveSearchOptions(
+          query: bloc.state.searchQuery,
+        ),
+        negativeCustomSpacing: widget.tab.negativeSpacingValues,
+        negativeAlternativeWords: widget.tab.negativeAlternativeWords,
+        negativeSearchOptions: widget.tab.effectiveNegativeSearchOptions(
+          query: bloc.state.negativeQuery,
+        ),
+      ),
+    );
+  }
+
+  /// גלילה לשורה [row] של הרשימה המלאה אחרי הבנייה הבאה, רק אם היא עדיין
+  /// שייכת לאותה הרצה ולאותו חלון, והבקר מחובר לרשימה.
+  void _scrollToRow(
+    int row,
+    int run,
+    bool Function(SearchState state) stillValid,
+  ) {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (!mounted ||
+            !_scrollController.hasClients ||
+            !_engineListController.isAttached) {
+          return;
+        }
+        final bloc = context.read<SearchBloc>();
+        final state = bloc.state;
+        final index = row - state.resultsStart;
+        if (bloc.searchRunId != run ||
+            !stillValid(state) ||
+            index < 0 ||
+            index >= state.results.length) {
+          return;
+        }
+        _engineListController.jumpToItem(
+          index: index,
+          scrollController: _scrollController,
+          alignment: 0,
+        );
+      })
+      ..ensureVisualUpdate();
   }
 
   void _maybeLoadMore() {
@@ -1081,83 +1160,101 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
   }
 
   Widget _buildListenerArea() {
-    return LayoutBuilder(
-      builder: (context, constrains) {
-        _anchor.onWidth(constrains.maxWidth);
-        return BlocListener<SearchBloc, SearchState>(
-          listenWhen: (previous, current) =>
-              previous.isLoading != current.isLoading ||
-              previous.isCounting != current.isCounting ||
-              !identical(previous.results, current.results) ||
-              previous.totalResults != current.totalResults ||
-              previous.totalGroups != current.totalGroups ||
-              previous.searchQuery != current.searchQuery ||
-              previous.currentFacets.join('|') !=
-                  current.currentFacets.join('|'),
-          listener: (context, state) {
-            _queueParashaLabels(state.results);
-            // שינוי הגדרות עשוי להקדים את החלפת התוצאות; הוא אינו מוכיח התאמה.
-            if (!identical(state.results, _previewResultsState.results)) {
-              _previewResultsState = state;
-            }
-            if (!state.isLoading) {
-              _isAutoLoadInFlight = false;
-            }
+    return SelectedResultAnchorWidth(
+      anchor: _anchor,
+      child: BlocListener<SearchBloc, SearchState>(
+        listenWhen: (previous, current) =>
+            previous.isLoading != current.isLoading ||
+            previous.isCounting != current.isCounting ||
+            !identical(previous.results, current.results) ||
+            !identical(previous.jump, current.jump) ||
+            previous.totalResults != current.totalResults ||
+            previous.totalGroups != current.totalGroups ||
+            previous.searchQuery != current.searchQuery ||
+            previous.currentFacets.join('|') != current.currentFacets.join('|'),
+        listener: (context, state) {
+          _queueParashaLabels(state.results);
+          // שינוי הגדרות עשוי להקדים את החלפת התוצאות; הוא אינו מוכיח התאמה.
+          if (!identical(state.results, _previewResultsState.results)) {
+            _previewResultsState = state;
+          }
+          if (!state.isLoading) {
+            _isAutoLoadInFlight = false;
+          }
 
-            // רק חיפוש חדש או סינון אחר מאפסים גלילה; מקטעים ועמודי המשך
-            // שומרים מיקום.
-            final signature = _searchSignature(state);
-            final facets = state.currentFacets.join('|');
-            if (signature != _lastSearchSignature) {
-              // חיפוש חדש מחליף את התוצאות ולכן סוגר את התצוגה המקדימה; בסינון
-              // בעץ החלונית נשארת (ראו _syncFilteredOutPreview).
-              _clearPreview();
-            }
-            if (signature != _lastSearchSignature || facets != _lastFacets) {
-              _anchor.clear();
-              _lastSearchSignature = signature;
-              _lastFacets = facets;
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && _scrollController.hasClients) {
-                  _scrollController.jumpTo(0);
-                }
-              });
-            }
-
-            _syncFilteredOutPreview(state);
-
+          // רק חיפוש חדש או סינון אחר מאפסים גלילה; מקטעים ועמודי המשך
+          // שומרים מיקום.
+          final signature = _searchSignature(state);
+          final facets = state.currentFacets.join('|');
+          if (signature != _lastSearchSignature) {
+            // חיפוש חדש מחליף את התוצאות ולכן סוגר את התצוגה המקדימה; בסינון
+            // בעץ החלונית נשארת (ראו _syncFilteredOutPreview).
+            _clearPreview();
+          }
+          if (signature != _lastSearchSignature || facets != _lastFacets) {
+            _anchor.clear();
+            _lastSearchSignature = signature;
+            _lastFacets = facets;
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) {
-                _handleScroll();
+              if (mounted && _scrollController.hasClients) {
+                _scrollController.jumpTo(0);
               }
             });
-            unawaited(_warnForStaleResults(state.results));
+          }
+
+          _syncFilteredOutPreview(state);
+
+          final run = context.read<SearchBloc>().searchRunId;
+          final jump = state.jump;
+          if (jump != null && !identical(jump, _handledJump)) {
+            _handledJump = jump;
+            _scrollToRow(
+              jump.row,
+              jump.run,
+              (s) => identical(s.jump, jump),
+            );
+          } else if (state.resultsStart < _shownStart) {
+            // עמוד קודם נוסף מעל: התוצאה שהייתה ראשונה נשארת במקומה.
+            final results = state.results;
+            _scrollToRow(
+              _shownStart,
+              run,
+              (s) => identical(s.results, results),
+            );
+          }
+          _shownStart = state.resultsStart;
+
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              _handleScroll();
+            }
+          });
+          unawaited(_warnForStaleResults(state.results));
+        },
+        child: BlocBuilder<SearchBloc, SearchState>(
+          // השדות שהרשימה מציגה; "איתור ספר" וספירות העץ אינם ביניהם.
+          buildWhen: (previous, current) =>
+              !identical(previous.results, current.results) ||
+              !identical(previous.configuration, current.configuration) ||
+              previous.isLoading != current.isLoading ||
+              previous.isSlowSearch != current.isSlowSearch ||
+              previous.searchStopped != current.searchStopped ||
+              previous.searchQuery != current.searchQuery ||
+              previous.negativeQuery != current.negativeQuery ||
+              previous.totalResults != current.totalResults ||
+              previous.totalGroups != current.totalGroups ||
+              previous.errorMessage != current.errorMessage ||
+              !identical(previous.executedQuery, current.executedQuery) ||
+              previous.resultsTruncated != current.resultsTruncated,
+          builder: (context, state) {
+            return _buildResultsContent(state);
           },
-          child: BlocBuilder<SearchBloc, SearchState>(
-            // השדות שהרשימה מציגה; "איתור ספר" וספירות העץ אינם ביניהם.
-            buildWhen: (previous, current) =>
-                !identical(previous.results, current.results) ||
-                !identical(previous.configuration, current.configuration) ||
-                previous.isLoading != current.isLoading ||
-                previous.isSlowSearch != current.isSlowSearch ||
-                previous.searchStopped != current.searchStopped ||
-                previous.searchQuery != current.searchQuery ||
-                previous.negativeQuery != current.negativeQuery ||
-                previous.totalResults != current.totalResults ||
-                previous.totalGroups != current.totalGroups ||
-                previous.errorMessage != current.errorMessage ||
-                !identical(previous.executedQuery, current.executedQuery) ||
-                previous.resultsTruncated != current.resultsTruncated,
-            builder: (context, state) {
-              return _buildResultsContent(state, constrains);
-            },
-          ),
-        );
-      },
+        ),
+      ),
     );
   }
 
-  Widget _buildResultsContent(SearchState state, BoxConstraints constrains) {
+  Widget _buildResultsContent(SearchState state) {
     if (!_parashaResolver.isCatalogCurrent) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !_parashaResolver.isCatalogCurrent) {
@@ -1342,6 +1439,27 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
       ];
     }
     return [
+      if (state.hasEarlierResults)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 260),
+                child: ActionButton.neutral(
+                  text: state.isLoading
+                      ? 'טוען...'
+                      : 'טען תוצאות קודמות (${state.resultsStart})',
+                  onPressed: _loadEarlier,
+                  isLoading: state.isLoading,
+                  icon: state.isLoading
+                      ? null
+                      : FluentIcons.arrow_upload_24_regular,
+                ),
+              ),
+            ),
+          ),
+        ),
       _buildEngineListSliver(state),
       // אחרי התוצאות האחרונות: המשך החיפוש בתוסף שהצהיר resultsAction.
       if (!state.hasMoreEngineResults)
@@ -1408,7 +1526,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
             }
 
             final remainingText =
-                'טען תוצאות נוספות (${state.pageableTotal - state.results.length})';
+                'טען תוצאות נוספות (${state.pageableTotal - state.resultsStart - state.results.length})';
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 16.0),
               child: Center(
@@ -1582,7 +1700,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
                       child: EngineResultCard(
                         key: _resultCardKeys.putIfAbsent(index, GlobalKey.new),
                         result: result,
-                        rank: index + 1,
+                        rank: state.resultsStart + index + 1,
                         titleText: titleText,
                         wrappedTitleText: wrappedTitleText,
                         snippetSpans: snippet.spans,
@@ -1758,39 +1876,48 @@ class _MergedSiblingsSectionState<S> extends State<MergedSiblingsSection<S>> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          InkWell(
-            onTap: () => setState(() => _expanded = !_expanded),
-            borderRadius: AppTokens.borderRadiusAll,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 4.0,
-                vertical: 2.0,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    FluentIcons.layer_24_regular,
-                    size: 16,
-                    color: colorScheme.secondary,
+          Semantics(
+            button: true,
+            // Handle activation here before the result card's Enter shortcut.
+            child: Shortcuts(
+              shortcuts: const {
+                SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+                SingleActivator(LogicalKeyboardKey.numpadEnter):
+                    ActivateIntent(),
+              },
+              child: InkWell(
+                onTap: () => setState(() => _expanded = !_expanded),
+                borderRadius: AppTokens.borderRadiusAll,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4.0,
+                    vertical: 2.0,
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    _badgeText,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: colorScheme.secondary,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        FluentIcons.layer_24_regular,
+                        size: 16,
+                        color: colorScheme.secondary,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _badgeText,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: colorScheme.secondary,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      ExpandingChevron(
+                        isExpanded: _expanded,
+                        size: 16,
+                        color: colorScheme.secondary,
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    _expanded
-                        ? FluentIcons.chevron_up_16_regular
-                        : FluentIcons.chevron_down_16_regular,
-                    size: 16,
-                    color: colorScheme.secondary,
-                  ),
-                ],
+                ),
               ),
             ),
           ),

@@ -83,29 +83,20 @@ class _AddBooksToTrackingDialogState extends State<AddBooksToTrackingDialog> {
     }
   }
 
-  bool _isTracked(Book book) => _isOfficialSeforimBook(book)
+  bool _isTracked(Book book) => isOfficialSeforimBook(book)
       ? widget.dataProvider.isBookTrackedById(book.id!)
       : _trackedPdfs.contains(book);
 
-  /// שמור וזכור נשען על מזהי seforim.db בלבד; ספר אישי/חיצוני מחזיק מזהה
-  /// ממרחב אחר שעלול להתנגש עם ספר רשמי אקראי, ולכן אינו נתמך.
-  bool _isOfficialSeforimBook(Book book) =>
-      book.id != null &&
-      book.isOfficialLibraryBook &&
-      !DatabaseConstants.isTalmudBavliPdfExternalLibraryId(
-        book.externalLibraryId,
-      );
-
   /// ספר PDF שאינו ב-seforim.db נשמר במעקב לפי זהות משלו.
   bool _isSelectable(Book book) =>
-      _isOfficialSeforimBook(book) ||
+      isOfficialSeforimBook(book) ||
       (book is PdfBook &&
           !DatabaseConstants.isTalmudBavliPdfExternalLibraryId(
             book.externalLibraryId,
           ));
 
   Object _selectionKey(Book book) =>
-      _isOfficialSeforimBook(book) ? book.id! : (book as PdfBook).path;
+      isOfficialSeforimBook(book) ? book.id! : (book as PdfBook).path;
 
   void _toggleBook(Book book, bool selected) {
     if (!_isSelectable(book)) return;
@@ -127,9 +118,9 @@ class _AddBooksToTrackingDialogState extends State<AddBooksToTrackingDialog> {
     setState(() => _isAdding = true);
 
     try {
-      final official = _selectedBooks.values.where(_isOfficialSeforimBook);
+      final official = _selectedBooks.values.where(isOfficialSeforimBook);
       final pdfs = _selectedBooks.values
-          .whereNot(_isOfficialSeforimBook)
+          .whereNot(isOfficialSeforimBook)
           .cast<PdfBook>();
       final officialResult = official.isEmpty
           ? (added: 0, failed: 0)
@@ -221,7 +212,7 @@ class _AddBooksToTrackingDialogState extends State<AddBooksToTrackingDialog> {
       controller: _searchController,
       autofocus: true,
       // מחפש בספרייה כולה, לא מסנן את הרשימה שעל המסך — ולכן העדשה
-      // הממוקדת, אותה אחת שנושא שדה החיפוש של מסך הספרייה.
+      // הממוקדת, אותה אחת שנושא שדה החיפוש של הספרייה.
       icon: OtzariaIcons.search_in_library_24_regular,
       hintText: 'חיפוש ספר...',
       onChanged: (_) => setState(() {}),

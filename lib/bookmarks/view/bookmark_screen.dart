@@ -4,21 +4,22 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/utils/ui/book_format_icon.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
-import 'package:otzaria/widgets/lists/list_icon_badge.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/bookmarks/utils/bookmark_location.dart';
 import 'package:otzaria/bookmarks/models/bookmark_group.dart';
 import 'package:otzaria/bookmarks/models/bookmark_sort_mode.dart';
-import 'package:otzaria/bookmarks/view/save_group_bookmark_dialog.dart';
+import 'package:otzaria/bookmarks/utils/bookmark_date_groups.dart';
+import 'package:otzaria/bookmarks/view/group_bookmark_form.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_header.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/models/books.dart';
@@ -30,45 +31,24 @@ import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/core/messages/notes_messages.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/lists/compact_list_row.dart';
+import 'package:otzaria/widgets/lists/compact_row_edit.dart';
+import 'package:otzaria/widgets/lists/inline_confirm.dart';
 import 'package:otzaria/widgets/lists/items_list_view.dart';
 import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
-import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
-import 'package:otzaria/widgets/dialogs/input_dialog.dart';
-import 'package:otzaria/utils/calendar_days.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
 import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
 import 'package:otzaria/workspaces/workspace_scope.dart';
 
-class BookmarksDialog extends StatelessWidget {
-  /// אם מסופק, יוצגו רק סימניות של ספר זה (הדיאלוג הופך לתצוגת
-  /// "סימניות בספר הנוכחי").
-  final Book? bookFilter;
-
-  const BookmarksDialog({super.key, this.bookFilter});
-
-  @override
-  Widget build(BuildContext context) {
-    return AppDialogFrame(
-      size: AppDialogSize.large,
-      fitTitle: true,
-      // הגוף והריפוד כמו ב־upstream (הערת בעל הפרויקט 4.11, DD-11).
-      backgroundColor: AppSurfaces.cardDialogBackground(context),
-      padding: const EdgeInsets.all(AppTokens.spaceMD),
-      title: bookFilter == null ? 'סימניות' : 'סימניות בספר זה',
-      icon: FluentIcons.bookmark_multiple_24_regular,
-      child: BookmarkView(bookFilter: bookFilter),
-    );
-  }
-}
-
+/// הסימניות: תוכן החלונית שנפתחת מפס הכותרת, ולשונית בחלונית הניווט של ספר.
 class BookmarkView extends StatefulWidget {
   /// אם מסופק, מסונן לרשימה רק סימניות שזהות הספר שלהן זהה לזו של [bookFilter].
   final Book? bookFilter;
 
-  /// המארח מחליט מה לסגור אחרי הפתיחה. ללא callback נשמרת סגירת הדיאלוג.
+  /// המארח מחליט מה לסגור אחרי הפתיחה. null — חלונית פס הכותרת נסגרת.
   final VoidCallback? onOpened;
 
-  /// בחלונית הניווט החיפוש משתתף במיקוד של הלשונית הפעילה.
+  /// בחלונית הניווט: החיפוש משתתף במיקוד של הלשונית הפעילה, ואין כותרת.
   final bool useNavigationSearch;
 
   /// ניווט בספר שכבר מוצג אצל המארח. סימניות למפרשים נפתחות כרגיל.
@@ -98,15 +78,38 @@ class _BookmarkViewState extends State<BookmarkView> {
   Map<String, int>? _cachedCountPerBook;
 
   final _dateGroups = BookmarkDateGroups();
+  final _edit = CompactRowEdit();
+  InlineConfirm? _confirm;
+  GroupBookmarkDraft? _groupDraft;
+
+  /// השולחן שממנו נאספו הספרים, גם אם הוחלף לפני השמירה.
+  WorkspaceScope _groupScope = WorkspaceScope.all;
+  TitleBarFlyoutController? _flyout;
 
   @override
   void initState() {
     super.initState();
     _sortMode = loadBookmarkSortMode();
+    if (widget.useNavigationSearch) return;
+    _flyout = TitleBarFlyoutController.of(context)
+      ..addListener(_handleNewGroupRequest);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _handleNewGroupRequest();
+    });
+  }
+
+  void _handleNewGroupRequest() {
+    if (mounted &&
+        widget.bookFilter == null &&
+        _flyout!.takeNewGroupRequest()) {
+      _startGroup();
+    }
   }
 
   @override
   void dispose() {
+    _flyout?.removeListener(_handleNewGroupRequest);
+    _edit.dispose();
     _searchFocusNode.dispose();
     super.dispose();
   }
@@ -166,7 +169,7 @@ class _BookmarkViewState extends State<BookmarkView> {
   void _openBook(
     BuildContext context,
     Bookmark bookmark, {
-    String? targetTitle,
+    bool inBackground = false,
   }) {
     if (bookmark.followsLastPosition) {
       // בלי מיקום, ולפני הניווט במארח: ספר פתוח נשאר במקומו ולא קופץ
@@ -174,33 +177,33 @@ class _BookmarkViewState extends State<BookmarkView> {
       // הפתוח נשארים בכרטיסייה הפעילה, גם כשהספר פתוח בכרטיסייה נוספת.
       if (widget.onOpenPosition == null &&
           (widget.bookFilter == null || widget.onOpened == null)) {
-        bookOpenCoordinatorOf(context)
-            .openBook(bookmark.book, null, '', applyNewTabPreference: false);
+        bookOpenCoordinatorOf(
+          context,
+        ).openBook(bookmark.book, null, '', applyNewTabPreference: false);
       }
-      _finishOpening(context);
+      if (!inBackground) _finishOpening(context);
       return;
     }
     final openPosition = widget.onOpenPosition;
     if (openPosition != null &&
+        !inBackground &&
         bookmark.targetKind == BookmarkTargetKind.book) {
       openPosition(bookmark.index);
       _finishOpening(context);
       return;
     }
-    final tab = _tabHighlightingBookmark(
-      bookmark,
-      readingLayoutWidthOf(context),
-    );
 
     context.read<TabsBloc>().add(
       OpenOrFocusTab(
-        tab,
-        targetTitle: targetTitle,
+        _tabHighlightingBookmark(bookmark, readingLayoutWidthOf(context)),
+        targetTitle: bookmark.ref,
         // סימניה מצביעה על מיקום ספציפי. אם הספר כבר פתוח בטאב אחר,
         // נרצה לגלול אותו למיקום של הסימניה ולא רק לתת לו focus.
         navigateToPositionIfReused: true,
+        inBackground: inBackground,
       ),
     );
+    if (inBackground) return;
     context.read<NavigationBloc>().add(const NavigateToScreen(Screen.reading));
     _finishOpening(context);
   }
@@ -209,8 +212,8 @@ class _BookmarkViewState extends State<BookmarkView> {
     final onOpened = widget.onOpened;
     if (onOpened != null) {
       onOpened();
-    } else if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
+    } else {
+      TitleBarFlyoutController.of(context).closeAfterOpening();
     }
   }
 
@@ -226,7 +229,11 @@ class _BookmarkViewState extends State<BookmarkView> {
 
   /// פותח את כל ספרי הקבוצה במיקומם השמור, לצד הטאבים הקיימים.
   /// ספר שכבר פתוח מקבל מיקוד ונגלל למיקום הסימניה.
-  void _openGroup(BuildContext context, BookmarkGroup group) {
+  void _openGroup(
+    BuildContext context,
+    BookmarkGroup group, {
+    bool inBackground = false,
+  }) {
     final tabsBloc = context.read<TabsBloc>();
     final screenWidth = readingLayoutWidthOf(context);
     for (final bookmark in group.items) {
@@ -236,9 +243,11 @@ class _BookmarkViewState extends State<BookmarkView> {
           _tabHighlightingBookmark(bookmark, screenWidth),
           targetTitle: bookmark.ref,
           navigateToPositionIfReused: true,
+          inBackground: inBackground,
         ),
       );
     }
+    if (inBackground) return;
     // הספר הראשון בקבוצה הוא הראשי — מחזירים אליו את המיקוד אחרי שכולם נפתחו.
     if (group.items.length > 1) {
       final first = group.items.first;
@@ -253,175 +262,88 @@ class _BookmarkViewState extends State<BookmarkView> {
     _finishOpening(context);
   }
 
-  Future<void> _renameGroup(BuildContext context, BookmarkGroup group) async {
-    final bloc = context.read<BookmarkBloc>();
-    final result = await showInputDialog(
-      context: context,
-      title: 'שינוי שם הסימניה המרוכזת',
-      labelText: 'שם',
-      initialValue: group.name,
-    );
-    if (result == null || result.trim().isEmpty) return;
-    bloc.renameGroup(group.id, result);
+  void _ask(InlineConfirm confirm) => setState(() => _confirm = confirm);
+
+  void _closeConfirm() {
+    if (mounted) setState(() => _confirm = null);
   }
 
-  /// מחיקת סימניה מרוכזת. פעולה בלתי הפיכה ולכן מאושרת בדיאלוג אזהרה.
-  Future<void> _deleteGroup(BuildContext context, BookmarkGroup group) async {
-    final bloc = context.read<BookmarkBloc>();
-    final confirmed = await showWarningDialog(
-      context: context,
+  void _askDeleteGroup(BuildContext context, BookmarkGroup group) => _ask(
+    InlineConfirm(
       title: 'למחוק את הסימניה המרוכזת?',
-      content: 'הסימניה המרוכזת "${group.name}" תימחק.',
-      subtitle: 'לא ניתן לשחזר סימניה שנמחקה.',
-      confirmText: 'מחק',
-    );
-    if (confirmed != true) return;
-    bloc.removeGroup(group.id);
-    UiSnack.show(NotesMessages.groupBookmarkDeleted);
-  }
+      message:
+          'הסימניה המרוכזת "${group.name}" תימחק. '
+          'לא ניתן לשחזר סימניה שנמחקה.',
+      onCancel: _closeConfirm,
+      onConfirm: () {
+        context.read<BookmarkBloc>().removeGroup(group.id);
+        _closeConfirm();
+        UiSnack.show(NotesMessages.groupBookmarkDeleted);
+      },
+    ),
+  );
 
-  Widget _buildGroupsSection(BuildContext context, List<BookmarkGroup> groups) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppTokens.spaceSM),
-          child: Text(
-            'סימניות מרוכזות',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: cs.primary,
-            ),
-          ),
-        ),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 180),
-          // כרטיס בהיר, כמו קבוצות הסימניות שמתחת (q12, DD-11).
-          child: Material(
-            color: AppSurfaces.card(context),
-            shape: RoundedRectangleBorder(
-              borderRadius: AppTokens.borderRadiusAll,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: ListView.separated(
-              shrinkWrap: true,
-              padding: EdgeInsets.zero,
-              itemCount: groups.length,
-              separatorBuilder: (_, _) =>
-                  Divider(height: 1, color: AppSurfaces.subtleDivider(cs)),
-              itemBuilder: (context, i) {
-                final group = groups[i];
-                final count = group.items.length;
-                return InkWell(
-                  onTap: () => _openGroup(context, group),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppTokens.spaceMD,
-                      vertical: AppTokens.spaceSM,
-                    ),
-                    child: Row(
-                      children: [
-                        const ListIconBadge(
-                          icon: Icon(FluentIcons.bookmark_multiple_24_regular),
-                        ),
-                        const SizedBox(width: AppTokens.spaceMD),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                group.name,
-                                style: TextStyle(
-                                  fontSize: AppTokens.fontLG,
-                                  fontWeight: FontWeight.bold,
-                                  color: cs.primary,
-                                ),
-                              ),
-                              Text(
-                                count == 1 ? 'ספר אחד' : '$count ספרים',
-                                style: TextStyle(
-                                  fontSize: AppTokens.fontMD,
-                                  color: cs.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          icon: Icon(
-                            FluentIcons.edit_24_regular,
-                            color: cs.onSurfaceVariant,
-                          ),
-                          tooltip: 'שינוי שם',
-                          onPressed: () => _renameGroup(context, group),
-                        ),
-                        IconButton(
-                          icon: Icon(
-                            FluentIcons.delete_24_regular,
-                            color: cs.onSurfaceVariant,
-                          ),
-                          tooltip: 'מחיקה',
-                          onPressed: () => _deleteGroup(context, group),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-        const SizedBox(height: AppTokens.spaceSM),
-      ],
-    );
-  }
-
-  Widget _buildSearchTrailing(
-    BuildContext context, {
-    required String? activeId,
-    required bool hasSharedBookmarks,
-  }) {
-    final sortButton = _buildSortButton(context);
-    final bookFilter = widget.bookFilter;
-    if (bookFilter != null) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: 8),
-            child: IconButton(
-              icon: const Icon(FluentIcons.bookmark_add_24_regular),
-              color: Theme.of(context).colorScheme.primary,
-              tooltip: _addBookBookmarkText,
-              onPressed: () => _addBookBookmark(context, bookFilter),
-            ),
-          ),
-          sortButton,
-        ],
-      );
+  Future<void> _startGroup() async {
+    final scope = WorkspaceScope.of(context);
+    final draft = await collectOpenBooks(context.read<TabsBloc>().state);
+    if (!mounted) return;
+    if (draft == null) {
+      UiSnack.show(NotesMessages.noOpenBooksForGroupBookmark);
+      return;
     }
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (activeId != null && hasSharedBookmarks)
-          IconButton(
-            icon: const Icon(FluentIcons.folder_arrow_right_24_regular),
-            tooltip: 'שייך את הסימניות המשותפות לשולחן עבודה זה',
-            onPressed: () => _assignShared(context, activeId),
-          ),
-        Padding(
-          padding: const EdgeInsetsDirectional.only(start: 8),
-          child: IconButton(
-            icon: const Icon(FluentIcons.bookmark_multiple_24_regular),
-            color: Theme.of(context).colorScheme.primary,
-            tooltip: 'שמור סימניה לכל הספרים הפתוחים',
-            onPressed: () => showSaveGroupBookmarkDialog(context),
-          ),
-        ),
-        sortButton,
-      ],
+    setState(() {
+      _groupDraft = draft;
+      _groupScope = scope;
+    });
+  }
+
+  void _saveGroup(String name, List<Bookmark> selected) {
+    if (selected.isEmpty) {
+      UiSnack.show(NotesMessages.groupBookmarkNoSelection);
+      return;
+    }
+    final bloc = context.read<BookmarkBloc>();
+    final scope = _groupScope;
+    final group = BookmarkGroup(
+      name: name,
+      items: selected,
+      createdAt: DateTime.now(),
+      workspaceId: scope.activeId,
+    );
+    void finish(String message) {
+      setState(() {
+        _groupDraft = null;
+        _confirm = null;
+      });
+      UiSnack.show(message);
+    }
+
+    void saveNew() {
+      bloc.addGroup(group);
+      finish(NotesMessages.groupBookmarkSaved);
+    }
+
+    final similar = bloc.findSimilarGroup(group.bookIdentities, scope: scope);
+    if (similar == null) {
+      saveNew();
+      return;
+    }
+    _ask(
+      InlineConfirm(
+        title: 'סימניה מרוכזת דומה כבר קיימת',
+        message:
+            'כבר שמורה הסימניה המרוכזת "${similar.name}" עבור ספרים אלה או '
+            'רובם. האם להחליף אותה במיקומים החדשים, או לשמור סימניה נוספת?',
+        isDestructive: false,
+        confirmText: 'החלף את הישנה',
+        alternativeText: 'שמור כסימניה נוספת',
+        onCancel: _closeConfirm,
+        onAlternative: saveNew,
+        onConfirm: () {
+          bloc.replaceGroup(similar.id, group);
+          finish(NotesMessages.groupBookmarkReplaced);
+        },
+      ),
     );
   }
 
@@ -444,23 +366,40 @@ class _BookmarkViewState extends State<BookmarkView> {
     );
   }
 
-  /// עריכת טקסט התיאור המוצג של סימניה. ערך ריק מאפס לברירת המחדל (המיקום).
-  Future<void> _editBookmarkLabel(
-    BuildContext context,
-    Bookmark bookmark,
-  ) async {
+  static Object _editKeyOf(Object item) => item is BookmarkGroup
+      ? 'group:${item.id}'
+      : (item as Bookmark).bookmarkIdentity;
+
+  void _startEdit(Object item) => _edit.start(
+    _editKeyOf(item),
+    item is BookmarkGroup ? item.name : _descriptionOf(item as Bookmark),
+  );
+
+  /// תיאור ריק מאפס לברירת המחדל (המיקום). שם של סימנייה מרוכזת לא יתרוקן.
+  void _saveEdit(Object item, String text) {
     final bloc = context.read<BookmarkBloc>();
-    final current = bookmark.label?.trim().isNotEmpty == true
-        ? bookmark.label!.trim()
-        : bookmarkLocationSubtitle(bookmark);
-    final result = await showInputDialog(
-      context: context,
-      title: 'עריכת תיאור הסימניה',
-      labelText: 'תיאור',
-      initialValue: current,
+    if (item is BookmarkGroup) {
+      if (text.isNotEmpty) bloc.renameGroup(item.id, text);
+      return;
+    }
+    bloc.updateBookmarkLabel(
+      _currentBookmarkIndex(bloc, item as Bookmark),
+      text,
     );
-    if (result == null) return;
-    bloc.updateBookmarkLabel(_currentBookmarkIndex(bloc, bookmark), result);
+  }
+
+  void _deleteBookmark(BuildContext context, Bookmark bookmark) {
+    final bloc = context.read<BookmarkBloc>();
+    if (bloc.removeBookmark(_currentBookmarkIndex(bloc, bookmark))) {
+      UiSnack.show(NotesMessages.bookmarkDeleted);
+    }
+  }
+
+  static String _descriptionOf(Bookmark bookmark) {
+    final label = bookmark.label?.trim();
+    return label == null || label.isEmpty
+        ? bookmarkLocationSubtitle(bookmark)
+        : label;
   }
 
   Future<void> _assignShared(BuildContext context, String workspaceId) async {
@@ -472,191 +411,292 @@ class _BookmarkViewState extends State<BookmarkView> {
     }
   }
 
-  /// מחיקה גורפת של סימניות. פעולה בלתי הפיכה ולכן מאושרת בדיאלוג אזהרה.
-  Future<void> _clearAll(BuildContext context, Book? bookFilter) async {
-    final bloc = context.read<BookmarkBloc>();
+  void _askClearAll(BuildContext context) {
+    final bookFilter = widget.bookFilter;
     final scope = WorkspaceScope.of(context);
-    final confirmed = await showWarningDialog(
-      context: context,
-      title: bookFilter == null
-          ? 'למחוק את כל הסימניות?'
-          : 'למחוק את סימניות הספר?',
-      content: bookFilter == null
-          ? 'כל הסימניות השמורות יימחקו.'
-          : 'כל הסימניות בספר "${bookFilter.title}" יימחקו.',
-      subtitle: 'לא ניתן לשחזר סימניות שנמחקו.',
-      confirmText: 'מחק',
+    _ask(
+      InlineConfirm(
+        title: bookFilter == null
+            ? 'למחוק את כל הסימניות?'
+            : 'למחוק את סימניות הספר?',
+        message:
+            '${bookFilter == null ? 'כל הסימניות השמורות יימחקו.' : 'כל הסימניות בספר "${bookFilter.title}" יימחקו.'} '
+            'לא ניתן לשחזר סימניות שנמחקו.',
+        onCancel: _closeConfirm,
+        onConfirm: () {
+          final bloc = context.read<BookmarkBloc>();
+          _closeConfirm();
+          if (bookFilter == null) {
+            bloc.clearBookmarks(scope: scope);
+            UiSnack.show(NotesMessages.allBookmarksDeleted);
+          } else if (bloc.clearBookmarksForBook(bookFilter, scope: scope)) {
+            // ההודעה רק אם באמת היו לספר סימניות.
+            UiSnack.show(NotesMessages.bookBookmarksDeleted);
+          }
+        },
+      ),
     );
-    if (confirmed != true) return;
-
-    if (bookFilter == null) {
-      bloc.clearBookmarks(scope: scope);
-      UiSnack.show(NotesMessages.allBookmarksDeleted);
-      return;
-    }
-    // הודעת ההצלחה תוצג רק אם באמת נמחקה סימניה - בלי זה היה
-    // ייתכן שתוצג "סימניות הספר נמחקו" גם כשלא היו לספר סימניות
-    // (לחיצת כפתור בעת מצב ריק).
-    if (bloc.clearBookmarksForBook(bookFilter, scope: scope)) {
-      UiSnack.show(NotesMessages.bookBookmarksDeleted);
-    }
   }
 
   @override
   Widget build(BuildContext context) {
+    return BlocBuilder<BookmarkBloc, BookmarkState>(builder: _buildPanel);
+  }
+
+  Widget _buildPanel(BuildContext context, BookmarkState state) {
     final bookFilter = widget.bookFilter;
     final filterIdentity = bookFilter == null ? null : bookIdentity(bookFilter);
-    return BlocBuilder<BookmarkBloc, BookmarkState>(
-      builder: (context, state) {
-        final scope = WorkspaceScope.of(context, listen: true);
-        final hasSharedBookmarks =
-            bookFilter == null &&
-            scope.activeId != null &&
-            state.bookmarks.any((b) => WorkspaceScope.isShared(b.workspaceId));
-        final groups = state.groups
-            .where((g) => scope.isVisible(g.workspaceId))
-            .toList();
-        // ספר עם 2+ סימניות יקבל קבוצה משלו
-        final countPerBook = _getCountPerBook(state.bookmarks, scope);
+    final inNavigation = widget.useNavigationSearch;
+    final fill =
+        inNavigation ||
+        (TitleBarFlyoutScope.maybeOf(context)?.isDocked ?? false);
+    final scope = WorkspaceScope.of(context, listen: true);
+    final groups = bookFilter != null
+        ? const <BookmarkGroup>[]
+        : state.groups.where((g) => scope.isVisible(g.workspaceId)).toList();
+    // ספר עם 2+ סימניות יקבל קבוצה משלו
+    final countPerBook = _getCountPerBook(state.bookmarks, scope);
 
-        String bookmarkGroupKey(Bookmark bm) {
-          final id = bookIdentity(bm.book);
-          if ((countPerBook[id] ?? 0) > 1) return 'book:$id';
-          return 'folder:${bm.book.categoryPath ?? id}';
-        }
+    // בלי סימניות אין בחלונית הניווט שורת חיפוש, ולכן כפתור ההוספה במרכז.
+    if (inNavigation &&
+        bookFilter != null &&
+        (countPerBook[filterIdentity] ?? 0) == 0) {
+      return OtzariaEmptyState(
+        icon: OtzariaIcons.search_in_bookmarks_24_regular,
+        title: 'אין סימניות בספר זה',
+        action: ActionButton.neutral(
+          text: _addBookBookmarkText,
+          icon: FluentIcons.bookmark_add_24_regular,
+          onPressed: () => _addBookBookmark(context, bookFilter),
+        ),
+      );
+    }
 
-        String? bookmarkGroupTitle(Bookmark bm) {
-          final id = bookIdentity(bm.book);
-          if ((countPerBook[id] ?? 0) > 1) return bm.book.title;
-          final path = bm.book.categoryPath;
-          if (path == null || path.isEmpty) return bm.book.title;
-          final segments = path.split(', ').where((s) => s.isNotEmpty).toList();
-          return segments.isNotEmpty ? segments.last : bm.book.title;
-        }
-
-        final byDate = _sortMode == BookmarkSortMode.dateAdded;
-
-        final listView = ItemsListView(
-          searchFocusNode: _searchFocusNode,
-          useNavigationSearch: widget.useNavigationSearch,
-          items: state.bookmarks,
-          searchFieldTrailing: _buildSearchTrailing(
-            context,
-            activeId: scope.activeId,
-            hasSharedBookmarks: hasSharedBookmarks,
+    return ListPanelBody(
+      fill: fill,
+      confirm: _confirm,
+      header: inNavigation ? null : _buildHeader(context, state, scope),
+      child: ItemsListView(
+        searchFocusNode: _searchFocusNode,
+        useNavigationSearch: inNavigation,
+        shrinkWrap: !fill,
+        items: [...groups, ...state.bookmarks],
+        searchFieldTrailing: inNavigation
+            ? _buildNavigationTrailing(context, bookFilter!)
+            : null,
+        footer: _buildFooter(context),
+        searchAliasesBuilder: (item) =>
+            item is Bookmark ? bookmarkSearchAliases(item) : const [],
+        searchTitleBuilder: (item) =>
+            item is Bookmark ? bookmarkSearchTitle(item) : null,
+        searchKeyBuilder: (item) {
+          if (item is BookmarkGroup) {
+            return [
+              item.name,
+              for (final bookmark in item.items) bookmark.book.title,
+            ].join(' ');
+          }
+          final bookmark = item as Bookmark;
+          return '${bookmark.ref} ${bookmark.label ?? ''}';
+        },
+        itemSortComparator: _sortMode == BookmarkSortMode.dateAdded
+            ? _byDateAdded
+            : _byCategory,
+        additionalFilter: (item) =>
+            item is BookmarkGroup ||
+            scope.isVisible((item as Bookmark).workspaceId) &&
+                (filterIdentity == null ||
+                    bookIdentity(item.book) == filterIdentity),
+        groupKeyBuilder: (item) => _groupKey(item, countPerBook),
+        groupTitleBuilder: (item) => _groupTitle(item, countPerBook),
+        onItemTap: (context, item, _) => item is BookmarkGroup
+            ? _openGroup(context, item)
+            : _openBook(context, item as Bookmark),
+        onItemOpenInBackground: (context, item, _) => item is BookmarkGroup
+            ? _openGroup(context, item, inBackground: true)
+            : _openBook(context, item as Bookmark, inBackground: true),
+        edit: _edit,
+        editKeyBuilder: (item) => _editKeyOf(item as Object),
+        editLabelBuilder: (item) => item is BookmarkGroup ? 'שם' : 'תיאור',
+        onEditSubmitted: (item, text) => _saveEdit(item as Object, text),
+        actionsBuilder: (context, item) => [
+          CompactRowAction(
+            icon: FluentIcons.edit_24_regular,
+            tooltip: item is BookmarkGroup
+                ? context.settingsText('שנה שם')
+                : context.settingsText('ערוך תיאור'),
+            onPressed: () => _startEdit(item as Object),
           ),
-          searchAliasesBuilder: bookmarkSearchAliases,
-          searchTitleBuilder: bookmarkSearchTitle,
-          searchKeyBuilder: (item) {
-            final bookmark = item as Bookmark;
-            return '${bookmark.ref} ${bookmark.label ?? ''}';
-          },
-          itemSortComparator: byDate
-              ? (a, b) => _compareByDateAdded(a as Bookmark, b as Bookmark)
-              : (a, b) => _compareBookmarks(b as Bookmark, a as Bookmark),
-          additionalFilter: (item) =>
-              scope.isVisible((item as Bookmark).workspaceId) &&
-              (filterIdentity == null ||
-                  bookIdentity(item.book) == filterIdentity),
-          groupKeyBuilder: byDate
-              ? (item) => _dateGroups.keyFor((item as Bookmark).createdAt)
-              : (item) => bookmarkGroupKey(item as Bookmark),
-          groupTitleBuilder: byDate
-              ? (item) => _dateGroups.labelFor((item as Bookmark).createdAt)
-              // בתצוגת ספר בודד שם הספר ידוע, וכותרת קבוצה רק מכפילה אותו.
-              : (item) => bookFilter != null
-                    ? null
-                    : bookmarkGroupTitle(item as Bookmark),
-          onItemTap: (ctx, item, originalIndex) =>
-              _openBook(ctx, item, targetTitle: item.ref),
-          onEdit: (ctx, item, _) => _editBookmarkLabel(ctx, item as Bookmark),
-          onDelete: (ctx, originalIndex) {
-            final bloc = ctx.read<BookmarkBloc>();
-            final index = _currentBookmarkIndex(
-              bloc,
-              state.bookmarks[originalIndex],
-            );
-            if (bloc.removeBookmark(index)) {
-              UiSnack.show(NotesMessages.bookmarkDeleted);
-            }
-          },
-          onClearAll: (ctx) => _clearAll(ctx, bookFilter),
-          hintText: 'חפש בסימניות...',
-          searchIcon: OtzariaIcons.search_in_bookmarks_24_regular,
-          emptyText: bookFilter == null ? 'אין סימניות' : 'אין סימניות בספר זה',
-          notFoundText: 'לא נמצאו תוצאות',
-          clearAllText: bookFilter == null
-              ? 'מחק את כל הסימניות'
-              : 'מחק סימניות הספר',
-          leadingIconBuilder: (item) => Icon(bookFormatIcon(item.book as Book)),
-          subtitleBuilder: (item) {
-            final label = (item as Bookmark).label?.trim();
-            if (label != null && label.isNotEmpty) return label;
-            return bookmarkLocationSubtitle(item);
-          },
-          // כשמוצג ה-label, המיקום (פרק/עמוד) זמין בריחוף כדי לא לאבד אותו.
-          subtitleTooltipBuilder: (item) {
-            final label = (item as Bookmark).label?.trim();
-            if (label == null || label.isEmpty) return null;
-            return bookmarkLocationSubtitle(item);
-          },
-        );
-
-        // כשאין סימניות ItemsListView מציג רק את טקסט המצב הריק, בלי שורת
-        // החיפוש — ולכן כפתור השמירה המרוכזת שבה לא נראה. מציגים אותו במרכז.
-        if (bookFilter == null &&
-            !state.bookmarks.any((b) => scope.isVisible(b.workspaceId))) {
-          return Column(
-            children: [
-              if (groups.isNotEmpty) _buildGroupsSection(context, groups),
-              Expanded(
-                child: OtzariaEmptyState(
-                  icon: FluentIcons.bookmark_24_regular,
-                  title: groups.isEmpty
-                      ? 'אין סימניות'
-                      : context.settingsText('אין סימניות לספר בודד'),
-                  action: ActionButton.neutral(
-                    text: 'שמור סימניה לכל הספרים הפתוחים',
-                    icon: FluentIcons.bookmark_multiple_24_regular,
-                    onPressed: () => showSaveGroupBookmarkDialog(context),
-                  ),
-                ),
-              ),
-            ],
-          );
-        }
-
-        // בלי סימניות אין שורת חיפוש, ולכן כפתור סימניית הספר מוצג במרכז.
-        if (bookFilter != null && (countPerBook[filterIdentity] ?? 0) == 0) {
-          return OtzariaEmptyState(
-            icon: OtzariaIcons.search_in_bookmarks_24_regular,
-            title: 'אין סימניות בספר זה',
-            action: ActionButton.neutral(
-              text: _addBookBookmarkText,
-              icon: FluentIcons.bookmark_add_24_regular,
-              onPressed: () => _addBookBookmark(context, bookFilter),
-            ),
-          );
-        }
-
-        if (bookFilter != null || groups.isEmpty) return listView;
-        return Column(
-          children: [
-            _buildGroupsSection(context, groups),
-            Expanded(child: listView),
-          ],
-        );
-      },
+          CompactRowAction(
+            icon: FluentIcons.delete_24_regular,
+            tooltip: context.settingsText('מחק'),
+            isDestructive: true,
+            onPressed: () => item is BookmarkGroup
+                ? _askDeleteGroup(context, item)
+                : _deleteBookmark(context, item as Bookmark),
+          ),
+        ],
+        hintText: 'חיפוש בסימניות',
+        searchIcon: OtzariaIcons.search_in_bookmarks_24_regular,
+        emptyText: bookFilter == null ? 'אין סימניות' : 'אין סימניות בספר זה',
+        notFoundText: 'לא נמצאו תוצאות',
+        leadingIconBuilder: (item) => Icon(
+          item is BookmarkGroup
+              ? FluentIcons.bookmark_multiple_24_regular
+              : bookFormatIcon((item as Bookmark).book),
+        ),
+        titleBuilder: (item) =>
+            item is BookmarkGroup ? item.name : (item as Bookmark).book.title,
+        subtitleBuilder: (item) {
+          if (item is! BookmarkGroup) return _descriptionOf(item as Bookmark);
+          final count = item.items.length;
+          return count == 1 ? 'ספר אחד' : '$count ספרים';
+        },
+        // כשמוצג תיאור, המיקום (פרק/עמוד) זמין בריחוף כדי לא לאבד אותו.
+        subtitleTooltipBuilder: (item) {
+          if (item is BookmarkGroup) {
+            return item.items.map((b) => b.book.title).join('\n');
+          }
+          final label = (item as Bookmark).label?.trim();
+          return label == null || label.isEmpty
+              ? null
+              : bookmarkLocationSubtitle(item);
+        },
+      ),
     );
   }
 
-  Widget _buildSortButton(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 8),
-      child: AppPopupMenuButton<BookmarkSortMode>(
-        icon: const Icon(FluentIcons.arrow_sort_24_regular),
-        tooltip: 'מיון',
-        highlighted: true,
+  /// הסימניות המרוכזות תמיד בראש, לפי סדר השמירה.
+  static int _groupsFirst(
+    Object? a,
+    Object? b,
+    int Function(Bookmark, Bookmark) compare,
+  ) => switch ((a, b)) {
+    (final Bookmark a, final Bookmark b) => compare(a, b),
+    (BookmarkGroup(), Bookmark()) => -1,
+    (Bookmark(), BookmarkGroup()) => 1,
+    _ => 0,
+  };
+
+  static int _byDateAdded(dynamic a, dynamic b) =>
+      _groupsFirst(a, b, _compareByDateAdded);
+
+  static int _byCategory(dynamic a, dynamic b) =>
+      _groupsFirst(a, b, (a, b) => _compareBookmarks(b, a));
+
+  String _groupKey(dynamic item, Map<String, int> countPerBook) {
+    if (item is! Bookmark) return 'groups';
+    if (_sortMode == BookmarkSortMode.dateAdded) {
+      return _dateGroups.keyFor(item.createdAt);
+    }
+    final id = bookIdentity(item.book);
+    if ((countPerBook[id] ?? 0) > 1) return 'book:$id';
+    return 'folder:${item.book.categoryPath ?? id}';
+  }
+
+  String? _groupTitle(dynamic item, Map<String, int> countPerBook) {
+    if (item is! Bookmark) return 'סימניות מרוכזות';
+    if (_sortMode == BookmarkSortMode.dateAdded) {
+      return _dateGroups.labelFor(item.createdAt);
+    }
+    // בתצוגת ספר בודד שם הספר ידוע, וכותרת קבוצה רק מכפילה אותו.
+    if (widget.bookFilter != null) return null;
+    if ((countPerBook[bookIdentity(item.book)] ?? 0) > 1) {
+      return item.book.title;
+    }
+    final segments = (item.book.categoryPath ?? '')
+        .split(', ')
+        .where((s) => s.isNotEmpty);
+    return segments.isEmpty ? item.book.title : segments.last;
+  }
+
+  Widget _buildHeader(
+    BuildContext context,
+    BookmarkState state,
+    WorkspaceScope scope,
+  ) {
+    final bookFilter = widget.bookFilter;
+    final activeId = scope.activeId;
+    return TitleBarFlyoutHeader(
+      title: bookFilter == null
+          ? context.settingsText('סימניות')
+          : '${context.settingsText('סימניות')}: ${bookFilter.title}',
+      actions: [
+        if (bookFilter == null &&
+            activeId != null &&
+            state.bookmarks.any((b) => WorkspaceScope.isShared(b.workspaceId)))
+          TitleBarFlyoutButton(
+            icon: FluentIcons.folder_arrow_right_24_regular,
+            tooltip: 'שייך את הסימניות המשותפות לשולחן עבודה זה',
+            onPressed: () => _assignShared(context, activeId),
+          ),
+        _buildSortButton(context),
+        TitleBarFlyoutButton(
+          icon: FluentIcons.delete_24_regular,
+          tooltip: context.settingsText(
+            bookFilter == null ? 'מחק את כל הסימניות' : 'מחק סימניות הספר',
+          ),
+          onPressed: () => _askClearAll(context),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFooter(BuildContext context) {
+    final bookFilter = widget.bookFilter;
+    if (widget.useNavigationSearch) {
+      return CompactListFooter(
+        icon: FluentIcons.delete_24_regular,
+        text: 'מחק סימניות הספר',
+        onPressed: () => _askClearAll(context),
+      );
+    }
+    if (bookFilter != null) {
+      return CompactListFooter(
+        icon: FluentIcons.bookmark_add_24_regular,
+        text: _addBookBookmarkText,
+        onPressed: () => _addBookBookmark(context, bookFilter),
+      );
+    }
+    final draft = _groupDraft;
+    if (draft != null) {
+      return GroupBookmarkForm(
+        key: ObjectKey(draft),
+        draft: draft,
+        onSave: _saveGroup,
+        onCancel: () => setState(() => _groupDraft = null),
+      );
+    }
+    return CompactListFooter(
+      icon: FluentIcons.bookmark_multiple_24_regular,
+      text: context.settingsText('סימנייה לכל הספרים הפתוחים'),
+      onPressed: _startGroup,
+    );
+  }
+
+  Widget _buildNavigationTrailing(BuildContext context, Book book) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      TitleBarFlyoutButton(
+        icon: FluentIcons.bookmark_add_24_regular,
+        tooltip: _addBookBookmarkText,
+        onPressed: () => _addBookBookmark(context, book),
+      ),
+      _buildSortButton(context),
+    ],
+  );
+
+  Widget _buildSortButton(BuildContext context) =>
+      AppPopupMenuButton<BookmarkSortMode>(
+        icon: const Icon(
+          FluentIcons.arrow_sort_24_regular,
+          size: AppTokens.iconMD,
+        ),
+        tooltip: context.settingsText('מיון'),
+        constraints: const BoxConstraints.tightFor(
+          width: TitleBarFlyoutButton.extent,
+          height: TitleBarFlyoutButton.extent,
+        ),
         initialValue: _sortMode,
         onSelected: _onSortModeChanged,
         entries: const [
@@ -666,86 +706,5 @@ class _BookmarkViewState extends State<BookmarkView> {
             label: 'לפי תאריך הוספה',
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// קיבוץ "לפי תאריך הוספה". השבוע מתחיל ביום ראשון (מנהג ישראלי).
-/// הגבולות נשמרים כל עוד היום והיסטי אזור הזמן שלהם לא השתנו.
-@visibleForTesting
-class BookmarkDateGroups {
-  static const _keys = [
-    '1_today',
-    '2_yesterday',
-    '3_this_week',
-    '4_last_week',
-    '5_this_month',
-    '6_prev_month',
-    '7_this_year',
-  ];
-
-  static const _labels = {
-    '1_today': 'היום',
-    '2_yesterday': 'אתמול',
-    '3_this_week': 'השבוע',
-    '4_last_week': 'שבוע שעבר',
-    '5_this_month': 'החודש',
-    '6_prev_month': 'חודש קודם',
-    '7_this_year': 'השנה',
-    '8_older': 'ישן יותר',
-  };
-
-  List<DateTime> _starts = const [];
-  List<Duration> _offsets = const [];
-
-  /// תחילת כל תקופה ב-[_keys], מהחדשה לישנה.
-  List<DateTime> periodStarts(DateTime now) {
-    if (_starts.isNotEmpty) {
-      final today = _starts.first;
-      if (today.year == now.year &&
-          today.month == now.month &&
-          today.day == now.day &&
-          _offsetsUnchanged()) {
-        return _starts;
-      }
-    }
-    final today = DateTime(now.year, now.month, now.day);
-    // ראשון=weekday 7 → 7%7=0, שני=1, ..., שבת=6
-    final startOfThisWeek = addCalendarDays(today, -(today.weekday % 7));
-    _starts = [
-      today,
-      addCalendarDays(today, -1),
-      startOfThisWeek,
-      addCalendarDays(startOfThisWeek, -7),
-      DateTime(now.year, now.month, 1),
-      now.month == 1
-          ? DateTime(now.year - 1, 12, 1)
-          : DateTime(now.year, now.month - 1, 1),
-      DateTime(now.year, 1, 1),
-    ];
-    _offsets = [for (final start in _starts) start.timeZoneOffset];
-    return _starts;
-  }
-
-  bool _offsetsUnchanged() {
-    // ההיסט ב-DateTime ישן מחושב מחדש; גם גבול היסטורי יכול לשנות היסט לבדו.
-    for (var i = 0; i < _starts.length; i++) {
-      if (_starts[i].timeZoneOffset != _offsets[i]) return false;
-    }
-    return true;
-  }
-
-  String keyFor(DateTime? date, {DateTime? now}) {
-    if (date == null) return '8_older';
-    final starts = periodStarts(now ?? DateTime.now());
-    final d = DateTime(date.year, date.month, date.day);
-    for (var i = 0; i < starts.length; i++) {
-      if (!d.isBefore(starts[i])) return _keys[i];
-    }
-    return '8_older';
-  }
-
-  String labelFor(DateTime? date, {DateTime? now}) =>
-      _labels[keyFor(date, now: now)]!;
+      );
 }

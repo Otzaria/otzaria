@@ -399,7 +399,7 @@ jobs:
       - name: Set up Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache: true
 
       - name: Download library assets
@@ -567,7 +567,7 @@ jobs:
       - name: Set up Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache: true
           # מפתח נפרד: ה-SDK כאן נשמר עם ה-DLL המתוקן ואסור שיגיע ל-jobs אחרים.
           cache-suffix: patched-engine
@@ -1183,7 +1183,7 @@ jobs:
       - name: Set up permanent Flutter SDK (arm64)
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache-suffix: patched-engine
           cache: false
 
@@ -1617,7 +1617,7 @@ jobs:
         if: matrix.arch != 'aarch64'
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache: true
 
       # אותו מקור SDK מוצמד; ה-bootstrap מוריד ומאמת Dart נייטיבי ל-arm64.
@@ -1625,7 +1625,7 @@ jobs:
         if: matrix.arch == 'aarch64'
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache: false
 
       - name: Create Google Calendar Credentials
@@ -1705,7 +1705,7 @@ jobs:
           WPE_RUNTIME_VERSION: "2.48.7"
           # digest שמפרסם GitHub לנכס של tag זה, לפי ארכיטקטורה. עדכון גרסה מחייב
           # עדכון מפורש של ה-hash, כדי שנכס שהוחלף ב-release לא ייכנס לבנייה בשקט.
-          WPE_RUNTIME_SHA256: ${{ matrix.arch == 'aarch64' && 'd59f7c7a00d2d15370afc805dfa3a2e017c04833320805f5299989865913dc3d' || 'ca7e706c0ec2f66623fede2c369e3e13339448843e125f2ccd1553f4a3c4bcaf' }}
+          WPE_RUNTIME_SHA256: ${{ matrix.arch == 'aarch64' && '7ab6160141dbd3c6d04622e4688a869d709715c6c45536a20603cda3b2b8816f' || 'aba3c8995830b2f8cd715a9c2d22ff92ecaf4df751fd7721150cc83020e82340' }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -2562,7 +2562,7 @@ jobs:
       - name: Set up Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
 
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
@@ -3044,7 +3044,7 @@ jobs:
       - name: Set up Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           # ב-macOS ה-cache (~2.5GB) כמעט לא נמצא בין ריצות, ושמירתו איטית מהתקנה.
           cache: false
 
@@ -3937,7 +3937,7 @@ jobs:
       - name: Set up Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache: true
 
       - name: Publish differential update packages
@@ -4017,7 +4017,7 @@ jobs:
       - name: Set up Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache: true
 
       - name: Publish differential update packages (Linux)
@@ -4095,7 +4095,7 @@ jobs:
       - name: Set up Flutter
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache: true
 
       - name: Publish differential update packages (macOS)
@@ -4216,7 +4216,7 @@ jobs:
       - name: Set up Flutter for the release manifest
         uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
 
       # כל job שבנה נכסי שחרור חייב רשומה. חסר או גודל שגוי מפילים כאן, לפני
       # הפרסום; "Re-run failed jobs" מעלה מחדש עם clobber.

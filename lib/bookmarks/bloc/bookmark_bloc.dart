@@ -74,11 +74,19 @@ class BookmarkBloc extends Cubit<BookmarkState> {
   Future<bool> _applyBookmarks(
     List<Bookmark> Function(List<Bookmark> current) apply, {
     required List<Bookmark> optimistic,
+  }) => _writeBookmarks(
+    () => _repository.mutateBookmarks(apply),
+    optimistic: optimistic,
+  );
+
+  Future<bool> _writeBookmarks(
+    Future<List<Bookmark>> Function() write, {
+    required List<Bookmark> optimistic,
   }) async {
     _bookmarksGeneration++;
     emit(state.copyWith(bookmarks: optimistic));
     try {
-      final saved = await _repository.mutateBookmarks(apply);
+      final saved = await write();
       _bookmarksGeneration++;
       if (!isClosed) emit(state.copyWith(bookmarks: saved));
       return true;
@@ -233,26 +241,27 @@ class BookmarkBloc extends Cubit<BookmarkState> {
     // בדיוק את אותה סימנייה מאז שנטענה.
     final identity = bookmark.bookmarkIdentity;
     // סימנייה משותפת באותו מקום כבר מוצגת בשולחן, ולכן אינה מוכפלת.
-    final sharedIdentity = Bookmark(
-      ref: ref,
-      book: book,
-      index: index,
-      targetKind: targetKind,
-      readingAnchor: readingAnchor,
-      followsLastPosition: followsLastPosition,
-    ).bookmarkIdentity;
-    bool exists(Bookmark b) =>
-        b.bookmarkIdentity == identity ||
-        (workspaceId != null &&
-            workspaceId.isNotEmpty &&
-            WorkspaceScope.isShared(b.workspaceId) &&
-            b.bookmarkIdentity == sharedIdentity);
+    final sharedIdentity = WorkspaceScope.isShared(workspaceId)
+        ? null
+        : Bookmark(
+            ref: ref,
+            book: book,
+            index: index,
+            targetKind: targetKind,
+            readingAnchor: readingAnchor,
+            followsLastPosition: followsLastPosition,
+          ).bookmarkIdentity;
+    final exists = BookmarkRepository.duplicateOf(identity, sharedIdentity);
     if (state.bookmarks.any(exists)) {
       return null;
     }
 
-    return _applyBookmarks(
-      (current) => current.any(exists) ? current : [...current, bookmark],
+    return _writeBookmarks(
+      () => _repository.addBookmarkUnlessPresent(
+        bookmark,
+        identity: identity,
+        sharedIdentity: sharedIdentity,
+      ),
       optimistic: [...state.bookmarks, bookmark],
     );
   }
@@ -299,9 +308,8 @@ class BookmarkBloc extends Cubit<BookmarkState> {
     // מחיקה לפי אינדקס אצל הבעלים הייתה מוחקת סימנייה אחרת אם חלון אחר
     // הוסיף בינתיים.
     final identity = state.bookmarks[index].bookmarkIdentity;
-    return _applyBookmarks(
-      (current) =>
-          current.where((b) => b.bookmarkIdentity != identity).toList(),
+    return _writeBookmarks(
+      () => _repository.removeBookmarkByIdentity(identity),
       optimistic: [...state.bookmarks]..removeAt(index),
     );
   }

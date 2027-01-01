@@ -12,6 +12,7 @@ import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/models/calendar_location.dart';
 import 'package:otzaria/tools/calendar/models/zman_definition.dart';
 import 'package:otzaria/tools/calendar/helpers/daf_yomi_navigation.dart';
+import 'package:otzaria/tools/calendar/helpers/parasha_navigation.dart';
 import 'package:otzaria/tools/calendar/helpers/molad_helpers.dart';
 import 'package:otzaria/tools/calendar/helpers/zmanim_helpers.dart'
     as zmanim_helpers;
@@ -430,10 +431,10 @@ class _CalendarTimesPanelState extends State<CalendarTimesPanel> {
     final omerInfo = _buildOmerInfo(widget.state.selectedGregorianDate);
     // פס הגלילה בימין, כמו בשאר האפליקציה — גם כשהחלונית משמאל לתוכן.
     // החלונית הרחבה מרופדת 16px, ולכן הפס לא נופל על ידית הגרירה.
-    return ScrollConfiguration(
+    Widget scrollingPart({Widget? footer}) => ScrollConfiguration(
       behavior: const EdgeScrollbarBehavior.right(),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.only(top: 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -528,13 +529,39 @@ class _CalendarTimesPanelState extends State<CalendarTimesPanel> {
               ),
             ),
             _buildTimesGrid(context),
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: _buildDafYomiButtons(context),
-            ),
+            ?footer,
           ],
         ),
       ),
+    );
+    final footer = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 12),
+        _buildDafYomiButtons(context),
+        if (_buildParashaButton(context) case final parasha?) ...[
+          const SizedBox(height: AppTokens.spaceSM),
+          parasha,
+        ],
+        const SizedBox(height: 8),
+      ],
+    );
+    // הדף היומי ופרשת השבוע קבועים בתחתית החלונית, ורק מה שמעליהם נגלל
+    // (PR #8312). בתוך גלילה אחרת (גובה לא מוגבל), או כשהחלונית נמוכה מכדי
+    // להשאיר מקום לזמנים מעל הכפתורים (כ-1.5 מגובהם), הם אחרונים בגלילה.
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          constraints.hasBoundedHeight &&
+              constraints.maxHeight >=
+                  MediaQuery.textScalerOf(context).scale(180)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: scrollingPart()),
+                footer,
+              ],
+            )
+          : scrollingPart(footer: footer),
     );
   }
 
@@ -661,6 +688,20 @@ class _CalendarTimesPanelState extends State<CalendarTimesPanel> {
               bavliTractate,
               _buildDafNavigationTarget(dafLabel),
             ),
+    );
+  }
+
+  /// פרשת השבוע, כמו הדף היומי: נפתחת בחומש (#8227).
+  Widget? _buildParashaButton(BuildContext context) {
+    final parasha = weeklyParasha(
+      widget.state.selectedGregorianDate,
+      inIsrael: widget.state.inIsrael,
+    );
+    if (parasha == null) return null;
+    return ActionButton.recommended(
+      text: 'פרשת השבוע: ${parasha.label}',
+      icon: OtzariaIcons.book_24_regular,
+      onPressed: () => openWeeklyParasha(context, parasha.first),
     );
   }
 

@@ -62,6 +62,7 @@ void main() {
       'categoryId',
       'orderIndex',
       'unlisted',
+      'isPartial',
     });
     expect(slim.first['title'], 'בראשית'); // ORDER BY orderIndex
     expect(slim.first['fileType'], 'pdf');

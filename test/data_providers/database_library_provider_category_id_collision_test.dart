@@ -8,13 +8,18 @@ import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/migration/models/book.dart' as migration_models;
 import 'package:otzaria/migration/models/category.dart' as migration_models;
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:path/path.dart' as path;
 
 /// תוצאת הרצת תרחיש: הטקסט וה-TOC שהוחזרו לספר הרשמי.
-typedef _Outcome = ({String? text, List<dynamic>? toc});
+typedef _Outcome = ({
+  String? text,
+  List<dynamic>? toc,
+  String? personal,
+});
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -28,6 +33,7 @@ void main() {
   Future<_Outcome> runScenario({
     required int seforimPaddingCategories,
     required String tempPrefix,
+    String personalTitle = 'ספר אישי',
   }) async {
     final tempDir = await Directory.systemTemp.createTemp(tempPrefix);
     final libraryPath = path.join(tempDir.path, 'library');
@@ -149,7 +155,7 @@ void main() {
       migration_models.Book(
         categoryId: userFolderId,
         sourceId: userSourceId,
-        title: 'ספר אישי',
+        title: personalTitle,
         filePath: personalFile.path,
         fileType: 'txt',
       ),
@@ -167,7 +173,13 @@ void main() {
 
     final text = await provider.getBookText('דברים', torahCategoryId, 'txt');
     final toc = await provider.getBookToc('דברים', torahCategoryId, 'txt');
-    return (text: text, toc: toc);
+    final personal = await provider.getBookText(
+      personalTitle,
+      userFolderId,
+      'txt',
+      preferSource: BookSource.user,
+    );
+    return (text: text, toc: toc, personal: personal);
   }
 
   group('התנגשות מזהי קטגוריות בין seforim.db ל-user_books.db', () {
@@ -216,9 +228,23 @@ void main() {
         expect(
           outcome.toc,
           isNotNull,
-          reason:
-              'תוכן העניינים הוא הקלט של מיפוי טקסט↔PDF — null = "לא נמצא מיקום"',
+          reason: 'תוכן העניינים הוא הקלט של מיפוי טקסט↔PDF — null = "לא נמצא מיקום"',
         );
+      },
+    );
+
+    test(
+      'ספר אישי באותה כותרת ובאותו מזהה קטגוריה — כל ספר נקרא ממסדו',
+      () async {
+        // "תורה" ותיקיית "מסמכים" האישית מקבלות שתיהן id=2.
+        final outcome = await runScenario(
+          seforimPaddingCategories: 1,
+          tempPrefix: 'otzaria_catid_same_title',
+          personalTitle: 'דברים',
+        );
+
+        expect(outcome.text, contains('אלה הדברים'));
+        expect(outcome.personal, contains('ספר אישי'));
       },
     );
   });

@@ -428,13 +428,21 @@ class _MutationRefreshDatabase extends Fake implements PersonalNotesDatabase {
   }
 
   @override
-  Future<void> deleteNote(String noteId) async {
+  Future<void> deleteNote(String noteId, {NoteOwnership? owns}) async {
     final note = await getNote(noteId);
     if (note == null) return;
     notes[note.bookId]!.removeWhere((note) => note.id == noteId);
     writes++;
     PersonalNotesChanges.notify(note.bookId);
   }
+
+  @override
+  Future<void> updateNoteContent(PersonalNote note, {NoteOwnership? owns}) =>
+      updateNote(note);
+
+  @override
+  Future<void> updateNotePlace(PersonalNote note, {NoteOwnership? owns}) =>
+      updateNote(note);
 
   @override
   Future<void> updateNote(PersonalNote updated) async {

@@ -63,9 +63,11 @@ class UserHeadingsBuilder {
       }
       final entries = _buildTree(resolved, errors);
       if (entries.isEmpty) continue;
+      // שם ברירת המחדל נשמר כמפתח עצמו, כמו במסדים שנקלטו לפני כן.
+      final named = structureRows.any((row) => row.structureNamed);
       structures.add(
         UserAltTocStructureData(
-          key: kHebrewAltTocStructureKeys[name] ?? name,
+          key: named ? kHebrewAltTocStructureKeys[name] ?? name : name,
           heTitle: name,
           entries: entries,
         ),

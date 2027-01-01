@@ -7,13 +7,16 @@ import 'package:otzaria/bookmarks/models/bookmark_group.dart';
 import 'package:otzaria/bookmarks/repository/bookmark_repository.dart';
 import 'package:otzaria/models/books.dart';
 
+import '../helpers/inline_bookmark_writes.dart';
 import '../test_helpers/book_bookmark_guard.dart';
 
 // החלטת מתחזקים ב-PR #8022 (issue #7985): סימניית הספר נוספת רק מ"סימניות
 // בספר זה" (החלון והלשונית בחלונית הניווט), לא מתפריט הקליק הימני ולא ממסך
 // הסימניות הכללי. הבדיקות כאן נכשלות אם היא נוספת למקום אחר — זה מכוון.
 
-class _MemoryBookmarkRepository implements BookmarkRepository {
+class _MemoryBookmarkRepository
+    with InlineBookmarkWrites
+    implements BookmarkRepository {
   List<Bookmark> saved = [];
 
   @override

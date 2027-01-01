@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:otzaria/navigation/side_panels/content_covered.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/book_common/view/commentators_tab_top_bar.dart';
 import 'package:otzaria/book_common/view/commentary_search_pane.dart';
@@ -249,10 +250,9 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
     });
     unawaited(_loadCommentaryFontSize());
     _displayOverride.addListener(() => setState(() {}));
-    _navTabController = TabController(
+    _navTabController = AppTabController(
       length: 3,
       vsync: this,
-      animationDuration: AppMotion.tabSwitch,
     );
     _navTabController.addListener(_handleTabChanged);
     _initHeadings();
@@ -727,21 +727,13 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
     return headingParagraphs(lines, headings, headingIdx, limit: limit);
   }
 
-  /// טווח שורות לחלונית המפרשים
+  /// טווח שורות לחלונית המפרשים, במספור של `Link.index1` (מאחת). הכותרות
+  /// והפסקאות הן אינדקסי שורות מאפס, ולכן מוסיפים להן 1.
   ({int start, int end}) _getLineRangeForPara(
     int headingIdx,
     List<({int lineIdx, String text})> paragraphs,
     int paraIdx,
   ) {
-    if (paraIdx != _kAllPara &&
-        paragraphs.isNotEmpty &&
-        paraIdx < paragraphs.length) {
-      final lineIdx = paragraphs[paraIdx].lineIdx;
-      final nextLineIdx = paraIdx + 1 < paragraphs.length
-          ? paragraphs[paraIdx + 1].lineIdx - 1
-          : lineIdx + 1;
-      return (start: lineIdx, end: nextLineIdx);
-    }
     final headings = _sortedHeadings;
     if (headings == null || headingIdx >= headings.length) {
       final fallback = widget.tab.sourceTab.currentTextLineNumber ?? 0;
@@ -755,7 +747,16 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
     final end = headingIdx + 1 < headings.length
         ? headings[headingIdx + 1].value - 1
         : (lastLineIndex >= start ? lastLineIndex : start);
-    return (start: start, end: end);
+    if (paraIdx != _kAllPara &&
+        paragraphs.isNotEmpty &&
+        paraIdx < paragraphs.length) {
+      final lineIdx = paragraphs[paraIdx].lineIdx;
+      final paraEnd = paraIdx + 1 < paragraphs.length
+          ? paragraphs[paraIdx + 1].lineIdx - 1
+          : end;
+      return (start: lineIdx + 1, end: paraEnd + 1);
+    }
+    return (start: start + 1, end: end + 1);
   }
 
   /// Ctrl (או Cmd ב-macOS) לחוץ כרגע — לזיהוי ריבוי-בחירה בלחיצת ניווט.
@@ -927,7 +928,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
           !_navPaneOpen ||
           _navTabController.index != 0 ||
           !TickerMode.valuesOf(context).enabled ||
-          ModalRoute.of(context)?.isCurrent == false ||
+          isContentCovered(context) ||
           !NavPanelSearch.isWide(context)) {
         return;
       }

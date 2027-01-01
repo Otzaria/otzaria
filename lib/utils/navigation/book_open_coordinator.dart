@@ -111,8 +111,7 @@ class BookOpenCoordinator {
     OpenedTab? targetPane,
   }) {
     final tabsState = tabsBloc.state;
-    tab.openedFromLibrary =
-        fromLibrary || navigationBloc.state.currentScreen == Screen.library;
+    tab.openedFromLibrary = fromLibrary;
     if (captureHistory && tabsState.hasOpenTabs) {
       historyBloc.add(CaptureStateForHistory(tabsState.currentTab!));
     }

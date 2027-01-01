@@ -1,15 +1,20 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/core/messages/notes_messages.dart';
+import 'package:otzaria/core/ui_snack.dart' show navigatorKey;
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_event.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/models/personal_note_edit.dart'
-    show PersonalNoteEditTransfer;
+    show NoteSaveCancelled, PersonalNoteEditTransfer;
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/personal_notes/services/personal_note_draft_service.dart';
+import 'package:otzaria/personal_notes/services/personal_notes_service.dart'
+    show NoteWordsNotFoundError;
 import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor_dialog.dart';
+import 'package:otzaria/widgets/dialogs/confirmation_dialog.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 /// פותח עורך בחלונית הערות פעילה, או דיאלוג בלי לשנות את מצב החלוניות.
@@ -66,23 +71,20 @@ Future<void> createPersonalNote(
   }
 
   final notesRepository = repository ?? PersonalNotesRepository();
-  Future<void> save(PersonalNoteEditorResult result) async {
-    await notesRepository.createNote(
-      bookId: bookId,
-      lineNumber: lineNumber,
-      content: result.content,
-      contentPlain: result.contentPlain,
-      contentFormat: result.contentFormat,
-      tags: result.tags,
-      selectedText: selectedText,
-      selectionColumn: selectionColumn,
-      sourceSelectedText: sourceSelectedText,
-      sourceSelectionOffset: sourceSelectionOffset,
-      punctuationHidden: punctuationHidden,
-      categoryId: categoryId,
-      pdfAnchor: pdfAnchor,
-    );
-  }
+  Future<void> save(PersonalNoteEditorResult result) => saveNewPersonalNote(
+    context,
+    result,
+    repository: notesRepository,
+    bookId: bookId,
+    lineNumber: lineNumber,
+    selectedText: selectedText,
+    selectionColumn: selectionColumn,
+    sourceSelectedText: sourceSelectedText,
+    sourceSelectionOffset: sourceSelectionOffset,
+    punctuationHidden: punctuationHidden,
+    categoryId: categoryId,
+    pdfAnchor: pdfAnchor,
+  );
 
   await showNewPersonalNoteDialog(
     context,
@@ -116,6 +118,79 @@ Future<void> createPersonalNote(
             );
           },
   );
+}
+
+/// שומר הערה חדשה. כשהמילים שנבחרו לא אותרו בספר, או שהבחירה היא חלק מכמה
+/// שורות, שואל אם לשמור על השורות בשלמותן;
+/// ביטול זורק [NoteSaveCancelled], והעורך נשאר פתוח עם מה שנכתב.
+Future<void> saveNewPersonalNote(
+  BuildContext context,
+  PersonalNoteEditorResult result, {
+  required PersonalNotesRepository repository,
+  required String bookId,
+  required int lineNumber,
+  String? selectedText,
+  int? selectionColumn,
+  String? sourceSelectedText,
+  int? sourceSelectionOffset,
+  bool punctuationHidden = false,
+  int? categoryId,
+  PdfNoteAnchor? pdfAnchor,
+}) async {
+  Future<void> create({
+    required int line,
+    int? endLine,
+    required bool onWords,
+    bool requireWords = false,
+  }) => repository.createNote(
+    bookId: bookId,
+    lineNumber: line,
+    endLineNumber: endLine,
+    content: result.content,
+    contentPlain: result.contentPlain,
+    contentFormat: result.contentFormat,
+    tags: result.tags,
+    selectedText: onWords ? selectedText : null,
+    selectionColumn: onWords ? selectionColumn : null,
+    sourceSelectedText: onWords ? sourceSelectedText : null,
+    sourceSelectionOffset: onWords ? sourceSelectionOffset : null,
+    punctuationHidden: punctuationHidden,
+    categoryId: categoryId,
+    pdfAnchor: pdfAnchor,
+    requireWordAnchor: requireWords,
+  );
+
+  try {
+    await create(
+      line: lineNumber,
+      onWords: true,
+      requireWords:
+          pdfAnchor == null && (selectedText?.trim().isNotEmpty ?? false),
+    );
+  } on NoteWordsNotFoundError catch (error) {
+    final line = error.lineNumber;
+    // טקסט הספר לא נקרא: המילים אינן נשמרות כהערה על מספר השורה.
+    if (line == null) throw StateError(NotesMessages.bookTextUnavailable);
+    final endLine = error.endLineNumber;
+    if (endLine == null || !error.wholeLines) {
+      final dialogContext = context.mounted
+          ? context
+          : navigatorKey.currentContext;
+      if (dialogContext == null || !dialogContext.mounted) rethrow;
+      final confirmed = await showConfirmationDialog(
+        context: dialogContext,
+        title: endLine == null ? 'המילים לא אותרו בספר' : 'הבחירה חוצה שורות',
+        content: endLine == null
+            ? 'לא נמצא המקום המדויק של המילים שנבחרו. לשמור הערה על השורה?'
+            : 'הערה על כמה שורות חלה על כולן בשלמותן, ולא רק על החלק שנבחר. '
+                  'לשמור כך?',
+        confirmText: endLine == null ? 'הערה על השורה' : 'הערה על כל השורות',
+        icon: FluentIcons.note_add_24_regular,
+      );
+      if (confirmed != true) throw const NoteSaveCancelled();
+    }
+    await create(line: line, endLine: endLine, onWords: false);
+  }
 }
 
 /// דיאלוג הערה חדשה בשורה [lineNumber], עם [initialEdit] שהועברה מעורך

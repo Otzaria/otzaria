@@ -256,6 +256,7 @@ ReaderLineSpec buildReaderLineSpec(int lineIndex, ReaderLineContext ctx) {
     searchMode: main ? state.searchMode : SearchMode.exact,
     searchDistance: main ? state.searchDistance : 0,
     matchPolicy: main ? state.matchPolicy : SearchMatchPolicy.standard,
+    localLiteralSearch: main && state.searchOrigin == InBookSearchOrigin.inBook,
     partialWordHighlight:
         main &&
         literalPartialWordMatch(
@@ -345,6 +346,10 @@ ContinuousReadingParagraphLine readerParagraphLine(
         processedHtml: processed,
         highlights: highlights,
         revealedHighlightId: PluginHighlightRevealService.instance.highlightId,
+        holyNames: PluginHighlightRenderer.holyNamesFor(
+          spec.html,
+          spec.settings,
+        ),
       );
       html = rendering.html;
       ranges = rendering.ranges;

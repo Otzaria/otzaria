@@ -7,6 +7,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
@@ -121,6 +122,26 @@ void main() {
     expect(find.text('count: 0', skipOffstage: false), findsOneWidget);
   });
 
+  for (final (width, back) in [
+    (1200.0, find.text('חזרה לקריאה')),
+    (400.0, find.byTooltip('חזרה לקריאה')),
+  ]) {
+    testWidgets('מי שביטל את הסיסמה חוזר ממסך הנעילה לקריאה (רוחב $width)', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(Size(width, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await pumpLockedGuard(tester);
+      await tester.tap(find.text('ביטול'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(back);
+      verify(
+        () => navigationBloc.add(const NavigateToScreen(Screen.reading)),
+      ).called(1);
+    });
+  }
+
   testWidgets('סיסמה נכונה פותחת את המסך המוגן', (tester) async {
     await pumpLockedGuard(tester);
     await enterPassword(tester, '1234');
@@ -141,7 +162,7 @@ void main() {
     expect(find.text('count: 1'), findsOneWidget);
 
     // יציאה ממסך ההגדרות — נעילה מחדש בלי דיאלוג (המסך אינו בחזית)
-    navStates.add(const NavigationState(currentScreen: Screen.library));
+    navStates.add(const NavigationState(currentScreen: Screen.reading));
     await tester.pump();
     await tester.pump();
     expect(find.text('הנך במצב סייפר'), findsOneWidget);

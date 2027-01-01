@@ -44,7 +44,7 @@ const pluginLinksReadPermission = 'library.links.read';
 /// שמוריד ספרים צריך כדי שהספרים שהוריד יופיעו בספרייה.
 const pluginLibraryRefreshPermission = 'library.refresh';
 
-/// הוספת ספרים מהתוסף לאיתור הספרים במסך הספרייה
+/// הוספת ספרים מהתוסף לאיתור הספרים בספרייה
 /// (`contributes.startup.libraryBooks`). לחיצה על ספר כזה נמסרת לתוסף.
 const pluginLibraryBooksProvidePermission = 'library.books.provide';
 
@@ -181,7 +181,7 @@ const pluginValidPermissions = <String>[
   /// רענון הספרים האישיים — סריקת התיקיות האישיות ורענון הקטלוג
   pluginLibraryRefreshPermission,
 
-  /// הוספת ספרים מהתוסף לאיתור הספרים במסך הספרייה
+  /// הוספת ספרים מהתוסף לאיתור הספרים בספרייה
   pluginLibraryBooksProvidePermission,
 
   // ===== חיפוש =====

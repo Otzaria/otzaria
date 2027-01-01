@@ -51,7 +51,6 @@ class _WorkStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final onContainer = Theme.of(context).colorScheme.onPrimaryContainer;
     final progress = item.progress?.clamp(0.0, 1.0).toDouble();
     final running = item.kind == WorkStatusKind.running;
     final (icon, tone, status) = switch (item.kind) {
@@ -66,7 +65,7 @@ class _WorkStatusChip extends StatelessWidget {
         'ממתין',
       ),
       _ => (
-        LoadingIndicator.inline(color: onContainer, value: progress),
+        LoadingIndicator.inline(value: progress),
         StatusChipTone.primary,
         progress == null ? null : '${(progress * 100).floor()}%',
       ),

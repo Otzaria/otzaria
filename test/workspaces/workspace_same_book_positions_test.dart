@@ -161,7 +161,7 @@ class _Window {
 
   OpenedTab get liveBook => tabs.state.tabs.single;
 
-  /// כמו workspace_switcher_dialog: שומר את הכרטיסיות החיות ועובר.
+  /// כמו WorkspacesView: שומר את הכרטיסיות החיות ועובר.
   Future<void> switchTo(String id) async {
     final done = workspace.stream.firstWhere((s) => s.activeWorkspaceId == id);
     workspace.add(

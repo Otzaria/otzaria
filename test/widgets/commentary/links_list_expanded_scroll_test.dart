@@ -18,7 +18,6 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
-import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/selected_line_links_view.dart';
 import 'package:otzaria/utils/text/numeral_formats.dart';
@@ -27,6 +26,7 @@ import 'package:positioned_sliver_list/positioned_list.dart';
 
 import '../../helpers/memory_settings_cache.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
+import '../../test_helpers/stub_text_book_bloc.dart';
 
 /// כמו קישורי בראשית א, א: ספרים רבים, ולכל אחד הפניות רבות.
 const _books = {
@@ -148,7 +148,7 @@ void main() {
 }
 
 Future<void> _pumpTextLinks(WidgetTester tester) async {
-  final bloc = _TextBookBloc(_textState());
+  final bloc = StubTextBookBloc(_textState());
   final settings = StubSettingsBloc();
   addTearDown(bloc.close);
   addTearDown(settings.close);
@@ -295,16 +295,6 @@ TextBookLoaded _textState() => TextBookLoaded(
   selectedIndices: const {2},
   searchText: '',
 );
-
-class _TextBookBloc extends Bloc<TextBookEvent, TextBookState>
-    implements TextBookBloc {
-  _TextBookBloc(super.initialState) {
-    on<TextBookEvent>((event, emit) {});
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
 
 class _PersonalNotesBloc extends Bloc<PersonalNotesEvent, PersonalNotesState>
     implements PersonalNotesBloc {

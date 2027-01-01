@@ -17,6 +17,7 @@ import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
+
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/reading_toc.dart';
 import '../../../test_helpers/stub_navigation_bloc.dart';
@@ -83,7 +84,7 @@ Future<void> _openAtDafAndWarm(WidgetTester tester, bool continuous) async {
   final settings = StubSettingsBloc(SettingsState.initial());
   // מסך שאינו הקריאה: התצוגה לא מבקשת פוקוס ואינה נזקקת ל-TabsBloc.
   final navigation = StubNavigationBloc(
-    const NavigationState(currentScreen: Screen.library),
+    const NavigationState(currentScreen: Screen.settings),
   );
   addTearDown(navigation.close);
   final tab = TextBookTab(book: partial.book, index: _target);

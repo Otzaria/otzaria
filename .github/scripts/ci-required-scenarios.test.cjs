@@ -521,15 +521,14 @@ test('flaky-ci: a shard that fails once and passes on the automatic retry ends g
   assert.equal((await repo.event()).state, 'success');
 });
 
-test('automerge needs CI result and the CI required status, merges only a head that has both, and never right after its own rebase', () => {
+test('automerge needs CI result and the CI required status, merges only a head that has both, and merges its own rebase at once', () => {
   const text = workflowText('automerge.yml');
   assert.match(text, /any\(\.\[\]; \.name == "CI result" and \.conclusion == "success"\)/);
   assert.match(text, /any\(\.statuses\[\]\?; \.context == "CI required" and \.state == "success"/);
   assert.ok(text.indexOf('"CI required" and .state == "success"') < text.indexOf('gh pr merge'));
   assert.match(text, /--match-head-commit "\$head"/);
-  const afterRebase = text.slice(text.indexOf('Rebased and pushed'), text.indexOf('Rebased and pushed') + 400);
-  assert.match(afterRebase, /merging after CI passes on it"\n\s+exit 0/);
-  // The bot's own push keeps run-ci, so the rebased head gets the same CI as before.
+  assert.ok(text.indexOf('Rebased and pushed') < text.indexOf('gh pr merge'));
+  // The bot's own push keeps run-ci and the other labels.
   assert.match(workflowText('pr_labels.yml'), /github\.event\.sender\.login != 'otzaria-bot\[bot\]'/);
   // A finished CI required run wakes automerge up, and it checks every labelled PR (its SHA is dev's).
   assert.match(text, /github\.event\.workflow\.name == 'CI required' && github\.event\.workflow_run\.conclusion == 'success'/);

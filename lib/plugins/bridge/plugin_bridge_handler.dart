@@ -15,6 +15,7 @@ import 'package:otzaria/plugins/bridge/plugin_bridge_adapter.dart';
 import 'package:otzaria/plugins/bridge/plugin_semantic_bridge.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/plugins/database/plugin_database_service.dart';
+import 'package:otzaria/plugins/bridge/plugin_reply_size_log.dart';
 
 class RateLimiter {
   int tokens = 50;
@@ -85,9 +86,9 @@ class PluginBridgeHandler {
     );
     controller.addJavaScriptHandler(
       handlerName: 'otzaria_rpc',
-      callback: (args) async {
+      callback: (List<dynamic> args) async {
         final downloadPage = adapter.downloadPageGeneration;
-        return _handleRpc(
+        final reply = await _handleRpc(
           args,
           eventSink: (topic, payload) async {
             await controller.evaluateJavascript(
@@ -99,8 +100,41 @@ class PluginBridgeHandler {
             );
           },
         );
+        return encodeReply(
+          reply,
+          pluginId: plugin.pluginId,
+          request: args.firstOrNull,
+        );
       },
     );
+  }
+
+  /// התשובה ל-JavaScript כ-JSON: אותו jsonEncode שהיה רץ בתוך
+  /// flutter_inappwebview (JavaScriptHandlerJsonResult.encode), פעם אחת, כאן,
+  /// כדי לדעת את הגודל. תשובה גדולה נרשמת ב-[PluginReplySizeLog] (#8537).
+  @visibleForTesting
+  static JavaScriptHandlerJsonResult encodeReply(
+    Object? reply, {
+    required String pluginId,
+    required Object? request,
+  }) {
+    final clock = Stopwatch()..start();
+    final json = JavaScriptHandlerJsonResult.encode(reply);
+    clock.stop();
+    if (json.length >= PluginReplySizeLog.largeReplyChars) {
+      final method = request is Map ? request['method'] : null;
+      PluginReplySizeLog.record(
+        pluginId: pluginId,
+        method: methodPermissions.containsKey(method)
+            ? method as String
+            : 'unknown',
+        replyChars: json.length,
+        encode: clock.elapsed,
+      );
+    }
+    return reply is JavaScriptHandlerJsonResult
+        ? reply
+        : JavaScriptHandlerJsonResult(json);
   }
 
   @visibleForTesting
@@ -249,8 +283,7 @@ class PluginBridgeHandler {
         semantic || extractZstd || download || libraryMetadata || calendarTimes
         ? adapter.pageToken
         : null;
-    final revocationGeneration =
-        extractZstd || libraryMetadata || calendarTimes
+    final revocationGeneration = extractZstd || libraryMetadata || calendarTimes
         ? PluginRegistryRepository.fileAccessGenerationForPlugin(
             plugin.pluginId,
           )

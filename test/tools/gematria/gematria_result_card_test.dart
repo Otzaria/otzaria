@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/tools/gematria/gematria_search.dart';
 import 'package:otzaria/tools/gematria/models/gematria_search_result.dart';
 import 'package:otzaria/tools/gematria/widgets/gematria_result_card.dart';
@@ -69,6 +71,47 @@ void main() {
       );
       expect(badge.height, greaterThanOrEqualTo(painter.height));
       expect(badge.width, greaterThanOrEqualTo(painter.width));
+    });
+  }
+
+  // #8469: פסוק עם טעמים בגופן שאינו ממפה אותם נופל לגופן ברירת המחדל,
+  // כמו בספר; בלי טעמים הגופן שנבחר נשאר.
+  for (final (label, text, expected) in [
+    ('עם טעמים', 'בְּרֵאשִׁ֖ית בָּרָ֣א', AppFonts.defaultFont),
+    ('בניקוד בלבד', 'בְּרֵאשִׁית בָּרָא', 'Rubik'),
+  ]) {
+    testWidgets('תצוגה מקדימה $label בגופן רוביק', (tester) async {
+      final bloc = StubSettingsBloc(
+        SettingsState.initial().copyWith(fontFamily: 'Rubik'),
+      );
+      addTearDown(bloc.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BlocProvider<SettingsBloc>.value(
+            value: bloc,
+            child: Scaffold(
+              body: GematriaResultCard(
+                number: 1,
+                result: GematriaSearchResult(
+                  bookTitle: 'בראשית',
+                  internalPath: 'בראשית, פרק א, פסוק א',
+                  preview: text,
+                  data: SearchResult(file: 'בראשית.txt', line: 1, text: text),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final preview = tester.widget<RichText>(
+        find.byWidgetPredicate(
+          (w) => w is RichText && w.text.toPlainText().contains(text),
+        ),
+      );
+      // Text.rich עוטף את ה-TextSpan של הכרטיס בסגנון ברירת המחדל.
+      final card = (preview.text as TextSpan).children!.single as TextSpan;
+      expect(card.style?.fontFamily, expected);
     });
   }
 }

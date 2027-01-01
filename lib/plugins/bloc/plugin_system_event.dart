@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:equatable/equatable.dart';
+import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/services/plugin_install_report_service.dart';
@@ -149,18 +150,42 @@ class CancelPluginInstall extends PluginSystemEvent {
   ];
 }
 
-class UninstallPluginRequested extends PluginSystemEvent {
-  final String pluginId;
+/// הסרת תוסף אחד או יותר אחרי אישור אחד. תוסף פיתוח רק מנותק. תוסף שהסרתו
+/// נכשלה אינו עוצר את האחרים, ובסוף מוצגת הודעה אחת.
+class UninstallPluginsRequested extends PluginSystemEvent {
+  /// ההתקנות שהמשתמש אישר להסיר. התקנה שהוחלפה מאז באותו מזהה אינה מוסרת.
+  final List<InstalledPlugin> plugins;
+
+  /// להסיר רק מי שעדיין אינו בשימוש ברגע ההסרה.
+  final bool onlyIfUnused;
+
+  /// תוספים שסומנו במפורש כשהיו בשימוש, ולכן הוחרגו מבדיקת אי-שימוש.
+  final Set<String> chosenInUse;
+
+  bool requiresUnused(String pluginId) =>
+      onlyIfUnused && !chosenInUse.contains(pluginId);
 
   /// רק כשהמשתמש אישר במפורש גם את מחיקת טיוטות התיקון שלא נשלחו.
   final bool deleteCorrectionDrafts;
-  const UninstallPluginRequested(
-    this.pluginId, {
+  const UninstallPluginsRequested(
+    this.plugins, {
     this.deleteCorrectionDrafts = false,
+    this.onlyIfUnused = false,
+    this.chosenInUse = const {},
   });
 
   @override
-  List<Object?> get props => [pluginId, deleteCorrectionDrafts];
+  List<Object?> get props => [
+    for (final plugin in plugins) ...[
+      plugin.pluginId,
+      plugin.installedAt,
+      plugin.installPath,
+      plugin.updatedAt,
+    ],
+    deleteCorrectionDrafts,
+    onlyIfUnused,
+    chosenInUse,
+  ];
 }
 
 /// איפוס כל הנתונים שהתוסף אגר (KV, רשומות שפורסמו, התראות, קבצים) בלי להסירו.
@@ -225,7 +250,7 @@ class UnpinPluginFromNavRailRequested extends PluginSystemEvent {
   List<Object?> get props => [pluginId];
 }
 
-/// קובע האם תוסף מוצג במסך הכלים.
+/// קובע האם תוסף מוצג בחלונית ההרחבות.
 class SetPluginShowInToolsRequested extends PluginSystemEvent {
   final String pluginId;
   final bool showInTools;

@@ -16,6 +16,7 @@ import 'package:otzaria/pdf_book/view/pdf_commentary_panel.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_bloc.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_event.dart' as pdf_events;
 import 'package:otzaria/pdf_book/view/pdf_search_screen.dart';
+import 'package:otzaria/pdf_book/view/pdf_thumbnails_screen.dart';
 import 'package:otzaria/pdf_book/utils/centered_text_search_session.dart';
 import 'package:otzaria/pdf_book/utils/pdf_font_fallback.dart';
 import 'package:otzaria/pdf_book/view/pdf_outlines_screen.dart';
@@ -29,7 +30,6 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
-import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
@@ -38,6 +38,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../helpers/pdf_non_embedded_hebrew_fixture.dart';
+import '../test_helpers/empty_tabs_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -152,7 +153,7 @@ void main() {
     DataRepository.instance.library = Future.value(
       Library(categories: const []),
     );
-    final tabsBloc = TabsBloc(repository: _TabsRepository());
+    final tabsBloc = TabsBloc(repository: EmptyTabsRepository());
     tabsBloc.emit(TabsState(tabs: [tab], currentTabIndex: 0));
     final settings = _SettingsBloc();
     final tour = TourCubit();
@@ -514,6 +515,33 @@ void main() {
     expect(screenBuilds, 0);
   });
 
+  testWidgets('switching a tab of the left pane does not rebuild the screen', (
+    tester,
+  ) async {
+    await openRestored(tester, '', initiallyOpen: true);
+    final controller = tester
+        .widget<NavPanelTabHeader>(find.byType(NavPanelTabHeader))
+        .controller;
+    // דף שלא על המסך לא נבנה, ואז אין מה לבדוק בו.
+    bool thumbnailsOpen() => tester
+        .widgetList<ThumbnailsView>(find.byType(ThumbnailsView))
+        .any((view) => view.isPaneOpen);
+    expect(thumbnailsOpen(), isFalse);
+    var screenBuilds = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is PdfBookScreen) screenBuilds++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    for (final index in [2, 1, 0]) {
+      controller.index = index;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(thumbnailsOpen(), index == 2, reason: 'tab $index');
+    }
+    debugOnRebuildDirtyWidget = null;
+    expect(screenBuilds, 0);
+  });
+
   testWidgets('opening then closing before a frame keeps focus on the PDF', (
     tester,
   ) async {
@@ -550,15 +578,6 @@ void main() {
     expect(find.byType(PdfBookSearchView), findsOneWidget);
     expect(searcherOf(tester).matches, hasLength(2));
   });
-}
-
-class _TabsRepository implements TabsRepository {
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    if (invocation.memberName == #loadTabs) return [];
-    if (invocation.memberName == #loadCurrentTabIndex) return 0;
-    return Future<void>.value();
-  }
 }
 
 class _SettingsBloc extends Bloc<SettingsEvent, SettingsState>

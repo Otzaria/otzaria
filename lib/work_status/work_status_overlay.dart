@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/work_status/work_status_cubit.dart';
@@ -225,11 +228,14 @@ class _PrimaryItemRow extends StatelessWidget {
                 ),
                 if (item.detail != null) ...[
                   const SizedBox(height: 4),
-                  Text(
-                    item.detail!,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: colorScheme.primary,
-                      fontWeight: FontWeight.w600,
+                  _SteadySize(
+                    resetKey: _steadyKey(context, item),
+                    child: Text(
+                      item.detail!,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -363,11 +369,14 @@ class _WorkItemRowState extends State<_WorkItemRow> {
             ],
             if (_expanded && item.detail != null) ...[
               const SizedBox(height: 6),
-              Text(
-                item.detail!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.primary,
-                  fontWeight: FontWeight.w600,
+              _SteadySize(
+                resetKey: _steadyKey(context, item),
+                child: Text(
+                  item.detail!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -422,5 +431,70 @@ class _ItemActionButton extends StatelessWidget {
             tooltip: action.tooltip,
             onPressed: action.onPressed,
           );
+  }
+}
+
+/// מתי [_SteadySize] מתאפס: עבודה אחרת, מצב אחר או גודל טקסט אחר.
+String _steadyKey(BuildContext context, WorkStatusItem item) =>
+    '${item.id}:${item.kind.name}:${MediaQuery.textScalerOf(context)}';
+
+/// שורת פירוט שמתקצרת ומתארכת בכל עדכון (חילוץ PDF) הזיזה את החלונית (#8546):
+/// היא לא מתכווצת עד [resetKey] אחר או רוחב זמין אחר (חלון שגודלו השתנה).
+class _SteadySize extends SingleChildRenderObjectWidget {
+  const _SteadySize({required this.resetKey, required super.child});
+
+  final Object resetKey;
+
+  @override
+  _RenderSteadySize createRenderObject(BuildContext context) =>
+      _RenderSteadySize(resetKey);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderSteadySize renderObject,
+  ) => renderObject.resetKey = resetKey;
+}
+
+class _RenderSteadySize extends RenderProxyBox {
+  _RenderSteadySize(this._resetKey);
+
+  Object _resetKey;
+  double? _maxWidth;
+  Size _min = Size.zero;
+
+  set resetKey(Object value) {
+    if (value == _resetKey) return;
+    _resetKey = value;
+    _min = Size.zero;
+    markNeedsLayout();
+  }
+
+  BoxConstraints _steady(BoxConstraints constraints) => BoxConstraints(
+    minWidth: _min.width,
+    minHeight: _min.height,
+  ).enforce(constraints);
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      child?.getDryLayout(_steady(constraints)) ?? constraints.smallest;
+
+  @override
+  void performLayout() {
+    if (constraints.maxWidth != _maxWidth) {
+      _maxWidth = constraints.maxWidth;
+      _min = Size.zero;
+    }
+    final child = this.child;
+    if (child == null) {
+      size = constraints.smallest;
+      return;
+    }
+    child.layout(_steady(constraints), parentUsesSize: true);
+    size = child.size;
+    _min = Size(
+      math.max(_min.width, size.width),
+      math.max(_min.height, size.height),
+    );
   }
 }

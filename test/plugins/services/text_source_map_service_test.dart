@@ -25,6 +25,58 @@ void main() {
     expect(map.mappings.single.sourceEnd.utf16, 4);
   });
 
+  group('הערה מוטמעת שאינה מוצגת בשורה', () {
+    const raw =
+        'אמר רבא<sup class="footnote-marker">1</sup>'
+        '<i class="footnote">כן הוא בכ"י</i> הלכה כך';
+    PluginTextSourceMap build(RenderSettings settings) => service.build(
+      bookId: 'book',
+      sectionIndex: 0,
+      rawText: raw,
+      settings: settings,
+    );
+    String source(PluginTextSourceMap map, String shown) {
+      final at = map.renderedText.indexOf(shown);
+      final start = map.renderedText.substring(0, at).characters.length;
+      return map.sourceText.characters
+          .getRange(
+            service.renderedBoundaryToSource(map, start, selectionStart: true),
+            service.renderedBoundaryToSource(
+              map,
+              start + shown.characters.length,
+            ),
+          )
+          .string;
+    }
+
+    test('גוף ההערה הוא מקטע נסתר אחד, במקומו', () {
+      final map = build(const RenderSettings(formatParentheses: false));
+      final hidden = map.mappings.where(
+        (s) => s.kind == PluginTextSourceMapKind.hidden,
+      );
+      expect(hidden, hasLength(1));
+      expect(
+        map.sourceText.substring(
+          hidden.single.sourceStart.utf16,
+          hidden.single.sourceEnd.utf16,
+        ),
+        'כן הוא בכ"י',
+      );
+    });
+
+    test('מילה לפני ההערה ואחריה ממופה למילה עצמה', () {
+      for (final settings in const [
+        RenderSettings(),
+        RenderSettings(removePunctuation: true),
+        RenderSettings(hideNoteMarkers: true),
+      ]) {
+        final map = build(settings);
+        expect(source(map, 'רבא'), 'רבא');
+        expect(source(map, 'הלכה'), 'הלכה');
+      }
+    });
+  });
+
   test('ניקוד ורצפי אימוג׳י נשארים גרפמות שלמות במיפוי דו־כיווני', () {
     const raw = 'אָב👩‍👩‍👧‍👦🇮🇱גְד';
     final map = service.build(
@@ -175,5 +227,86 @@ void main() {
 
     expect(second.sourceTextHash, first.sourceTextHash);
     expect(second.renderedTextHash, first.renderedTextHash);
+  });
+
+  test('סמן שנפתח באות של המילה שאחריו אינו חלק מהמילה', () {
+    String shownFor(String source, String shown, String word) {
+      final map = service.buildFromProcessedHtml(
+        bookId: 'book',
+        sectionIndex: 0,
+        rawText: source,
+        processedHtml: shown,
+      );
+      final at = source.indexOf(word);
+      return map.renderedText.substring(
+        service.sourceBoundaryToRendered(map, at, rangeStart: true),
+        service.sourceBoundaryToRendered(map, at + word.length),
+      );
+    }
+
+    const source = 'תנו רבנן הלכה למשה מסיני';
+    for (final shown in [
+      'תנו רבנן ההלכה למשה מסיני',
+      'תנו רבנן הה הלכה למשה מסיני',
+      'תנו רבנן (ה) הלכה למשה מסיני',
+    ]) {
+      expect(shownFor(source, shown, 'הלכה'), 'הלכה', reason: shown);
+      expect(shownFor(source, shown, 'רבנן'), 'רבנן', reason: shown);
+      expect(shownFor(source, shown, 'למשה'), 'למשה', reason: shown);
+    }
+    // סמן בסוף מילה, שזהה לאות האחרונה שלה.
+    expect(shownFor(source, 'תנו רבנן הלכהה למשה מסיני', 'הלכה'), 'הלכה');
+  });
+
+  test('תוספת ארוכה מחלון היישור אינה מזיזה את המילים שאחריה', () {
+    const source = 'אמר רבא הלכה כבית הלל בכל מקום ובכל זמן';
+    for (final length in [63, 64, 65, 400]) {
+      final added = ('קצר ' * length).substring(0, length);
+      for (final (from, to) in [
+        (source, 'אמר רבא $added הלכה כבית הלל בכל מקום ובכל זמן'),
+        ('אמר רבא $added הלכה כבית הלל בכל מקום ובכל זמן', source),
+      ]) {
+        final map = service.buildFromProcessedHtml(
+          bookId: 'book',
+          sectionIndex: 0,
+          rawText: from,
+          processedHtml: to,
+        );
+        final at = from.indexOf('הלל');
+        expect(
+          map.renderedText.substring(
+            service.sourceBoundaryToRendered(map, at, rangeStart: true),
+            service.sourceBoundaryToRendered(map, at + 3),
+          ),
+          'הלל',
+          reason: '$length',
+        );
+      }
+    }
+  });
+
+  test('היישור חוזר לטקסט אחרי הבדלים קצרים ותוספת ארוכה', () {
+    final prefixSource = 'אב' * 300;
+    final prefixDisplay = 'אג' * 300;
+    const separator = ' ואז מופיע המשפט הבא: ';
+    const suffix = 'הלכה כבית הלל בכל מקום ובכל זמן';
+    final insertion = 'תוספת ' * 400;
+    final source = '$prefixSource$separator$suffix';
+    final display = '$prefixDisplay$separator$insertion$suffix';
+    final map = service.buildFromProcessedHtml(
+      bookId: 'book',
+      sectionIndex: 0,
+      rawText: source,
+      processedHtml: display,
+    );
+    final start = source.indexOf(suffix);
+    expect(
+      service.sourceBoundaryToRendered(map, start, rangeStart: true),
+      display.indexOf(suffix),
+    );
+    expect(
+      service.sourceBoundaryToRendered(map, start + suffix.length),
+      display.length,
+    );
   });
 }

@@ -86,7 +86,7 @@ Future<(TextBookTab, _Bloc)> _mount(
   final settings = StubSettingsBloc(SettingsState.initial());
   // מסך שאינו הקריאה: התצוגה לא מבקשת פוקוס ואינה נזקקת ל-TabsBloc.
   final navigation = StubNavigationBloc(
-    const NavigationState(currentScreen: Screen.library),
+    const NavigationState(currentScreen: Screen.settings),
   );
   final tab = TextBookTab(book: initial.book, index: 0);
   addTearDown(bloc.close);

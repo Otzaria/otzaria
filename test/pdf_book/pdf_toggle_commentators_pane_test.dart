@@ -30,7 +30,6 @@ import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
-import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/user_content_import/models/user_import_models.dart';
 import 'package:otzaria/user_content_import/repository/user_content_repository.dart';
@@ -41,6 +40,7 @@ import 'package:pdfrx/pdfrx.dart';
 import '../helpers/memory_settings_cache.dart';
 import '../helpers/pdf_viewer_mounted.dart';
 import '../helpers/seforim_fixture_db.dart';
+import '../test_helpers/empty_tabs_repository.dart';
 import '../test_helpers/pdf_document_dispose.dart';
 import '../test_helpers/stub_settings_bloc.dart';
 
@@ -125,7 +125,7 @@ void main() {
       book: PdfBook(title: title, path: file.path, categoryId: categoryId),
       pageNumber: 1,
     )..activeCommentators.addAll(selectedCommentators);
-    final tabsBloc = TabsBloc(repository: _TabsRepository());
+    final tabsBloc = TabsBloc(repository: EmptyTabsRepository());
     // ignore: invalid_use_of_visible_for_testing_member
     tabsBloc.emit(TabsState(tabs: [tab], currentTabIndex: 0));
     final settings = StubSettingsBloc(
@@ -377,13 +377,4 @@ class _DelayedPdfOpen implements PdfrxEntryFunctions {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _TabsRepository implements TabsRepository {
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    if (invocation.memberName == #loadTabs) return [];
-    if (invocation.memberName == #loadCurrentTabIndex) return 0;
-    return Future<void>.value();
-  }
 }

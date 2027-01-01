@@ -145,7 +145,7 @@ document.fonts.add(await face.load());
 
 **חשוב להבין:** אין API שמחזיר לתוסף קובץ SVG של אייקון. אוצריא מציירת **בצד שלה** אייקונים משתי ספריות — [אוצריא](https://github.com/Otzaria/otzaria_icons) ו-[FluentUI System Icons](https://github.com/microsoft/fluentui-system-icons) — בכל מקום שהתוסף מצהיר עליו. בתוך ה-WebView עצמו — האייקונים הם שלך (SVG inline).
 
-### מקום 1 — אייקון הטאב במסך "כלים"
+### מקום 1 — אייקון הטאב והקובייה בחלונית "הרחבות"
 
 מוצהר ב-`manifest.json`. שם מכל אחת משתי הספריות, בגודל 24, המסתיים ב-`_24_regular` או `_24_filled`:
 

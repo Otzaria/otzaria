@@ -8,9 +8,8 @@ class LibraryState extends Equatable {
   final Library? library;
   final bool isLoading;
 
-  /// שגיאת הפעולה האחרונה. מתאפסת אחרי כל copyWith, אחרת מסך הספרייה נתקע עליה.
+  /// שגיאת הפעולה האחרונה. מתאפסת אחרי כל copyWith, אחרת חלונית הספרייה נתקעת עליה.
   final String? error;
-  final Category? currentCategory;
   final List<Book>? searchResults;
 
   /// קטגוריות שכותרתן תואמת לשאילתה — קבוצת "תיקיות" אחרי הספרים בתוצאות.
@@ -25,10 +24,6 @@ class LibraryState extends Equatable {
   final LibrarySearchScope searchScope;
   final List<String>? selectedTopics;
   final Set<LibraryMatchFilter> selectedMatchFilters;
-  final Book? previewBook;
-
-  /// תיקייה שנבחרה לתצוגה מקדימה. בלעדית ל-[previewBook] — בחירת אחד מנקה את השני.
-  final Category? previewCategory;
 
   /// ספרים חדשים שנמצאו ברענון ודורשים אינדוקס. מתאפס אחרי כל copyWith.
   final List<Book>? newBooksToIndex;
@@ -59,7 +54,6 @@ class LibraryState extends Equatable {
     this.library,
     this.isLoading = false,
     this.error,
-    this.currentCategory,
     this.searchResults,
     this.searchCategoryResults,
     this.searchMatchKinds,
@@ -68,8 +62,6 @@ class LibraryState extends Equatable {
     this.searchScope = const LibrarySearchScope(),
     this.selectedTopics,
     this.selectedMatchFilters = const {},
-    this.previewBook,
-    this.previewCategory,
     this.newBooksToIndex,
     this.changedBooksToIndex,
     this.booksToCheckForIndex,
@@ -84,7 +76,7 @@ class LibraryState extends Equatable {
   /// יכול להיות מציין מקום או עץ שנמצא בתהליך החלפה.
   Library? get loadedLibrary => isLoading ? null : library;
 
-  /// התאמה לסינון הפעיל בתוצאות, בתצוגה המקדימה ובפתיחה מהמקלדת.
+  /// התאמה לסינון הפעיל בתוצאות.
   bool matchesSearchBook(Book book) {
     if (!searchScope.matchesBook(book)) return false;
     if (!LibraryMatchFilter.showsBook(
@@ -104,8 +96,7 @@ class LibraryState extends Equatable {
   static bool reloadCompleted(LibraryState previous, LibraryState current) =>
       previous.isLoading && !current.isLoading && current.library != null;
 
-  /// לעצים שמציגים את הקטלוג בלבד: חיפוש, ניווט ותצוגה מקדימה במסך הספרייה
-  /// אינם משנים אותם.
+  /// לעצים שמציגים את הקטלוג בלבד: חיפוש בחלונית הספרייה אינו משנה אותם.
   static bool catalogChanged(LibraryState previous, LibraryState current) =>
       !identical(previous.library, current.library) ||
       previous.isLoading != current.isLoading ||
@@ -286,7 +277,6 @@ class LibraryState extends Equatable {
 
     return LibraryState(
       library: placeholderLibrary,
-      currentCategory: placeholderLibrary,
       isLoading: true,
     );
   }
@@ -294,12 +284,10 @@ class LibraryState extends Equatable {
   /// המחבר שספריו מוצגים כעת; בהקלדת שאילתה התצוגה נסגרת.
   String? get activeAuthorFilter => searchQuery == '' ? authorFilter : null;
 
-  /// [clearPreviewBook] מאפס את התצוגה המקדימה (ספר ותיקייה); בלי הדגל null נשמר.
   LibraryState copyWith({
     Library? library,
     bool? isLoading,
     String? error,
-    Category? currentCategory,
     List<Book>? searchResults,
     List<Category>? searchCategoryResults,
     Map<Book, int>? searchMatchKinds,
@@ -309,9 +297,6 @@ class LibraryState extends Equatable {
     LibrarySearchScope? searchScope,
     List<String>? selectedTopics,
     Set<LibraryMatchFilter>? selectedMatchFilters,
-    Book? previewBook,
-    Category? previewCategory,
-    bool clearPreviewBook = false,
     List<Book>? newBooksToIndex,
     List<Book>? changedBooksToIndex,
     List<Book>? booksToCheckForIndex,
@@ -325,7 +310,6 @@ class LibraryState extends Equatable {
       library: library ?? this.library,
       isLoading: isLoading ?? this.isLoading,
       error: error,
-      currentCategory: currentCategory ?? this.currentCategory,
       searchResults: searchResults,
       searchCategoryResults: searchCategoryResults,
       // שייך לרשימת התוצאות עצמה, ולכן נשמר כל עוד היא נשמרת.
@@ -341,12 +325,6 @@ class LibraryState extends Equatable {
       selectedTopics: selectedTopics ?? this.selectedTopics,
       searchScope: searchScope ?? this.searchScope,
       selectedMatchFilters: selectedMatchFilters ?? this.selectedMatchFilters,
-      previewBook: clearPreviewBook || previewCategory != null
-          ? null
-          : (previewBook ?? this.previewBook),
-      previewCategory: clearPreviewBook || previewBook != null
-          ? null
-          : (previewCategory ?? this.previewCategory),
       newBooksToIndex: newBooksToIndex, // null = אין ספרים לאינדוקס
       changedBooksToIndex: changedBooksToIndex, // null = אין ספרים שהשתנו
       booksToCheckForIndex: booksToCheckForIndex,
@@ -363,7 +341,6 @@ class LibraryState extends Equatable {
     library,
     isLoading,
     error,
-    currentCategory,
     searchResults,
     searchCategoryResults,
     searchMatchKinds,
@@ -372,8 +349,6 @@ class LibraryState extends Equatable {
     searchScope,
     selectedTopics,
     selectedMatchFilters,
-    previewBook,
-    previewCategory,
     newBooksToIndex,
     changedBooksToIndex,
     booksToCheckForIndex,

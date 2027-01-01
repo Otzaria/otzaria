@@ -13,6 +13,7 @@ import 'package:logging/logging.dart';
 import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
 import 'package:otzaria/settings/services/custom_folders/custom_folder.dart';
+import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/bookmarks/repository/bookmark_repository.dart';
 import 'package:otzaria/data/data_providers/hive_data_provider.dart';
@@ -32,6 +33,8 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
+import 'package:otzaria/plugins/services/plugin_installation_lock.dart';
+import 'package:otzaria/plugins/services/plugin_installer_service.dart';
 import 'package:otzaria/plugins/services/plugin_manifest_validator.dart';
 import 'package:otzaria/plugins/services/plugin_user_folder_grants.dart';
 import 'package:otzaria/plugins/services/plugin_report_service.dart';
@@ -79,6 +82,8 @@ class BackupStatus {
 
 /// Service for backing up and restoring app data
 class BackupService {
+  static const _settingsResetBackupSuffix = '_reset_manual.json';
+
   static final Logger _logger = Logger('BackupService');
 
   /// תקרת סך תוכן התוספים בגיבוי אחד. עם [BackupStore] הבייטים נכתבים כ-blob
@@ -114,6 +119,7 @@ class BackupService {
   ///
   /// [isAutoBackup] — גיבוי אוטומטי כפוף לרוטציה; גיבוי ידני מסומן בשם הקובץ
   /// (`_manual`) והרוטציה לא נוגעת בו לעולם.
+  /// [beforeSettingsReset] מסמן גיבוי ייעודי, ומונע כתיבה אם סעיף מבוקש נכשל.
   static Future<
     ({
       String path,
@@ -130,6 +136,7 @@ class BackupService {
     required bool includeShamorZachor,
     required bool includePlugins,
     bool isAutoBackup = false,
+    bool beforeSettingsReset = false,
   }) async {
     await debugBeforeCreateBackup?.call();
     final skippedSections = <String>[];
@@ -138,7 +145,10 @@ class BackupService {
       final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
       final backupDir = await getBackupDirectory();
       final suffix = isAutoBackup ? '' : '_manual';
-      final backupFileName = 'otzaria_backup_$timestamp$suffix.json';
+      final fileEnding = beforeSettingsReset
+          ? _settingsResetBackupSuffix
+          : '$suffix.json';
+      final backupFileName = 'otzaria_backup_$timestamp$fileEnding';
       final backupPath = p.join(backupDir, backupFileName);
       // גיבוי ידני חייב להיות קובץ עצמאי שניתן להעתיק למחשב אחר — קבצי
       // התוספים מוטמעים בו כ-base64. גיבוי אוטומטי מפנה ל-blobs במחסן.
@@ -147,19 +157,20 @@ class BackupService {
       _logger.info('Creating backup at: $backupPath');
       _logger.info('Backup directory: $backupDir');
 
+      final includes = {
+        'settings': includeSettings,
+        'bookmarks': includeBookmarks,
+        'history': includeHistory,
+        'notes': includeNotes,
+        'workspaces': includeWorkspaces,
+        'shamorZachor': includeShamorZachor,
+        'plugins': includePlugins,
+      };
       final backupData = <String, dynamic>{
         'version': '2.0',
         'timestamp': timestamp,
         'origin': isAutoBackup ? 'auto' : 'manual',
-        'includes': {
-          'settings': includeSettings,
-          'bookmarks': includeBookmarks,
-          'history': includeHistory,
-          'notes': includeNotes,
-          'workspaces': includeWorkspaces,
-          'shamorZachor': includeShamorZachor,
-          'plugins': includePlugins,
-        },
+        'includes': includes,
       };
 
       // Backup settings
@@ -266,9 +277,16 @@ class BackupService {
         backupData['shamorZachor'] = await _backupShamorZachor();
       }
 
+      if (beforeSettingsReset && skippedSections.isNotEmpty) {
+        throw StateError('Partial reset backup: ${skippedSections.join(', ')}');
+      }
+
       // הקובץ מצהיר על כל מה שחסר בו, גם החרגת תוספים קבועה, כדי ששחזור ידווח.
       final partialSections = [
         ...skippedSections,
+        if (beforeSettingsReset)
+          for (final entry in includes.entries)
+            if (!entry.value) entry.key,
         if (oversizedPlugins.isNotEmpty && !skippedSections.contains('plugins'))
           'plugins',
       ];
@@ -396,6 +414,8 @@ class BackupService {
     SettingsRepository.keyGoogleCalendarLastSync,
     // מטמון מהחנות; גיבוי אינו רשאי לסמן תוסף כמאומת.
     SettingsRepository.keyPluginStoreTrust,
+    // השימוש בתוספים נמדד במכשיר הזה, ולא במכשיר שממנו נלקח הגיבוי.
+    SettingsRepository.keyPluginUsage,
     // אסימון גישה חי ליומן Google — אין להטמיע אותו בקובץ גיבוי נייד.
     // ההתחברות נדרשת מחדש ביעד, ושאר הגדרות היומן משוחזרות.
     SettingsRepository.keyGoogleCalendarCredentialsJson,
@@ -1431,6 +1451,8 @@ class BackupService {
 
   /// Restore settings
   static Future<void> _restoreSettings(Map<String, dynamic> settings) async {
+    // אחרי איפוס, ברירות המחדל חייבות להיכתב לפני שהגיבוי מחליף אותן.
+    await SettingsRepository().initializeDefaultsIfNeeded();
     for (final entry in settings.entries) {
       // קובץ גיבוי ישן או ערוך עשוי להכיל מפתחות שהגיבוי אינו מייצא, כמו אמון
       // החנות בתוספים או נתיב ה-DB של מכשיר אחר; הם אינם משוחזרים לעולם.
@@ -1440,6 +1462,10 @@ class BackupService {
         continue;
       }
       await Settings.setValue(entry.key, entry.value);
+    }
+    final dynamicShortcuts = settings[DynamicShortcutRegistry.settingsKey];
+    if (dynamicShortcuts is String) {
+      DynamicShortcutRegistry.instance.loadFromJson(dynamicShortcuts);
     }
   }
 
@@ -1544,13 +1570,15 @@ class BackupService {
               var note = PersonalNote.fromJson(json);
               final missingWordAnchor = !json.containsKey(_noteAnchorKey);
               final missingPdfAnchor = !json.containsKey(_notePdfAnchorKey);
-              if (missingWordAnchor || missingPdfAnchor) {
+              final missingEvidence = !json.containsKey('anchorEvidence');
+              if (missingWordAnchor || missingPdfAnchor || missingEvidence) {
                 note = await _restoreNoteAnchoredAsBefore(
                   database,
                   note,
                   pendingNote: toWrite[note.id],
                   preserveWordAnchor: missingWordAnchor,
                   preservePdfAnchor: missingPdfAnchor,
+                  preserveEvidence: missingEvidence,
                 );
               }
               if (!json.containsKey('tags')) {
@@ -1606,6 +1634,7 @@ class BackupService {
     PersonalNote? pendingNote,
     required bool preserveWordAnchor,
     required bool preservePdfAnchor,
+    required bool preserveEvidence,
   }) async {
     try {
       final existing = pendingNote ?? await database.getNote(note.id);
@@ -1631,6 +1660,9 @@ class BackupService {
           (note.hasLocation ||
               note.lastKnownLineNumber == existing.lastKnownLineNumber)) {
         restored = restored.copyWith(pdfAnchor: existing.pdfAnchor);
+      }
+      if (preserveEvidence && restored.hasSameTextAnchor(existing)) {
+        restored = restored.copyWith(evidence: existing.evidence);
       }
       return restored;
     } catch (e) {
@@ -1665,21 +1697,11 @@ class BackupService {
     var restored = 0;
     final restoredIds = <String>{};
 
-    // בייבוא ממזג תוסף שכבר מותקן כאן אינו נדרס: ההתקנה המקומית עשויה להיות
-    // חדשה יותר, והנתונים שלה (kvStore) הם של המשתמש הזה.
-    final installedIds = counts == null
-        ? const <String>{}
-        : (await db.getAllInstalledPlugins()).map((p) => p.pluginId).toSet();
-
     for (final entry in pluginsData) {
       try {
         final installation = (entry['installation'] as Map)
             .cast<String, dynamic>();
         final pluginId = installation['plugin_id'] as String;
-        if (installedIds.contains(pluginId)) {
-          restoredIds.add(pluginId);
-          continue;
-        }
         // המזהה מגיע מקובץ הגיבוי ומרכיב נתיב שנמחק ב-recursive; מזהה כמו `..`
         // היה מוחק תיקייה שרירותית.
         if (!PluginManifestValidator.isValidPluginId(pluginId)) {
@@ -1691,6 +1713,7 @@ class BackupService {
         // packaged install, and runs only once the user enables it.
         installation
           ..['install_path'] = installPath
+          ..['updated_at'] = DateTime.now().toIso8601String()
           ..['enabled'] = 0
           ..['source_type'] = 'packaged'
           ..['dev_root_path'] = null;
@@ -1702,49 +1725,60 @@ class BackupService {
           skipFileValidation: true,
         );
 
-        // קבצים מגיבוי אינם ארכיון שהחנות חתמה עליו: אין סימון אמון.
-        await PluginTrustStore.instance.forget(pluginId);
-        // כתיבת קבצי התוסף (דריסת התקנה קיימת אם יש).
-        await _restoreDirFromBackup(
-          installPath,
-          (entry['files'] as Map?)?.cast<String, dynamic>() ?? const {},
-          stores,
-        );
+        // באותו תור של התקנות והסרות: הסרה שכבר התחילה לא תמחק את המשוחזר,
+        // והסרה שממתינה תזהה לפי זמן העדכון שזו כבר לא ההתקנה שאושרה.
+        final didRestore = await PluginInstallationLock.run(pluginId, () async {
+          // בייבוא ממזג שומרים גם על התקנה שהושלמה בזמן ההמתנה לנעילה.
+          if (counts != null && await db.getInstalledPlugin(pluginId) != null) {
+            return false;
+          }
+          await PluginInstallerService().resumeRemovalOf(pluginId);
+          // הגיבוי עצמו אינו מקנה סימון אמון; רק השוואה לארכיון החתום.
+          await PluginTrustStore.instance.forget(pluginId);
+          // כתיבת קבצי התוסף (דריסת התקנה קיימת אם יש).
+          await _restoreDirFromBackup(
+            installPath,
+            (entry['files'] as Map?)?.cast<String, dynamic>() ?? const {},
+            stores,
+          );
 
-        // כתיבת נתוני התוסף.
-        final dataPath = await AppPaths.getPluginDataPath(pluginId);
-        await _restoreDirFromBackup(
-          dataPath,
-          (entry['data'] as Map?)?.cast<String, dynamic>() ?? const {},
-          stores,
-        );
+          // כתיבת נתוני התוסף.
+          final dataPath = await AppPaths.getPluginDataPath(pluginId);
+          await _restoreDirFromBackup(
+            dataPath,
+            (entry['data'] as Map?)?.cast<String, dynamic>() ?? const {},
+            stores,
+          );
 
-        // רשומת ההתקנה.
-        await db.insertOrUpdatePlugin(plugin);
+          // רשומת ההתקנה.
+          await db.insertOrUpdatePlugin(plugin);
 
-        // הרשאות רשת והפעלה ברקע דורשות אישור מקומי אחרי שחזור.
-        // הרשאות נתיבים ב-_internal שייכות למכשיר שממנו נוצר הגיבוי.
-        final declared = plugin.manifest.permissions.toSet()
-          ..remove(pluginNetworkAccessPermission)
-          ..remove('network.localhost')
-          ..remove(pluginRunOnStartupPermission);
-        await db.importPluginAuxData(pluginId, {
-          'permissions': [
-            for (final row in entry['permissions'] as List? ?? const [])
-              if (declared.contains((row as Map)['permission'])) row,
-          ],
-          'kvStore': [
-            for (final row in entry['kvStore'] as List? ?? const [])
-              if ((row as Map)['namespace'] !=
-                      PluginUserFolderGrants.namespace &&
-                  _isRestorableKV(row))
-                row,
-          ],
-          'publishedRecords': entry['publishedRecords'],
+          // הרשאות רשת והפעלה ברקע דורשות אישור מקומי אחרי שחזור.
+          // הרשאות נתיבים ב-_internal שייכות למכשיר שממנו נוצר הגיבוי.
+          final declared = plugin.manifest.permissions.toSet()
+            ..remove(pluginNetworkAccessPermission)
+            ..remove('network.localhost')
+            ..remove(pluginRunOnStartupPermission);
+          await db.importPluginAuxData(pluginId, {
+            'permissions': [
+              for (final row in entry['permissions'] as List? ?? const [])
+                if (declared.contains((row as Map)['permission'])) row,
+            ],
+            'kvStore': [
+              for (final row in entry['kvStore'] as List? ?? const [])
+                if ((row as Map)['namespace'] !=
+                        PluginUserFolderGrants.namespace &&
+                    _isRestorableKV(row))
+                  row,
+            ],
+            'publishedRecords': entry['publishedRecords'],
+          });
+          return true;
         });
-
-        restored++;
         restoredIds.add(pluginId);
+        if (!didRestore) continue;
+        PluginRegistryRepository.notifyInventoryChanged();
+        restored++;
         counts?.plugins++;
       } catch (e) {
         _logger.warning('Failed to restore plugin entry: $e');
@@ -1978,15 +2012,16 @@ class BackupService {
     final includePlugins =
         Settings.getValue<bool>('key-backup-plugins') ?? true;
 
-    // "שחזור מהגיבוי האחרון" בוחר בחדש ביותר, ולכן גיבוי של נתונים שנמחקו
-    // מבחוץ לא יסתיר גיבוי שיש בו נתונים (issue #2610).
+    // גיבוי אוטומטי של נתונים שנמחקו מבחוץ לא יסתיר גיבוי רגיל שיש בו
+    // נתונים (issue #2610).
     final emptySections = await _emptyUserSections(
       bookmarks: includeBookmarks,
       history: includeHistory,
       notes: includeNotes,
       plugins: includePlugins,
     );
-    if (emptySections.isNotEmpty && await _latestBackupHasAny(emptySections)) {
+    if (emptySections.isNotEmpty &&
+        await _findLatestBackupWithAny(emptySections) != null) {
       _logger.warning(
         'Auto-backup skipped: no personal data, unlike the '
         'latest backup',
@@ -2094,22 +2129,26 @@ class BackupService {
             value is Map && value.isNotEmpty;
       });
 
-  /// האם בגיבוי החדש ביותר יש נתונים אישיים, לרבות תוכן תוספים.
-  static Future<bool> latestBackupHasUserData() => _latestBackupHasAny(const [
-    'bookmarks',
-    'bookmarkGroups',
-    'history',
-    'notes',
-    'plugins',
-  ]);
+  /// האם בגיבוי הרגיל החדש ביותר יש נתונים אישיים, לרבות תוכן תוספים.
+  static Future<bool> latestBackupHasUserData() async =>
+      await findLatestBackupWithUserData() != null;
 
-  /// האם באחד מ-[sections] של הגיבוי החדש ביותר יש פריטים. קובץ פגום — לא.
-  static Future<bool> _latestBackupHasAny(List<String> sections) async {
-    final backups = await getAvailableBackups();
-    if (backups.isEmpty) return false;
-    final path = backups.first.path;
+  /// מחזיר את קובץ הגיבוי הרגיל שיאפשר לשחזר את הנתונים האישיים.
+  static Future<String?> findLatestBackupWithUserData() =>
+      _findLatestBackupWithAny(const [
+        'bookmarks',
+        'bookmarkGroups',
+        'history',
+        'notes',
+        'plugins',
+      ]);
+
+  static Future<String?> _findLatestBackupWithAny(List<String> sections) async {
+    final backup = await _latestRegularBackup();
+    if (backup == null) return null;
+    final path = backup.path;
     try {
-      return await Isolate.run(() {
+      final hasData = await Isolate.run(() {
         final data = json.decode(File(path).readAsStringSync());
         return data is Map &&
             sections.any((s) {
@@ -2120,10 +2159,16 @@ class BackupService {
                       : value.isNotEmpty);
             });
       });
+      return hasData ? path : null;
     } catch (_) {
-      return false;
+      return null;
     }
   }
+
+  static Future<FileSystemEntity?> _latestRegularBackup() async =>
+      (await getAvailableBackups())
+          .where((backup) => !backup.path.endsWith(_settingsResetBackupSuffix))
+          .firstOrNull;
 
   /// Get list of available backups (ללא קובץ הארכיון)
   static Future<List<FileSystemEntity>> getAvailableBackups() async {
@@ -2142,15 +2187,14 @@ class BackupService {
   /// Analyzes the most recent backup and returns whether a new backup is recommended.
   static Future<BackupStatus> analyzeBackupStatus() async {
     try {
-      final backups = await getAvailableBackups();
-      if (backups.isEmpty) {
+      final latestFile = await _latestRegularBackup();
+      if (latestFile == null) {
         return const BackupStatus(
           lastBackupDate: null,
           hasSignificantChanges: false,
         );
       }
 
-      final latestFile = backups.first as File;
       final stat = await latestFile.stat();
       final backupDate = stat.modified;
 

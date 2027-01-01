@@ -92,7 +92,7 @@ jobs:
       - uses: ./.github/actions/setup-flutter
         if: needs.reconcile.outputs.semantic_refresh == 'true' && needs.reconcile.outputs.index_append != 'true' && needs.reconcile.outputs.append_pending != 'true' && needs.reconcile.outputs.repair != 'true'
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
       - name: Resolve manifest tool dependencies
         if: needs.reconcile.outputs.semantic_refresh == 'true' && needs.reconcile.outputs.index_append != 'true' && needs.reconcile.outputs.append_pending != 'true' && needs.reconcile.outputs.repair != 'true'
         run: flutter pub get --enforce-lockfile
@@ -174,7 +174,7 @@ jobs:
       - uses: ./.github/actions/setup-flutter
         if: needs.reconcile.outputs.semantic_refresh == 'true' || needs.reconcile.outputs.index_append == 'true'
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
       - name: Resolve manifest tool dependencies
         if: needs.reconcile.outputs.semantic_refresh == 'true' || needs.reconcile.outputs.index_append == 'true'
         run: flutter pub get --enforce-lockfile

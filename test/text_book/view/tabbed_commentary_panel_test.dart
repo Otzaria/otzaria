@@ -30,6 +30,7 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/view/commentary_list_base.dart';
 import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 
@@ -49,7 +50,7 @@ void main() {
 
   Widget buildPanel({
     int? initialTabIndex,
-    Widget? commentaryContent,
+    CommentaryContentBuilder? commentaryBuilder,
     Function(int)? onTabChanged,
     bool showSplitView = true,
     TextBookTab? tab,
@@ -84,7 +85,7 @@ void main() {
             openBookCallback: (_) {},
             fontSize: 18,
             showSearch: true,
-            commentaryContent: commentaryContent,
+            commentaryBuilder: commentaryBuilder,
             initialTabIndex: initialTabIndex,
             onTabChanged: onTabChanged,
             showSplitView: showSplitView,
@@ -179,10 +180,23 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      buildPanel(commentaryContent: const Text('exact page commentary')),
+      buildPanel(
+        commentaryBuilder: (_, buildList) => Column(
+          children: [
+            const Text('exact page commentary'),
+            Expanded(child: buildList([0])),
+          ],
+        ),
+      ),
     );
     await tester.pump();
     expect(find.text('exact page commentary'), findsOneWidget);
+    expect(
+      tester
+          .widget<CommentaryListBase>(find.byType(CommentaryListBase))
+          .indexes,
+      [0],
+    );
     expect(find.text('מפרשים'), findsOneWidget);
     expect(find.text('קישורים'), findsOneWidget);
     expect(find.text('הערות'), findsOneWidget);
@@ -508,7 +522,6 @@ void main() {
         LibraryState(
           library: Library(categories: [])..books.addAll(books),
           isLoading: false,
-          currentCategory: null,
         ),
       );
       addTearDown(bloc.close);
@@ -648,7 +661,6 @@ void main() {
         LibraryState(
           library: Library(categories: []),
           isLoading: false,
-          currentCategory: null,
         ),
       );
       addTearDown(emptyLibrary.close);

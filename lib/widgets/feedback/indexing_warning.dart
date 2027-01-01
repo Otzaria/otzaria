@@ -142,9 +142,13 @@ class IndexingWarningContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: TantivyDataProvider.instance.isInitialized,
-      builder: (context, providerInitialized, _) {
+    final provider = TantivyDataProvider.instance;
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        provider.isInitialized,
+        provider.indexedBooksAvailabilityChanges,
+      ]),
+      builder: (context, _) {
         return ValueListenableBuilder<bool>(
           valueListenable: TantivyDataProvider.instance.isIndexingDeferred,
           builder: (context, indexingDeferred, _) {
@@ -153,7 +157,7 @@ class IndexingWarningContainer extends StatelessWidget {
               builder: (context, state) {
                 final mode = resolveIndexingWarningMode(
                   state: state,
-                  providerInitialized: providerInitialized,
+                  providerInitialized: provider.isInitialized.value,
                   inProgressDismissed: inProgressDismissed,
                   indexingDeferred: indexingDeferred,
                 );

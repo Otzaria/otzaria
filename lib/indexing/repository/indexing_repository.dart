@@ -738,6 +738,7 @@ class IndexingRepository {
               onProgress(p.done, p.total);
             }
           },
+          onBooksWritten: _readIndexedBooks,
         ),
       );
       return indexing.value;
@@ -753,12 +754,14 @@ class IndexingRepository {
   static Future<void> _untilSearchable(
     SeforimBackend backend, {
     required void Function(IndexBuildProgress progress) onProgress,
+    required void Function() onBooksWritten,
   }) {
     final searchable = Completer<void>();
     final build = backend.buildLibraryIndex(
       onProgress: (p) {
         if (!searchable.isCompleted) onProgress(p);
       },
+      onBooksWritten: onBooksWritten,
       onSearchable: () {
         if (!searchable.isCompleted) searchable.complete();
       },
@@ -766,11 +769,14 @@ class IndexingRepository {
     return Future.any([build, searchable.future]);
   }
 
-  /// גם אחרי עצירה: מה שכבר נבנה זמין לחיפוש.
+  /// גם באמצע הבנייה ואחרי עצירה: מה שכבר נבנה זמין לחיפוש.
   Future<void> _readIndexedBooks() async {
     try {
+      final generation = _tantivyDataProvider.indexedFilePathsGeneration;
       final keys = await (await _writer()).getIndexedFilePaths();
-      _tantivyDataProvider.indexedFilePaths.addAll(keys);
+      if (generation == _tantivyDataProvider.indexedFilePathsGeneration) {
+        _tantivyDataProvider.addBuiltLibraryKeys(keys);
+      }
     } catch (e) {
       debugPrint('⚠️ רשימת הספרים שבאינדקס לא נקראה: $e');
     }
@@ -833,10 +839,8 @@ class IndexingRepository {
         indexedBooks: 0,
       );
     }
-    if (await diagnostics.measure(
-      IndexingStage.engineWait,
-      _blockIndexingOnOpenFailure,
-    )) {
+    // מה שהריצה הייתה מחליפה ובודקת נשמר לריצה שאחרי פתיחת האינדקס.
+    Future<IndexingRunResult> waitForIndex() async {
       await rememberChangedBooks(
         changedBooks,
         checkBooks: check.books,
@@ -847,6 +851,13 @@ class IndexingRepository {
         totalBooks: 0,
         indexedBooks: 0,
       );
+    }
+
+    if (await diagnostics.measure(
+      IndexingStage.engineWait,
+      _blockIndexingOnOpenFailure,
+    )) {
+      return waitForIndex();
     }
 
     final coversLibrary =
@@ -884,14 +895,23 @@ class IndexingRepository {
           failures: run.failures,
         );
       }
-      if (!await _buildLibraryIndex(
-        diagnostics,
-        cancellationGeneration: cancellationGeneration,
-        onWorkListReady: onWorkListReady,
-        onActualIndexingStarted: onActualIndexingStarted,
-        onProgress: onProgress,
-        onFinalizing: onFinalizing,
-      )) {
+      bool built;
+      try {
+        built = await _buildLibraryIndex(
+          diagnostics,
+          cancellationGeneration: cancellationGeneration,
+          onWorkListReady: onWorkListReady,
+          onActualIndexingStarted: onActualIndexingStarted,
+          onProgress: onProgress,
+          onFinalizing: onFinalizing,
+        );
+      } on HeldForExternalWrite {
+        if (cancellationGeneration == _cancellationGeneration) {
+          return waitForIndex();
+        }
+        built = false;
+      }
+      if (!built) {
         return IndexingRunResult.cancelled(
           processedBooks: 0,
           totalBooks: scope.length,

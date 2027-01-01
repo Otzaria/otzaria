@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' show max, min;
 
+import 'package:otzaria/pdf_book/utils/pdf_book_layout.dart';
 import 'package:otzaria/pdf_book/utils/pdf_font_fallback.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -934,7 +935,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
       child: PdfViewer(
         PdfFontFallback.documentRef(
           filePath,
-          initialPageNumber: widget.initialPdfPage ?? 1,
+          openingPages: [widget.initialPdfPage ?? 1],
           passwordProvider: () async =>
               mounted && identical(_pdfController, controller)
               ? passwordDialog(context)
@@ -957,7 +958,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
           horizontalCacheExtent: 0,
           verticalCacheExtent: 1,
           pageAnchor: PdfPageAnchor.top,
-          layoutStrategy: const SequentialPagesLayout(margin: 4, spacing: 4),
+          layoutStrategy: const ContinuousPagesLayout(margin: 4, spacing: 4),
           // כמו בקורא: ברירת המחדל של pdfrx (0.2) איטית פי 5 מגלגלת בטקסט.
           scrollByMouseWheel: 1.0,
           pagePaintCallbacks: [_paintPdfHighlights],

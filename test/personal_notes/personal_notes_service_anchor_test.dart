@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/services/personal_notes_service.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
+import 'package:otzaria/personal_notes/utils/note_anchor_utils.dart';
+import 'package:otzaria/personal_notes/utils/note_text_utils.dart';
 import 'package:otzaria/plugins/services/reader_selection_service.dart';
 import 'package:otzaria/plugins/services/text_source_map_service.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
@@ -20,14 +22,25 @@ class _MemoryNotesDb implements PersonalNotesDatabase {
   Future<void> insertNote(PersonalNote note) async => notes[note.id] = note;
 
   @override
-  Future<void> batchUpdateNotes(List<PersonalNote> changed) async {
-    for (final note in changed) {
+  Future<Set<String>> updateNoteLocations(
+    List<({PersonalNote was, PersonalNote now})> changed,
+  ) async {
+    for (final note in changed.map((c) => c.now)) {
       notes[note.id] = note;
     }
+    return const {};
   }
 
   @override
   Future<PersonalNote?> getNote(String id) async => notes[id];
+
+  @override
+  Future<void> updateNoteContent(PersonalNote note, {NoteOwnership? owns}) =>
+      updateNote(note);
+
+  @override
+  Future<void> updateNotePlace(PersonalNote note, {NoteOwnership? owns}) =>
+      updateNote(note);
 
   @override
   Future<void> updateNote(PersonalNote note) async => notes[note.id] = note;
@@ -191,12 +204,57 @@ void main() {
 
     final moved = (await service.loadNotes(
       bookId: 'ספר',
-      bookContent: "שורה ה' בלבד\nטקסט חדש עם יהוה",
+      bookContent: "שורה ה' בלבד\nפתיחה אחרת יהוה סוף",
     )).single;
 
     expect(moved.id, note.id);
     expect(moved.status, PersonalNoteStatus.located);
     expect(moved.lineNumber, 2);
+  });
+
+  test('הערה שמילתה נמחקה נשארת בשורה, גם כשהמשפט מצוטט במקום רחוק', () async {
+    final database = _MemoryNotesDb();
+    final service = PersonalNotesService(database: database, random: Random(1));
+    const line = 'ועוד שם אמר רבא הלכה כרבי עקיבא מחבירו ולא מחביריו';
+    final filler = List.filled(20, 'שורה אחרת').join('\n');
+    await service.addNote(
+      bookId: 'ספר',
+      bookContent: '$line\n$filler\n$line',
+      lineNumber: 1,
+      content: 'הערה',
+      contentPlain: 'הערה',
+      contentFormat: PersonalNoteContentFormat.plain,
+      selectedText: 'רבא',
+    );
+    final note = (await service.loadNotes(
+      bookId: 'ספר',
+      bookContent: '${line.replaceFirst('רבא ', '')}\n$filler\n$line',
+    )).single;
+    expect(note.status, PersonalNoteStatus.located);
+    expect(note.lineNumber, 1);
+  });
+
+  test('הערה על סימן שאינו אות נמצאת במקומו', () async {
+    final service = PersonalNotesService(
+      database: _MemoryNotesDb(),
+      random: Random(1),
+    );
+    const line = 'דבר* אחר';
+    final added = (await service.addNote(
+      bookId: 'ספר',
+      bookContent: line,
+      lineNumber: 1,
+      content: 'הערה',
+      contentPlain: 'הערה',
+      contentFormat: PersonalNoteContentFormat.plain,
+      selectedText: '*',
+    )).single;
+    final range = locateNoteWords(added, line)!;
+    expect(line.substring(range.start, range.end), '*');
+    expect(
+      (await service.loadNotes(bookId: 'ספר', bookContent: line)).single.status,
+      PersonalNoteStatus.located,
+    );
   });
 
   test('הערה ישנה שסומנה כחסרה בגלל פיסוק חוזרת לשורה המקורית', () async {
@@ -288,4 +346,152 @@ void main() {
       expect(moved.lastKnownLineNumber, isNull);
     },
   );
+
+  test('אקראי: עדכון של ספר נוסחאי אינו מזיז הערה למילים אחרות', () async {
+    const heads = [
+      'וידבר יהוה אל משה לאמר דבר אל בני ישראל ואמרת אליהם',
+      'אמר רבי יוחנן משום רבי שמעון בן יוחאי',
+      'תנו רבנן שלשה דברים נאמרו',
+      'מתני כיצד מעברין את הערים',
+    ];
+    const words = [
+      'אדם',
+      'בהמה',
+      'כסף',
+      'זהב',
+      'שדה',
+      'כרם',
+      'בית',
+      'עיר',
+      'דרך',
+      'מים',
+      'לחם',
+      'יין',
+    ];
+    final random = Random(11);
+    var found = 0, waiting = 0, similar = 0;
+    for (var round = 0; round < 1500; round++) {
+      final book = [
+        for (var i = 0; i < 30; i++)
+          [
+            heads[random.nextInt(heads.length)],
+            for (var w = 0; w < 8; w++) words[random.nextInt(words.length)],
+            '$i',
+          ].join(' '),
+      ];
+      final at = random.nextInt(book.length);
+      final line = book[at].split(' ');
+      final from = random.nextInt(line.length - 2);
+      int offsetIn(List<String> line, int word) =>
+          line.take(word).fold(0, (sum, w) => sum + w.length + 1);
+      final selected = line.sublist(from, from + 1 + random.nextInt(2));
+      final database = _MemoryNotesDb();
+      final service = PersonalNotesService(database: database, random: random);
+      await service.addNote(
+        bookId: 'ספר',
+        bookContent: book.join('\n'),
+        lineNumber: at + 1,
+        content: 'הערה',
+        contentPlain: 'הערה',
+        contentFormat: PersonalNoteContentFormat.plain,
+        selectedText: selected.join(' '),
+        selectionColumn: offsetIn(line, from),
+        requireWordAnchor: true,
+      );
+
+      // שורות שנוספו, ולפעמים גם מילה שנוספה בשורה עצמה או שורה שנמחקה.
+      final added = [0, 1, 2, 7][random.nextInt(4)];
+      final edit = random.nextInt(3);
+      final wordAt = random.nextInt(from + 1);
+      final now = [...book];
+      if (edit == 1) now[at] = ([...line]..insert(wordAt, 'תוספת')).join(' ');
+      if (edit == 2) now.removeAt(at);
+      now.insertAll(random.nextInt(at + 1), [
+        for (var i = 0; i < added; i++) 'שורה חדשה לגמרי $i',
+      ]);
+      final note = (await service.loadNotes(
+        bookId: 'ספר',
+        bookContent: now.join('\n'),
+      )).single;
+      final reason = '$round: ${selected.join(' ')} | ${book[at]}';
+      expect(note.isWordAnchored, isTrue, reason: reason);
+      if (note.status == PersonalNoteStatus.missing) {
+        waiting++;
+        continue;
+      }
+      if (edit == 2) {
+        // השורה נמחקה, ובמקומה שורה שגם ההקשר שלה כמעט זהה.
+        similar++;
+        continue;
+      }
+      found++;
+      expect(note.lineNumber, at + 1 + added, reason: reason);
+      final drawn = locateAnchor(
+        rawLine: now[at + added],
+        anchorText: note.anchorText!,
+        prefix: note.anchorPrefix,
+        suffix: note.anchorSuffix,
+        hintStart: note.anchorStart,
+      );
+      // מילה שנוספה סמוך מדי: ההערה בשורה שלה, בלי קו.
+      if (drawn == null) continue;
+      expect(
+        drawn.start,
+        edit == 1
+            ? offsetIn([...line]..insert(wordAt, 'תוספת'), from + 1)
+            : offsetIn(line, from),
+        reason: reason,
+      );
+    }
+    expect(found, greaterThan(700));
+    expect(waiting, greaterThan(100));
+    expect(similar, lessThan(50));
+  });
+
+  // הפסקה שבצילום של המדווח. סימני כיוון או רווח ברוחב אפס, בבחירה או בספר,
+  // אינם מאבדים את המילים והופכים את ההערה להערה על כל הפסקה.
+  group('תווים שאינם נראים (#8250)', () {
+    const line =
+        'רָבִינָא אָמַר: בְּרֵישָׁא לָא פְּלִיג רַבִּי שִׁמְעוֹן, מַאי טַעְמָא — '
+        'מִשּׁוּם דְּהָוֵה לֵיהּ מַתְנֶה עַל מַה שֶּׁכָּתוּב בַּתּוֹרָה, וְכׇל '
+        'הַמַּתְנֶה עַל מַה שֶּׁכָּתוּב בַּתּוֹרָה — תְּנָאוֹ בָּטֵל.';
+    final words = line.split(' ');
+    for (final (name, inBook, selected) in [
+      ('בבחירה', line, (String text) => '\u200f$text\u200e'),
+      ('בספר', line.replaceAll(' ', '\u200b '), (String text) => text),
+    ]) {
+      test(name, () async {
+        for (var from = 0; from < words.length; from++) {
+          for (final size in [1, 2, 5]) {
+            if (from + size > words.length) continue;
+            final text = words.sublist(from, from + size).join(' ');
+            if (text.startsWith('—') || text.endsWith('—')) continue;
+            final service = PersonalNotesService(database: _MemoryNotesDb());
+            final note = await service.createNote(
+              bookId: 'נזיר',
+              bookContent: inBook,
+              lineNumber: 1,
+              content: 'הערה',
+              contentPlain: 'הערה',
+              contentFormat: PersonalNoteContentFormat.plain,
+              selectedText: selected(text),
+              selectionColumn: words
+                  .take(from)
+                  .fold<int>(
+                    0,
+                    (sum, word) =>
+                        sum + removeHebrewDiacritics(word).length + 1,
+                  ),
+              requireWordAnchor: true,
+            );
+            final range = locateNoteWords(note, inBook)!;
+            expect(
+              inBook.substring(range.start, range.end).replaceAll('\u200b', ''),
+              text,
+            );
+          }
+        }
+      });
+    }
+  });
 }

@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
+import 'package:collection/collection.dart' show ListExtensions;
 import 'package:flutter/foundation.dart'
     show ValueListenable, visibleForTesting;
 import 'package:flutter/cupertino.dart' show InheritedCupertinoTheme;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderIgnorePointer;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/navigation/side_panels/content_covered.dart';
 import 'package:otzaria/utils/navigation/book_opening_policy.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -81,10 +83,7 @@ bool paneShowsPlugin(
 }
 
 class ReadingScreen extends StatefulWidget {
-  const ReadingScreen({super.key, this.onFindRefRequested});
-
-  /// פותח את חלונית איתור הספר דרך מעטפת החלון הראשי.
-  final VoidCallback? onFindRefRequested;
+  const ReadingScreen({super.key});
 
   /// עקיפה לבדיקות של זיהוי פלטפורמת מגע (physics ו-onPageChanged של מובייל).
   @visibleForTesting
@@ -99,6 +98,9 @@ class ReadingScreenState extends State<ReadingScreen>
   // PageView ולא TabBarView: TabBarView מקבע לילדים מפתח לפי אינדקס, והזזת או
   // סגירת טאב סמוך הורסת את ה-State של ה-PDF (המסמך נטען מחדש).
   PageController? _pageController;
+  final _visiblePanes = ValueNotifier<Set<OpenedTab>>(const {});
+  OpenedTab? _firstVisibleTab;
+  OpenedTab? _lastVisibleTab;
   bool _routeWasCurrent = true;
   OpenedTab? _paneBeforeModal;
 
@@ -179,7 +181,7 @@ class ReadingScreenState extends State<ReadingScreen>
   bool restoreSelectionAfterPageShow(OpenedTab? pane) {
     final saved = _selectionFocusBeforePageHide;
     if (saved == null) return false;
-    if (ModalRoute.isCurrentOf(context) == false) return true;
+    if (isRouteCurrent(_routeContext) == false) return true;
     _selectionFocusBeforePageHide = null;
     final (savedPane, focus) = saved;
     final owner = focus.selectionOwner?.target;
@@ -264,10 +266,11 @@ class ReadingScreenState extends State<ReadingScreen>
   int? _viewId;
   bool _viewResolved = false;
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final routeIsCurrent = ModalRoute.isCurrentOf(context) ?? true;
+  /// ה-context שתלוי במצב ה-Route במקום המסך כולו (ראו [RouteStatusScope]).
+  final _routeStatusKey = GlobalKey();
+  BuildContext get _routeContext => _routeStatusKey.currentContext ?? context;
+
+  void _onRouteStatusChanged(bool routeIsCurrent) {
     final state = context.read<TabsBloc>().state;
     final activePane = state.activePane;
     if (_routeWasCurrent && !routeIsCurrent) {
@@ -285,7 +288,11 @@ class ReadingScreenState extends State<ReadingScreen>
       _paneBeforeModal = null;
     }
     _routeWasCurrent = routeIsCurrent;
+  }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
     final viewId = View.maybeOf(context)?.viewId;
     if (_viewResolved && viewId == _viewId) return;
     _viewResolved = true;
@@ -317,7 +324,7 @@ class ReadingScreenState extends State<ReadingScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _tabFocusScheduled = false;
       if (!mounted ||
-          ModalRoute.isCurrentOf(context) == false ||
+          isContentCovered(_routeContext) ||
           _viewBlurred ||
           !AppWindowKeys.isActiveWindow(context)) {
         return;
@@ -329,8 +336,16 @@ class ReadingScreenState extends State<ReadingScreen>
 
       final manager = FocusManager.instance;
       manager.applyFocusChangesIfNeeded();
+      final primary = manager.primaryFocus;
       final pane = identical(state.activePane, request.pane)
           ? request.pane
+          // ספר שנטען מתחת לדיאלוג לא מוקד, ואחרי הסגירה הפוקוס אינו בשום
+          // מקום: ממקדים אותו כמו בסוף טעינה (#8418).
+          : request.pane == null &&
+                state.activePane is TextBookTab &&
+                (primary == null ||
+                    primary is FocusScopeNode && _paneForFocus(primary) == null)
+          ? state.activePane
           : null;
       if (pane != null) {
         final screen = context.read<NavigationBloc?>()?.state.currentScreen;
@@ -420,6 +435,7 @@ class ReadingScreenState extends State<ReadingScreen>
       }
     }
     _pageController?.dispose();
+    _visiblePanes.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -451,7 +467,33 @@ class ReadingScreenState extends State<ReadingScreen>
   }
 
   void _ensurePageController(int initialIndex) {
-    _pageController ??= PageController(initialPage: initialIndex);
+    _pageController ??= PageController(initialPage: initialIndex)
+      ..addListener(_updateVisiblePanes);
+  }
+
+  // ה-PageView מצייר גם את העמוד הנכנס, לפני ש-TabsBloc בוחר בו.
+  void _updateVisiblePanes() {
+    final controller = _pageController;
+    final tabs = context.read<TabsBloc>().state.tabs;
+    final page =
+        controller != null &&
+            controller.hasClients &&
+            controller.position.hasContentDimensions
+        ? controller.page
+        : null;
+    final first = page == null ? null : tabs.elementAtOrNull(page.floor());
+    final last = page == null ? null : tabs.elementAtOrNull(page.ceil());
+    if (identical(first, _firstVisibleTab) &&
+        identical(last, _lastVisibleTab)) {
+      return;
+    }
+    _firstVisibleTab = first;
+    _lastVisibleTab = last;
+    _visiblePanes.value = Set<OpenedTab>.identity()
+      ..addAll([
+        if (first != null) ...leafPanes(first),
+        if (last != null && !identical(first, last)) ...leafPanes(last),
+      ]);
   }
 
   /// קפיצת סנכרון תוכנתית מתבצעת כעת — הדיווח שלה ב-onPageChanged אינו
@@ -509,8 +551,21 @@ class ReadingScreenState extends State<ReadingScreen>
 
   @override
   Widget build(BuildContext context) {
+    return RouteStatusScope(
+      key: _routeStatusKey,
+      onChanged: _onRouteStatusChanged,
+      child: _buildScreen(),
+    );
+  }
+
+  Widget _buildScreen() {
     return MultiBlocListener(
       listeners: [
+        BlocListener<TabsBloc, TabsState>(
+          listenWhen: (previous, current) =>
+              !identical(previous.tabs, current.tabs),
+          listener: (_, _) => _updateVisiblePanes(),
+        ),
         // תוספים שמוצגים בטאב הפעיל ממשיכים לרוץ; השאר מושהים. כולל טאב
         // מפוצל, שבו יכולים להיות כמה תוספים בו-זמנית.
         BlocListener<TabsBloc, TabsState>(
@@ -556,13 +611,13 @@ class ReadingScreenState extends State<ReadingScreen>
         ),
         BlocListener<TabsBloc, TabsState>(
           listener: (context, state) {
-            // בסגירת הטאב האחרון — למסך הספרייה. ה-PageController משוחרר, כי
+            // בסגירת הטאב האחרון — למסך העיון הריק. ה-PageController משוחרר, כי
             // ב-controller הישן _syncPageController נכשל ב-hasClients.
             if (!state.hasOpenTabs) {
               _pageController?.dispose();
               _pageController = null;
               context.read<NavigationBloc>().add(
-                const NavigateToScreen(Screen.library),
+                const NavigateToScreen(Screen.reading),
               );
             }
           },
@@ -597,9 +652,7 @@ class ReadingScreenState extends State<ReadingScreen>
               return ReaderSurfaceScope(
                 child: Scaffold(
                   body: !state.hasOpenTabs
-                      ? RecentBooksEmptyState(
-                          onFindRefRequested: widget.onFindRefRequested,
-                        )
+                      ? const RecentBooksEmptyState()
                       : KeyedSubtree(
                           key: TourTargetKeys.of(context).readingScreen,
                           child: SizedBox.fromSize(
@@ -806,6 +859,7 @@ class ReadingScreenState extends State<ReadingScreen>
             },
             tab: tab,
             isInCombinedView: isInCombinedView,
+            visiblePanes: _visiblePanes,
           ),
         ),
       );
@@ -871,6 +925,46 @@ class _BackgroundTabMediaQuery extends StatefulWidget {
 class _BackgroundTabMediaQueryState extends State<_BackgroundTabMediaQuery> {
   MediaQueryData? _data;
   late Widget Function(Widget child) _theme;
+  bool _visible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onPageScroll);
+  }
+
+  @override
+  void didUpdateWidget(_BackgroundTabMediaQuery oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onPageScroll);
+      widget.controller.addListener(_onPageScroll);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onPageScroll);
+    super.dispose();
+  }
+
+  /// האם הטאב נראה, ולו בחלקו, במיקום הנוכחי של ה-PageView.
+  bool _isVisible() {
+    final controller = widget.controller;
+    final page =
+        controller.hasClients && controller.position.hasContentDimensions
+        ? controller.page ?? controller.initialPage.toDouble()
+        : controller.initialPage.toDouble();
+    return (page - widget.index).abs() < 1;
+  }
+
+  // בונים מחדש רק כשטאב מוקפא נכנס לתצוגה, ולא בכל פריים של ההחלקה.
+  void _onPageScroll() {
+    final visible = _isVisible();
+    if (visible == _visible) return;
+    _visible = visible;
+    if (visible && widget.frozen) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -882,36 +976,22 @@ class _BackgroundTabMediaQueryState extends State<_BackgroundTabMediaQuery> {
         .dependOnInheritedWidgetOfExactType<InheritedCupertinoTheme>()
         ?.theme;
     final selection = DefaultSelectionStyle.of(context);
-    Widget liveTheme(Widget child) {
-      child = DefaultSelectionStyle(
-        selectionColor: selection.selectionColor,
-        cursorColor: selection.cursorColor,
-        mouseCursor: selection.mouseCursor,
-        child: Theme(data: theme, child: child),
-      );
-      return cupertino == null
-          ? child
-          : InheritedCupertinoTheme(theme: cupertino, child: child);
+    _visible = _isVisible();
+    if (!widget.frozen || _visible || _data == null) {
+      _data = live;
+      _theme = (child) {
+        child = DefaultSelectionStyle(
+          selectionColor: selection.selectionColor,
+          cursorColor: selection.cursorColor,
+          mouseCursor: selection.mouseCursor,
+          child: Theme(data: theme, child: child),
+        );
+        return cupertino == null
+            ? child
+            : InheritedCupertinoTheme(theme: cupertino, child: child);
+      };
     }
-
-    return AnimatedBuilder(
-      animation: widget.controller,
-      child: widget.child,
-      builder: (context, child) {
-        final controller = widget.controller;
-        final page =
-            controller.hasClients && controller.position.hasContentDimensions
-            ? controller.page ?? controller.initialPage.toDouble()
-            : controller.initialPage.toDouble();
-        if (!widget.frozen ||
-            (page - widget.index).abs() < 1 ||
-            _data == null) {
-          _data = live;
-          _theme = liveTheme;
-        }
-        return MediaQuery(data: _data!, child: _theme(child!));
-      },
-    );
+    return MediaQuery(data: _data!, child: _theme(widget.child));
   }
 }
 

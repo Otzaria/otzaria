@@ -23,7 +23,7 @@ import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/library/models/library.dart' as library_models;
-import 'package:otzaria/library/view/library_browser.dart';
+import 'package:otzaria/library/models/library_tree_rows.dart';
 import 'package:otzaria/migration/models/author.dart';
 import 'package:otzaria/migration/models/book.dart' as migration_models;
 import 'package:otzaria/migration/models/category.dart' as migration_models;
@@ -3728,8 +3728,8 @@ void main() {
         final nezikin = talmud.subCategories.singleWhere(
           (category) => category.title == 'סדר נזיקין',
         );
-        final rows = buildFlatLibraryRows(
-          category: nezikin,
+        final rows = buildLibraryTreeRows(
+          root: nezikin,
           expandedPaths: const {},
         );
         expect(

@@ -5,6 +5,21 @@ import 'package:otzaria/personal_notes/utils/note_anchor_utils.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
 
 void main() {
+  test('סימן פותח לפני תגית נשאר בעוגן כמו סימן סוגר אחרי תגית', () {
+    for (final line in ['(<b>שלום</b>) עולם', '<b>(שלום)</b> עולם']) {
+      final range = locateAnchor(rawLine: line, anchorText: '(שלום)')!;
+      expect(
+        projectLine(line.substring(range.start, range.end)).normalized,
+        '(שלום)',
+        reason: line,
+      );
+    }
+    // '>' בטקסט עצמו אינו סוף תגית: העוגן לא בולע את המילים שלפניו.
+    const line = '(<i>א ב>שלום) עולם';
+    final range = locateAnchor(rawLine: line, anchorText: '(שלום)')!;
+    expect(line.substring(range.start, range.end), 'שלום)');
+  });
+
   group('projectLine', () {
     test('מסיר תגיות HTML וניקוד ומכווץ רווחים', () {
       const raw = '<b>וַיֹּאמֶר</b>   יְהוָה';
@@ -182,13 +197,13 @@ void main() {
       expect(anchor!.start, raw.lastIndexOf('משה'));
     });
 
-    test('ללא רמז נבחר המופע הראשון', () {
+    test('ללא רמז, ביטוי שחוזר אינו מעוגן', () {
       const raw = 'משה משה משה';
       final anchor = computeAnchorForSelection(
         rawLine: raw,
         selectedText: 'משה',
       );
-      expect(anchor!.start, 0);
+      expect(anchor, isNull);
     });
   });
 

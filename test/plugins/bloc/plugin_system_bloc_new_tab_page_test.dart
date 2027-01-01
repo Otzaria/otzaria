@@ -236,4 +236,32 @@ void main() {
     },
     verify: (_) => expect(registry.activePluginId, owner),
   );
+
+  blocTest<_TestPluginSystemBloc, PluginSystemState>(
+    'הסרה והצמדה בחלון אחר מעדכנות גם את הרשימה של החלון הזה',
+    build: () => _TestPluginSystemBloc(repository: repository),
+    act: (bloc) async {
+      await send(bloc, LoadPlugins());
+      final otherWindow = PluginRegistryRepository(database: database);
+
+      var reloaded = bloc.nextLoad = Completer<void>();
+      await otherWindow.deletePlugin((await otherWindow.getPlugin(other))!);
+      await reloaded.future;
+      expect(
+        [
+          for (final p in (bloc.state as PluginSystemLoaded).plugins)
+            p.pluginId,
+        ],
+        [owner],
+      );
+
+      reloaded = bloc.nextLoad = Completer<void>();
+      await otherWindow.updateNavRailPinState(owner, true);
+      await reloaded.future;
+      expect(
+        (bloc.state as PluginSystemLoaded).plugins.single.pinnedToNavRail,
+        isTrue,
+      );
+    },
+  );
 }

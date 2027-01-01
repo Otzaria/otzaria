@@ -11,6 +11,7 @@ import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/navigation/view/reading_tab_strip.dart';
 import 'package:otzaria/navigation/view/reading_tabs_side_panel.dart';
 import 'package:otzaria/navigation/view/tab_search_menu.dart';
@@ -32,6 +33,7 @@ import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../support/side_panel_harness.dart';
 
 class _StubTab extends OpenedTab {
   _StubTab(super.title);
@@ -158,6 +160,27 @@ void main() {
     final selected = tabsBloc.addedEvents.whereType<SetCurrentTab>().toList();
     expect(selected, isNotEmpty);
     expect(selected.last.index, 1);
+  });
+
+  testWidgets('לחיצה בעמודה סוגרת חלונית צד פתוחה, ולחיצה בתוכן לא', (
+    tester,
+  ) async {
+    addTearDown(resetTestSidePanels);
+    await pumpPanel(tester);
+
+    testSidePanels.open(SidePanel.library);
+    await tester.tapAt(
+      tester.getBottomLeft(find.byType(Scaffold)) + const Offset(20, -20),
+    );
+    expect(testSidePanels.isOpen, isTrue);
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('ספר ב')),
+    );
+    expect(testSidePanels.isOpen, isFalse, reason: 'כבר בתחילת הלחיצה');
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tabsBloc.addedEvents.whereType<SetCurrentTab>().last.index, 1);
   });
 
   testWidgets('לחיצת עכבר בדסקטופ בוחרת כרטיסיה ולא נבלעת כגרירה', (

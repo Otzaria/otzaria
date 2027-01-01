@@ -453,23 +453,23 @@ void main() {
     });
 
     test('שלב בלי דיווחים מוצג בשמו ונספר לאחור עד "כמה שניות"', () {
-      const join = EtaPhase('join:a', EtaPhaseKind.join, 1000 * _mb);
+      const hash = EtaPhase('hash:a', EtaPhaseKind.hash, 1500 * _mb);
       final h = _Harness(100 * _mb);
-      h.estimator.planPhases(const [join]);
+      h.estimator.planPhases(const [hash]);
       h.report(0);
       h.feed(seconds: 10, bytesPerSecond: 10 * _mb);
-      h.estimator.startPhase(join, tracksProgress: false);
+      h.estimator.startPhase(hash, tracksProgress: false);
       final first = h.read();
       expect(first.status, EtaStatus.phase);
       expect(first.remaining!.inSeconds, 10);
-      expect(h.estimator.statusText(), startsWith('מחבר חלקים…'));
+      expect(h.estimator.statusText(), startsWith('מאמת את הקובץ…'));
 
       h.silence(4);
       expect(h.read().remaining!.inSeconds, 6);
       h.silence(20);
       expect(h.read().remaining, Duration.zero);
       h.advance(const Duration(seconds: 2));
-      expect(h.estimator.statusText(), 'מחבר חלקים…\nעוד כמה שניות');
+      expect(h.estimator.statusText(), 'מאמת את הקובץ…\nעוד כמה שניות');
     });
 
     test('שלב עם התקדמות נמדד בקצב החי שלו', () {

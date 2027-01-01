@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:otzaria/pdf_book/utils/pdf_font_fallback.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 /// מרווח השדרה בין שני עמודי הכפולה, ביחידות נקודות העמוד.
@@ -125,17 +126,14 @@ class BookViewLayout extends PdfPageLayoutStrategy {
 
   static List<Size> _readSizes(List<PdfPage> pages, List<Size>? previous) {
     if (previous == null || previous.length != pages.length) {
-      return [for (final page in pages) Size(page.width, page.height)];
+      return [for (final page in pages) PdfFontFallback.layoutSizeOf(page)];
     }
     List<Size>? updated;
     for (var i = 0; i < pages.length; i++) {
-      final page = pages[i];
-      final width = page.width;
-      final height = page.height;
-      final size = previous[i];
-      if (width == size.width && height == size.height) continue;
+      final size = PdfFontFallback.layoutSizeOf(pages[i]);
+      if (size == previous[i]) continue;
       updated ??= List.of(previous, growable: false);
-      updated[i] = Size(width, height);
+      updated[i] = size;
     }
     return updated ?? previous;
   }
@@ -146,4 +144,38 @@ class BookViewLayout extends PdfPageLayoutStrategy {
 
   @override
   int get hashCode => hasCover.hashCode;
+}
+
+/// [SequentialPagesLayout] לפי [PdfFontFallback.layoutSizeOf].
+class ContinuousPagesLayout extends SequentialPagesLayout {
+  const ContinuousPagesLayout({super.margin, super.spacing});
+
+  @override
+  PdfPageLayout resolve(PdfPageLayoutContext context) => super.resolve(
+    PdfPageLayoutContext(
+      pages: [
+        for (final page in context.pages)
+          _LayoutPage(PdfFontFallback.layoutSizeOf(page)),
+      ],
+      viewport: context.viewport,
+      boundaryMargin: context.boundaryMargin,
+      paged: context.paged,
+    ),
+  );
+}
+
+/// [SequentialPagesLayout] קורא מהעמוד רק את מידותיו.
+class _LayoutPage implements PdfPage {
+  _LayoutPage(this._size);
+
+  final Size _size;
+
+  @override
+  double get width => _size.width;
+
+  @override
+  double get height => _size.height;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

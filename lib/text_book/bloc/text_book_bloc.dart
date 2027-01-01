@@ -104,8 +104,6 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   /// ≥ [linkLookAheadLines], כדי שגלילה חזרה לא תרוקן שורות שכבר נטענו.
   @visibleForTesting
   static const int linksRetainMarginLines = 400;
-  static const int _initialContentLookBehindLines = 80;
-  static const int _initialContentLookAheadLines = 180;
   static const int _contentLookBehindLines = 120;
   static const int _contentLookAheadLines = 260;
   static const int _contentWarmChunkLines = 640;
@@ -537,9 +535,15 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       nextFlags[i] = i < flags.length ? flags[i] : content[i].isNotEmpty;
     }
 
-    _loadedContentRanges = const [];
+    _loadedContentRanges = [
+      for (final range in _loadedContentRanges)
+        if (range.startLine <= keepEnd && range.endLine >= keepStart)
+          (
+            startLine: max(range.startLine, keepStart),
+            endLine: min(range.endLine, keepEnd),
+          ),
+    ];
     _setLoadedContentFlags(currentState.book, nextFlags);
-    _markLoadedContentRange(currentState.book, keepStart, keepEnd);
 
     emit(
       currentState.copyWith(
@@ -704,15 +708,15 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       return false;
     }
 
-    final normalizedStart = startLine < 0 ? 0 : startLine;
     for (final range in loadedRanges) {
-      // אין מה לטעון לפני תחילת הספר או אחרי סופו.
+      // חלון שנטען זה עתה מספיק עד שהגלילה מתקרבת לקצהו; אין מה לטעון לפני
+      // תחילת הספר או אחרי סופו.
       final hasStartMargin =
           range.startLine == 0 ||
-          normalizedStart >= range.startLine + reloadThresholdLines;
+          range.startLine <= startLine + reloadThresholdLines;
       final hasEndMargin =
           (totalLines != null && range.endLine >= totalLines - 1) ||
-          endLine <= range.endLine - reloadThresholdLines;
+          range.endLine >= endLine - reloadThresholdLines;
       if (hasStartMargin && hasEndMargin) return true;
     }
 
@@ -1070,10 +1074,10 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       } else {
         final initialRange = await _loadContentWindow(
           book,
-          startLine: visibleIndices.first - _initialContentLookBehindLines,
+          startLine: visibleIndices.first - _contentLookBehindLines,
           firstVisible: visibleIndices.first,
           lastVisible: visibleIndices.first,
-          endLine: visibleIndices.first + _initialContentLookAheadLines,
+          endLine: visibleIndices.first + _contentLookAheadLines,
         );
 
         if (initialRange != null) {
@@ -1422,8 +1426,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       }
 
       _initialLinksWaitTimer?.cancel();
+      _openingSelectionResolved =
+          !event.loadCommentators || hasExplicitCommentators;
       if (initialAnchorLines != null) {
-        _openingSelectionResolved = hasExplicitCommentators;
         _initialAnchorLines = initialAnchorLines;
         final remainingWait = _initialLinksWaitLimit - initialLinksWait.elapsed;
         if (_initialAnchorLines.isNotEmpty && remainingWait > Duration.zero) {
@@ -1612,6 +1617,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         showPageShapeView: event.show,
         selectedIndex: currentState.selectedIndex,
         showLeftPane: event.show ? false : currentState.showLeftPane,
+        // בחירה מהתצוגה הקודמת אינה קיימת בתצוגה החדשה.
+        clearSelectedText: currentState.showPageShapeView != event.show,
       );
       emit(updatedState);
       _loadLinksInBackground(
@@ -2029,7 +2036,10 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
 
       _loadContentRangeInBackground(currentState.book, event.visibleIndecies);
 
-      if (_shouldLoadLinksForVisibleIndicesChange(currentState)) {
+      // בלי בחירה מפורשת הקריאה נדחית עד שמפרשי הפתיחה ידועים, כמו
+      // ב-_onLoadContent; אחרת החלון נקרא בלי יעדים ושוב איתם.
+      if (_openingSelectionResolved &&
+          _shouldLoadLinksForVisibleIndicesChange(currentState)) {
         _loadLinksInBackground(
           currentState.book,
           event.visibleIndecies,
@@ -2077,6 +2087,32 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     );
   }
 
+  /// [window] עם הטווח שכבר נטען לאותם מפרשים, עד שולי השמירה של [window]:
+  /// ההחלה משאירה שם את הקישורים, ולכן גלילה חזרה אליהם לא קוראת אותם שוב.
+  ({int start, int end}) _withRetainedLinks(
+    String bookTitle,
+    ({int start, int end}) window,
+    String signature,
+  ) {
+    final start = _loadedLinksStart;
+    final end = _loadedLinksEnd;
+    if (_loadedLinksBookTitle != bookTitle ||
+        _loadedLinksTargetBookTitlesSignature != signature ||
+        start == null ||
+        end == null ||
+        start > window.end + 1 ||
+        end < window.start - 1) {
+      return window;
+    }
+    return (
+      start: max(
+        min(start, window.start),
+        window.start - linksRetainMarginLines,
+      ),
+      end: min(max(end, window.end), window.end + linksRetainMarginLines),
+    );
+  }
+
   bool _isLinksWindowSufficient(
     String bookTitle,
     int start,
@@ -2087,6 +2123,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         _loadedLinksStart != null &&
         _loadedLinksEnd != null &&
         _loadedLinksTargetBookTitlesSignature == targetBookTitlesSignature &&
+        // חלון שנחתך בתחילת הספר אינו מכסה את הסף בשורות שלפני המיקום.
+        (start > 0 || _loadedLinksStart == 0) &&
         start >= (_loadedLinksStart! - linksReloadThresholdLines) &&
         end <= (_loadedLinksEnd! + linksReloadThresholdLines);
   }
@@ -3683,18 +3721,21 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       final currentState = state as TextBookLoaded;
       if (currentState.book.title != book.title) return;
 
-      _loadedLinksBookTitle = book.title;
-      _loadedLinksStart = window.start;
-      _loadedLinksEnd = window.end;
-      _loadedLinksTargetBookTitlesSignature = targetBookTitlesSignature;
-      loadedLinks = true;
       final replaceExistingLinks =
           currentState.links.isNotEmpty &&
           _appliedLinks?.signature != targetBookTitlesSignature;
+      final loaded = force || forceLoadAll || replaceExistingLinks
+          ? window
+          : _withRetainedLinks(book.title, window, targetBookTitlesSignature);
+      _loadedLinksBookTitle = book.title;
+      _loadedLinksStart = loaded.start;
+      _loadedLinksEnd = loaded.end;
+      _loadedLinksTargetBookTitlesSignature = targetBookTitlesSignature;
+      loadedLinks = true;
       add(
         _ApplyLinksWindow(
           links,
-          window: window,
+          window: loaded,
           targetBookTitles: targetBookTitles,
           generation: loadGeneration,
           replaceExisting: replaceExistingLinks,
@@ -3710,6 +3751,11 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       );
     } catch (e, stackTrace) {
       if (loadGeneration != _linksLoadGeneration) return;
+      // אחרי כשל, חלון ישן לאותה בחירה לא צריך למנוע ניסיון נוסף.
+      if (force &&
+          _loadedLinksTargetBookTitlesSignature == targetBookTitlesSignature) {
+        _loadedLinksTargetBookTitlesSignature = null;
+      }
       if (!isClosed) {
         add(const SetLinksLoading(false));
       }
@@ -4026,7 +4072,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     _loadLinksInBackground(
       currentState.book,
       currentState.visibleIndices,
-      force: true,
+      force: event.force,
     );
   }
 
@@ -4121,8 +4167,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         );
       }
       // מפרש שהמשתמש הסתיר יורד מרשימות הבחירה ומהתצוגה (issue #1448).
-      // הסינון כאן ולא ב-repository: גשר התוספים קורא לאותה שאילתה, וההסתרה
-      // היא של הממשק בלבד.
+      // גשר התוספים קורא לאותה שאילתה ומסנן בעצמו.
       final hiddenTitles = await currentHiddenBookTitles();
       if (!groupsCurrent() && !openingCurrent()) return;
       if (groupsCurrent()) _hiddenCommentatorTitlesCache = hiddenTitles;

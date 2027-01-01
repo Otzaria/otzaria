@@ -203,6 +203,9 @@ class _OutlineViewState extends State<OutlineView>
   /// הסעיף שהעמוד הנוכחי נמצא בו — גם כשהעמוד אינו תחילת סעיף.
   PdfOutlineNode? _activeNode;
 
+  /// הערך שהשרשרת שלו כבר טופלה ב-[_ensureParentsOpen].
+  PdfOutlineNode? _chainEntry;
+
   // מעבר עמוד מחליף רק את הסימון; דגל לכל צומת בונה מחדש שתי שורות ולא את כל העץ.
   final Map<PdfOutlineNode, ValueNotifier<bool>> _selected = {};
   final Map<PdfOutlineNode, bool> _expanded = {};
@@ -280,9 +283,12 @@ class _OutlineViewState extends State<OutlineView>
     bool needsExpansion(PdfOutlineNode node) =>
         node.children.isNotEmpty && _expanded[node] != true;
 
-    if (path.length < 2 ||
-        (path.length == 2 && identical(path.first, _activeNode)) ||
-        !path.any(needsExpansion)) {
+    // השרשרת נפתחת רק כשהערך הפעיל התחלף, בכל עומק; דפדוף בתוך אותו ערך
+    // שומר על מה שהמשתמש כיווץ. לא לפי [_activeNode]: בגרירת הרשימה ההדגשה
+    // זזה בלי לפתוח, והשרשרת צריכה להיפתח בדפדוף הבא.
+    final sameEntry = identical(path.firstOrNull, _chainEntry);
+    _chainEntry = path.firstOrNull;
+    if (path.length < 2 || sameEntry || !path.any(needsExpansion)) {
       return;
     }
     setState(() {

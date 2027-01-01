@@ -217,6 +217,7 @@ class Bookmark {
     String? historySlot,
     Map<String, dynamic>? navigationHistory,
     String? workspaceId,
+    DateTime? createdAt,
   }) {
     return Bookmark(
       ref: ref,
@@ -244,7 +245,7 @@ class Bookmark {
       targetKind: targetKind,
       pdfCommentatorsHeading: pdfCommentatorsHeading,
       label: clearLabel ? null : (label ?? this.label),
-      createdAt: createdAt,
+      createdAt: createdAt ?? this.createdAt,
       readingAnchor: readingAnchor,
       markerReference: markerReference,
       historySlot: historySlot ?? this.historySlot,

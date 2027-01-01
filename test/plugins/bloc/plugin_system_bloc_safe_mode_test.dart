@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
@@ -15,6 +16,9 @@ import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/services/plugin_external_editions_registry.dart';
 import 'package:otzaria/plugins/services/plugin_lazy_activation_service.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
+
+import '../../test_helpers/plugin_usage_harness.dart';
 
 InstalledPlugin _plugin() => InstalledPlugin(
   pluginId: 'p1',
@@ -213,5 +217,16 @@ void main() {
     expect(repo.choices, [('p1', true), ('p1', false)]);
     expect(repo.saved, isEmpty);
     expect(host.syncs, 0);
+  });
+
+  test('הפעלה במצב בטוח פותחת תקופת חוסר שימוש חדשה', () async {
+    final previous = PluginUsageTracker.instance;
+    addTearDown(() => PluginUsageTracker.instance = previous);
+    final usage = PluginUsageHarness(plugins: [usagePlugin('p1')])
+      ..useAppFor(31);
+    PluginUsageTracker.instance = usage.tracker;
+    expect(usage.unused, ['p1']);
+    await send(const EnablePluginRequested('p1'));
+    expect(usage.unused, isEmpty);
   });
 }

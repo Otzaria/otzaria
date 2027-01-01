@@ -1,5 +1,6 @@
 // ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
@@ -22,6 +23,9 @@ const _linksPerLine = 4;
 class _WindowLinksRepository extends TextBookRepository {
   _WindowLinksRepository() : super(fileSystem: FileSystemData.instance);
 
+  /// החלונות שנקראו מהמסד, לפי הסדר.
+  final windows = <({int start, int end})>[];
+
   static final _lines = List.generate(_lineCount, (i) => 'שורה $i');
 
   @override
@@ -37,14 +41,17 @@ class _WindowLinksRepository extends TextBookRepository {
     required int startIndex,
     required int endIndex,
     Iterable<String>? targetBookTitles,
-  }) async => [
-    for (var i = startIndex; i <= endIndex && i < _lineCount; i++) ...[
-      _link(i + 1, 'רשי.txt', LinkTypes.commentary),
-      _link(i + 1, 'תוספות.txt', LinkTypes.commentary),
-      _link(i + 1, 'הפניה א.txt', 'reference'),
-      _link(i + 1, 'הפניה ב.txt', 'reference'),
-    ],
-  ];
+  }) async {
+    windows.add((start: startIndex, end: endIndex));
+    return [
+      for (var i = startIndex; i <= endIndex && i < _lineCount; i++) ...[
+        _link(i + 1, 'רשי.txt', LinkTypes.commentary),
+        _link(i + 1, 'תוספות.txt', LinkTypes.commentary),
+        _link(i + 1, 'הפניה א.txt', 'reference'),
+        _link(i + 1, 'הפניה ב.txt', 'reference'),
+      ],
+    ];
+  }
 
   @override
   Future<BookContentRange?> getBookContentRange(
@@ -76,10 +83,10 @@ Link _link(
   baseProvenance: baseProvenance,
 );
 
-Future<TextBookBloc> _loadedBloc() async {
+Future<TextBookBloc> _loadedBloc([_WindowLinksRepository? repository]) async {
   await Settings.init(cacheProvider: MemoryCacheProvider());
   final bloc = TextBookBloc(
-    repository: _WindowLinksRepository(),
+    repository: repository ?? _WindowLinksRepository(),
     initialState: TextBookInitial.named(
       TextBook(title: 'ספר צפוף'),
       0,
@@ -175,9 +182,9 @@ void main() {
       (s) => s is TextBookLoaded && s.links.contains(incoming),
     );
     bloc.add(UpdateLinks([incoming], retainLines: (start: 3800, end: 4200)));
-    final links =
-        ((await updated.timeout(const Duration(seconds: 10))) as TextBookLoaded)
-            .links;
+    final links = ((await updated.timeout(
+      const Duration(seconds: 10),
+    )) as TextBookLoaded).links;
     expect(
       links,
       containsAll([...selectedLinks, visibleLink, atFirst, atLast]),
@@ -357,6 +364,85 @@ void main() {
         links.where((l) => l.index1 == 2001 && l.path2 == 'הפניה א.txt'),
         isNotEmpty,
       );
+    },
+  );
+
+  test(
+    'גלילה חזרה לשורות שכבר הוצגו אינה קוראת שוב את הקישורים שלהן',
+    () async {
+      await Settings.init(cacheProvider: MemoryCacheProvider());
+      final repository = _WindowLinksRepository();
+      final bloc = await _loadedBloc(repository);
+      Future<void> scrollTo(int line) async {
+        final settled = bloc.stream.firstWhere(
+          (s) =>
+              s is TextBookLoaded &&
+              s.visibleIndices.first == line &&
+              !s.linksLoading,
+        );
+        bloc.add(
+          UpdateVisibleIndecies([for (var i = line; i < line + 30; i++) i]),
+        );
+        await settled.timeout(const Duration(seconds: 10));
+        // קריאה שהתחילה נגמרת לפני הצעד הבא.
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+
+      // 200 שורות קדימה, ואז חזרה אל ההתחלה, פעמיים.
+      for (var line = 1000; line <= 1200; line += 10) {
+        await scrollTo(line);
+      }
+      final readsDown = repository.windows.length;
+      for (var round = 0; round < 2; round++) {
+        for (var line = 1190; line >= 1000; line -= 10) {
+          await scrollTo(line);
+        }
+        for (var line = 1010; line <= 1200; line += 10) {
+          await scrollTo(line);
+        }
+      }
+      expect(
+        repository.windows.length,
+        readsDown,
+        reason: 'הקישורים של השורות האלה כבר בזיכרון: ${repository.windows}',
+      );
+      final state = bloc.state as TextBookLoaded;
+      for (final line in [851, 1001, 1231, 1360]) {
+        expect(state.linksByLine[line]?.length, _linksPerLine, reason: '$line');
+      }
+    },
+  );
+
+  test(
+    'חזרה לתחילת הספר אחרי קפיצה: השורות הראשונות מקבלות את הקישורים שלהן',
+    () async {
+      final bloc = await _loadedBloc();
+      Future<void> showAt(int line) async {
+        final visible = [line, line + 1, line + 2];
+        bloc.add(UpdateVisibleIndecies(visible));
+        for (var tries = 0; tries < 200; tries++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          final s = bloc.state;
+          if (s is TextBookLoaded &&
+              !s.linksLoading &&
+              listEquals(s.visibleIndices, visible) &&
+              visible.every(
+                (i) => s.linksByLine[i + 1]?.length == _linksPerLine,
+              )) {
+            return;
+          }
+        }
+      }
+
+      // הקפיצה ל-600 מפנה את קישורי השורות הראשונות; החזרה ל-200 טוענת
+      // מ-50, וחלון השורה 0 מתחיל ב-0 בגלל החיתוך בתחילת הספר.
+      await showAt(600);
+      await showAt(200);
+      await showAt(0);
+      final state = bloc.state as TextBookLoaded;
+      for (final line in [1, 2, 3]) {
+        expect(state.linksByLine[line]?.length, _linksPerLine, reason: '$line');
+      }
     },
   );
 }

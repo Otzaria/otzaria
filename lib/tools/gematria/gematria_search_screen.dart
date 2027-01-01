@@ -374,19 +374,22 @@ class GematriaSearchScreenState extends State<GematriaSearchScreen>
       centerContent: false,
       topBar: AppTopBar(
         center: AppTopBarField(
-          child: OtzariaSearchField(
-            controller: _searchController,
-            focusNode: _searchFocusNode,
-            hintText: 'חפש גימטריה...',
-            autofocus: true,
-            // ערך הגימטריה מוצג כבר בזמן ההקלדה (#7013).
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) => _performSearch(),
-            onClear: _clearResults,
-            trailingActions: _liveValueActions(context),
-            icon: OtzariaIcons.search_in_numbered_list_24_regular,
-            onIconPressed: _performSearch,
-            iconTooltip: 'חפש',
+          // ערך הגימטריה מוצג כבר בזמן ההקלדה (#7013); רק השדה נבנה מחדש,
+          // לא התוצאות ושאר המסך.
+          child: ListenableBuilder(
+            listenable: _searchController,
+            builder: (context, _) => OtzariaSearchField(
+              controller: _searchController,
+              focusNode: _searchFocusNode,
+              hintText: 'חפש גימטריה...',
+              autofocus: true,
+              onSubmitted: (_) => _performSearch(),
+              onClear: _clearResults,
+              trailingActions: _liveValueActions(context),
+              icon: OtzariaIcons.search_in_numbered_list_24_regular,
+              onIconPressed: _performSearch,
+              iconTooltip: 'חפש',
+            ),
           ),
         ),
         trailingItems: [

@@ -305,8 +305,7 @@ void main() {
     expect(find.text('כותרת 1'), findsOneWidget);
     generation++;
     history.update(items);
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('כותרת 2'), findsOneWidget);
     expect(find.text('כותרת 1'), findsNothing);
     expect(reads, 2);

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:otzaria/book_common/utils/reading_font_size.dart';
+import 'package:otzaria/navigation/side_panels/content_covered.dart';
 import 'package:otzaria/text_book/utils/per_book_display_settings.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:flutter/material.dart';
@@ -488,10 +489,9 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
       applyBookFontDefaults(widget.tab.bloc, previousSettings, settings);
       previousSettings = settings;
     });
-    _navTabController = TabController(
+    _navTabController = AppTabController(
       length: 3,
       vsync: this,
-      animationDuration: AppMotion.tabSwitch,
     );
     _navTabController.addListener(() {
       _searchHost.activeTab = _navTabController.index;
@@ -1036,8 +1036,8 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
       if (!mounted ||
           !_navPaneOpen ||
           _navTabController.index != 0 ||
-          !TickerMode.valuesOf(context).enabled ||
-          ModalRoute.of(context)?.isCurrent == false ||
+          !TickerMode.getValuesNotifier(context).value.enabled ||
+          isContentCovered(context) ||
           !NavPanelSearch.isWide(context)) {
         return;
       }

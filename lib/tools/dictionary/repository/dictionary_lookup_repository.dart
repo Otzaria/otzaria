@@ -447,6 +447,10 @@ class DictionaryLookupRepository {
        _loadLaazEntries = loadLaazEntries ?? _defaultLoadLaazEntries,
        _loadLaazLinks = loadLaazLinks ?? _defaultLoadLaazLinks;
 
+  /// נקרא לכל פירוש עברי שמפורק לחיפוש עברית→ארמית (בבדיקות בלבד), כדי
+  /// לספור כמה ערכים מפורקים.
+  static void Function()? debugOnHebrewMeaningParse;
+
   static final DictionaryLookupRepository instance =
       DictionaryLookupRepository();
 
@@ -483,6 +487,9 @@ class DictionaryLookupRepository {
   // מקביל ל-_aramaicEntries: הנרמול נעשה פעם אחת בטעינה ולא בכל תפריט הקשר.
   List<({String normalized, List<String> words})> _aramaicIndex = const [];
 
+  /// ראו [getAramaicHebrewPlain]. נבנה בפעם הראשונה שנדרש ומתאפס בכל טעינה.
+  List<String>? _aramaicHebrewPlain;
+
   /// מפתח מנורמל ← מיקומי הערכים. נבנה בפעם הראשונה שנדרש ומתאפס בכל טעינה.
   Map<String, List<int>>? _aramaicPositionsByKey;
 
@@ -499,13 +506,10 @@ class DictionaryLookupRepository {
   bool get areAramaicLoaded => _aramaic.isLoaded;
   bool get areLaazLinksLoaded => _laazLinks.isLoaded;
 
-  /// טוען את כל המילונים פעם אחת ומשאיר אותם בזיכרון.
+  /// טוען את מילוני תפריט ההקשר פעם אחת ומשאיר אותם בזיכרון. לעזי רש"י
+  /// נטענים רק כשבלוק הלעז מוצג ([ensureLaazLinksLoaded]).
   Future<void> ensureLoaded() async {
-    await Future.wait<void>([
-      ensureAcronymsLoaded(),
-      ensureAramaicLoaded(),
-      ensureLaazLoaded(),
-    ]);
+    await Future.wait<void>([ensureAcronymsLoaded(), ensureAramaicLoaded()]);
   }
 
   /// טוען את מילון ראשי התיבות בלבד.
@@ -582,6 +586,26 @@ class DictionaryLookupRepository {
   List<String> getAramaicNormalizedKeys() => List<String>.unmodifiable([
     for (final indexed in _aramaicIndex) indexed.normalized,
   ]);
+
+  /// הפירושים העבריים של [getAllAramaicEntries] בלי ניקוד, באותו סדר, לחיפוש
+  /// עברית→ארמית. הפירוק יקר (כל הערכים), ולכן נעשה פעם אחת לכל טעינה ולא בכל
+  /// פתיחה של הכלי.
+  List<String> getAramaicHebrewPlain() =>
+      _aramaicHebrewPlain ??= List<String>.unmodifiable([
+        for (final entry in _aramaicEntries) _hebrewMeaningPlain(entry.hebrew),
+      ]);
+
+  static String _hebrewMeaningPlain(String hebrew) {
+    assert(() {
+      debugOnHebrewMeaningParse?.call();
+      return true;
+    }());
+    return utils.removeVolwels(
+      AramaicDictionaryEntryPresentation.parse(
+        hebrew,
+      ).meanings.map((meaning) => meaning.hebrewText).join(' '),
+    );
+  }
 
   /// מחזיר את כל רשומות המילון הארמי-עברי, מכל המילונים ובסדר הקובץ.
   List<AramaicDictionaryEntry> getAllAramaicEntries() {
@@ -935,6 +959,7 @@ class DictionaryLookupRepository {
       loaded.entries.map((entry) => entry.dictionary).toSet(),
     );
     _aramaicIndex = loaded.index;
+    _aramaicHebrewPlain = null;
     _aramaicPositionsByKey = null;
     _aramaicPhraseStarts = null;
   }
@@ -982,8 +1007,12 @@ class DictionaryLookupRepository {
   }
 
   Future<void> _loadLaazLinksInternal() async {
-    // חובה שהערכים ייטענו קודם — המפתוח מסתמך על sourceLineIndex שלהם.
-    await ensureLaazLoaded();
+    // המפתוח מסתמך על sourceLineIndex של הערכים; שתי הטעינות רצות במקביל.
+    final [_, loadedLinks] = await Future.wait<Object?>([
+      ensureLaazLoaded(),
+      Future<List<Link>>.sync(_loadLaazLinks),
+    ]);
+    final links = loadedLinks! as List<Link>;
 
     final entryBySourceLine = <int, LaazDictionaryEntry>{};
     for (final entry in _laazEntries) {
@@ -992,10 +1021,14 @@ class DictionaryLookupRepository {
       }
     }
 
-    final links = await _loadLaazLinks();
     final byRashiLine = <String, Map<int, List<LaazDictionaryEntry>>>{};
     for (final link in links) {
-      if (!LinkTypes.isDependentTextLink(link.connectionType)) continue;
+      // עד ספרייה 31 הקישורים לרש"י היו מסוג מפרש; מספרייה 32 הם מסוג הפניה
+      // (SeforimLibrary 5a1ba0dd: מילון אינו בסיס ואינו מפרש).
+      if (!LinkTypes.isDependentTextLink(link.connectionType) &&
+          LinkTypes.normalize(link.connectionType) != LinkTypes.reference) {
+        continue;
+      }
       final entry = entryBySourceLine[link.index1];
       if (entry == null) continue;
       final rashiTitle = utils.getTitleFromPath(link.path2);
@@ -1196,6 +1229,7 @@ class DictionaryLookupRepository {
     _aramaicPositionsByTerm = const {};
     _aramaicDictionaryNames = const <String>[];
     _aramaicIndex = const [];
+    _aramaicHebrewPlain = null;
     _aramaicPositionsByKey = null;
     _aramaicPhraseStarts = null;
   }

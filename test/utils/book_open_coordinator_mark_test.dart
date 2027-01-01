@@ -19,8 +19,12 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
+
 import '../helpers/memory_settings_cache.dart';
+
 import 'package:otzaria/text_book/utils/reading_position.dart';
+
+import '../helpers/inline_worker_mutation.dart';
 
 // ─── Fakes ───────────────────────────────────────────────────────────────────
 
@@ -54,7 +58,8 @@ class _CapturingTabsBloc extends TabsBloc {
 }
 
 /// HistoryRepository מינימלי שלא דורש Hive
-class _FakeHistoryRepository extends HistoryRepository {
+class _FakeHistoryRepository extends HistoryRepository
+    with InlineWorkerMutation<Bookmark> {
   final List<Bookmark> _items;
 
   _FakeHistoryRepository([this._items = const []]);
@@ -148,9 +153,12 @@ void main() {
     expect(explicit.readingAnchor.line, 0);
     expect(explicit.readingAnchor.intraLineFraction, 0);
 
-    final withoutCommentators =
-        coordinator.buildTab(book, 0, '', initialCommentators: const [])
-            as TextBookTab;
+    final withoutCommentators = coordinator.buildTab(
+      book,
+      0,
+      '',
+      initialCommentators: const [],
+    ) as TextBookTab;
     final fromBookmark = tabFromBookmark(bookmark) as TextBookTab;
     addTearDown(withoutCommentators.dispose);
     addTearDown(fromBookmark.dispose);

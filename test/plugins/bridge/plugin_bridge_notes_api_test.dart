@@ -2,7 +2,11 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
+import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
@@ -12,6 +16,8 @@ import 'package:otzaria/plugins/bridge/plugin_bridge_adapter.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
+import 'package:otzaria/plugins/services/plugin_note_location.dart';
+import 'package:otzaria/plugins/services/reader_selection_service.dart';
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
@@ -37,14 +43,25 @@ class _MemoryNotesDb implements PersonalNotesDatabase {
   Future<void> insertNote(PersonalNote note) async => notes[note.id] = note;
 
   @override
-  Future<void> batchUpdateNotes(List<PersonalNote> changed) async {
-    for (final note in changed) {
+  Future<Set<String>> updateNoteLocations(
+    List<({PersonalNote was, PersonalNote now})> changed,
+  ) async {
+    for (final note in changed.map((c) => c.now)) {
       notes[note.id] = note;
     }
+    return const {};
   }
 
   @override
   Future<PersonalNote?> getNote(String id) async => notes[id];
+
+  @override
+  Future<void> updateNoteContent(PersonalNote note, {NoteOwnership? owns}) =>
+      updateNote(note);
+
+  @override
+  Future<void> updateNotePlace(PersonalNote note, {NoteOwnership? owns}) =>
+      updateNote(note);
 
   @override
   Future<void> updateNote(PersonalNote note) async => notes[note.id] = note;
@@ -64,14 +81,18 @@ class _Repository extends PersonalNotesRepository {
 
   final _MemoryNotesDb db;
   final PersonalNotesService service;
+  final reads = <int?>[];
+  final writes = <int?>[];
 
   @override
   Future<String> loadBookContent(String bookId, {int? categoryId}) async =>
       _content;
 
   @override
-  Future<List<PersonalNote>> loadNotes(String bookId, {int? categoryId}) =>
-      service.loadNotes(bookId: bookId, bookContent: _content);
+  Future<List<PersonalNote>> loadNotes(String bookId, {int? categoryId}) {
+    reads.add(categoryId);
+    return service.loadNotes(bookId: bookId, bookContent: _content);
+  }
 
   @override
   Future<PersonalNote> createNote({
@@ -91,21 +112,24 @@ class _Repository extends PersonalNotesRepository {
     int? endLineNumber,
     int? occurrenceIndex,
     bool requireWordAnchor = false,
-  }) => service.createNote(
-    bookId: bookId,
-    bookContent: lineNumber == null ? '' : _content,
-    lineNumber: lineNumber,
-    content: content,
-    contentPlain: contentPlain,
-    contentFormat: contentFormat,
-    tags: tags,
-    selectedText: selectedText,
-    sourceSelectedText: sourceSelectedText,
-    sourceSelectionOffset: sourceSelectionOffset,
-    endLineNumber: endLineNumber,
-    occurrenceIndex: occurrenceIndex,
-    requireWordAnchor: requireWordAnchor,
-  );
+  }) {
+    writes.add(categoryId);
+    return service.createNote(
+      bookId: bookId,
+      bookContent: lineNumber == null ? '' : _content,
+      lineNumber: lineNumber,
+      content: content,
+      contentPlain: contentPlain,
+      contentFormat: contentFormat,
+      tags: tags,
+      selectedText: selectedText,
+      sourceSelectedText: sourceSelectedText,
+      sourceSelectionOffset: sourceSelectionOffset,
+      endLineNumber: endLineNumber,
+      occurrenceIndex: occurrenceIndex,
+      requireWordAnchor: requireWordAnchor,
+    );
+  }
 
   @override
   Future<PersonalNote> setNoteLocation({
@@ -118,17 +142,22 @@ class _Repository extends PersonalNotesRepository {
     int? sourceOffset,
     int? occurrenceIndex,
     int? categoryId,
-  }) => service.setNoteLocation(
-    bookId: bookId,
-    bookContent: _content,
-    noteId: noteId,
-    scope: scope,
-    lineNumber: lineNumber,
-    endLineNumber: endLineNumber,
-    sourceText: sourceText,
-    sourceOffset: sourceOffset,
-    occurrenceIndex: occurrenceIndex,
-  );
+    bool requireOwner = false,
+    int? ownerBookDbId,
+  }) {
+    writes.add(categoryId);
+    return service.setNoteLocation(
+      bookId: bookId,
+      bookContent: _content,
+      noteId: noteId,
+      scope: scope,
+      lineNumber: lineNumber,
+      endLineNumber: endLineNumber,
+      sourceText: sourceText,
+      sourceOffset: sourceOffset,
+      occurrenceIndex: occurrenceIndex,
+    );
+  }
 }
 
 class _MockHistoryBloc extends Mock implements HistoryBloc {}
@@ -190,6 +219,7 @@ Matcher _codedError(String code) => throwsA(
 
 void main() {
   late _MemoryNotesDb db;
+  late _Repository repo;
   late PluginBridgeAdapter adapter;
 
   setUpAll(() async {
@@ -198,6 +228,7 @@ void main() {
 
   setUp(() {
     db = _MemoryNotesDb();
+    repo = _Repository(db);
     adapter = PluginBridgeAdapter(
       _plugin(),
       dependencies: PluginBridgeDependencies(
@@ -207,7 +238,7 @@ void main() {
         calendarCubit: _MockCalendarCubit(),
         workspaceBloc: _MockWorkspaceBloc(),
         searchRepository: _MockSearchRepository(),
-        personalNotesRepository: _Repository(db),
+        personalNotesRepository: repo,
         bookOpenCoordinator: _MockBookOpenCoordinator(),
         themePayloadBuilder: () => <String, dynamic>{},
         showConfirmDialog: ({required title, required content}) async => true,
@@ -310,5 +341,229 @@ void main() {
       call('setLocation', {'noteId': 'none', 'scope': 'book'}),
       _codedError('error.not_found'),
     );
+  });
+
+  group('זהות הספר וודאות המיקום', () {
+    void catalog() {
+      DataRepository.instance.library = Future.value(
+        Library(
+          categories: [
+            for (final n in [1, 2, 3])
+              Category(
+                title: 'תיקייה $n',
+                description: '',
+                shortDescription: '',
+                order: n,
+                subCategories: const [],
+                books: [
+                  TextBook(
+                    id: n,
+                    title: _book,
+                    source: n == 3 ? BookSource.official : BookSource.user,
+                    categoryId: n * 10,
+                    fileType: 'txt',
+                  ),
+                ],
+                parent: null,
+              ),
+          ],
+        ),
+      );
+    }
+
+    test(
+      'מיקום משוער של הערה ישנה נמסר ב-notes.list',
+      () async {
+        await call('add', {
+          'lineNumber': 2,
+          'endLineNumber': 3,
+          'content': 'טווח ישן',
+        });
+        final n = db.notes.values.single;
+        db.notes[n.id] = n.withoutEvidence();
+        final result = (await call('list', {}) as List).single as Map;
+        expect(db.notes[n.id]!.isPlaceEstimated, isTrue);
+        expect(result['id'], n.id);
+        expect(result['isPlaceEstimated'], isTrue);
+        expect(result['originalLineNumber'], 2);
+      },
+    );
+
+    test('הערה חדשה: השדות הקיימים כשהיו, והמיקום ודאי', () async {
+      final row = await call('add', {
+        'lineNumber': 2,
+        'content': 'הערה חדשה',
+        'returnNote': true,
+      }) as Map;
+      expect(row['status'], 'located');
+      expect(row['lineNumber'], 2);
+      expect(row['isPlaceEstimated'], isFalse);
+      expect(row['withheldReason'], isNull);
+    });
+
+    test(
+      'bookUid שאינו בקטלוג אינו נכתב לספר הרשמי באותו שם',
+      () async {
+        catalog();
+        await expectLater(
+          call('add', {
+            'bookUid': 'uid:99',
+            'lineNumber': 2,
+            'content': 'בדיקה',
+          }),
+          _codedError('error.not_found'),
+        );
+        expect(db.notes, isEmpty);
+        expect(repo.writes, isEmpty);
+      },
+    );
+
+    test(
+      'כך גם bookUid שמגיע מתוך הטווח',
+      () async {
+        catalog();
+        final range = const ReaderSelectionService()
+            .buildRangeAnchor(
+              text: _content.split('\n')[1],
+              startGrapheme: 0,
+              endGrapheme: 5,
+              layer: 'source',
+            )!
+            .toJson();
+        await expectLater(
+          call('add', {
+            'range': {...range, 'bookUid': 'uid:99'},
+            'lineNumber': 2,
+            'content': 'בחירה ישנה',
+          }),
+          _codedError('error.not_found'),
+        );
+        expect(db.notes, isEmpty);
+        expect(repo.writes, isEmpty);
+      },
+    );
+
+    test(
+      'bookUid קובע את התיקייה ב-list וב-add',
+      () async {
+        catalog();
+        for (final n in [2, 1]) {
+          await call('list', {'bookUid': 'uid:$n'});
+          await call('add', {
+            'bookUid': 'uid:$n',
+            'lineNumber': 2,
+            'content': 'תיקייה $n',
+          });
+        }
+        expect(repo.reads, [20, 10]);
+        expect(repo.writes, [20, 10]);
+      },
+    );
+
+    test(
+      'וגם ב-setLocation',
+      () async {
+        catalog();
+        final note = await call('add', {
+          'bookUid': 'uid:2',
+          'lineNumber': 2,
+          'content': 'בדיקה',
+          'returnNote': true,
+        }) as Map;
+        repo.writes.clear();
+        await call('setLocation', {
+          'bookUid': 'uid:2',
+          'noteId': note['id'],
+          'lineNumber': 3,
+        });
+        expect(repo.writes, [20]);
+      },
+    );
+
+    test('הטווח קובע את התיקייה גם כשנמסר מפתח ההערות', () async {
+      catalog();
+      final range = const ReaderSelectionService()
+          .buildRangeAnchor(
+            text: _content.split('\n')[1],
+            startGrapheme: 0,
+            endGrapheme: 5,
+            layer: 'source',
+          )!
+          .toJson();
+      for (final bookId in [_book, '$_book|user']) {
+        repo.writes.clear();
+        await call('add', {
+          'bookId': bookId,
+          'range': {...range, 'bookUid': 'uid:2'},
+          'lineNumber': 2,
+          'content': 'בחירה',
+        });
+        expect(repo.writes, [20]);
+      }
+      expect(db.notes.values.map((note) => note.bookId).toSet(), {
+        '$_book|user',
+      });
+    });
+
+    test('מפתח של שני ספרים אישיים: אין ניחוש לאיזה מהם נכתב', () async {
+      catalog();
+      const key = '$_book|user';
+      for (final (action, args) in [
+        ('add', {'lineNumber': 2, 'content': 'x'}),
+        ('add', {'lineNumber': 2, 'text': 'אור', 'content': 'x'}),
+        ('setLocation', {'noteId': 'n', 'lineNumber': 2}),
+      ]) {
+        await expectLater(
+          call(action, {'bookId': key, ...args}),
+          _codedError('error.invalid_params'),
+        );
+      }
+      expect(repo.writes, isEmpty);
+      // הערה על הספר כולו אינה תלויה בטקסט, והרשימה רק קוראת.
+      await call('add', {'bookId': key, 'scope': 'book', 'content': 'x'});
+      expect(await call('list', {'bookId': key}), hasLength(1));
+      // כותרת בלבד היא הספר הרשמי, כמו קודם.
+      await call('add', {'lineNumber': 2, 'content': 'רשמי'});
+      expect(db.notes.values.last.bookId, _book);
+    });
+
+    test('מזהה שהוסר אינו מעדכן או מוחק הערה של ספר אחר', () async {
+      catalog();
+      final note = await call('add', {
+        'lineNumber': 2,
+        'content': 'בדיקה',
+        'returnNote': true,
+      }) as Map;
+      for (final (action, args) in [
+        ('list', const <String, dynamic>{}),
+        ('update', {'noteId': note['id'], 'content': 'אחר'}),
+        ('delete', {'noteId': note['id']}),
+        ('setLocation', {'noteId': note['id'], 'lineNumber': 3}),
+      ]) {
+        await expectLater(
+          call(action, {'bookUid': 'uid:99', ...args}),
+          _codedError('error.not_found'),
+        );
+      }
+      final kept = db.notes.values.single;
+      expect((kept.content, kept.lineNumber), ('בדיקה', 2));
+    });
+
+    test('הערה בלי מיקום נמסרת עם הסיבה והשורה שנשמרה', () async {
+      final note = await call('add', {
+        'lineNumber': 2,
+        'content': 'בדיקה',
+        'returnNote': true,
+      }) as Map;
+      final shown = pluginNoteJson(
+        db.notes[note['id']]!.withhold(NoteWithheld.sharedBookKey),
+      );
+      expect(shown['status'], 'missing');
+      expect(shown['lineNumber'], isNull);
+      expect(shown['isPlaceEstimated'], isFalse);
+      expect(shown['originalLineNumber'], 2);
+      expect(shown['withheldReason'], 'sharedBookKey');
+      expect(note['originalLineNumber'], isNull);
+    });
   });
 }

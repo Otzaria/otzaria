@@ -18,7 +18,7 @@ Future<void> _open(WidgetTester tester, Category category) async {
     MaterialApp(
       home: Builder(
         builder: (context) => TextButton(
-          onPressed: () => showCategoryDetailsDialog(context, category),
+          onPressed: () => showCategoryDetails(context, category),
           child: const Text('open'),
         ),
       ),

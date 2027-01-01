@@ -65,6 +65,81 @@ bool queryEndsWithBareNumber(
     tokens.last != 'א' &&
     isHebrewNumeral(tokens.last);
 
+/// מה שמילה בשאילתה מכריעה: משנה או גמרא (issue #8411).
+enum FindRefTalmudLayer { mishna, gemara }
+
+const _gemaraWords = {'גמרא', 'גמ', 'שס', 'סוגיא', 'סוגיה', 'סוגיית', 'סוגית'};
+const _mishnaWords = {'משנה', 'מתני', 'מתניתין'};
+final RegExp _quoteOrDafMark = RegExp('["\'״׳.:]');
+
+/// מילה שמכריעה בין משנה לגמרא בתחילת השאילתה או בסופה, גם עם אות שימוש
+/// ("שבת כג ב בגמרא", "מתני' שבת כג ב"), והשאילתה בלעדיה. רק כשמה שנשאר
+/// מסתיים במספר: "כסף משנה" ו"הליכות עולם - כללי הגמרא" הם שמות ספרים.
+/// "משנה" בתחילה היא שם ספר ("משנה ברורה"), ו"ש"ס" בלי אות שימוש בסוף הוא
+/// המספר 360. מילת משנה עם ציון דף מפורש אינה מכריעה. "פרק" עם שני מספרים
+/// ("שבת פרק כג ב") מכריע משנה ונשאר בשאילתה.
+({String query, FindRefTalmudLayer layer, bool atStart})?
+findRefTalmudLayerWord(
+  String query,
+) {
+  final words = query.trim().split(RegExp(r'\s+'));
+  if (words.length < 3) return null;
+  String plain(String word) => word.replaceAll(_quoteOrDafMark, '');
+  for (final atStart in [false, true]) {
+    final layer = _talmudLayerOf(
+      plain(atStart ? words.first : words.last),
+      atStart: atStart,
+    );
+    final rest = atStart
+        ? words.sublist(1)
+        : words.sublist(0, words.length - 1);
+    if (layer != null &&
+        isHebrewNumeral(plain(rest.last)) &&
+        !_structureWords.contains(rest.first) &&
+        rest.first != 'דף' &&
+        !(layer == FindRefTalmudLayer.mishna && _hasDafMark(rest))) {
+      return (query: rest.join(' '), layer: layer, atStart: atStart);
+    }
+  }
+  final tail = words.map(plain).toList();
+  final chapter = tail.lastIndexOf('פרק');
+  if (chapter > 0 &&
+      tail.length - chapter == 3 &&
+      isHebrewNumeral(tail[chapter + 1]) &&
+      isHebrewNumeral(tail.last)) {
+    return (query: query, layer: FindRefTalmudLayer.mishna, atStart: false);
+  }
+  return null;
+}
+
+/// "דף", "עמוד", ע"א/ע"ב או "כג." / "כג:": המשנה שבדף הזה, כלומר גמרא.
+bool _hasDafMark(List<String> words) => words.any(
+  (w) =>
+      w == 'דף' ||
+      w == 'עמוד' ||
+      w.endsWith('.') ||
+      w.endsWith(':') ||
+      _amudMark.hasMatch(w),
+);
+
+final RegExp _amudMark = RegExp('^ע["\'״׳][אב]\$');
+
+FindRefTalmudLayer? _talmudLayerOf(String word, {required bool atStart}) {
+  for (final prefix in const ['', 'ב', 'ה', 'ו', 'וב', 'וה']) {
+    if (!word.startsWith(prefix)) continue;
+    final base = word.substring(prefix.length);
+    if (_gemaraWords.contains(base)) {
+      return prefix.isEmpty && !atStart && isHebrewNumeral(base)
+          ? null
+          : FindRefTalmudLayer.gemara;
+    }
+    if (_mishnaWords.contains(base)) {
+      return atStart && base == 'משנה' ? null : FindRefTalmudLayer.mishna;
+    }
+  }
+  return null;
+}
+
 /// בציון גמרא ערך שמכיל "דף" קודם לשאינו מכיל (גמרא לפני משנה ב"שבת עא ב").
 bool findRefCitationMatch(bool isDafCitation, String reference) =>
     !isDafCitation || reference.contains('דף');
@@ -213,6 +288,7 @@ class FindRefRankKey<T> {
     this.directNameMatch = false,
     this.exactAliasMatch = false,
     this.namesBook = false,
+    this.literalParasha = false,
     this.wholeTitleWords = 0,
     this.deathYear,
   });
@@ -230,6 +306,8 @@ class FindRefRankKey<T> {
 
   /// השאילתה היא שמו המדויק של הספר (כותרת או כינוי) ואחריו מיקום.
   final bool namesBook;
+
+  final bool literalParasha;
   final bool startsWithMatch;
 
   /// מ-[FindRefRankQuery.titleMatch]: נקבע פעם אחת לכותרת ולא בכל השוואה.
@@ -373,6 +451,10 @@ int compareFindRefMatchClass(
   // "שמות רבה מה": הספר שנקרא בשמו לפני מפרשיו, שאינם ספרי יסוד כמוהו (#5741).
   if (aTier == null && a.namesBook != b.namesBook) {
     return a.namesBook ? -1 : 1;
+  }
+
+  if (a.literalParasha != b.literalParasha) {
+    return a.literalParasha ? -1 : 1;
   }
 
   // 6. סדר הדורות בין מפרשים — orderIndex לבדו מערבב דורות מענפי-עץ שונים.

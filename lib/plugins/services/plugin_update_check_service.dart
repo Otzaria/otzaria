@@ -65,6 +65,8 @@ class PluginUpdateCheckService {
     }
   }
 
+  bool get canUseNetwork => _updatesAllowedReader();
+
   /// האם מותר לבדוק עדכונים: לא במצב מנותק, ועדכוני תוכנה וספרים לא כובו.
   static bool updatesAllowed() {
     try {
@@ -124,6 +126,14 @@ class PluginUpdateCheckService {
   static List<InstalledPlugin> eligiblePlugins(List<InstalledPlugin> plugins) =>
       plugins.where(isStoreChecked).toList();
 
+  /// כתובת ההורדה של גרסה מסוימת, גם כשאינה האחרונה בחנות.
+  static Uri archiveUri(String storeId, String version) =>
+      Uri.parse(storeBaseUrl).replace(
+        pathSegments: ['api', 'plugins', '$storeId@$version', 'download'],
+      );
+
+  static final RegExp _storeId = RegExp(r'^[A-Za-z0-9]+$');
+
   @visibleForTesting
   static Uri buildUpdatesUri(
     List<InstalledPlugin> plugins, {
@@ -158,9 +168,13 @@ class PluginUpdateCheckService {
       if (uid is! String || uid.isEmpty) continue;
       final trustToken = entry['trustToken'];
       final targetTrustToken = entry['targetTrustToken'];
+      final storeId = entry['id'];
       present[uid] = PluginStoreTokens(
         trustToken: trustToken is String ? trustToken : null,
         targetTrustToken: targetTrustToken is String ? targetTrustToken : null,
+        storeId: storeId is String && _storeId.hasMatch(storeId)
+            ? storeId
+            : null,
       );
       if (entry['hasUpdate'] != true) continue;
       final version = entry['version'];

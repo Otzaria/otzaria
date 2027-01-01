@@ -73,6 +73,7 @@ class AppReport {
     this.merged = false,
     this.duplicate = false,
     this.issuePending = false,
+    this.reviewedWithoutIssue = false,
     this.sentAt,
     this.carriedBy,
     this.carriedAt,
@@ -142,6 +143,9 @@ class AppReport {
   final bool merged;
   final bool duplicate;
   final bool issuePending;
+
+  /// The status endpoint confirmed that review ended without an issue.
+  final bool reviewedWithoutIssue;
   final DateTime? sentAt;
 
   /// מי לקח את הדיווח לשליחה במקום אוצריא, ומתי.
@@ -380,6 +384,7 @@ class AppReport {
     'merged': merged,
     'duplicate': duplicate,
     'issuePending': issuePending,
+    if (reviewedWithoutIssue) 'reviewedWithoutIssue': true,
     if (sentAt != null) 'sentAt': sentAt!.toUtc().toIso8601String(),
     if (carriedBy != null) 'carriedBy': carriedBy,
     if (carriedAt != null) 'carriedAt': carriedAt!.toUtc().toIso8601String(),
@@ -425,6 +430,7 @@ class AppReport {
       merged: json['merged'] == true,
       duplicate: json['duplicate'] == true,
       issuePending: json['issuePending'] == true,
+      reviewedWithoutIssue: json['reviewedWithoutIssue'] == true,
       sentAt: DateTime.tryParse(_string(json['sentAt'])),
       carriedBy: switch (json['carriedBy']) {
         final String value => value,
@@ -454,6 +460,7 @@ class AppReport {
     bool? merged,
     bool? duplicate,
     bool? issuePending,
+    bool? reviewedWithoutIssue,
     Object? sentAt = _unset,
   }) {
     return AppReport(
@@ -494,6 +501,7 @@ class AppReport {
       merged: merged ?? this.merged,
       duplicate: duplicate ?? this.duplicate,
       issuePending: issuePending ?? this.issuePending,
+      reviewedWithoutIssue: reviewedWithoutIssue ?? this.reviewedWithoutIssue,
       sentAt: identical(sentAt, _unset) ? this.sentAt : sentAt as DateTime?,
       carriedBy: carriedBy,
       carriedAt: carriedAt,

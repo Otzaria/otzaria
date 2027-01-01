@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/library/view/grid_items.dart';
+import 'package:otzaria/library/view/library_items.dart';
 
 /// נתיב קטגוריות שנכנס כולו ברוחב הזמין אינו נקטע (issue #4231): מקטע ארוך
 /// לא מוגבל לחלק שווה מהשורה כשהמקטעים הקצרים משאירים מקום פנוי.
@@ -23,7 +23,7 @@ void main() {
               width: width,
               child: LibraryRowLinks(
                 links: [for (final text in texts) (text, () {})],
-                tooltip: 'עבור לקטגוריה',
+                tooltip: 'הצג את התיקייה בעץ',
                 style: style,
               ),
             ),

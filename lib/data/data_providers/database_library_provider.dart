@@ -437,11 +437,15 @@ Future<List<Map<String, Object?>>> scanExternalFolderForTest(
 
 // ──────────────────────────────────────────────────────────────────────────
 
-/// חלון הקישורים ההפוך ל-seforim.db הרשמי בלבד: IN על idx_link_target_line.
+/// חלון הקישורים ההפוך ל-seforim.db הרשמי בלבד: הסוג קודם, על
+/// idx_link_type_target_line, כדי ש-LINKER (רוב הקישורים הנכנסים) לא ייקרא.
 /// פרמטרים: (bookId, start, end).
 @visibleForTesting
-const officialInverseWindowLinksSql = '''SELECT l.id, l.targetLineId FROM link l
-          WHERE l.targetLineId IN (
+String officialInverseWindowLinksSql(List<String> types) =>
+    '''SELECT l.id, l.targetLineId FROM connection_type wct
+          CROSS JOIN link l ON l.connectionTypeId = wct.id
+          WHERE wct.name IN (${types.map((t) => "'$t'").join(', ')})
+            AND l.targetLineId IN (
             SELECT id FROM line WHERE bookId = ? AND lineIndex BETWEEN ? AND ?
           )''';
 
@@ -516,12 +520,12 @@ List<Map<String, dynamic>> _loadAnchoredSourceLines(
       ${suppressedSideFilter(hasSuppressedSide, displayedSide: 0)}
     UNION
     SELECT w.lineIndex
-    FROM win w
-    $linkJoin link l ON l.targetLineId = w.id
-      ${official ? '' : 'AND l.targetBookId = w.bookId'}
+    ${official ? '''FROM connection_type ct CROSS JOIN win w
+    CROSS JOIN link l ON l.connectionTypeId = ct.id AND l.targetLineId = w.id''' : '''FROM win w
+    JOIN link l ON l.targetLineId = w.id AND l.targetBookId = w.bookId
+    JOIN connection_type ct ON ct.id = l.connectionTypeId'''}
     JOIN line sl ON sl.id = l.sourceLineId
     JOIN book sb ON sb.id = l.sourceBookId
-    JOIN connection_type ct ON ct.id = l.connectionTypeId
     WHERE ct.name IN ($typePlaceholders)
       ${_inverseDisplayedBookFilter(capabilities, displayedLineId: 'w.id')}
       ${suppressedSideFilter(hasSuppressedSide, displayedSide: 1)}
@@ -578,7 +582,7 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
   if (hasRange) {
     // מסד שאינו הרשמי נשאר בדיוק עם השאילתה המקורית (ראו officialForwardWindowSql).
     windowLinksArm = official
-        ? officialInverseWindowLinksSql
+        ? officialInverseWindowLinksSql(types)
         : '''SELECT l.id, l.targetLineId FROM link l
           WHERE l.targetLineId IN (
             SELECT id FROM line WHERE bookId = ? AND lineIndex BETWEEN ? AND ?
@@ -612,6 +616,10 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
     params = [bookId, if (hasLinkRanges) bookId, ...types];
   }
   final filterBeforeAnchors = official && hasRange && hasLinkAnchor;
+  // ממשק התוספים חותך לפי סדר הרשומות: קישורים שמתחילים בשורה לפני כיסויי טווח.
+  final orderWithinLine = official && hasRange
+      ? ', (a.anchorLineId != l.targetLineId), l.id'
+      : '';
   final inverseFilters =
       '''WHERE ct.name IN ($typePlaceholders)
           $inverseBookFilter
@@ -653,7 +661,7 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
       $rangeEndJoin
       $anchorJoin
       ${filterBeforeAnchors ? '' : inverseFilters}
-      ORDER BY tl.lineIndex
+      ORDER BY tl.lineIndex$orderWithinLine
     ''', params).toMapList();
   _markDeclaredBaseSources(db, capabilities, bookId, rows);
   return rows;
@@ -718,19 +726,27 @@ Set<int> _declaredBaseFamily(
       .toSet();
 }
 
-final _incomingTitleMatchers = Expando<_IncomingTitleMatcher>();
+final _linkRowMatchers = Expando<_LinkRowMatcher>();
 
-class _IncomingTitleMatcher {
-  _IncomingTitleMatcher(sqlite3.Database db) {
+class _LinkRowMatcher {
+  _LinkRowMatcher(sqlite3.Database db) {
     db.createFunction(
-      functionName: 'otzaria_incoming_title_matches',
-      argumentCount: const sqlite3.AllowedArgumentCount(1),
+      functionName: 'otzaria_link_row_matches',
+      argumentCount: const sqlite3.AllowedArgumentCount(3),
       directOnly: true,
-      function: (args) => matches?.call(args[0] as String) == true ? 1 : 0,
+      function: (args) =>
+          matches?.call(
+                args[0] as String,
+                args[1] as int,
+                args[2] as String?,
+              ) ==
+              true
+          ? 1
+          : 0,
     );
   }
 
-  bool Function(String)? matches;
+  bool Function(String, int, String?)? matches;
 }
 
 // קישורים נכנסים ל-SDK. השאילתה קוראת רק את צד היעד השמור ואת שורות הכיסוי שלו.
@@ -745,6 +761,7 @@ List<Map<String, dynamic>> _loadIncomingLinkRows(
   required List<String>? sourceTitles,
   required List<String>? sourceTitlePrefixes,
   required int? limit,
+  required Set<int> hiddenCommentaryBookIds,
 }) {
   List<int>? typeIds;
   var includeReferenceFallback = false;
@@ -779,25 +796,27 @@ List<Map<String, dynamic>> _loadIncomingLinkRows(
       prefixes?.isEmpty != false) {
     return const [];
   }
-  final titleFilter = hasTitleFilter
-      ? 'WHERE otzaria_incoming_title_matches(sb.title)'
+  final shouldFilter = hasTitleFilter || hiddenCommentaryBookIds.isNotEmpty;
+  final linkFilter = shouldFilter
+      ? 'WHERE otzaria_link_row_matches(sb.title, sb.id, ct.name)'
       : '';
-  // SQLite שומר את ה־callback עד סגירת החיבור. המסננים חיים רק בזמן השאילתה.
-  final matcher = hasTitleFilter
-      ? (_incomingTitleMatchers[db] ??= _IncomingTitleMatcher(db))
+  // SQLite שומר את ה־callback עד סגירת החיבור. המסננים חיים רק בזמן השאילתה,
+  // לפני LIMIT, כדי שמפרשים מוסתרים לא יתפסו מקום במכסת התוצאות.
+  final matcher = shouldFilter
+      ? (_linkRowMatchers[db] ??= _LinkRowMatcher(db))
       : null;
   if (matcher != null) {
-    if (prefixes == null || prefixes.isEmpty) {
-      matcher.matches = (title) => titles?.contains(title) == true;
-    } else {
-      final prefixMatches = <String, bool>{};
-      matcher.matches = (title) =>
-          titles?.contains(title) == true ||
-          prefixMatches.putIfAbsent(
-            title,
-            () => prefixes.any(title.startsWith),
-          );
-    }
+    final prefixMatches = <String, bool>{};
+    matcher.matches = (title, id, type) =>
+        (!hiddenCommentaryBookIds.contains(id) ||
+            !LinkTypes.isDependentTextLink(type)) &&
+        (!hasTitleFilter ||
+            titles?.contains(title) == true ||
+            (prefixes?.isNotEmpty == true &&
+                prefixMatches.putIfAbsent(
+                  title,
+                  () => prefixes!.any(title.startsWith),
+                )));
   }
 
   try {
@@ -830,7 +849,7 @@ List<Map<String, dynamic>> _loadIncomingLinkRows(
       JOIN book sb ON sb.id = l.sourceBookId
       LEFT JOIN connection_type ct ON ct.id = l.connectionTypeId
       ${_rangeEndJoinClause(hasRanges, panelSide: 0)}
-      $titleFilter
+      $linkFilter
       ORDER BY tl.lineIndex, l.id
       ${limit == null ? '' : 'LIMIT ?'}
     ''',
@@ -1072,6 +1091,7 @@ List<Map<String, dynamic>> _loadBookLinksRowsInIsolate({
 String bookLinkTargetsForwardSql({
   required bool hasLinkRanges,
   required String suppressedFilter,
+  bool filterHiddenCommentary = false,
 }) {
   // קישור-טווח נספר פעם לכל שורה מכוסה — כמו בטעינת הקישורים המלאה, כדי
   // שסיווג "מפרש נדיר" לפי הספירה יישאר שקול.
@@ -1104,6 +1124,7 @@ String bookLinkTargetsForwardSql({
         FROM counts c
         JOIN book tb ON c.targetBookId = tb.id
         LEFT JOIN connection_type ct ON c.connectionTypeId = ct.id
+        ${filterHiddenCommentary ? 'WHERE otzaria_link_row_matches(tb.title, tb.id, ct.name)' : ''}
         GROUP BY tb.title, ct.name
       ''';
 }
@@ -1116,6 +1137,7 @@ _loadBookLinkTargetsSummaryRowsInIsolate({
   required bool official,
   required String title,
   required int categoryId,
+  Set<int> hiddenCommentaryIds = const {},
 }) {
   sqlite3.Database? db;
   try {
@@ -1139,10 +1161,19 @@ _loadBookLinkTargetsSummaryRowsInIsolate({
       displayedSide: 0,
     );
 
+    final filterHiddenCommentary = hiddenCommentaryIds.isNotEmpty;
+    if (filterHiddenCommentary) {
+      final matcher = _linkRowMatchers[db] ??= _LinkRowMatcher(db);
+      matcher.matches = (_, id, type) =>
+          !hiddenCommentaryIds.contains(id) ||
+          !LinkTypes.isDependentTextLink(type);
+    }
+
     final forwardRows = db.select(
       bookLinkTargetsForwardSql(
         hasLinkRanges: hasLinkRanges,
         suppressedFilter: forwardSuppressed,
+        filterHiddenCommentary: filterHiddenCommentary,
       ),
       [bookId, if (hasLinkRanges) bookId],
     ).toMapList();
@@ -1206,6 +1237,7 @@ _loadBookLinkTargetsSummaryRowsInIsolate({
           AND ct.name IN ($typePlaceholders)
           $inverseBookFilter
           $inverseSuppressed
+          ${filterHiddenCommentary ? 'AND otzaria_link_row_matches(sb.title, sb.id, $inverseTypeExpr)' : ''}
         GROUP BY sb.title, connectionTypeName
       ''',
           [bookId, ...inverseTypes],
@@ -1256,6 +1288,7 @@ _runBookLinkTargetsSummaryInIsolate({
   required bool official,
   required String title,
   required int categoryId,
+  Set<int> hiddenCommentaryIds = const {},
 }) {
   return Isolate.run(
     () => _loadBookLinkTargetsSummaryRowsInIsolate(
@@ -1263,6 +1296,7 @@ _runBookLinkTargetsSummaryInIsolate({
       official: official,
       title: title,
       categoryId: categoryId,
+      hiddenCommentaryIds: hiddenCommentaryIds,
     ),
   );
 }
@@ -1281,6 +1315,7 @@ List<Map<String, dynamic>> _loadBookLinksRowsInRangeInIsolate({
   List<String>? incomingConnectionTypes,
   List<String>? incomingTitlePrefixes,
   int? incomingLimit,
+  Set<int> incomingHiddenCommentaryBookIds = const {},
   bool anchorLinesOnly = false,
   ReadOnlyConnection? connection,
 }) {
@@ -1332,6 +1367,7 @@ List<Map<String, dynamic>> _loadBookLinksRowsInRangeInIsolate({
         sourceTitles: targetBookTitles,
         sourceTitlePrefixes: incomingTitlePrefixes,
         limit: incomingLimit,
+        hiddenCommentaryBookIds: incomingHiddenCommentaryBookIds,
       );
     }
 
@@ -1995,6 +2031,7 @@ Future<List<Map<String, Object?>>> _runBookLinksInRangeInIsolate({
   List<String>? incomingConnectionTypes,
   List<String>? incomingTitlePrefixes,
   int? incomingLimit,
+  Set<int> incomingHiddenCommentaryBookIds = const {},
   bool anchorLinesOnly = false,
 }) {
   return Isolate.run(
@@ -2012,6 +2049,7 @@ Future<List<Map<String, Object?>>> _runBookLinksInRangeInIsolate({
       incomingConnectionTypes: incomingConnectionTypes,
       incomingTitlePrefixes: incomingTitlePrefixes,
       incomingLimit: incomingLimit,
+      incomingHiddenCommentaryBookIds: incomingHiddenCommentaryBookIds,
       anchorLinesOnly: anchorLinesOnly,
     ),
   );
@@ -2207,6 +2245,9 @@ Object? runRangeRequestOnConnection(
       incomingTitlePrefixes: (args['incomingTitlePrefixes'] as List?)
           ?.cast<String>(),
       incomingLimit: args['incomingLimit'] as int?,
+      incomingHiddenCommentaryBookIds:
+          (args['incomingHiddenCommentaryBookIds'] as Set?)?.cast<int>() ??
+          const {},
       anchorLinesOnly: args['anchorLinesOnly'] as bool? ?? false,
       connection: connection,
     ),
@@ -2821,6 +2862,15 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     required BookSource preferSource,
   }) {
     if (!preferSource.isOfficial) return preferSource;
+    // שני המסדים מונים קטגוריות מ-1, ולכן מזהה קטגוריה לבדו אינו מכריע:
+    // ספר שמוכר ל-seforim באותה קטגוריה נשאר רשמי, גם כשיש ספר אישי באותה
+    // כותרת ובאותו מזהה קטגוריה — כמו ב-[hasBook].
+    final seforimKey = BookCompositeKey.create(
+      title: title,
+      categoryId: categoryId,
+      fileType: fileType,
+    );
+    if (_cachedKeys.contains(seforimKey)) return BookSource.official;
     final key = BookCompositeKey.create(
       title: title,
       categoryId: categoryId,
@@ -2828,14 +2878,6 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       source: BookSource.user,
     );
     if (_userBooksCachedKeys.contains(key)) return BookSource.user;
-    // שני המסדים מונים קטגוריות מ-1, ולכן מזהה קטגוריה לבדו אינו מכריע:
-    // ספר שמוכר ל-seforim באותה קטגוריה נשאר רשמי.
-    final seforimKey = BookCompositeKey.create(
-      title: title,
-      categoryId: categoryId,
-      fileType: fileType,
-    );
-    if (_cachedKeys.contains(seforimKey)) return BookSource.official;
     final attachedKey = _attachedKeyFor(title, categoryId, fileType);
     if (attachedKey != null) return attachedKey.source;
     return _isUserBooksCategoryId(categoryId)
@@ -3454,20 +3496,13 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
   /// משמש את מסך הספרייה כדי לאפשר מחיקה **רק** לספרי "עותק עצמאי": ספר
   /// "קריאה מהקבצים" נמחק רק ע"י מחיקת הקובץ מהדיסק.
   ///
-  /// fail-closed: מחזיר `false` אם הספר אינו ספר משתמש, אם לא נמצא, או אם
-  /// ה-lookup נכשל — כדי שלא תיחשף מחיקה לספר שאינו ודאי "עותק עצמאי".
+  /// הקורא אחראי שזה ספר משתמש. fail-closed: מחזיר `false` אם הספר לא נמצא
+  /// במסד האישי או אם ה-lookup נכשל, כדי שלא תיחשף מחיקה בלי ודאות.
   Future<bool> isUserBookContentInDb(
     String title,
     int categoryId,
     String fileType,
   ) async {
-    final source = _resolveSource(
-      title: title,
-      categoryId: categoryId,
-      fileType: fileType,
-      preferSource: BookSource.official,
-    );
-    if (!source.isUser) return false;
     try {
       final repo = await UserBooksDatabaseHolder.instance.repository;
       final book = await repo.getBookByTitleCategoryAndFileType(
@@ -5379,6 +5414,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     List<String>? incomingConnectionTypes,
     List<String>? incomingTitlePrefixes,
     int? incomingLimit,
+    Set<int> incomingHiddenCommentaryBookIds = const {},
   }) async => [
     for (final row in await _getLinkRowsForBookRange(
       title,
@@ -5393,6 +5429,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       incomingConnectionTypes: incomingConnectionTypes,
       incomingTitlePrefixes: incomingTitlePrefixes,
       incomingLimit: incomingLimit,
+      incomingHiddenCommentaryBookIds: incomingHiddenCommentaryBookIds,
     ))
       _linkFromRow(row, source),
   ];
@@ -5431,6 +5468,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     List<String>? incomingConnectionTypes,
     List<String>? incomingTitlePrefixes,
     int? incomingLimit,
+    Set<int> incomingHiddenCommentaryBookIds = const {},
     bool anchorLinesOnly = false,
   }) async {
     final normalizedTargetBookTitles =
@@ -5466,6 +5504,8 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         'incomingConnectionTypes': ?incomingConnectionTypes,
         'incomingTitlePrefixes': ?incomingTitlePrefixes,
         'incomingLimit': ?incomingLimit,
+        if (incomingHiddenCommentaryBookIds.isNotEmpty)
+          'incomingHiddenCommentaryBookIds': incomingHiddenCommentaryBookIds,
         if (anchorLinesOnly) 'anchorLinesOnly': true,
       },
       () => _runBookLinksInRangeInIsolate(
@@ -5482,6 +5522,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         incomingConnectionTypes: incomingConnectionTypes,
         incomingTitlePrefixes: incomingTitlePrefixes,
         incomingLimit: incomingLimit,
+        incomingHiddenCommentaryBookIds: incomingHiddenCommentaryBookIds,
         anchorLinesOnly: anchorLinesOnly,
       ),
     );
@@ -5496,6 +5537,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     String title,
     int categoryId, {
     BookSource source = BookSource.official,
+    Map<BookSource, Set<int>> hiddenCommentaryIds = const {},
   }) async {
     // ראה הערה ב-_runBookLoadInIsolate.
     return _readTarget(source, null, 'getBookLinkTargetsSummary "$title"', (
@@ -5506,11 +5548,13 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         official: source is OfficialBookSource,
         title: title,
         categoryId: categoryId,
+        hiddenCommentaryIds: hiddenCommentaryIds[source] ?? const {},
       );
       final external = await ExternalLinkRepository.instance.targetsSummary(
         title: title,
         categoryId: categoryId,
         source: source,
+        hiddenCommentaryIds: hiddenCommentaryIds,
       );
       final maxSourceLine = (result.maxSourceLineIndex ?? -1) + 1;
       return (

@@ -4,6 +4,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,6 +16,7 @@ import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
+import 'package:otzaria/plugins/view/widgets/plugin_drop_zone.dart';
 import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -27,12 +29,15 @@ import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
+import 'package:otzaria/tools/plugin_group_entries.dart';
 import 'package:otzaria/tools/tool_catalog_entry.dart';
 import 'package:otzaria/tools/tool_sort_mode.dart';
 import 'package:otzaria/tools/view/tool_tile_metrics.dart';
 import 'package:otzaria/tools/view/tools_launcher_panel.dart';
+import 'package:otzaria/widgets/dialogs/app_dialog_header.dart';
 import 'package:otzaria/widgets/layout/app_card.dart';
 import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
+import 'package:otzaria/widgets/layout/scroll_edge_shadow.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 
 import '../helpers/memory_settings_cache.dart';
@@ -153,10 +158,11 @@ Widget _launcherHost({
   bool showDevTools = false,
   ToolsLauncherSection section = ToolsLauncherSection.tools,
   PluginUpdatesCubit? pluginUpdates,
+  TextDirection direction = TextDirection.rtl,
 }) => MaterialApp(
   theme: ThemeData(colorSchemeSeed: Colors.blue),
   home: Directionality(
-    textDirection: TextDirection.rtl,
+    textDirection: direction,
     child: Scaffold(
       body: SizedBox(
         width: width,
@@ -276,7 +282,13 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('כלים ותוספים'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AppDialogHeader),
+        matching: find.text('כלים'),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -532,9 +544,9 @@ void main() {
         _pluginEntry('com.example.x', 'תוסף'),
       ]);
       expect(groups.map((g) => g.label), [
-        kPluginsGroupLabel,
+        kUnapprovedPluginsGroupLabel,
         kBuiltInToolsGroupLabel,
-        kPluginsGroupLabel,
+        kUnapprovedPluginsGroupLabel,
       ]);
       expect(groups[1].entries.map((e) => e.toolId), [
         'builtin.calendar',
@@ -551,7 +563,7 @@ void main() {
       );
       expect(
         groupToolEntries([_pluginEntry('com.example.x', 'תוסף')]).single.label,
-        kPluginsGroupLabel,
+        kUnapprovedPluginsGroupLabel,
       );
     });
 
@@ -576,17 +588,17 @@ void main() {
   });
 
   // ניווט המקלדת ממופה לאינדקס ברשימה השטוחה, ולכן היא חייבת להיות בסדר
-  // הרינדור — כולל תוסף שהמיון הקדים לכלים המובנים.
+  // הרינדור, גם כשקבוצות התצוגה מעורבבות ברשימה שהתקבלה.
   group('orderedToolEntries', () {
-    test('מחזיר את סדר הרינדור, כולל תוסף שמופיע לפני מובנים', () {
+    test('מקבץ לפי קבוצת התצוגה ושומר על הסדר בתוכה', () {
       final ordered = orderedToolEntries([
         _pluginEntry('com.example.first', 'תוסף מקדים'),
         _entry('builtin.calendar', 'לוח שנה'),
         _pluginEntry('com.example.x', 'תוסף'),
       ]);
       expect(ordered.map((e) => e.toolId), [
-        'com.example.first',
         'builtin.calendar',
+        'com.example.first',
         'com.example.x',
       ]);
     });
@@ -616,8 +628,20 @@ void main() {
       expect(toolGridColumns(kToolTileTargetWidth * 4), 4);
     });
 
-    test('רוחב גדול נעצר על מקסימום 5 עמודות', () {
-      expect(toolGridColumns(kToolTileTargetWidth * 20), 5);
+    test('ברשת רחבה העמודות ממשיכות להתווסף, בקובייה גדולה יותר', () {
+      expect(toolGridColumns(kToolTileWideTargetWidth * 7), 7);
+      expect(toolGridColumns(kToolTileWideTargetWidth * 14), 14);
+    });
+
+    test('עמודה אינה יורדת כשהרשת מתרחבת, והקובייה נשארת בטווח', () {
+      var previous = 0;
+      for (var width = 254.0; width <= 1874; width++) {
+        final columns = toolGridColumns(width);
+        final tile = (width - AppTokens.spaceSM * (columns - 1)) / columns;
+        expect(columns, greaterThanOrEqualTo(previous), reason: '$width');
+        expect(tile, inInclusiveRange(80, 134), reason: '$width');
+        previous = columns;
+      }
     });
 
     test('רוחב חלקי מעגל כלפי מטה', () {
@@ -824,6 +848,50 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     });
+
+    // האייקון מפנה מקום לשתי שורות מלאות גם בטקסט מוגדל.
+    for (final textScale in [1.0, 1.5, 2.0]) {
+      testWidgets('שתי שורות תווית נכנסות בקובייה, טקסט ×$textScale', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        const label = 'שם ארוך מאוד של קובייה שנשבר לשורות';
+        final members = [
+          for (var i = 0; i < 5; i++) _entry('builtin.m$i', 'כלי $i'),
+        ];
+        final entries = [
+          _entry('builtin.x', label),
+          PluginGroupCatalogEntry(
+            group: PluginGroup(
+              id: 'g',
+              name: label,
+              pluginIds: [for (final member in members) member.toolId],
+            ),
+            members: members,
+          ),
+        ];
+        for (var size = 82.0; size <= 130; size += 6) {
+          for (final entry in entries) {
+            await tester.pumpWidget(
+              _tileHost(buildTile(entry: entry), size: size),
+            );
+            final paragraph = tester.renderObject<RenderParagraph>(
+              find.descendant(
+                of: find.text(label),
+                matching: find.byType(RichText),
+              ),
+            );
+            final lineHeight = paragraph.getMaxIntrinsicHeight(10000);
+            expect(
+              paragraph.size.height,
+              greaterThanOrEqualTo(lineHeight * 2 - 0.5),
+              reason: '$size ${entry.runtimeType}',
+            );
+          }
+        }
+      });
+    }
 
     testWidgets('imageIcon מוצג כ-ImageIcon במקום Icon', (tester) async {
       await tester.pumpWidget(
@@ -1459,6 +1527,7 @@ void main() {
       SettingsLanguage language = SettingsLanguage.hebrew,
       ToolsLauncherSection section = ToolsLauncherSection.tools,
       PluginUpdatesCubit? pluginUpdates,
+      TextDirection direction = TextDirection.rtl,
     }) async {
       settingsBloc = _RecordingSettingsBloc(
         settings ?? SettingsState.initial(),
@@ -1487,15 +1556,46 @@ void main() {
             showDevTools: showDevTools,
             section: section,
             pluginUpdates: pluginUpdates,
+            direction: direction,
           ),
         ),
       );
       await tester.pump();
     }
 
+    Future<void> openMenu(WidgetTester tester, String label) async {
+      await tester.tap(_menuButtonOf(label));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapMenuItem(WidgetTester tester, String label) async {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    /// פותח את תפריט הקובייה ואת תת-תפריט "הזזה" שבתוכו.
+    Future<void> openMoveSubmenu(WidgetTester tester, String label) async {
+      await openMenu(tester, label);
+      await tester.tap(find.text('הזזה'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> selectSort(WidgetTester tester, String label) async {
+      await tester.tap(find.byIcon(FluentIcons.arrow_sort_24_regular));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    List<String> displayedIds(WidgetTester tester) => tester
+        .widgetList<ToolTile>(find.byType(ToolTile))
+        .map((tile) => tile.entry.toolId)
+        .toList();
+
     group('כלים והרחבות', () {
+      const noticeTitle = 'תוספים אלה אינם חלק מאוצריא';
       const notice =
-          'הרחבות אלה אינן חלק מאוצריא: הן פותחו בידי מפתחים עצמאיים, והאחריות עליהן מוטלת על מפתחיהן. התקנת הרחבות רבות עלולה לפגוע בנוחות השימוש — התקינו רק את מה שאתם צריכים.';
+          'הם פותחו בידי מפתחים עצמאיים, והאחריות עליהם מוטלת על מפתחיהם. התקנת תוספים רבים עלולה לפגוע בנוחות השימוש — התקן רק את מה שאתה צריך.';
       const verifiedLabel =
           'התוסף פותח על ידי מפתחים עצמאיים ללא קשר לאוצריא, אבל עבר בדיקה ואישור על ידי צוות אוצריא.';
       const aiLabel = 'תוכן תורני שנכתב בבינה מלאכותית ולא אומת';
@@ -1532,43 +1632,74 @@ void main() {
         await tester.pump();
       }
 
-      testWidgets('כלים: מובנים ותוסף מאומת בנקודה ירוקה, בלי הבהרה', (
-        tester,
-      ) async {
-        await pumpSection(tester, ToolsLauncherSection.tools);
-        expect(find.text(kBuiltInToolsGroupLabel), findsOneWidget);
-        expect(find.text(kPluginsGroupLabel), findsOneWidget);
-        expect(find.text('תוסף א'), findsOneWidget);
-        expect(find.text('תוסף ב'), findsNothing);
-        expect(find.byTooltip(verifiedLabel), findsOneWidget);
-        expect(find.text(notice), findsNothing);
-        expect(
-          find.text('התוספים אינם מפותחים ע"י אוצריא, ואין לפנות אליהם בנושא'),
-          findsNothing,
-        );
-      });
+      double topOf(WidgetTester tester, String text) =>
+          tester.getTopLeft(find.text(text)).dy;
 
-      testWidgets('הרחבות: רק תוספים שלא אומתו, עם ההבהרה למעלה', (
+      testWidgets('כלים: הכלים המובנים בלבד, בלי תוספים ובלי פעולות תוספים', (
         tester,
       ) async {
-        await pumpSection(tester, ToolsLauncherSection.extensions);
-        expect(find.text('הרחבות'), findsWidgets);
-        expect(find.text(notice), findsOneWidget);
-        expect(find.text('תוסף ב'), findsOneWidget);
-        expect(find.byTooltip(aiLabel), findsOneWidget);
+        await pumpPanel(
+          tester,
+          pluginUpdates: await trusted(const {
+            'com.example.a': PluginStoreTrust(isVerified: true),
+          }),
+          height: 900,
+          showDevTools: true,
+        );
         expect(find.text('תוסף א'), findsNothing);
-        expect(find.text(kBuiltInToolsGroupLabel), findsNothing);
-        for (final tool in kBuiltInToolsCatalog) {
-          expect(find.text(tool.label), findsNothing, reason: tool.toolId);
-        }
-        // ההבהרה בראש התוכן הנגלל: מתחת לחיפוש ומעל הקוביות.
+        expect(find.text('תוסף ב'), findsNothing);
+        expect(find.text(kApprovedPluginsGroupLabel), findsNothing);
+        expect(find.text(kUnapprovedPluginsGroupLabel), findsNothing);
+        expect(find.text(notice), findsNothing);
+        expect(find.text('לחנות התוספים'), findsNothing);
+        expect(find.byTooltip('התקן תוסף חדש'), findsNothing);
+        expect(find.byTooltip('רענן תוספים'), findsNothing);
+        expect(find.byType(PluginDropZone), findsNothing);
         expect(
-          tester.getTopLeft(find.text(notice)).dy,
-          lessThan(tester.getTopLeft(find.text('תוסף ב')).dy),
+          displayedIds(tester),
+          unorderedEquals(kBuiltInToolsCatalog.map((tool) => tool.toolId)),
         );
       });
 
-      testWidgets('הרחבות ריקות: מצב ריק וקישור לחנות', (tester) async {
+      testWidgets('כלים: חיפוש אינו מחזיר תוספים', (tester) async {
+        await pumpSection(tester, ToolsLauncherSection.tools);
+        await tester.enterText(find.byType(TextField).first, 'תוסף');
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(ToolTile), findsNothing);
+      });
+
+      testWidgets('הרחבות: ההבהרה בראש, אחריה המאושרים ומתחתם שאר התוספים', (
+        tester,
+      ) async {
+        await pumpSection(
+          tester,
+          ToolsLauncherSection.extensions,
+          // תוסף ב קודם לא' בסדר האישי, ובכל זאת מוצג אחריו.
+          pluginState: PluginSystemLoaded(plugins().reversed.toList()),
+        );
+        expect(find.text('הרחבות'), findsOneWidget);
+        expect(find.byType(PluginDropZone), findsOneWidget);
+        expect(displayedIds(tester), ['com.example.a', 'com.example.b']);
+        expect(find.byTooltip(verifiedLabel), findsOneWidget);
+        expect(find.byTooltip(aiLabel), findsOneWidget);
+        final tops = [
+          for (final text in [
+            noticeTitle,
+            notice,
+            kApprovedPluginsGroupLabel,
+            'תוסף א',
+            kUnapprovedPluginsGroupLabel,
+            'תוסף ב',
+          ])
+            topOf(tester, text),
+        ];
+        expect(tops, [...tops]..sort());
+        expect(find.text(kBuiltInToolsGroupLabel), findsNothing);
+      });
+
+      testWidgets('הרחבות: ההבהרה מוצגת גם כשכל התוספים מאושרים', (
+        tester,
+      ) async {
         await pumpSection(
           tester,
           ToolsLauncherSection.extensions,
@@ -1577,96 +1708,103 @@ void main() {
             'com.example.b': PluginStoreTrust(isVerified: true),
           },
         );
-        expect(find.text('לא הותקנו הרחבות'), findsOneWidget);
-        expect(find.text('לחנות התוספים'), findsOneWidget);
+        expect(find.text(kApprovedPluginsGroupLabel), findsOneWidget);
+        expect(find.text(kUnapprovedPluginsGroupLabel), findsNothing);
         expect(find.text(notice), findsOneWidget);
       });
 
-      testWidgets('חיפוש בהרחבות אינו מחזיר כלים מובנים או תוסף מאומת', (
-        tester,
-      ) async {
-        await pumpSection(tester, ToolsLauncherSection.extensions);
-        await tester.enterText(find.byType(TextField).first, 'תוסף');
-        await tester.pump(const Duration(milliseconds: 400));
-        expect(find.text('תוסף ב'), findsOneWidget);
-        expect(find.text('תוסף א'), findsNothing);
+      testWidgets('הרחבות ריקות: מצב ריק וקישור לחנות', (tester) async {
+        await pumpSection(
+          tester,
+          ToolsLauncherSection.extensions,
+          pluginState: const PluginSystemLoaded([]),
+        );
+        expect(find.text('לא הותקנו תוספים'), findsOneWidget);
+        expect(find.text('לחנות התוספים'), findsOneWidget);
+        expect(find.text(notice), findsOneWidget);
+        expect(
+          find.ancestor(
+            of: find.text(notice),
+            matching: find.byType(ScrollEdgeShadow),
+          ),
+          findsOneWidget,
+        );
       });
 
-      testWidgets(
-        'תיקייה של מאומתים בכלים; תיקייה מעורבת בהרחבות עם כל חבריה',
-        (
+      testWidgets('ההבהרה: הגוף מיושר לשני הצדדים, הכותרת לא', (tester) async {
+        await pumpSection(tester, ToolsLauncherSection.extensions);
+        TextAlign alignOf(String text) => tester
+            .widget<RichText>(
+              find.descendant(
+                of: find.text(text),
+                matching: find.byType(RichText),
+              ),
+            )
+            .textAlign;
+        expect(alignOf(notice), TextAlign.justify);
+        expect(alignOf(noticeTitle), TextAlign.start);
+      });
+
+      testWidgets('חיפוש ומיון א–ב בהרחבות שומרים את המאושרים למעלה', (
+        tester,
+      ) async {
+        await pumpSection(
           tester,
-        ) async {
-          final verifiedOnly = PluginGroup(
-            id: 'g-verified',
-            name: 'מאומתים',
-            pluginIds: const ['com.example.a'],
+          ToolsLauncherSection.extensions,
+          marks: const {'com.example.b': PluginStoreTrust(isVerified: true)},
+        );
+        expect(displayedIds(tester), ['com.example.b', 'com.example.a']);
+        await selectSort(tester, 'א–ב');
+        expect(displayedIds(tester), ['com.example.b', 'com.example.a']);
+        await tester.enterText(find.byType(TextField).first, 'תוסף');
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(displayedIds(tester), ['com.example.b', 'com.example.a']);
+      });
+
+      testWidgets('הזזה נשארת בין תוספים מאותה קבוצה', (tester) async {
+        await pumpSection(
+          tester,
+          ToolsLauncherSection.extensions,
+          marks: const {'com.example.b': PluginStoreTrust(isVerified: true)},
+        );
+        // כל אחד יחיד בקבוצה שלו, ולכן אין לאן להזיז.
+        await openMenu(tester, 'תוסף ב');
+        expect(_menuItemEnabled(tester, 'הזזה'), isFalse);
+      });
+
+      testWidgets('תיקייה של מאושרים למעלה; תיקייה מעורבת או ריקה למטה', (
+        tester,
+      ) async {
+        for (final (ids, label) in [
+          (['com.example.a'], kApprovedPluginsGroupLabel),
+          (['com.example.a', 'com.example.b'], kUnapprovedPluginsGroupLabel),
+          (<String>[], kUnapprovedPluginsGroupLabel),
+        ]) {
+          final state = PluginSystemLoaded(
+            plugins(),
+            groups: [PluginGroup(id: 'g', name: 'תיקייה', pluginIds: ids)],
+            groupsLoaded: true,
           );
-          final mixed = PluginGroup(
-            id: 'g-mixed',
-            name: 'מעורבת',
-            pluginIds: const ['com.example.a', 'com.example.b'],
+          await pumpSection(
+            tester,
+            ToolsLauncherSection.tools,
+            pluginState: state,
           );
-          for (final (group, inTools) in [
-            (verifiedOnly, true),
-            (mixed, false),
-          ]) {
-            final state = PluginSystemLoaded(
-              plugins(),
-              groups: [group],
-              groupsLoaded: true,
-            );
-            await pumpSection(
-              tester,
-              ToolsLauncherSection.tools,
-              pluginState: state,
-            );
-            expect(
-              find.text(group.name),
-              inTools ? findsOneWidget : findsNothing,
-            );
-            await pumpSection(
-              tester,
-              ToolsLauncherSection.extensions,
-              pluginState: state,
-            );
-            expect(
-              find.text(group.name),
-              inTools ? findsNothing : findsOneWidget,
-            );
-          }
-        },
-      );
+          expect(find.text('תיקייה'), findsNothing, reason: '$ids');
+          await pumpSection(
+            tester,
+            ToolsLauncherSection.extensions,
+            pluginState: state,
+          );
+          final folder = tester
+              .widgetList<ToolTile>(find.byType(ToolTile))
+              .map((tile) => tile.entry)
+              .whereType<PluginGroupCatalogEntry>()
+              .single;
+          expect(groupToolEntries([folder]).single.label, label);
+        }
+      });
     });
-
-    Future<void> openMenu(WidgetTester tester, String label) async {
-      await tester.tap(_menuButtonOf(label));
-      await tester.pumpAndSettle();
-    }
-
-    Future<void> tapMenuItem(WidgetTester tester, String label) async {
-      await tester.tap(find.text(label));
-      await tester.pumpAndSettle();
-    }
-
-    /// פותח את תפריט הקובייה ואת תת-תפריט "הזזה" שבתוכו.
-    Future<void> openMoveSubmenu(WidgetTester tester, String label) async {
-      await openMenu(tester, label);
-      await tester.tap(find.text('הזזה'));
-      await tester.pumpAndSettle();
-    }
-
-    Future<void> selectSort(WidgetTester tester, String label) async {
-      await tester.tap(find.byTooltip('סדר הכלים'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(label));
-      await tester.pumpAndSettle();
-    }
-
-    List<String> displayedIds(WidgetTester tester) => tester
-        .widgetList<ToolTile>(find.byType(ToolTile))
-        .map((tile) => tile.entry.toolId)
-        .toList();
 
     SettingsState pluginsOnlySettings() => SettingsState.initial().copyWith(
       hiddenBuiltInToolIds: kBuiltInToolsCatalog
@@ -1697,7 +1835,11 @@ void main() {
       final cache = _NotifyingSettingsCache();
       addTearDown(cache.notifications.close);
       await Settings.init(cacheProvider: cache);
-      await pumpPanel(tester, settings: pluginsOnlySettings());
+      await pumpPanel(
+        tester,
+        section: ToolsLauncherSection.extensions,
+        settings: pluginsOnlySettings(),
+      );
       final tile = tester.widgetList<ToolTile>(find.byType(ToolTile)).first;
       final moveLater = tile.actions.first.children!.firstWhere(
         (action) => action.label == 'הזז קדימה',
@@ -1732,6 +1874,7 @@ void main() {
       ]);
       await pumpPanel(
         tester,
+        section: ToolsLauncherSection.extensions,
         settings: customSettings,
         pluginState: customPlugins,
       );
@@ -1754,6 +1897,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await pumpPanel(
         tester,
+        section: ToolsLauncherSection.extensions,
         settings: customSettings,
         pluginState: customPlugins,
       );
@@ -1787,6 +1931,7 @@ void main() {
       await _asDesktop(() async {
         await pumpPanel(
           tester,
+          section: ToolsLauncherSection.extensions,
           settings: pluginsOnlySettings(),
           pluginState: PluginSystemLoaded([
             _pluginEntry('last', 'תוסף ת').plugin!,
@@ -1813,6 +1958,7 @@ void main() {
       final middle = _pluginEntry('middle', 'סיון').plugin!;
       await pumpPanel(
         tester,
+        section: ToolsLauncherSection.extensions,
         settings: pluginsOnlySettings(),
         pluginState: PluginSystemLoaded([last, first]),
       );
@@ -1836,7 +1982,11 @@ void main() {
       tester,
     ) async {
       await _asDesktop(() async {
-        await pumpPanel(tester, settings: pluginsOnlySettings());
+        await pumpPanel(
+          tester,
+          section: ToolsLauncherSection.extensions,
+          settings: pluginsOnlySettings(),
+        );
         await selectSort(tester, 'א–ב');
         await openMenu(tester, 'תוסף א');
         expect(_menuItemEnabled(tester, 'הזזה'), isFalse);
@@ -1871,6 +2021,7 @@ void main() {
       );
       await pumpPanel(
         tester,
+        section: ToolsLauncherSection.extensions,
         settings: pluginsOnlySettings(),
         pluginState: PluginSystemLoaded(
           [
@@ -1890,7 +2041,7 @@ void main() {
 
       await selectSort(tester, 'סדר אישי');
       expect(displayedIds(tester), ['last', 'first']);
-      await tester.tap(find.byTooltip('חזרה לכל הכלים'));
+      await tester.tap(find.byTooltip('חזרה לכל התוספים'));
       await tester.pumpAndSettle();
       expect(displayedIds(tester), ['plugin-group:folder', 'outside']);
       expect(folder.pluginIds, ['last', 'first']);
@@ -1906,7 +2057,7 @@ void main() {
       tester,
     ) async {
       await _asDesktop(() async {
-        await pumpPanel(tester);
+        await pumpPanel(tester, section: ToolsLauncherSection.extensions);
         expect(find.text('תוסף א'), findsOneWidget);
         expect(find.text('תוסף ב'), findsOneWidget);
 
@@ -1987,7 +2138,7 @@ void main() {
     testWidgets('הרשת שומרת מרווח בימין לפס הגלילה ומתחת לסרגל הצף', (
       tester,
     ) async {
-      await pumpPanel(tester);
+      await pumpPanel(tester, section: ToolsLauncherSection.extensions);
       final padding = tester.widget<SliverPadding>(
         find.byType(SliverPadding).last,
       );
@@ -2004,10 +2155,37 @@ void main() {
       );
     });
 
+    testWidgets('"כלים" ברוחב ברירת המחדל — לוח של 3×3 בלי קובייה בודדת', (
+      tester,
+    ) async {
+      await pumpPanel(tester, width: 440);
+      final delegate =
+          tester.widget<SliverGrid>(find.byType(SliverGrid)).gridDelegate
+              as SliverGridDelegateWithFixedCrossAxisCount;
+      expect(delegate.crossAxisCount, 3);
+      final tiles = [
+        for (var i = 0; i < kBuiltInToolsCatalog.length; i++)
+          tester.getRect(find.byType(ToolTile).at(i)),
+      ];
+      expect(tiles, hasLength(9));
+      // הקוביות ממורכזות: אותם שוליים משני הצדדים.
+      final panel = tester.getRect(find.byType(ToolsLauncherPanel));
+      expect(panel.right - tiles.first.right, AppTokens.spaceMD);
+      expect(tiles[2].left - panel.left, moreOrLessEquals(AppTokens.spaceMD));
+      final icon = tester.widget<Icon>(
+        find.byIcon(OtzariaIcons.calendar_24_regular),
+      );
+      expect(icon.size, ToolTileMetrics.maxIconSize);
+    });
+
     // ברוחב הפאנל שבברירת מחדל נכנסות ארבע קוביות בשורה, הקובייה נשארת
     // ריבוע, והאייקון נכנס בה בשלמותו יחד עם שתי שורות התווית.
     testWidgets('ברוחב הפאנל שבברירת מחדל — 4 קוביות בשורה', (tester) async {
-      await pumpPanel(tester, width: _kDefaultPanelContentWidth);
+      await pumpPanel(
+        tester,
+        section: ToolsLauncherSection.extensions,
+        width: _kDefaultPanelContentWidth,
+      );
       expect(tester.takeException(), isNull);
 
       for (final grid in tester.widgetList<SliverGrid>(
@@ -2025,7 +2203,7 @@ void main() {
       final icon = tester.widget<Icon>(
         find.descendant(
           of: find.byType(ToolTile).first,
-          matching: find.byIcon(OtzariaIcons.calendar_24_regular),
+          matching: find.byIcon(FluentIcons.puzzle_piece_24_regular),
         ),
       );
       expect(icon.size, ToolTileMetrics.maxIconSize);
@@ -2037,10 +2215,101 @@ void main() {
       );
     });
 
+    // כל עמודה שנוספת מקטינה את הקובייה; האייקון והתווית אינם קטנים איתה.
+    for (final textScale in [1.0, 1.5]) {
+      testWidgets(
+        'הרחבת הפאנל 300–1920 אינה מקטינה אייקון ותווית, טקסט ×$textScale',
+        (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = textScale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          tester.view.devicePixelRatio = 1;
+          // גבוה מספיק כדי שגם הקבוצה שבסוף הרשת תיבנה.
+          tester.view.physicalSize = const Size(300, 3000);
+          addTearDown(tester.view.reset);
+          await pumpPanel(
+            tester,
+            section: ToolsLauncherSection.extensions,
+            width: 4000,
+            height: 3000,
+            pluginState: PluginSystemLoaded(
+              [
+                ...plugins(),
+                _pluginEntry('com.example.c', 'תוסף ג').plugin!,
+              ],
+              groups: [
+                PluginGroup(
+                  id: 'g',
+                  name: 'קבוצה',
+                  pluginIds: const ['com.example.a', 'com.example.b'],
+                ),
+              ],
+              groupsLoaded: true,
+            ),
+          );
+          final tile = find.ancestor(
+            of: find.text('תוסף ג'),
+            matching: find.byType(ToolTile),
+          );
+          final icon = find.descendant(
+            of: tile,
+            matching: find.byIcon(FluentIcons.puzzle_piece_24_regular),
+          );
+          final label = find.descendant(
+            of: tile,
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Text && widget.maxLines == 2,
+            ),
+          );
+          final groupSquare = find
+              .ancestor(
+                of: find
+                    .descendant(
+                      of: find.ancestor(
+                        of: find.text('קבוצה'),
+                        matching: find.byType(ToolTile),
+                      ),
+                      matching: find.byType(Icon),
+                    )
+                    .first,
+                matching: find.byType(DecoratedBox),
+              )
+              .first;
+
+          var previous = (icon: 0.0, group: 0.0, label: 0.0);
+          for (var width = 300.0; width <= 1920; width += 3) {
+            tester.view.physicalSize = Size(width, 3000);
+            await tester.pump();
+            final sizes = (
+              icon: tester.widget<Icon>(icon).size!,
+              group: tester.getSize(groupSquare).height,
+              label: tester.widget<Text>(label).style!.fontSize!,
+            );
+            for (final (now, before) in [
+              (sizes.icon, previous.icon),
+              (sizes.group, previous.group),
+              (sizes.label, previous.label),
+            ]) {
+              expect(now, greaterThanOrEqualTo(before), reason: 'רוחב $width');
+              if (before > 0) {
+                expect(now - before, lessThanOrEqualTo(2), reason: '$width');
+              }
+            }
+            expect(tester.takeException(), isNull, reason: '$width');
+            if (width == 441 && textScale == 1) {
+              expect(sizes.icon, inInclusiveRange(36, 40));
+            }
+            previous = sizes;
+          }
+          expect(previous.icon, AppTokens.iconXL);
+        },
+      );
+    }
+
     testWidgets('רשת ארוכה בונה רק קוביות באזור הנראה', (tester) async {
       const pluginCount = 120;
       await pumpPanel(
         tester,
+        section: ToolsLauncherSection.extensions,
         pluginState: PluginSystemLoaded([
           for (var i = 0; i < pluginCount; i++)
             _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
@@ -2050,7 +2319,7 @@ void main() {
       expect(find.byType(ToolTile).evaluate().length, greaterThan(0));
       expect(
         find.byType(ToolTile).evaluate().length,
-        lessThan(kBuiltInToolsCatalog.length + pluginCount),
+        lessThan(pluginCount),
       );
     });
 
@@ -2076,7 +2345,7 @@ void main() {
       await pumpPanel(tester);
       expect(
         find.byIcon(FluentIcons.more_vertical_24_regular),
-        findsNWidgets(kBuiltInToolsCatalog.length + 2),
+        findsNWidgets(kBuiltInToolsCatalog.length),
       );
     });
 
@@ -2108,7 +2377,7 @@ void main() {
     testWidgets('תפריט תוסף כולל את כל הפעולות שהיו לפני השינוי', (
       tester,
     ) async {
-      await pumpPanel(tester);
+      await pumpPanel(tester, section: ToolsLauncherSection.extensions);
       await openMenu(tester, 'תוסף א');
 
       expect(find.text('ניהול הרשאות'), findsOneWidget);
@@ -2125,7 +2394,11 @@ void main() {
         'com.example.pinned',
         'תוסף נעוץ',
       ).plugin!.copyWith(pinnedToNavRail: true);
-      await pumpPanel(tester, pluginState: PluginSystemLoaded([pinned]));
+      await pumpPanel(
+        tester,
+        section: ToolsLauncherSection.extensions,
+        pluginState: PluginSystemLoaded([pinned]),
+      );
       await openMenu(tester, 'תוסף נעוץ');
 
       expect(find.text('הסר מסרגל הניווט'), findsOneWidget);
@@ -2233,7 +2506,7 @@ void main() {
     });
 
     testWidgets('"הזז לסוף" על תוסף נשאר בתוך קבוצת התוספים', (tester) async {
-      await pumpPanel(tester);
+      await pumpPanel(tester, section: ToolsLauncherSection.extensions);
       await openMoveSubmenu(tester, 'תוסף א');
       await tapMenuItem(tester, 'הזז לסוף');
 
@@ -2275,7 +2548,7 @@ void main() {
     });
 
     testWidgets('"הזז קדימה" על תוסף משגר סידור תוספים', (tester) async {
-      await pumpPanel(tester);
+      await pumpPanel(tester, section: ToolsLauncherSection.extensions);
       await openMoveSubmenu(tester, 'תוסף א');
       await tapMenuItem(tester, 'הזז קדימה');
 
@@ -2288,7 +2561,7 @@ void main() {
     testWidgets('הסתרת תוסף משגרת SetPluginShowInToolsRequested', (
       tester,
     ) async {
-      await pumpPanel(tester);
+      await pumpPanel(tester, section: ToolsLauncherSection.extensions);
       await openMenu(tester, 'תוסף א');
       await tapMenuItem(tester, 'הסתר מהממשק');
 
@@ -2425,7 +2698,11 @@ void main() {
       await _asDesktop(() async {
         await tester.binding.setSurfaceSize(const Size(800, 1000));
         addTearDown(() => tester.binding.setSurfaceSize(null));
-        await pumpPanel(tester, height: 900);
+        await pumpPanel(
+          tester,
+          section: ToolsLauncherSection.extensions,
+          height: 900,
+        );
         await dragTileTo(tester, 'תוסף א', 'תוסף ב', beforeTarget: false);
 
         expect(
@@ -2438,15 +2715,26 @@ void main() {
       });
     });
 
-    testWidgets('גרירת כלי מובנה על תוסף אינה מסדרת דבר', (tester) async {
+    testWidgets('גרירת תוסף מאושר על תוסף שלא אושר אינה מסדרת דבר', (
+      tester,
+    ) async {
+      final updates = PluginUpdatesCubit(
+        trustStore: await trustStoreWithMarks(const {
+          'com.example.a': PluginStoreTrust(isVerified: true),
+        }),
+      );
+      addTearDown(updates.close);
       await _asDesktop(() async {
-        await pumpPanel(tester);
-        await dragTileTo(tester, 'לוח שנה', 'תוסף א', beforeTarget: true);
-
-        expect(
-          settingsBloc.recorded.whereType<UpdateBuiltInToolsOrder>(),
-          isEmpty,
+        await tester.binding.setSurfaceSize(const Size(800, 1000));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await pumpPanel(
+          tester,
+          section: ToolsLauncherSection.extensions,
+          pluginUpdates: updates,
+          height: 900,
         );
+        await dragTileTo(tester, 'תוסף א', 'תוסף ב', beforeTarget: false);
+
         expect(
           pluginSystemBloc.recorded.whereType<ReorderPluginsRequested>(),
           isEmpty,
@@ -2476,6 +2764,7 @@ void main() {
       await _asDesktop(() async {
         await pumpPanel(
           tester,
+          section: ToolsLauncherSection.extensions,
           pluginState: PluginSystemLoaded([
             for (var i = 0; i < 20; i++)
               _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
@@ -2515,27 +2804,74 @@ void main() {
       });
     });
 
-    // ── issue #7635: חץ למטה מהכלים יורד לתוסף שמתחתיו ─────────────────────
+    testWidgets('חץ למעלה משאיר את הקובייה המסומנת מתחת לצל הגלילה', (
+      tester,
+    ) async {
+      await _asDesktop(() async {
+        await pumpPanel(
+          tester,
+          section: ToolsLauncherSection.extensions,
+          pluginState: PluginSystemLoaded([
+            for (var i = 0; i < 20; i++)
+              _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
+          ]),
+          height: 420,
+        );
+        final position = gridPosition(tester);
+        for (var i = 0; i < 12; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await tester.pumpAndSettle();
+        }
+        final shadow = find.descendant(
+          of: find.byType(ScrollEdgeShadow),
+          matching: find.byType(AnimatedOpacity),
+        );
+        final shadowBottom = tester.getRect(shadow.last).bottom;
+        var checked = 0;
+        for (var i = 0; i < 12; i++) {
+          final before = position.pixels;
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+          await tester.pumpAndSettle();
+          if (position.pixels == before || position.pixels == 0) continue;
+          final tile = tester.getRect(
+            find.byWidgetPredicate(
+              (widget) => widget is ToolTile && widget.isHighlighted,
+            ),
+          );
+          expect(tile.top, greaterThanOrEqualTo(shadowBottom - 0.01));
+          checked++;
+        }
+        expect(checked, greaterThan(0));
+      });
+    });
+
+    // ── issue #7635: חץ למטה יורד לקבוצה שמתחת באותה עמודה ─────────────────────
 
     testWidgets(
-      'חצים למעלה ולמטה עוברים בין הכלים לתוספים באותה עמודה (#7635)',
+      'חצים למעלה ולמטה עוברים בין המאושרים לשאר באותה עמודה (#7635)',
       (
         tester,
       ) async {
+        const approved = 'com.example.approved';
+        final updates = PluginUpdatesCubit(
+          trustStore: await trustStoreWithMarks(const {
+            approved: PluginStoreTrust(isVerified: true),
+          }),
+        );
+        addTearDown(updates.close);
+        await tester.binding.setSurfaceSize(const Size(800, 1000));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
         await _asDesktop(() async {
-          final keptTool = kBuiltInToolsCatalog.first.toolId;
           await pumpPanel(
             tester,
-            settings: SettingsState.initial().copyWith(
-              hiddenBuiltInToolIds: kBuiltInToolsCatalog
-                  .map((tool) => tool.toolId)
-                  .where((id) => id != keptTool)
-                  .toSet(),
-            ),
+            section: ToolsLauncherSection.extensions,
+            pluginUpdates: updates,
             pluginState: PluginSystemLoaded([
+              _pluginEntry(approved, 'מאושר').plugin!,
               for (var i = 0; i < 6; i++)
                 _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
             ]),
+            height: 900,
           );
           final highlighted = find.byWidgetPredicate(
             (widget) => widget is ToolTile && widget.isHighlighted,
@@ -2548,17 +2884,20 @@ void main() {
           }
 
           await press(LogicalKeyboardKey.arrowDown);
-          expect(highlightedId(), keptTool);
-          final toolRect = tester.getRect(highlighted);
+          expect(highlightedId(), approved);
+          final approvedRect = tester.getRect(highlighted);
 
           await press(LogicalKeyboardKey.arrowDown);
           expect(highlightedId(), 'com.example.p0');
           final pluginRect = tester.getRect(highlighted);
-          expect(pluginRect.center.dx, moreOrLessEquals(toolRect.center.dx));
-          expect(pluginRect.top, greaterThan(toolRect.bottom));
+          expect(
+            pluginRect.center.dx,
+            moreOrLessEquals(approvedRect.center.dx),
+          );
+          expect(pluginRect.top, greaterThan(approvedRect.bottom));
 
           await press(LogicalKeyboardKey.arrowUp);
-          expect(highlightedId(), keptTool);
+          expect(highlightedId(), approved);
         });
       },
     );
@@ -2569,6 +2908,7 @@ void main() {
       await _asDesktop(() async {
         await pumpPanel(
           tester,
+          section: ToolsLauncherSection.extensions,
           pluginState: PluginSystemLoaded([
             for (var i = 0; i < 60; i++)
               _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
@@ -2606,6 +2946,7 @@ void main() {
       await _asDesktop(() async {
         await pumpPanel(
           tester,
+          section: ToolsLauncherSection.extensions,
           pluginState: PluginSystemLoaded([
             for (var i = 0; i < 60; i++)
               _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
@@ -2669,6 +3010,7 @@ void main() {
       await _asDesktop(() async {
         await pumpPanel(
           tester,
+          section: ToolsLauncherSection.extensions,
           pluginState: PluginSystemLoaded([
             for (var i = 0; i < 60; i++)
               _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
@@ -2716,7 +3058,11 @@ void main() {
       await _asDesktop(() async {
         await tester.binding.setSurfaceSize(const Size(800, 1000));
         addTearDown(() => tester.binding.setSurfaceSize(null));
-        await pumpPanel(tester, height: 900);
+        await pumpPanel(
+          tester,
+          section: ToolsLauncherSection.extensions,
+          height: 900,
+        );
         final gesture = await dragTileToEmptySpace(tester, 'תוסף א');
 
         // קו ההוספה מוצג בקצה ה-end של הקובייה האחרונה בקבוצה — ב-RTL
@@ -2767,11 +3113,70 @@ void main() {
       });
     });
 
+    for (final direction in TextDirection.values) {
+      testWidgets('שחרור בתא ריק בשורה האחרונה מעביר לסוף ($direction)', (
+        tester,
+      ) async {
+        await _asDesktop(() async {
+          await pumpPanel(
+            tester,
+            direction: direction,
+            settings: SettingsState.initial().copyWith(
+              hiddenBuiltInToolIds: {
+                for (final tool in kBuiltInToolsCatalog)
+                  if (tool.toolId != 'builtin.calendar' &&
+                      tool.toolId != 'builtin.gematria')
+                    tool.toolId,
+              },
+            ),
+          );
+          final last = tester.getRect(find.byType(ToolTile).last);
+          final gesture = await tester.startGesture(
+            tester.getCenter(find.byType(ToolTile).first),
+            kind: PointerDeviceKind.mouse,
+          );
+          await gesture.moveBy(const Offset(0, 20));
+          await tester.pump();
+          final emptyCell = direction == TextDirection.rtl
+              ? last.centerLeft - Offset(last.width / 2, 0)
+              : last.centerRight + Offset(last.width / 2, 0);
+          final first = tester.getRect(find.byType(ToolTile).first);
+          final gapX = direction == TextDirection.rtl
+              ? (first.left + last.right) / 2
+              : (first.right + last.left) / 2;
+          final gap = Offset(gapX, last.center.dy);
+          await gesture.moveTo(gap);
+          await tester.pump();
+          expect(find.byKey(kToolDropIndicatorKey), findsNothing);
+          await gesture.moveTo(emptyCell);
+          await tester.pump();
+          expect(find.byKey(kToolDropIndicatorKey), findsOneWidget);
+          await gesture.moveTo(gap);
+          await tester.pump();
+          expect(find.byKey(kToolDropIndicatorKey), findsNothing);
+          await gesture.moveTo(emptyCell);
+          await tester.pump();
+          expect(find.byKey(kToolDropIndicatorKey), findsOneWidget);
+          await gesture.up();
+          await tester.pumpAndSettle();
+
+          final order = settingsBloc.recorded
+              .whereType<UpdateBuiltInToolsOrder>()
+              .single
+              .builtInToolsOrder;
+          expect(
+            order.indexOf('builtin.calendar'),
+            greaterThan(order.indexOf('builtin.gematria')),
+          );
+        });
+      });
+    }
+
     testWidgets('שחרור בשטח הריק כשהמקור כבר אחרון אינו משנה דבר', (
       tester,
     ) async {
       await _asDesktop(() async {
-        await pumpPanel(tester);
+        await pumpPanel(tester, section: ToolsLauncherSection.extensions);
         final gesture = await dragTileToEmptySpace(tester, 'תוסף ב');
 
         expect(find.byKey(kToolDropIndicatorKey), findsNothing);
@@ -2790,6 +3195,7 @@ void main() {
       await _asDesktop(() async {
         await pumpPanel(
           tester,
+          section: ToolsLauncherSection.extensions,
           pluginState: PluginSystemLoaded([
             for (var i = 0; i < 20; i++)
               _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
@@ -2799,7 +3205,7 @@ void main() {
         expect(position.pixels, 0);
 
         final gesture = await tester.startGesture(
-          tester.getCenter(find.text('גימטריה')),
+          tester.getCenter(find.text('תוסף מספר 0')),
           kind: PointerDeviceKind.mouse,
         );
         await tester.pump(const Duration(milliseconds: 50));
@@ -2824,6 +3230,7 @@ void main() {
       await _asDesktop(() async {
         await pumpPanel(
           tester,
+          section: ToolsLauncherSection.extensions,
           pluginState: PluginSystemLoaded([
             for (var i = 0; i < 20; i++)
               _pluginEntry('com.example.p$i', 'תוסף מספר $i').plugin!,
@@ -2983,7 +3390,7 @@ void main() {
       expect(_selectedCardCount(tester), 0);
       expect(
         find.byType(ToolTile),
-        findsNWidgets(kBuiltInToolsCatalog.length + 2),
+        findsNWidgets(kBuiltInToolsCatalog.length),
       );
       await openMenu(tester, 'לוח שנה');
       expect(_menuItemEnabled(tester, 'הזזה'), isTrue);
@@ -3021,7 +3428,7 @@ void main() {
       expect(labels[1], 'לוח שנה');
     });
 
-    testWidgets('תוסף שהוסתר מהממשק לא מופיע בכלים גם כשהוא מוצמד', (
+    testWidgets('תוסף שהוסתר מהממשק לא מופיע בהרחבות גם כשהוא מוצמד', (
       tester,
     ) async {
       final hiddenPinned = _pluginEntry(
@@ -3030,6 +3437,7 @@ void main() {
       ).plugin!.copyWith(showInTools: false, pinnedToNavRail: true);
       await pumpPanel(
         tester,
+        section: ToolsLauncherSection.extensions,
         pluginState: PluginSystemLoaded([hiddenPinned]),
       );
 
@@ -3073,7 +3481,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(
         find.byType(ToolTile),
-        findsNWidgets(kBuiltInToolsCatalog.length + 2),
+        findsNWidgets(kBuiltInToolsCatalog.length),
       );
     });
 
@@ -3081,7 +3489,7 @@ void main() {
       const installLabel = 'התקן תוסף חדש';
 
       testWidgets('ההתקנה היא כפתור אייקון מלא עם שם נגיש', (tester) async {
-        await pumpPanel(tester);
+        await pumpPanel(tester, section: ToolsLauncherSection.extensions);
 
         final tooltip = find.byTooltip(installLabel);
         final button = find.ancestor(
@@ -3115,7 +3523,11 @@ void main() {
       });
 
       testWidgets('כלי הפיתוח הם כפתורי אייקון עם tooltip', (tester) async {
-        await pumpPanel(tester, showDevTools: true);
+        await pumpPanel(
+          tester,
+          section: ToolsLauncherSection.extensions,
+          showDevTools: true,
+        );
         final installButton = find.byTooltip(installLabel);
         expect(installButton, findsOneWidget);
         for (final tip in ['טען תיקיית תוסף', 'טען תוסף מ-localhost']) {
@@ -3130,7 +3542,7 @@ void main() {
       });
 
       testWidgets('בלי מצב פיתוח אין כפתורי כלי פיתוח', (tester) async {
-        await pumpPanel(tester);
+        await pumpPanel(tester, section: ToolsLauncherSection.extensions);
         expect(find.byTooltip('טען תיקיית תוסף'), findsNothing);
         expect(find.byTooltip('טען תוסף מ-localhost'), findsNothing);
       });
@@ -3166,21 +3578,10 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      testWidgets('בלי תוספים — קישור לחנות בלי ההבהרה', (tester) async {
-        await pumpPanel(tester, pluginState: PluginSystemLoaded(const []));
-        await scrollToEnd(tester);
-        expect(find.text(disclaimer), findsNothing);
-        expect(find.text(storeLink), findsOneWidget);
-      });
-
-      testWidgets('קישור החנות נשאר גם כשכל הכלים מוסתרים', (tester) async {
+      testWidgets('קישור החנות נשאר גם כשאין אף תוסף', (tester) async {
         await pumpPanel(
           tester,
-          settings: SettingsState.initial().copyWith(
-            hiddenBuiltInToolIds: {
-              for (final tool in kBuiltInToolsCatalog) tool.toolId,
-            },
-          ),
+          section: ToolsLauncherSection.extensions,
           pluginState: PluginSystemLoaded(const []),
         );
 
@@ -3188,9 +3589,8 @@ void main() {
       });
 
       testWidgets('עם תוספים — קישור לחנות בלי ההבהרה הישנה', (tester) async {
-        await pumpPanel(tester);
+        await pumpPanel(tester, section: ToolsLauncherSection.extensions);
         await scrollToEnd(tester);
-        // ההבהרה עברה לראש מסך ההרחבות; בכלים נשארים רק תוספים מאומתים.
         expect(find.text(disclaimer), findsNothing);
         expect(find.text(storeLink), findsOneWidget);
         expect(find.textContaining('מוסתרים במצב מנותק'), findsNothing);
@@ -3201,6 +3601,7 @@ void main() {
       ) async {
         await pumpPanel(
           tester,
+          section: ToolsLauncherSection.extensions,
           settings: SettingsState.initial().copyWith(isOfflineMode: true),
           pluginState: PluginSystemLoaded([
             _pluginEntry('com.example.a', 'תוסף א').plugin!,
@@ -3231,6 +3632,7 @@ void main() {
       ) async {
         await pumpPanel(
           tester,
+          section: ToolsLauncherSection.extensions,
           settings: SettingsState.initial().copyWith(isOfflineMode: true),
           pluginState: PluginSystemLoaded([
             _pluginEntry(
@@ -3240,7 +3642,6 @@ void main() {
             ).plugin!,
           ]),
         );
-        await scrollToEnd(tester);
         expect(
           find.text('1 תוספים הדורשים רשת מוסתרים במצב מנותק'),
           findsOneWidget,
@@ -3251,6 +3652,7 @@ void main() {
       testWidgets('מצב מקוון — תוסף רשת מוצג ואין ספירה', (tester) async {
         await pumpPanel(
           tester,
+          section: ToolsLauncherSection.extensions,
           pluginState: PluginSystemLoaded([
             _pluginEntry(
               'com.example.net1',
@@ -3283,6 +3685,16 @@ void main() {
     test('כלי מובנה ותוסף — אסור', () {
       expect(canReorderBetween(builtInA, pluginA), isFalse);
       expect(canReorderBetween(pluginA, builtInA), isFalse);
+    });
+
+    test('תוסף מאושר ותוסף שלא אושר — אין סידור, אבל אפשר לקבץ', () {
+      final approved = ToolCatalogEntry.fromPlugin(
+        pluginA.plugin!,
+        trustMark: PluginTrustMark.verified,
+      );
+      expect(canReorderBetween(approved, pluginB), isFalse);
+      expect(canGroupBetween(approved, pluginB), isTrue);
+      expect(canGroupBetween(builtInA, pluginB), isFalse);
     });
 
     test('אותה רשומה — אסור', () {

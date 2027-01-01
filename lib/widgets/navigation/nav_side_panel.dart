@@ -382,23 +382,27 @@ class NavPanelToggleButton extends StatelessWidget {
         : context.settingsText('הצג ניווט');
     // החלונית שנפתחת בריחוף תופסת את מקום ה-tooltip.
     final hidesTooltip = peek != null && !isOpen;
-    final button = Semantics(
-      label: hidesTooltip ? label : null,
-      child: IconButton(
-        tooltip: hidesTooltip ? null : label,
-        onPressed: () {
-          peek?.dismiss();
-          onToggle();
-        },
-        visualDensity: VisualDensity.standard,
-        splashRadius: 22,
-        color: Theme.of(context).colorScheme.onSecondaryContainer,
-        icon: AnimatedSwitcher(
-          duration: AppMotion.duration(context, AppTokens.animFast),
-          child: Icon(
-            key: ValueKey(isOpen),
-            _glyph(isOpen: isOpen, ltr: ltrGlyph),
-            size: 24,
+    // MergeSemantics: בלי tooltip התווית חייבת להיות על צומת הכפתור עצמו;
+    // בלי המיזוג היא נחתה על סרגל הכלים, והכפתור נשאר בלי שם.
+    final button = MergeSemantics(
+      child: Semantics(
+        label: hidesTooltip ? label : null,
+        child: IconButton(
+          tooltip: hidesTooltip ? null : label,
+          onPressed: () {
+            peek?.dismiss();
+            onToggle();
+          },
+          visualDensity: VisualDensity.standard,
+          splashRadius: 22,
+          color: Theme.of(context).colorScheme.onSecondaryContainer,
+          icon: AnimatedSwitcher(
+            duration: AppMotion.duration(context, AppTokens.animFast),
+            child: Icon(
+              key: ValueKey(isOpen),
+              _glyph(isOpen: isOpen, ltr: ltrGlyph),
+              size: 24,
+            ),
           ),
         ),
       ),

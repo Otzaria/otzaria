@@ -14,7 +14,6 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
-import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -22,6 +21,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../helpers/pdf_viewer_mounted.dart';
+import '../test_helpers/empty_tabs_repository.dart';
 import '../test_helpers/pdf_document_dispose.dart';
 import '../test_helpers/stub_settings_bloc.dart';
 
@@ -121,7 +121,7 @@ void main() {
           book: PdfBook(title: _bookTitle, path: file.path),
           pageNumber: 1,
         );
-        final tabsBloc = TabsBloc(repository: _TabsRepository());
+        final tabsBloc = TabsBloc(repository: EmptyTabsRepository());
         // ignore: invalid_use_of_visible_for_testing_member
         tabsBloc.emit(TabsState(tabs: [tab], currentTabIndex: 0));
         final settings = StubSettingsBloc();
@@ -172,7 +172,12 @@ void main() {
           ),
           matching: find.byType(Text),
         );
-        final title = tester.widget<Text>(titleFinder);
+        // הכותרת המשותפת לקוראים (ReaderBookTitle) מציגה את שם הספר ואת
+        // המיקום בשני Text כשהמיקום נכנס (#891).
+        final title = tester
+            .widgetList<Text>(titleFinder)
+            .map((text) => text.data)
+            .join();
         // שם הספר בסרגל אינו ניתן לבחירה, כמו בספרי טקסט (issue #8235).
         final selectableTitle = find
             .ancestor(of: titleFinder, matching: find.byType(SelectableRegion))
@@ -190,21 +195,12 @@ void main() {
 
         expect(page, 1);
         expect(outlineLoaded, isTrue, reason: 'הכותרת חושבה מתוכן העניינים');
-        expect(title.data, c.title);
+        expect(title, c.title);
         expect(selectableTitle, 0, reason: 'הכותרת אינה בתוך אזור בחירה');
         if (!c.combined) {
           expect(counters, 1, reason: 'מונה העמודים נשאר לצד הכותרת');
         }
       },
     );
-  }
-}
-
-class _TabsRepository implements TabsRepository {
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    if (invocation.memberName == #loadTabs) return [];
-    if (invocation.memberName == #loadCurrentTabIndex) return 0;
-    return Future<void>.value();
   }
 }

@@ -31,12 +31,14 @@ class FindRefQueryCancelled implements Exception {
 
 /// ספר אחד בבקשת תוכן-העניינים המאוגדת ([FindRefDbIsolate.getTocForBooks]).
 /// [fallbackTokens] — חיפוש חוזר כשה-TOC ריק; [altTocTokens] `null` = בלי AltToc.
+/// [responsaUnitAlias] — ראו `getTocEntriesForReference` של המאגר.
 typedef TocBatchRequest = ({
   int bookId,
   String bookTitle,
   List<String> queryTokens,
   List<String>? fallbackTokens,
   List<String>? altTocTokens,
+  bool responsaUnitAlias,
 });
 
 /// שם מקבץ מפורש ומזהי מחבריו בקטלוג הרשמי.
@@ -75,7 +77,7 @@ class FindRefDbIsolate {
   static final Map<int, int> _pendingSearchEpochs = {};
   static int _nextSearchScope = 1;
 
-  /// Each dialog/repository owns a scope so one window cannot cancel another.
+  /// Each panel/repository owns a scope so one window cannot cancel another.
   static int allocateSearchScope() => _nextSearchScope++;
 
   /// נתיב reset שהתבקש בזמן ש-spawn עדיין רץ. מוחל כפקודה הראשונה ברגע
@@ -230,6 +232,31 @@ class FindRefDbIsolate {
     return _castRows(res);
   }
 
+  /// [SeforimRepository.getSoleTocLocation] ב-worker: רק היעד חוזר, לא
+  /// תוכן העניינים.
+  Future<Map<String, dynamic>?> getSoleTocLocation(
+    int bookId,
+    String bookTitle,
+    List<String> locationTokens, {
+    int amudTokens = 0,
+    int searchScope = 0,
+    int? searchEpoch,
+  }) async {
+    final res = await _request(
+      'soleTocLocation',
+      {
+        'bookId': bookId,
+        'bookTitle': bookTitle,
+        'locationTokens': locationTokens,
+        'amudTokens': amudTokens,
+      },
+      cancellable: true,
+      searchScope: searchScope,
+      searchEpoch: searchEpoch,
+    );
+    return res == null ? null : Map<String, dynamic>.from(res as Map);
+  }
+
   /// תוכן העניינים וה-AltToc של כמה ספרים בבקשה אחת, בסדר [books]. ה-worker
   /// עונה לבקשות אחרות ובודק ביטול בין ספר לספר.
   Future<List<TocBatchResult>> getTocForBooks(
@@ -248,6 +275,7 @@ class FindRefDbIsolate {
               'queryTokens': b.queryTokens,
               'fallbackTokens': b.fallbackTokens,
               'altTocTokens': b.altTocTokens,
+              'responsaUnitAlias': b.responsaUnitAlias,
             },
         ],
       },
@@ -1205,6 +1233,15 @@ void _workerMain(_Bootstrap bootstrap) {
           args['bookTitle'] as String,
           queryTokens: (args['queryTokens'] as List?)?.cast<String>(),
         );
+      case 'soleTocLocation':
+        final repo = await ensureRepo();
+        if (repo == null) return null;
+        return repo.getSoleTocLocation(
+          args['bookId'] as int,
+          args['bookTitle'] as String,
+          (args['locationTokens'] as List).cast<String>(),
+          amudTokens: args['amudTokens'] as int,
+        );
       case 'altToc':
         final repo = await ensureRepo();
         if (repo == null) return const <Map<String, dynamic>>[];
@@ -1510,6 +1547,7 @@ void _workerMain(_Bootstrap bootstrap) {
         bookId,
         title,
         queryTokens: (book['queryTokens'] as List).cast<String>(),
+        responsaUnitAlias: book['responsaUnitAlias'] == true,
       );
       final tocFellBack = toc.isEmpty && fallback != null;
       if (tocFellBack) {

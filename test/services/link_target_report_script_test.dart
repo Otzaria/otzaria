@@ -4,12 +4,21 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/services/offline_report_script_builder.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
+import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
 import '../test_helpers/link_target_report_fixture.dart';
+import '../test_helpers/offline_report_script_runner.dart';
 
 void main() {
   final report = buildLinkTargetReport();
   final service = DirectErrorReportService();
+  final problemReport = report.copyWith(
+    linkTarget: LinkTargetReportData(
+      context: report.linkTarget!.context,
+      proposedTarget: null,
+      linkProblem: LinkTargetReportData.notALink,
+    ),
+  );
 
   test('PowerShell parses JSON and requires a boolean acknowledgement', () {
     final script = buildOfflineReportScript(
@@ -24,22 +33,34 @@ void main() {
     expect(script, contains(r'($ack -is [bool]) -and $ack'));
     expect(script, isNot(contains('ConvertTo-Json')));
     expect(script, contains(jsonEncode(report.toApiPayload())));
-    expect(script, contains(r'if ($failed -gt 0) { exit 1 }'));
   });
 
-  for (final response in <(String, bool)>[
-    ('{"link_target_supported":true}', true),
-    ('{}', false),
-    ('[{"link_target_supported":true}]', false),
-    ('{"LINK_TARGET_SUPPORTED":true}', false),
-    ('{"link_target_supported":false}', false),
-    ('{"link_target_supported":"true"}', false),
-    ('{"link_target_supported":1}', false),
-    ('{"nested":{"link_target_supported":true}}', false),
-    ('link_target_supported:true', false),
+  for (final (sentReport, body, accepted) in [
+    (report, '{"link_target_supported":true}', true),
+    (report, '{}', false),
+    (report, '[{"link_target_supported":true}]', false),
+    (report, '{"LINK_TARGET_SUPPORTED":true}', false),
+    (report, '{"link_target_supported":false}', false),
+    (report, '{"link_target_supported":"true"}', false),
+    (report, '{"link_target_supported":1}', false),
+    (report, '{"nested":{"link_target_supported":true}}', false),
+    (report, 'link_target_supported:true', false),
+    (problemReport, '{"link_target_supported":true}', false),
+    (
+      problemReport,
+      '{"link_target_supported":true,"link_problem_supported":true}',
+      true,
+    ),
+    (
+      problemReport,
+      '{"link_target_supported":true,"link_problem_supported":"true"}',
+      false,
+    ),
+    (problemReport, '{"link_problem_supported":true}', false),
   ]) {
+    final problem = sentReport.linkTarget!.linkProblem;
     test(
-      'Bash requires JSON boolean acknowledgement: ${response.$1}',
+      'Bash requires JSON boolean acknowledgement: $problem $body',
       () async {
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => server.close(force: true));
@@ -48,7 +69,7 @@ void main() {
           bodies.add(await utf8.decoder.bind(request).join());
           request.response
             ..statusCode = 200
-            ..write(response.$1);
+            ..write(body);
           await request.response.close();
         });
         final directory = await Directory.systemTemp.createTemp('link-script-');
@@ -58,7 +79,7 @@ void main() {
                   target: OfflineSendScriptTarget.unix,
                   batches: [
                     service.offlineSendBatch([
-                      report,
+                      sentReport,
                     ]),
                   ],
                 ).content
@@ -76,32 +97,22 @@ void main() {
         final result = await Process.run('/bin/bash', [file.path]);
         expect(
           result.exitCode,
-          response.$2 ? 0 : 1,
+          accepted ? 0 : 1,
           reason: '${result.stderr}',
         );
-        expect(bodies, [jsonEncode(report.toApiPayload())]);
+        expect(bodies, [jsonEncode(sentReport.toApiPayload())]);
         expect(
           result.stdout,
-          contains(response.$2 ? 'נשלח: ${report.id}' : 'נכשל: ${report.id}'),
+          contains(
+            accepted ? 'נשלח: ${sentReport.id}' : 'נכשל: ${sentReport.id}',
+          ),
         );
       },
       skip: Platform.isWindows ? 'Bash probe runs on macOS/Linux' : false,
     );
     test(
-      'PowerShell generated body requires an exact root boolean: ${response.$1}',
+      'PowerShell generated body requires an exact root boolean: $problem $body',
       () async {
-        final command = Platform.isWindows ? 'powershell.exe' : 'pwsh';
-        try {
-          final available = await Process.run(command, [
-            '-NoProfile',
-            '-Command',
-            'exit 0',
-          ]);
-          if (available.exitCode != 0) throw const ProcessException('pwsh', []);
-        } on ProcessException {
-          markTestSkipped('PowerShell is not installed on this test host');
-          return;
-        }
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => server.close(force: true));
         final bodies = <String>[];
@@ -109,66 +120,90 @@ void main() {
           bodies.add(await utf8.decoder.bind(request).join());
           request.response
             ..statusCode = 200
-            ..write(response.$1);
+            ..write(body);
           await request.response.close();
         });
         final directory = await Directory.systemTemp.createTemp(
           'link-script-powershell-',
         );
         addTearDown(() => directory.delete(recursive: true));
-        final generated = buildOfflineReportScript(
+        final script = buildOfflineReportScript(
           target: OfflineSendScriptTarget.windows,
           batches: [
             service.offlineSendBatch([
-              report,
+              sentReport,
             ]),
           ],
         ).content;
-        final script = generated
-            .split('#OTZARIA_REPORTS_PS_BODY')
-            .last
-            .replaceFirst(
-              'Add-Type -AssemblyName System.Windows.Forms | Out-Null',
-              '',
-            )
-            .replaceFirst(
-              'https://otzaria.org/api/reportingerrors',
-              'http://127.0.0.1:${server.port}/',
-            )
-            .replaceFirst(
-              RegExp(r'\[System\.Windows\.Forms\.MessageBox\]::Show[^\r\n]*'),
-              r'Write-Output $summary',
-            );
-        final file = File('${directory.path}/send.ps1');
-        // PowerShell 5.1 needs the BOM when it reads this UTF-8 test script.
-        await file.writeAsBytes([0xef, 0xbb, 0xbf, ...utf8.encode(script)]);
-        // The generated script sets Console.OutputEncoding to UTF-8.
-        final result = await Process.run(
-          command,
-          [
-            '-NoProfile',
-            '-NonInteractive',
-            '-ExecutionPolicy',
-            'Bypass',
-            '-File',
-            file.path,
-          ],
-          stdoutEncoding: utf8,
-          stderrEncoding: utf8,
+        final file = File('${directory.path}/send.bat');
+        await file.writeAsString(
+          script.replaceAll(
+            'https://otzaria.org/api/reportingerrors',
+            'http://127.0.0.1:${server.port}/',
+          ),
         );
+        final result = await runWindowsReportScript(file);
+        if (result == null) return;
         expect(
           result.exitCode,
-          response.$2 ? 0 : 1,
+          accepted ? 0 : 1,
           reason: '${result.stdout} ${result.stderr}',
         );
-        expect(bodies, [jsonEncode(report.toApiPayload())]);
+        expect(bodies, [jsonEncode(sentReport.toApiPayload())]);
         expect(
           result.stdout,
-          contains(response.$2 ? 'נשלח: ${report.id}' : 'נכשל: ${report.id}'),
+          contains(
+            accepted ? 'נשלח: ${sentReport.id}' : 'נכשל: ${sentReport.id}',
+          ),
         );
       },
     );
   }
+
+  test('PowerShell requires the link-problem acknowledgement only for non-target reports', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final payload = report.toApiPayload();
+    server.listen((request) async {
+      final received =
+          jsonDecode(await utf8.decoder.bind(request).join()) as Map;
+      request.response.write(
+        jsonEncode({
+          'link_target_supported': true,
+          if (received['report_id'] == 'supported')
+            'link_problem_supported': true,
+        }),
+      );
+      await request.response.close();
+    });
+    final directory = await Directory.systemTemp.createTemp('link-problem-');
+    addTearDown(() => directory.delete(recursive: true));
+    final script = buildOfflineReportScript(
+      target: OfflineSendScriptTarget.windows,
+      batches: [
+        OfflineReportBatch(
+          endpoint: 'http://127.0.0.1:${server.port}/',
+          payloads: [
+            {...payload, 'report_id': 'legacy'},
+            {...payload, 'report_id': 'target', 'link_problem': 'target'},
+            {...payload, 'report_id': 'unsupported', 'link_problem': 'wrong'},
+            {...payload, 'report_id': 'supported', 'link_problem': 'wrong'},
+          ],
+          ids: const ['legacy', 'target', 'unsupported', 'supported'],
+          labels: List.filled(4, (title: 'ספר', detail: '')),
+        ),
+      ],
+    );
+    final file = File('${directory.path}/send.bat');
+    await file.writeAsString(script.content);
+    final result = await runWindowsReportScript(file);
+    if (result == null) return;
+    expect(result.exitCode, 1, reason: '${result.stdout} ${result.stderr}');
+    expect(result.stdout, contains('נשלח: legacy'));
+    expect(result.stdout, contains('נשלח: target'));
+    expect(result.stdout, contains('נכשל: unsupported'));
+    expect(result.stdout, contains('נשלח: supported'));
+  });
 
   for (final withOtherReports in [false, true]) {
     test(
@@ -212,13 +247,13 @@ void main() {
                     endpoint: 'http://127.0.0.1:${server.port}/app-reports',
                     payloads: const [appBody],
                     ids: const ['app-1'],
-                    idField: 'reportId',
+                    labels: const [(title: 'תקלה', detail: '')],
                   ),
                   OfflineReportBatch(
                     endpoint: 'http://127.0.0.1:${server.port}/plugin-reports',
                     payloads: const [pluginBody],
                     ids: const ['plugin-1'],
-                    idField: 'reportId',
+                    labels: const [(title: 'תוסף', detail: '')],
                   ),
                 ],
               ],

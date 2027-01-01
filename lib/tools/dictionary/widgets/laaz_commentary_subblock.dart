@@ -114,6 +114,7 @@ class _LaazCommentarySubBlockState extends State<LaazCommentarySubBlock> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return BlocBuilder<SettingsBloc, SettingsState>(
+      buildWhen: SettingsState.changedForReader,
       builder: (context, settingsState) {
         final baseSize =
             widget.baseFontSize ?? settingsState.commentatorsFontSize;

@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup-flutter
         with:
-          flutter-version: 3.50.1
+          flutter-version: 3.50.4
           cache: true
       - name: Resolve and record the pinned SDK and dependencies
         shell: bash
