@@ -315,6 +315,38 @@ void main() {
     expect(readerBuilds, 1);
   });
 
+  testWidgets('גופן אחר מצויר בלי לטעון מחדש את הספר', (
+    tester,
+  ) async {
+    final h = await pumpHiddenTab(tester);
+    const first = 'TaameyDavidCLM';
+    const second = 'FrankRuhlCLM';
+    expect(SettingsState.initial().fontFamily, isNot(first));
+
+    // טאב רקע: הקורא אינו צריך טעינה של הספר כדי לצייר בגופן אחר.
+    h.settingsBloc.emitStateForTest(
+      SettingsState.initial().copyWith(fontFamily: first),
+    );
+    await tester.pump();
+    verifyNever(() => h.bloc.add(any(that: isA<LoadContent>())));
+
+    h.tabsBloc.emitForTest(
+      TabsState(tabs: [h.other, h.tab], currentTabIndex: 1),
+    );
+    h.shown.value = true;
+    await _pumpLines(tester);
+    expect(_fontFamiliesOf(tester, 'שורה א'), {first});
+
+    // טאב מוצג: גם כאן אין טעינה, והשורות מצוירות מיד בגופן החדש.
+    h.settingsBloc.emitStateForTest(
+      SettingsState.initial().copyWith(fontFamily: second),
+    );
+    await tester.pump();
+    await tester.pump();
+    verifyNever(() => h.bloc.add(any(that: isA<LoadContent>())));
+    expect(_fontFamiliesOf(tester, 'שורה א'), {second});
+  });
+
   testWidgets('טעינת ספר אחרי שינוי גודל הגופן לוקחת את הגודל החדש', (
     tester,
   ) async {
@@ -342,6 +374,29 @@ void main() {
     ).captured.cast<LoadContent>();
     expect(loads.last.fontSize, 30);
   });
+}
+
+/// השורות של הקורא נבנות כמה פריימים אחרי שהטאב מוצג.
+Future<void> _pumpLines(WidgetTester tester) async {
+  for (var i = 0; i < 5; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+}
+
+/// משפחות הגופן של ה-RichText שמציג את [text].
+Set<String?> _fontFamiliesOf(WidgetTester tester, String text) {
+  final families = <String?>{};
+  final richTexts = find.byWidgetPredicate((widget) => widget is RichText);
+  for (final rich in tester.widgetList<RichText>(richTexts)) {
+    if (!rich.text.toPlainText().contains(text)) continue;
+    rich.text.visitChildren((span) {
+      if (span is TextSpan && span.text != null) {
+        families.add(span.style?.fontFamily ?? rich.text.style?.fontFamily);
+      }
+      return true;
+    });
+  }
+  return families;
 }
 
 TextBookLoaded _loadedState(TextBook book, {required double fontSize}) {
