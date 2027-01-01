@@ -101,8 +101,9 @@ class _SplitBookNextPartButtonState extends State<SplitBookNextPartButton> {
     super.dispose();
   }
 
-  bool _onScrollMetrics(ScrollMetrics metrics) {
-    if (metrics.axis != Axis.vertical) return false;
+  bool _onScrollMetrics(ScrollMetrics metrics, int depth) {
+    // רק הרשימה עצמה; גלילה בתוך כרטיס מפרש פנימי אינה סוף הספר.
+    if (depth != 0 || metrics.axis != Axis.vertical) return false;
     _atStart.value = metrics.extentBefore <= 0.5;
     // הפס שבתחתית מקטין את אזור הטקסט בגובהו, ולכן בעודו מוצג מותר לגלול
     // עד סוף הטקסט בלי שיעלם. הגובה נמדד מן הפס עצמו ולא מגובה החלון,
@@ -255,9 +256,9 @@ class _SplitBookNextPartButtonState extends State<SplitBookNextPartButton> {
         ? null
         : splitBookPreviousPart(state.book.title);
     final text = NotificationListener<ScrollMetricsNotification>(
-      onNotification: (n) => _onScrollMetrics(n.metrics),
+      onNotification: (n) => _onScrollMetrics(n.metrics, n.depth),
       child: NotificationListener<ScrollNotification>(
-        onNotification: (n) => _onScrollMetrics(n.metrics),
+        onNotification: (n) => _onScrollMetrics(n.metrics, n.depth),
         child: widget.child,
       ),
     );
