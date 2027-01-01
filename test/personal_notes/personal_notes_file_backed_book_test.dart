@@ -6,6 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/messages/notes_messages.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/data_providers/cache_database_holder.dart';
@@ -451,6 +452,45 @@ void main() {
       expect(back.lineNumber, 3);
     });
 
+    test('העברת הערה בזמן שהקובץ חסר נדחית ואינה מוחקת את העוגן', () async {
+      final a = await addBook('א');
+      final note = await noteIn(a.category);
+      final away = await a.file.rename('${a.file.path}.bak');
+      await expectLater(
+        notesRepository.moveNote(
+          bookId: key,
+          noteId: note.id,
+          lineNumber: 2,
+          categoryId: a.category,
+        ),
+        throwsStateError,
+      );
+      expect(await PersonalNotesDatabase.instance.getNote(note.id), note);
+      await away.rename(a.file.path);
+    });
+
+    test('הודעת הדחייה של העברה כשהקובץ חסר מוצגת בלי "Bad state"', () async {
+      final a = await addBook('א');
+      final note = await noteIn(a.category);
+      final away = await a.file.rename('${a.file.path}.bak');
+      Object? error;
+      try {
+        await notesRepository.moveNote(
+          bookId: key,
+          noteId: note.id,
+          lineNumber: 2,
+          categoryId: a.category,
+        );
+      } catch (e) {
+        error = e;
+      }
+      expect(
+        NotesMessages.noteRepositionFailed(error!),
+        'שינוי מיקום ההערה נכשל: ${NotesMessages.bookTextUnavailable}',
+      );
+      await away.rename(a.file.path);
+    });
+
     test('קובץ שהוחלף בזמן הקריאה מחושב שוב', () async {
       final a = await addBook('א');
       await noteIn(a.category);
@@ -465,6 +505,30 @@ void main() {
       expect(loaded, now);
       expect(now.lineNumber, 4);
       expect(PersonalNotesDatabase.instance.revision.value, revision);
+    });
+
+    test('הזזת הערה נשארת במהדורה שלה גם בלי קטגוריה', () async {
+      await addBook('א');
+      final b = await addBook('ב');
+      final note = await noteIn(b.category);
+      final moved = await notesRepository.moveNote(
+        bookId: key,
+        noteId: note.id,
+        lineNumber: 1,
+      );
+      expect(moved.evidence!.source, note.evidence!.source);
+    });
+
+    test('העברת הערה מספר חסר אינה משייכת אותה לספר אחר באותו שם', () async {
+      await addBook('א');
+      final b = await addBook('ב');
+      final note = await noteIn(b.category);
+      await b.file.rename('${b.file.path}.bak');
+      await expectLater(
+        notesRepository.moveNote(bookId: key, noteId: note.id, lineNumber: 1),
+        throwsStateError,
+      );
+      expect(await PersonalNotesDatabase.instance.getNote(note.id), note);
     });
   });
 }
