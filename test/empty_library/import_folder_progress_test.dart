@@ -22,8 +22,12 @@ void main() {
     final targetDir = await Directory.systemTemp.createTemp(
       'otzaria-1334-dst-',
     );
+    // נעילת הרכישה והגיבוי יושבים כאן, לא ב-temp המשותף לכל התהליכים.
+    final tempRoot = await Directory.systemTemp.createTemp('otzaria-1334-tmp-');
+    EmptyLibraryBloc.tempRootOverride = tempRoot.path;
     addTearDown(() async {
-      for (final d in [srcDir, targetDir]) {
+      EmptyLibraryBloc.tempRootOverride = null;
+      for (final d in [srcDir, targetDir, tempRoot]) {
         if (await d.exists()) await d.delete(recursive: true);
       }
     });
