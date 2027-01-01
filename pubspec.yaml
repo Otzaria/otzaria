@@ -62,7 +62,7 @@ dependencies:
   csslib: ^1.0.2
   fwfh_svg: ^0.17.0
   fwfh_url_launcher: ^0.16.2
-  positioned_sliver_list: ^0.2.5
+  positioned_sliver_list: ^0.2.6
   flutter_svg: ^2.6.0
   fluentui_system_icons: ^1.1.273
   otzaria_icons:
@@ -129,7 +129,7 @@ dependencies:
   otzaria_report_contract:
     path: packages/otzaria_report_contract
   # Database-backed page view (lib/tzurat_hadaf).
-  tzurat_hadaf: ^0.13.0
+  tzurat_hadaf: ^0.13.2
   seforim_library_updater:
     git:
       url: https://github.com/Otzaria/otzaria_library_updater
@@ -141,7 +141,7 @@ dependencies:
   window_manager:
     git:
       url: https://github.com/Otzaria/window_manager
-      ref: 529b0a9641f99b60c2fe699dd3ae6fd14483324a
+      ref: a318dc7a0fe7eba386aa2862bf4c88e2dfe24454
       path: packages/window_manager
   screen_retriever: ^0.2.2
   # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור ubuntu-flutter-community/flutter_spinbox#102–#114, #116.
@@ -172,7 +172,7 @@ dependencies:
   flutter_inappwebview:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: 7db7001ede0701ed50de2194374ceb036629741d
+      ref: 1a6691c54edc560fc148fd3023ee3325f80c6779
       path: flutter_inappwebview
   # נדרש ישירות עבור WindowsFileDropManager (גרירת קבצים אל החלון).
   flutter_inappwebview_windows: any
@@ -278,33 +278,33 @@ dependency_overrides:
   flutter_inappwebview_windows:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: 7db7001ede0701ed50de2194374ceb036629741d
+      ref: 1a6691c54edc560fc148fd3023ee3325f80c6779
       path: flutter_inappwebview_windows
   flutter_inappwebview_platform_interface:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: 7db7001ede0701ed50de2194374ceb036629741d
+      ref: 1a6691c54edc560fc148fd3023ee3325f80c6779
       path: flutter_inappwebview_platform_interface
   flutter_inappwebview_ios:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: 7db7001ede0701ed50de2194374ceb036629741d
+      ref: 1a6691c54edc560fc148fd3023ee3325f80c6779
       path: flutter_inappwebview_ios
   flutter_inappwebview_macos:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: 7db7001ede0701ed50de2194374ceb036629741d
+      ref: 1a6691c54edc560fc148fd3023ee3325f80c6779
       path: flutter_inappwebview_macos
   flutter_inappwebview_linux:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: 7db7001ede0701ed50de2194374ceb036629741d
+      ref: 1a6691c54edc560fc148fd3023ee3325f80c6779
       path: flutter_inappwebview_linux
   # הגרסה שב-pub.dev קוראת ל-setStatusBarColor שהוצא משימוש ב-Android 15.
   flutter_inappwebview_android:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: 7db7001ede0701ed50de2194374ceb036629741d
+      ref: 1a6691c54edc560fc148fd3023ee3325f80c6779
       path: flutter_inappwebview_android
 
   # TODO: לחזור ל-pub.dev עם file_picker 14 (שגיאות Darwin/Linux: vicajilau/flutter_file_picker#2299, #2301).

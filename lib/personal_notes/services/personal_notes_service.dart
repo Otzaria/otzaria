@@ -466,7 +466,11 @@ class PersonalNotesService {
         ..write(' ')
         ..write(projectLine(lines[end - 1]).normalized.trim());
       final text = joined.toString();
-      final at = text.indexOf(needle);
+      // מופע שכולו בשורה הראשונה אינו בחירה שחוצה שורות.
+      var at = text.indexOf(needle);
+      while (at >= 0 && at + needle.length <= first.length) {
+        at = text.indexOf(needle, at + 1);
+      }
       if (at >= 0) {
         return at < first.length
             ? (end: end, wholeLines: at == 0 && text.length == needle.length)

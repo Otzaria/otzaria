@@ -54,6 +54,7 @@ const Set<String> kKnownSeforimTables = {
   'banner',
   'book_banner',
   'book_protection',
+  'book_partial',
   'line_divine_name',
   'line_note',
   'line_note_divine_name',
@@ -241,6 +242,9 @@ class DbCapabilities {
   bool get hasBookProtection =>
       hasColumn('book_protection', 'bookId') &&
       hasColumn('book_protection', 'level');
+
+  /// ספרים שיש בהם רק חלק מהסימנים שבמקור; טבלה דלילה.
+  bool get hasPartialBooks => hasColumn('book_partial', 'bookId');
 
   /// קישורים ממסד מצורף אל ספרים במסד אחר (רשמי או מצורף אחר).
   bool get hasExternalLinks =>

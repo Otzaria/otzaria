@@ -534,6 +534,9 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       last: () => _go(_ready.pages.length - 1),
       step: _stepBy,
       reportCurrentPage: _reportCurrentPage,
+      hasDafPages: _ready.pages.any(
+        (ref) => TalmudDafPosition.fromStem(ref.page) != null,
+      ),
     );
     _transform.addListener(_syncViewports);
     _continuous.addListener(_syncViewports);
@@ -607,6 +610,9 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       pointer: selection.hasSelection || selection.anchor == null
           ? null
           : _menuMark,
+    );
+    widget.commands?.completeReportSources = () => _selectedSources(
+      requireComplete: true,
     );
     _loadTokens[selection] = token;
     return selection;
@@ -773,7 +779,10 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     });
   }
 
-  Future<List<DafTextSource>> _selectedSources({(int, DafHit)? pointer}) {
+  Future<List<DafTextSource>> _selectedSources({
+    (int, DafHit)? pointer,
+    bool requireComplete = false,
+  }) {
     if (!widget.requireCoveredSources) return selection.selectedSources();
     final source = _ready.source;
     final coverage = source is DafSourceIndexedPages
@@ -787,6 +796,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
       fixedPageSnapshotLoader(source, _ready.pages),
       coverage,
       pointer: pointer,
+      requireComplete: requireComplete,
     );
   }
 
@@ -840,6 +850,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     _contextMenu.remove();
     widget.commands?.detachSelection(selection);
     widget.commands?.verifiedSources = null;
+    widget.commands?.completeReportSources = null;
     selection.removeListener(_selectionChanged);
     widget.highlights?.removeListener(_highlightsChanged);
     _discard(selection);
@@ -1079,6 +1090,10 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     if (_ready.pages.isEmpty) return;
     // רק עמודי דף (`ב-א`) באים בזוגות; במהדורה אחרת דף הוא עמוד אחד.
     final paired = TalmudDafPosition.fromStem(_ready.current.stem) != null;
+    // בתצוגת ספר עמוד אחד קדימה נשאר לפעמים באותה כפולה; כאן דף הוא כפולה.
+    if (!paired && _mode != DafBookLayout.single) {
+      return delta > 0 ? _next() : _previous();
+    }
     _go(
       (index + (paired ? delta : delta.sign)).clamp(0, _ready.pages.length - 1),
     );
@@ -2005,9 +2020,15 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
                               edge: Theme.of(context)
                                   .colorScheme
                                   .outlineVariant,
-                              child: SelectedTextDragRegion.customSelection(
-                                capture: _captureSelectedTextDrag,
-                                child: _menuArea(_buildScene()),
+                              // הרקע בתוך התמונה של ההנפשה: משבצת ריקה (ליד
+                              // העמוד הראשון) שקופה בה, והעמוד החדש נראה דרכה
+                              // לפני שהדף מתהפך (#8608).
+                              child: ColoredBox(
+                                color: AppSurfaces.readerBackground(context),
+                                child: SelectedTextDragRegion.customSelection(
+                                  capture: _captureSelectedTextDrag,
+                                  child: _menuArea(_buildScene()),
+                                ),
                               ),
                             ),
                           ),

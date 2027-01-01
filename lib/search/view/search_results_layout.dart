@@ -300,7 +300,7 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted ||
           !widget.tab.isLeftPaneOpen.value ||
-          !TickerMode.valuesOf(context).enabled ||
+          !TickerMode.getValuesNotifier(context).value.enabled ||
           ModalRoute.of(context)?.isCurrent == false ||
           !NavPanelSearch.isWide(context)) {
         return;

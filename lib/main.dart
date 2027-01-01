@@ -118,6 +118,7 @@ import 'package:otzaria/plugins/database/plugin_database_bootstrap.dart';
 import 'package:logging/logging.dart';
 import 'package:otzaria/update/app_release_version.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:otzaria/theme/system_motion.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/widgets/misc/app_cursors.dart';
 import 'package:otzaria/widgets/misc/restart_widget.dart';
@@ -415,6 +416,9 @@ void main(List<String> args) async {
   // מנטרל את ההבהוב המובנה (הפרטי ב-EditableTextState) כדי ש-RtlTextField
   // ינהל אותו בעצמו. ראו "ניהול הבהוב הסמן" ב-rtl_text_field.dart.
   EditableText.debugDeterministicCursor = true;
+
+  // "אפקטי הנפשה" ומשך ההודעות של Windows: קריאה אחת בערוץ, לא חוסמת.
+  unawaited(SystemMotion.init());
 
   unawaited(_runDeferredCursorSetup());
 

@@ -12,7 +12,6 @@ import 'package:otzaria/settings/settings_exports.dart' hide UpdateFontSize;
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
-import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/models/books.dart';
@@ -28,15 +27,6 @@ mixin ReaderShamorZachorActions<T extends StatefulWidget> on State<T> {
   TextBookTab get readerTab;
 
   /// Check if book is already being tracked in Shamor Zachor
-  /// שמור וזכור נשען על מזהי seforim.db בלבד; ספר ממקור אחר מחזיק מזהה
-  /// ממרחב אחר שעלול להתנגש עם ספר רשמי אקראי, ולכן אינו נתמך.
-  bool isOfficialSeforimBook(Book book) =>
-      book.id != null &&
-      book.isOfficialLibraryBook &&
-      !DatabaseConstants.isTalmudBavliPdfExternalLibraryId(
-        book.externalLibraryId,
-      );
-
   bool isBookTrackedInShamorZachor(Book book) {
     if (!isOfficialSeforimBook(book)) return false;
     try {

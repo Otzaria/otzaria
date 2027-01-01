@@ -489,10 +489,9 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
       applyBookFontDefaults(widget.tab.bloc, previousSettings, settings);
       previousSettings = settings;
     });
-    _navTabController = TabController(
+    _navTabController = AppTabController(
       length: 3,
       vsync: this,
-      animationDuration: AppMotion.tabSwitch,
     );
     _navTabController.addListener(() {
       _searchHost.activeTab = _navTabController.index;
@@ -1037,7 +1036,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
       if (!mounted ||
           !_navPaneOpen ||
           _navTabController.index != 0 ||
-          !TickerMode.valuesOf(context).enabled ||
+          !TickerMode.getValuesNotifier(context).value.enabled ||
           isContentCovered(context) ||
           !NavPanelSearch.isWide(context)) {
         return;

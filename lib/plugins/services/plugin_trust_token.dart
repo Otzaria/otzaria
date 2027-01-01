@@ -13,7 +13,7 @@ import 'package:pinenacl/ed25519.dart' as ed;
 abstract final class PluginTrustToken {
   /// המפתח הציבורי של האתר (base64 של 32 בתים).
   static const String pinnedPublicKey =
-      'PB03A9T2iu5zwQ658L44pS9FT3ZF7Zhqk0VDbrVl1pA=';
+      'RpzDcanT4hC9ZQvXZa/qn+HpIMvHI/7/OYbm1xbbt9Q=';
 
   static const int maxLength = 1024;
   static const int supportedVersion = 2;

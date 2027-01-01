@@ -288,6 +288,7 @@ class FindRefRankKey<T> {
     this.directNameMatch = false,
     this.exactAliasMatch = false,
     this.namesBook = false,
+    this.literalParasha = false,
     this.wholeTitleWords = 0,
     this.deathYear,
   });
@@ -305,6 +306,8 @@ class FindRefRankKey<T> {
 
   /// השאילתה היא שמו המדויק של הספר (כותרת או כינוי) ואחריו מיקום.
   final bool namesBook;
+
+  final bool literalParasha;
   final bool startsWithMatch;
 
   /// מ-[FindRefRankQuery.titleMatch]: נקבע פעם אחת לכותרת ולא בכל השוואה.
@@ -448,6 +451,10 @@ int compareFindRefMatchClass(
   // "שמות רבה מה": הספר שנקרא בשמו לפני מפרשיו, שאינם ספרי יסוד כמוהו (#5741).
   if (aTier == null && a.namesBook != b.namesBook) {
     return a.namesBook ? -1 : 1;
+  }
+
+  if (a.literalParasha != b.literalParasha) {
+    return a.literalParasha ? -1 : 1;
   }
 
   // 6. סדר הדורות בין מפרשים — orderIndex לבדו מערבב דורות מענפי-עץ שונים.

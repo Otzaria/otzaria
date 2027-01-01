@@ -228,7 +228,7 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
     _keyboard.syncWithOpenSubmenus(closing: closing);
   }
 
-  bool _openFromKeyboard(Offset globalPosition) {
+  void _notifyMenuTarget(Offset globalPosition) {
     final box = context.findRenderObject();
     widget.onSecondaryTapDown?.call(
       TapDownDetails(
@@ -238,6 +238,10 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
             : globalPosition,
       ),
     );
+  }
+
+  bool _openFromKeyboard(Offset globalPosition) {
+    _notifyMenuTarget(globalPosition);
     _openContextMenu(globalPosition);
     return _isMenuOpen || identical(_pendingMenu?.region, this);
   }
@@ -285,6 +289,15 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
     await _openContextMenu(
       renderObject.localToGlobal(renderObject.size.center(Offset.zero)),
     );
+  }
+
+  /// פתיחה מפעולת נגישות מכינה את היעד כמו פתיחה מהמקלדת.
+  Future<void> showMenuFromSemantics() async {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final position = box.localToGlobal(box.size.center(Offset.zero));
+    _notifyMenuTarget(position);
+    await _openContextMenu(position);
   }
 
   Future<void> openMenuAt(Offset globalPosition, {PointerDeviceKind? kind}) =>

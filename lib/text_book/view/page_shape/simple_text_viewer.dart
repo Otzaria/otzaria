@@ -135,6 +135,7 @@ import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.d
 import 'package:otzaria/text_book/view/widgets/reading_extent_estimation.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
+import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 
 /// מחזירה האם אירוע המקלדת צריך להניע גלילה/ניווט שורה בצורת הדף.
@@ -1238,9 +1239,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     if (controller == null || viewportHeight == null) return false;
     final offset = commentaryKeyScrollOffset(key, viewportHeight);
     if (offset == null) return false;
-    controller.animateScroll(
-      offset: offset,
-      duration: const Duration(milliseconds: 100),
+    AppMotion.scroll(
+      context,
+      const Duration(milliseconds: 100),
+      animate: (duration) =>
+          controller.animateScroll(offset: offset, duration: duration),
+      jump: () => controller.jumpBy(offset),
     );
     return true;
   }
@@ -1413,7 +1417,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   bool _handleCommentaryKeyEvent(KeyEvent event) {
     if (!AppWindowKeys.isActiveWindow(context)) return false;
     // טאב רקע (TickerMode כבוי) נשאר חי; בחירה ישנה בו לא תחטוף קיצורים.
-    if (!TickerMode.valuesOf(context).enabled) return false;
+    if (!TickerMode.getValuesNotifier(context).value.enabled) return false;
     // קיצור דינמי על אותו צירוף גובר, ו-KeyboardShortcuts מפעיל אותו.
     if (DynamicShortcutRegistry.instance.match(event) != null) return false;
     final addNoteShortcut =
@@ -1773,6 +1777,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       matchPolicy: widget.isMainText
           ? state.matchPolicy
           : SearchMatchPolicy.standard,
+      localLiteralSearch:
+          widget.isMainText && state.searchOrigin == InBookSearchOrigin.inBook,
       partialWordHighlight:
           widget.isMainText &&
           literalPartialWordMatch(
@@ -3878,6 +3884,9 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       primaryLine: primaryLineIndex,
     );
 
+    final sectionHeadings = isMultiLine
+        ? null
+        : _sectionHeadingsByLine[primaryLineIndex];
     // בלי אנימציה: טיקר לכל שורה הופך פירוק המוני של שורות לריבועי.
     final Widget gutterChild = Container(
       decoration: BoxDecoration(color: backgroundColor),
@@ -3894,6 +3903,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
               buildReaderLineSpec(primaryLineIndex, lineContext),
               state,
               notesForLine,
+              belowSectionHeadings: sectionHeadings != null,
             ),
           );
           // בטור מפרש רש"י: לעזי רש"י מתחת לשורה (מסתתר לבד אם אין).
@@ -3918,9 +3928,6 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       ),
     );
 
-    final sectionHeadings = isMultiLine
-        ? null
-        : _sectionHeadingsByLine[primaryLineIndex];
     // EnhancedGestureDetector ולא GestureDetector רגיל: לחיצה משולשת לבחירת
     // פסקה ב-SelectableRegion חייבת לא לזלוג ל-onTap שמאפס את הבחירה.
     final item = Builder(
@@ -4282,8 +4289,9 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   Widget _lineTextWidget(
     ReaderLineSpec spec,
     TextBookLoaded state,
-    List<PersonalNote> notesForLine,
-  ) {
+    List<PersonalNote> notesForLine, {
+    bool belowSectionHeadings = false,
+  }) {
     final lineIndex = spec.lineIndex;
     final main = widget.isMainText;
     final hasOwnAnchors = widget.anchorLinksByLine != null;
@@ -4300,6 +4308,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       highlightSourceText: main ? spec.sourceText : null,
       widgetKey: ValueKey('html_simple_text_$lineIndex'),
       settings: spec.settings,
+      belowSectionHeadings: belowSectionHeadings,
       onOpenBook: widget.openBookCallback,
       onNoteTap: notesForLine.isEmpty
           ? null

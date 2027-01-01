@@ -123,18 +123,31 @@ class BiographyWork extends Equatable {
 /// [BiographiesBundle.credits].
 class BiographySource extends Equatable {
   final String credit;
+
+  /// Name of the source site ([BiographyCredit.name] of [credit]).
+  final String? creditName;
+
   final String? title;
   final String url;
 
-  const BiographySource({required this.credit, this.title, required this.url});
+  const BiographySource({
+    required this.credit,
+    this.creditName,
+    this.title,
+    required this.url,
+  });
 
-  static BiographySource? fromJson(Object? json) {
+  static BiographySource? fromJson(
+    Object? json, {
+    Map<String, String> creditNames = const {},
+  }) {
     if (json is! Map<String, dynamic>) return null;
     final credit = _string(json['credit']);
     final url = _string(json['url']);
     if (credit == null || url == null) return null;
     return BiographySource(
       credit: credit,
+      creditName: creditNames[credit],
       title: _string(json['title']),
       url: url,
     );
@@ -197,6 +210,7 @@ class Biography extends Equatable {
   factory Biography.fromJson(
     Map<String, dynamic> json, {
     Map<String, String> eraLabels = const {},
+    Map<String, String> creditNames = const {},
   }) {
     final id = _string(json['id']);
     final name = _string(json['name']);
@@ -224,7 +238,10 @@ class Biography extends Equatable {
       mentionedIn: _string(json['mentioned_in']),
       summary: _string(json['summary']),
       remember: _string(json['remember']),
-      sources: _list(json['sources'], BiographySource.fromJson),
+      sources: _list(
+        json['sources'],
+        (s) => BiographySource.fromJson(s, creditNames: creditNames),
+      ),
     );
   }
 

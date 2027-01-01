@@ -114,6 +114,76 @@ void main() {
     });
   });
 
+  // issue #8633: מקראות גדולות, בראשית בספרייה 45. עמודים א–טז הם הקדמות
+  // המפרשים, יז פותח בפסוק א, יח–יט פירושים, כ הוא פסוקים א–ב, כא פירושים.
+  group('titleForPages (issue #8633)', () {
+    const stems = [
+      'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט', 'י', 'יא', //
+      'יב', 'יג', 'יד', 'טו', 'טז', 'יז', 'יח', 'יט', 'כ', 'כא',
+    ];
+    final map = TalmudDafIndexMap.fromSourceRanges(
+      stems,
+      {
+        16: [(2, 2)],
+        19: [(2, 2), (3, 3)],
+      },
+      toc: tocOf('בראשית', [(label: 'פרק א', index: 1)]),
+    );
+    const refs = {2: 'בראשית, א, א', 3: 'בראשית, א, ב'};
+    Future<String?> refOf(int line) async => refs[line];
+    int page(String stem) => stems.indexOf(stem);
+
+    test('an introduction page says introductions, not a later page', () async {
+      expect(await map.titleForPages([page('טז')], refOf), 'הקדמות');
+      expect(
+        await map.titleForPages([page('טז'), page('יז')], refOf),
+        'הקדמות–בראשית, א, א',
+      );
+    });
+
+    test('a page with verses shows the verses on it', () async {
+      expect(await map.titleForPages([page('יז')], refOf), 'בראשית, א, א');
+      expect(await map.titleForPages([page('כ')], refOf), 'בראשית, א, א–ב');
+    });
+
+    test('a commentary page belongs to the verse before it', () async {
+      expect(
+        await map.titleForPages([page('יח'), page('יט')], refOf),
+        'בראשית, א, א',
+      );
+      expect(
+        await map.titleForPages([page('כ'), page('כא')], refOf),
+        'בראשית, א, א–ב',
+      );
+    });
+
+    test('a range across chapters keeps the chapter of its end', () async {
+      final across = TalmudDafIndexMap.fromSourceRanges(
+        const ['a', 'b'],
+        {
+          0: [(10, 11)],
+          1: [(12, 12)],
+        },
+      );
+      const refs = {
+        10: 'בראשית, א, ל',
+        11: 'בראשית, א, לא',
+        12: 'בראשית, ב, א',
+      };
+      expect(
+        await across.titleForPages([0, 1], (line) async => refs[line]),
+        'בראשית, א, ל–ב, א',
+      );
+    });
+
+    test(
+      'no reference for the lines: null, the caller keeps its label',
+      () async {
+        expect(await map.titleForPages([page('כ')], (_) async => null), isNull);
+      },
+    );
+  });
+
   group('talmudDafTractFor', () {
     const tracts = ['ברכות', 'בבא קמא'];
 

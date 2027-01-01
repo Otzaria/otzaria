@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -63,6 +64,7 @@ import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:path/path.dart' as path;
+import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
 import '../test_helpers/memory_cache_provider.dart';
 import '../support/golden_fonts.dart';
@@ -338,6 +340,10 @@ class _Harness {
       reporting: pendingReports.last,
     );
     expect(find.byType(TabbedReportDialog), findsNothing);
+    // הודעת "הטיוטה נשמרה" (#8581) נשארת כמה שניות בתחתית החלון, והצעד
+    // הבא כאן פותח מיד טופס נוסף שכפתוריו באותו מקום.
+    UiSnack.hide();
+    await tester.pump();
   }
 
   Future<void> finishPreviewReads() async {
@@ -370,6 +376,10 @@ class _Harness {
         // PDF link previews can still have a real worker request in flight.
         // Finish closing it before testWidgets checks for pending timers.
         await finishPreviewReads();
+        // דיווח שנפתח מהתצוגה המקדימה אינו ב-pendingReports, וכתיבת הטיוטה
+        // שלו ממשיכה באזור השעון המדומה: בלי קידום כאן flushWrites ב-tearDown
+        // היה ממתין לה לנצח.
+        await reportIo<void>(tester, UserStateDatabase.instance.flushWrites);
         await reportIo<void>(tester, SqliteDataProvider.instance.dispose);
       } finally {
         await reportIo(
@@ -739,7 +749,7 @@ void main() {
         'sefaria',
       );
       expect(find.textContaining('הדיווח יישלח לספריא'), findsNothing);
-      final send = find.widgetWithText(ActionButton, 'שמור בתור לאוצריא');
+      final send = find.widgetWithText(ActionButton, 'שמור לשליחה מאוחרת');
       expect(
         tester.widget<ActionButton>(send).onPressed,
         isNull,
@@ -795,7 +805,7 @@ void main() {
         'qa@example.com',
       );
       await harness.open(_capture());
-      final send = find.widgetWithText(ActionButton, 'שמור בתור לאוצריא');
+      final send = find.widgetWithText(ActionButton, 'שמור לשליחה מאוחרת');
       expect(tester.widget<ActionButton>(send).onPressed, isNull);
 
       await _chooseLinkProblem(tester, choice);
@@ -812,6 +822,8 @@ void main() {
         dialog: find.byType(TabbedReportDialog),
         reporting: harness.pendingReports.last,
       );
+      // #8581: a report that was queued is no longer a draft.
+      expect(find.textContaining('הטיוטה נשמרה'), findsNothing);
       final queued = (await reportIo(
         tester,
         () => DirectErrorReportService().getPendingReports(),
@@ -835,7 +847,7 @@ void main() {
       'qa@example.com',
     );
     await harness.open(_capture());
-    final send = find.widgetWithText(ActionButton, 'שמור בתור לאוצריא');
+    final send = find.widgetWithText(ActionButton, 'שמור לשליחה מאוחרת');
     await _chooseLinkProblem(tester, 'זה לא קישור');
     await _chooseLinkProblem(tester, 'הגדרת היעד הנכון');
     expect(tester.widget<ActionButton>(send).onPressed, isNull);
@@ -1494,6 +1506,70 @@ void main() {
     }
   });
 
+  // #5216: אחרי סיום גוף הבדיקה איש אינו מקדם את השעון המדומה, ולכן כתיבת
+  // טיוטה שהסגירה התחילה ושה-isolate שלה איטי נתקעת, ו-flushWrites ב-tearDown
+  // ממתין לה לנצח (10 דקות ב-CI).
+  testWidgets(
+    'closing the fixture waits for a slow draft write of a preview report',
+    (
+      tester,
+    ) async {
+      final harness = _Harness(tester);
+      final userState = sqlite3.sqlite3.open(
+        path.join(directory.path, 'user_state.db'),
+      );
+      var draftId = '';
+      Timer? unlock;
+      var locked = false;
+      try {
+        await harness.mount();
+        // כמו כפתור הדיווח שבתצוגה המקדימה: הדיווח אינו ב-pendingReports.
+        unawaited(
+          ErrorReportHelper.showLinkTargetReportDialog(
+            context: harness.context,
+            linkContext: _capture(),
+            fontSize: 20,
+          ),
+        );
+        await waitForReportDialog(
+          tester,
+          dialog: find.byType(TabbedReportDialog),
+        );
+        draftId = tester
+            .widget<TabbedReportDialog>(find.byType(TabbedReportDialog))
+            .draft!
+            .id;
+        // החיבור הראשי והטבלאות קיימים לפני הנעילה.
+        await reportIo(tester, () => ReportDraftStore.instance.read(draftId));
+        int revision() =>
+            userState.select(
+                  'SELECT revision FROM report_drafts WHERE id = ?',
+                  [
+                    draftId,
+                  ],
+                ).firstOrNull?['revision']
+                as int? ??
+            0;
+        final before = revision();
+        // הכתיבה שהסגירה מתחילה ממתינה לנעילה הזו בזמן אמת, כמו דיסק איטי.
+        userState.execute('BEGIN EXCLUSIVE');
+        locked = true;
+        unlock = Zone.root.createTimer(const Duration(seconds: 1), () {
+          userState.execute('ROLLBACK');
+          locked = false;
+        });
+        await harness.close();
+        expect(revision(), before + 1);
+      } finally {
+        unlock?.cancel();
+        if (locked) userState.execute('ROLLBACK');
+        // גם כשהבדיקה נכשלת, הכתיבה נגמרת כאן ולא תוקעת את ה-tearDown.
+        await reportIo(tester, UserStateDatabase.instance.flushWrites);
+        userState.dispose();
+      }
+    },
+  );
+
   reportTest('closing an unedited seed saves it as an ordinary local draft', (
     tester,
     harness,
@@ -1624,6 +1700,63 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  /// The target book of [_link] (id 19) in the seeded library, from [provider].
+  Future<void> seedTarget(
+    WidgetTester tester,
+    String provider, {
+    String title = 'ספר יעד',
+  }) => reportIo(tester, () async {
+    final db = sqlite3.sqlite3.open(
+      Settings.getValue<String>(SettingsRepository.keyDbEffectivePath)!,
+    );
+    try {
+      db.execute('INSERT INTO source (id, name) VALUES (2, ?)', [provider]);
+      db.execute(
+        'INSERT INTO book (id, categoryId, sourceId, title, orderIndex, totalLines) '
+        'VALUES (19, 2, 2, ?, 2, 20)',
+        [title],
+      );
+    } finally {
+      db.dispose();
+    }
+  });
+
+  Map linkTargetBook(TabbedReportDialog dialog) =>
+      (dialog.draft!.target['linkContext'] as Map)['targetBook'] as Map;
+
+  reportTest('the report names the text provider of the target book (#8507)', (
+    tester,
+    harness,
+  ) async {
+    await seedTarget(tester, 'sefaria');
+    final dialog = await harness.open(_capture());
+    expect(linkTargetBook(dialog)['sourceFolder'], 'sefaria');
+    expect(linkTargetBook(dialog)['id'], 19);
+  });
+
+  reportTest('a target id that names another book gives no provider', (
+    tester,
+    harness,
+  ) async {
+    await seedTarget(tester, 'sefaria', title: 'ספר אחר');
+    final dialog = await harness.open(_capture());
+    expect(linkTargetBook(dialog), isNot(contains('sourceFolder')));
+  });
+
+  reportTest('a personal target book gives no provider', (
+    tester,
+    harness,
+  ) async {
+    await seedTarget(tester, 'sefaria');
+    final dialog = await harness.open(
+      LinkTargetReportContext(
+        sourceBook: TextBook(id: 7, title: _sourceTitle, categoryId: 2),
+        link: _link(targetSource: BookSource.user),
+      ),
+    );
+    expect(linkTargetBook(dialog), isNot(contains('sourceFolder')));
+  });
 
   reportTest('report lookup does not use TOC of a namesake source', (
     tester,

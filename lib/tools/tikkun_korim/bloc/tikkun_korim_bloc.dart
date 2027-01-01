@@ -55,6 +55,8 @@ class TikkunKorimBloc extends Bloc<TikkunKorimEvent, TikkunKorimState> {
   /// המיקום המדויק של השורה העליונה — נשמר עם הניווט ובסימניות.
   TikkunPosition? _position;
 
+  late final StreamSubscription<String> _storedSettingsChanges;
+
   TikkunKorimBloc({
     required this.repository,
     required this.data,
@@ -76,11 +78,15 @@ class TikkunKorimBloc extends Bloc<TikkunKorimEvent, TikkunKorimState> {
     on<TikkunNextColumn>(_onNextColumn);
     on<TikkunPrevColumn>(_onPrevColumn);
     on<TikkunSettingsUpdated>(_onSettingsUpdated);
+    on<TikkunStoredSettingsChanged>(_onStoredSettingsChanged);
     on<TikkunPeekToggled>(_onPeekToggled);
     on<TikkunVisibleLineChanged>(_onVisibleLineChanged);
     on<TikkunBookmarkAdded>(_onBookmarkAdded);
     on<TikkunBookmarkRemoved>(_onBookmarkRemoved);
     on<TikkunBookmarkOpened>(_onBookmarkOpened);
+    _storedSettingsChanges = settingsStore.changes.listen(
+      (_) => add(const TikkunStoredSettingsChanged()),
+    );
   }
 
   /// רוחב הטור נגזר מן השיטה, ולכן הוא חלק ממודל הרוחב שהעימוד נחתך לפיו.
@@ -635,18 +641,38 @@ class TikkunKorimBloc extends Bloc<TikkunKorimEvent, TikkunKorimState> {
     Emitter<TikkunKorimState> emit,
   ) async {
     final previous = state.settings;
-    emit(state.copyWith(settings: event.settings));
-    await settingsStore.save(event.settings);
+    final updated = event.applyChange?.call(previous) ?? event.settings!;
+    if (updated == previous) return;
+    emit(state.copyWith(settings: updated));
+    await settingsStore.save(updated, previous: previous);
+    await _reloadAfterSettingsChange(previous, updated, emit);
+  }
+
+  Future<void> _onStoredSettingsChanged(
+    TikkunStoredSettingsChanged event,
+    Emitter<TikkunKorimState> emit,
+  ) async {
+    final previous = state.settings;
+    final stored = settingsStore.load();
+    if (stored == previous) return;
+    emit(state.copyWith(settings: stored));
+    await _reloadAfterSettingsChange(previous, stored, emit);
+  }
+
+  Future<void> _reloadAfterSettingsChange(
+    TikkunSettings previous,
+    TikkunSettings current,
+    Emitter<TikkunKorimState> emit,
+  ) async {
     // גופן הסת"ם קובע את חיתוך השורות — שינוי שלו מחייב עימוד מחדש.
     final needsReload =
-        previous.stamFontFamily != event.settings.stamFontFamily ||
-        previous.decalogueTaam != event.settings.decalogueTaam ||
-        (state.nav.section.isTanachBook &&
-            previous.nusach != event.settings.nusach) ||
+        previous.stamFontFamily != current.stamFontFamily ||
+        previous.decalogueTaam != current.decalogueTaam ||
+        (state.nav.section.isTanachBook && previous.nusach != current.nusach) ||
         ((state.nav.section == TikkunSection.haftarot ||
                 state.nav.section == TikkunSection.torahReadings) &&
-            (previous.nusach != event.settings.nusach ||
-                previous.nusachLand != event.settings.nusachLand));
+            (previous.nusach != current.nusach ||
+                previous.nusachLand != current.nusachLand));
     if (!needsReload) return;
     // השורות נשברות מחדש — חוזרים לפסוק המוצג, לא להיסט בשורות.
     final position = _position;
@@ -840,6 +866,7 @@ class TikkunKorimBloc extends Bloc<TikkunKorimEvent, TikkunKorimState> {
   /// סגירת הכרטיסייה משחררת את התורה המעובדת ואת מטמון הספרים.
   @override
   Future<void> close() {
+    unawaited(_storedSettingsChanges.cancel());
     _requestId++;
     repository.clearCaches();
     return super.close();

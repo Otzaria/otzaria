@@ -18,10 +18,7 @@ import 'package:otzaria/text_book/view/page_shape/utils/page_shape_commentary_se
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/data_providers/book_composite_key.dart';
-import 'package:otzaria/data/data_providers/library_provider.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
-import 'package:otzaria/library/models/library.dart';
-import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
@@ -44,6 +41,7 @@ import 'package:otzaria/text_book/view/page_shape/page_shape_screen.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 
+import '../../../test_helpers/fake_titles_library_provider.dart';
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_personal_notes_bloc.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
@@ -90,7 +88,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final provider = _FakeLibraryProvider(names);
+    final provider = FakeTitlesLibraryProvider(names);
     LibraryProviderManager.instance.seedMappingsForTesting(
       mapping: {
         for (final title in names)
@@ -224,12 +222,11 @@ void main() {
       bloc.publish(
         (bloc.state as TextBookLoaded).copyWith(commentatorsLoaded: true),
       );
-      for (var i = 0; i < 15; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump(const Duration(milliseconds: 50));
-      }
+      await tester.pump();
+      await _pumpUntil(
+        tester,
+        () => find.byType(LoadingIndicator).evaluate().isEmpty,
+      );
       expect(find.byType(LoadingIndicator), findsNothing);
       expect(
         PageShapeSettingsManager.loadConfiguration('ספר בלי מפרשים')?['left'],
@@ -286,6 +283,9 @@ void main() {
             ? 'משחזר מפרש על יחיד בטור $column בלי אב נבחר או מטמון קודם'
             : 'החלפת האב היחיד במפרש העל המוצע משמרת את הטור $column',
         (tester) async {
+          // כמו ראנר עמוס של CI: ה-worker של ה-DB עולה לאט.
+          DbReadWorker.workerSetUpForTesting = _slowWorkerStart;
+          addTearDown(() => DbReadWorker.workerSetUpForTesting = null);
           final openSettings = ValueNotifier<int>(0);
           addTearDown(openSettings.dispose);
           final fixture = await tester.runAsync(_createSuperCommentaryFixture);
@@ -311,23 +311,12 @@ void main() {
             available: const ['משנה ברורה'],
             commentatorsLoaded: true,
           );
-          for (var i = 0; i < 25; i++) {
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 20)),
-            );
-            await tester.pump(const Duration(milliseconds: 50));
-          }
-          openSettings.value++;
-          await _pumpUntil(
-            tester,
-            () => find.byType(PageShapeSettingsPanel).evaluate().isNotEmpty,
+          final commentary = find.byWidgetPredicate(
+            (w) => w is SimpleTextViewer && !w.isMainText,
           );
-          for (var i = 0; i < 25; i++) {
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 20)),
-            );
-            await tester.pump(const Duration(milliseconds: 50));
-          }
+          // ממתינים לתוצאה ולא למספר סבבים קבוע: ב-CI עמוס ה-worker מאחר.
+          await _pumpUntil(tester, () => commentary.evaluate().isNotEmpty);
+          openSettings.value++;
           AppDropdownField<String> field() =>
               tester.widget<AppDropdownField<String>>(
                 find.descendant(
@@ -346,20 +335,29 @@ void main() {
                   matching: find.byType(AppDropdownField<String>),
                 ),
               );
+          bool offered() =>
+              find.byType(PageShapeSettingsPanel).evaluate().isNotEmpty &&
+              field().entries.any((e) => e.value == 'שער הציון');
+          await _pumpUntil(tester, offered);
           expect(field().entries.map((e) => e.value), contains('שער הציון'));
-          expect(
-            find.byWidgetPredicate(
-              (w) => w is SimpleTextViewer && !w.isMainText,
-            ),
-            findsOneWidget,
-          );
+          expect(commentary, findsOneWidget);
           if (!restoreOnly) field().onSelected!('שער הציון');
-          for (var i = 0; i < 40; i++) {
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 20)),
-            );
-            await tester.pump(const Duration(milliseconds: 50));
-          }
+          await _pumpUntil(
+            tester,
+            () =>
+                PageShapeSettingsManager.loadConfiguration(
+                      'שולחן ערוך, אורח חיים',
+                    )?[column] ==
+                    'שער הציון' &&
+                commentary.evaluate().length == 1 &&
+                tester.widget<SimpleTextViewer>(commentary).bookTitle ==
+                    'שער הציון' &&
+                tester
+                        .widget<SimpleTextViewer>(commentary)
+                        .highlightedIndices
+                        ?.contains(1) ==
+                    true,
+          );
           expect(
             PageShapeSettingsManager.loadConfiguration(
               'שולחן ערוך, אורח חיים',
@@ -373,11 +371,7 @@ void main() {
             findsOneWidget,
             reason: 'the offered super-commentary must not disappear when replacing its parent',
           );
-          final viewer = tester.widget<SimpleTextViewer>(
-            find.byWidgetPredicate(
-              (w) => w is SimpleTextViewer && !w.isMainText,
-            ),
-          );
+          final viewer = tester.widget<SimpleTextViewer>(commentary);
           expect(viewer.bookTitle, 'שער הציון');
           expect(viewer.highlightedIndices, contains(1));
           await _finishDbReads(tester);
@@ -387,9 +381,15 @@ void main() {
   }
 }
 
+/// רץ בתוך ה-isolate של ה-worker לפני שהוא עונה לבקשה הראשונה.
+void _slowWorkerStart() => sleep(const Duration(seconds: 2));
+
 /// טעינת טור מפרש עוברת דרך Isolate.run, ולכן ממתינים בזמן אמת עד לתנאי.
+/// הגבול הוא זמן אמת נדיב ולא מספר סבבים: 100 סבבים הם כ-3.5 שניות בלבד,
+/// והבדיקה הראשונה (worker איטי של 2 שניות) נכשלה כך 4 פעמים מתוך 50 תחת עומס.
 Future<void> _pumpUntil(WidgetTester tester, bool Function() done) async {
-  for (var i = 0; i < 100 && !done(); i++) {
+  final waited = Stopwatch()..start();
+  while (!done() && waited.elapsed < const Duration(seconds: 60)) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
@@ -492,73 +492,6 @@ class _TestNavigationBloc extends Bloc<NavigationEvent, NavigationState>
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeLibraryProvider implements LibraryProvider {
-  _FakeLibraryProvider(this.titles);
-
-  final List<String> titles;
-
-  @override
-  String get displayName => 'Fake';
-
-  @override
-  bool get isInitialized => true;
-
-  @override
-  int get priority => 0;
-
-  @override
-  String get providerId => 'fake';
-
-  @override
-  Future<Library> buildLibraryCatalog(
-    Map<String, Map<String, dynamic>> metadata,
-    String rootPath,
-  ) async => throw UnimplementedError();
-
-  @override
-  Future<List<Link>> getAllLinksForBook(
-    String title,
-    int categoryId,
-    String fileType,
-  ) async => const [];
-
-  @override
-  Future<Set<String>> getAvailableBookTitles() async => {
-    for (final title in titles) '$title|1|txt',
-  };
-
-  @override
-  Future<String?> getBookText(
-    String title,
-    int categoryId,
-    String fileType, {
-    BookSource preferSource = BookSource.official,
-  }) async => '$title שורה 1\n$title שורה 2';
-
-  @override
-  Future<List<TocEntry>?> getBookToc(
-    String title,
-    int categoryId,
-    String fileType, {
-    BookSource preferSource = BookSource.official,
-  }) async => const [];
-
-  @override
-  Future<String> getLinkContent(Link link) async => '';
-
-  @override
-  Future<bool> hasBook(String title, int categoryId, String fileType) async =>
-      true;
-
-  @override
-  Future<void> initialize() async {}
-
-  @override
-  Future<Map<String, List<Book>>> loadBooks(
-    Map<String, Map<String, dynamic>> metadata,
-  ) async => const {};
 }
 
 Future<Directory> _createSuperCommentaryFixture({

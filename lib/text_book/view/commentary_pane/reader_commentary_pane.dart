@@ -281,8 +281,7 @@ class _ReaderCommentaryPaneState extends State<ReaderCommentaryPane>
       onClosePane: _pane.close,
       highlightQueryListenable: _searchQuery,
       selectionSyncController: _pane.selectionSync,
-      openFilterRequest: _pane.openFilterRequest,
-      closeCommentatorsFilterNotifier: _pane.closeFilterRequest,
+      filterRequest: _pane.filterRequest,
       commentaryScrollTarget: _pane.scrollTarget,
       commentaryBuilder: widget.commentaryBuilder,
       onOpenPersonalNote: (link, line) => _pane.showNotesOfLink(

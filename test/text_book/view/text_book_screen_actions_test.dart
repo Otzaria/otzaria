@@ -9,6 +9,7 @@ import 'package:otzaria/shortcuts/shortcut_validator.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -2602,6 +2603,67 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
   });
 
+  group('מעבר כרטיסיות', () {
+    testWidgets(
+      'אחרי פתיחת חלונית הניווט, הסתרה והצגה של הכרטיסיה אינן בונות מחדש את מסך הספר',
+      (tester) async {
+        final book = TextBook(title: 'ספר בדיקה');
+        final loaded = _loadedState(book);
+        final bloc = _TestTextBookBloc(loaded);
+        final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
+        final tabsBloc = _TestTabsBloc(
+          TabsState(tabs: [tab], currentTabIndex: 0),
+        );
+        final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+        final visible = ValueNotifier<bool>(true);
+        addTearDown(() async {
+          debugOnRebuildDirtyWidget = null;
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+          await bloc.close();
+          await tabsBloc.close();
+          await settingsBloc.close();
+          tab.dispose();
+          visible.dispose();
+        });
+
+        await _setSurfaceSize(tester, const Size(1600, 900));
+        await _pumpTextBookScreen(
+          tester,
+          tab: tab,
+          textBookBloc: bloc,
+          tabsBloc: tabsBloc,
+          settingsBloc: settingsBloc,
+          focusRepository: focusRepository,
+          shamorZachorDataProvider: shamorZachorDataProvider,
+          shamorZachorProgressProvider: shamorZachorProgressProvider,
+          bookmarkBloc: bookmarkBloc,
+          personalNotesBloc: personalNotesBloc,
+          tourCubit: tourCubit,
+          isInCombinedView: false,
+          visible: visible,
+        );
+        // פתיחת החלונית ממקדת את שדה החיפוש שלה (post-frame + microtask).
+        bloc.emitStateForTest(loaded.copyWith(showLeftPane: true));
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        var builds = 0;
+        debugOnRebuildDirtyWidget = (element, _) {
+          if (element.widget is TextBookViewerBloc) builds++;
+        };
+        for (final shown in [false, true, false, true]) {
+          visible.value = shown;
+          await tester.pump();
+        }
+        debugOnRebuildDirtyWidget = null;
+
+        expect(builds, 0);
+      },
+    );
+  });
+
   group('reanchor בפתיחת/סגירת החלונית', () {
     // רגרסיה: ב-overlay (מסך צר) רוחב הטקסט לא משתנה, ולכן ה-reanchor אסור
     // שירוץ — ה-jumpTo שלו מבטל את אנימציית הניווט מבחירה בסרגל הצד ומשאיר
@@ -4086,6 +4148,7 @@ Future<void> _pumpTextBookScreen(
   bool withPaneDragHandle = false,
   ThemeData? theme,
   TextScaler? textScaler,
+  ValueListenable<bool>? visible,
 }) async {
   // openBook (מסלול פתיחת נוסח) קורא גם ל-HistoryBloc ול-NavigationBloc.
   final historyBloc = _TestHistoryBloc();
@@ -4103,12 +4166,21 @@ Future<void> _pumpTextBookScreen(
   if (withPaneDragHandle) {
     viewer = PaneDragHandleScope(pane: tab, enabled: true, child: viewer);
   }
-  final screen = withGlobalShortcuts
+  final shortcuts = withGlobalShortcuts
       ? KeyboardShortcuts(
           onFindRefRequested: onFindRefRequested ?? () {},
           child: viewer,
         )
       : viewer;
+  // כמו במסך העיון: TickerMode מכבה כרטיסיית רקע.
+  final screen = visible == null
+      ? shortcuts
+      : ValueListenableBuilder<bool>(
+          valueListenable: visible,
+          builder: (context, enabled, child) =>
+              TickerMode(enabled: enabled, child: child!),
+          child: shortcuts,
+        );
   await tester.pumpWidget(
     MultiProvider(
       providers: [

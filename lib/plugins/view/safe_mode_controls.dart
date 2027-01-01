@@ -17,17 +17,17 @@ Future<void> restartNormally(BuildContext context) async {
     confirmText: context.settingsText('הפעל מחדש כרגיל'),
   );
   if (confirmed != true || !context.mounted) return;
-  await _restart(context, safeMode: false);
+  await _restartWithoutSafeMode(context);
 }
 
-Future<void> _restart(BuildContext context, {required bool safeMode}) async {
-  await PluginSafeMode.set(safeMode);
+Future<void> _restartWithoutSafeMode(BuildContext context) async {
+  await PluginSafeMode.set(false);
   PluginSafeMode.enteredAfterCrashes = false;
   await resetRuntimeStateForAppRestart();
   if (!context.mounted) return;
   AppQuit.restartAll(
     context,
-    pluginSafeMode: safeMode,
+    pluginSafeMode: false,
     afterRestart: WebViewEnvironmentHolder.disposeForAppRestart,
   );
 }
@@ -41,12 +41,12 @@ Future<void> showSafeModeAfterCrashesDialog(BuildContext context) async {
     content:
         'התוכנה נסגרה באופן לא צפוי פעמיים ברציפות בזמן הפתיחה, ולכן הופעלה '
         'הפעם בלי תוספים. אם תוסף גורם לתקלה, אפשר להשבית אותו בהגדרות ← '
-        'ניהול כלים, ואחר כך להפעיל מחדש כרגיל.',
+        'כלים, ואחר כך להפעיל מחדש כרגיל.',
     cancelText: 'הישאר במצב בטוח',
     confirmText: context.settingsText('הפעל מחדש כרגיל'),
   );
   if (restartNormally == true && context.mounted) {
-    await _restart(context, safeMode: false);
+    await _restartWithoutSafeMode(context);
   }
 }
 

@@ -32,8 +32,8 @@ class MacMenuBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!_isSupported) return child;
-    // הקיצורים נקראים מההגדרות ולא מקובעים: מקש שמוצהר בתפריט נתפס בידי
-    // macOS לפני Flutter, וקיצור מיושן כאן היה חוטף את החדש.
+    // הקיצורים נקראים מההגדרות ולא מקובעים: מקש שמוצהר בתפריט מופעל כש-Flutter
+    // לא טיפל בו, וקיצור מיושן כאן היה ממשיך לפעול אחרי ששונה.
     // התפריט יושב מעל SettingsTextScope של האפליקציה, ולכן השפה נקראת מההגדרות.
     return BlocSelector<
       SettingsBloc,
@@ -230,14 +230,10 @@ class MacMenuBar extends StatelessWidget {
 /// הכל, ו-macOS לא מציעה לשדות האפליקציה את אמצעי העריכה שלה.
 ///
 /// הפריטים שולחים את הפעולה לרכיב שבפוקוס, בדיוק כמו המקשים הרגילים של
-/// Flutter. הם **לא מצהירים על מקש**: מקש שמוצהר בתפריט נתפס בידי macOS לפני
-/// Flutter, ובתצוגת WebView של תוסף אין Action של Flutter שיטפל בו, כך ש-Cmd+C
-/// היה נבלע. המקשים נשארים בידי Flutter, כמו עד היום.
+/// Flutter. המקשים שמוצהרים בהם לא חוטפים אותם: Flutter ו-WebView שבפוקוס
+/// מקבלים מקש לפני התפריט.
 @visibleForTesting
-PlatformMenu buildMacEditMenu({
-  required SettingsLanguage language,
-  @visibleForTesting bool shortcutsEnabled = kMacEditMenuShortcutsEnabled,
-}) {
+PlatformMenu buildMacEditMenu({required SettingsLanguage language}) {
   String t(String hebrew) => resolveSettingsText(hebrew, language: language);
   PlatformMenuItem item(
     String hebrew,
@@ -246,9 +242,7 @@ PlatformMenu buildMacEditMenu({
     bool shift = false,
   }) => PlatformMenuItem(
     label: t(hebrew),
-    shortcut: shortcutsEnabled
-        ? SingleActivator(key, meta: true, shift: shift)
-        : null,
+    shortcut: SingleActivator(key, meta: true, shift: shift),
     onSelected: () => _invokeOnFocus(intent),
   );
   const cause = SelectionChangedCause.toolbar;
@@ -289,16 +283,6 @@ PlatformMenu buildMacEditMenu({
     ],
   );
 }
-
-/// האם פריטי תפריט "עריכה" מצהירים על מקשי קיצור (Cmd+X/C/V/A/Z).
-///
-/// כבוי בכוונה. TODO(q114): להדליק רק אחרי בדיקה על Mac אמיתי. החשש: מקש
-/// שמוצהר בתפריט המערכת נתפס בידי macOS לפני Flutter, ולכן Cmd+C עלול להיבלע
-/// לפני תצוגת WebView של תוסף (שאין לה Action של Flutter שיטפל בו) ולא להגיע
-/// אליה. בלי המקשים התפריט עובד בלחיצה בלבד, והמקשים ממשיכים להגיע לרכיבים
-/// כמו עד היום. כל עוד הדגל כבוי הקוד של המקשים לא פעיל; בדיקות מפעילות אותו
-/// דרך הפרמטר `shortcutsEnabled` של [buildMacEditMenu].
-const bool kMacEditMenuShortcutsEnabled = false;
 
 /// מפעיל את [intent] על הרכיב שבפוקוס. בלי פוקוס, או בלי Action שמטפל בו
 /// (למשל כשהפוקוס בתוך WebView), לא קורה דבר.

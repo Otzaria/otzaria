@@ -10,13 +10,15 @@ import 'package:otzaria/tabs/models/searching_tab.dart';
 
 import '../../helpers/memory_settings_cache.dart';
 import '../../support/search_engine_test_init.dart';
+import '../../helpers/inline_worker_mutation.dart';
 
 /// היסטוריה של טאב מפוצל: טאב מפוצל אינו ספר, ולכן בלי פירוק לחלוניות אף
 /// מפגש קריאה בפיצול לא היה נרשם — אובדן שקט של "איפה קראתי".
 ///
 /// החלוניות כאן הן טאבי חיפוש: הם היחידים שמייצרים רשומת היסטוריה בלי מסך
 /// חי (לספר PDF נדרש `pdfViewerController` מחובר, ולספר טקסט bloc טעון).
-class _MemoryHistoryRepository extends HistoryRepository {
+class _MemoryHistoryRepository extends HistoryRepository
+    with InlineWorkerMutation<Bookmark> {
   List<Bookmark> stored = [];
 
   @override

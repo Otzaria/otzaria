@@ -8,6 +8,7 @@ import 'package:otzaria/tools/tikkun_korim/models/tikkun_vav_ketia.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 
 import '../../helpers/memory_settings_cache.dart';
+import '../../test_helpers/notifying_cache_provider.dart';
 
 Future<void> _pump(WidgetTester tester) async {
   await tester.binding.setSurfaceSize(const Size(1000, 900));
@@ -64,6 +65,16 @@ void main() {
     expect(loaded.nusach, 'sephard');
     expect(loaded.nusachLand, 'diaspora');
     expect(loaded.hideDivineName, isTrue);
+  });
+
+  testWidgets('שינוי בתוך הכלי מופיע במסך ההגדרות שנשאר פתוח', (tester) async {
+    await Settings.init(cacheProvider: NotifyingCacheProvider());
+    await _pump(tester);
+    expect(find.text('שם השם יוצג ככתבו'), findsOneWidget);
+
+    await Settings.setValue<bool>(TikkunSettingsKeys.hideDivineName, true);
+    await tester.pumpAndSettle();
+    expect(find.text('שם השם יוצג ככתבו'), findsNothing);
   });
 
   for (final override in [null, 'israel']) {

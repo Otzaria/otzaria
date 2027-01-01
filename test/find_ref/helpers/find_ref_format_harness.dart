@@ -42,6 +42,7 @@ import 'package:provider/provider.dart';
 import '../../helpers/memory_settings_cache.dart';
 import '../../support/golden_fonts.dart';
 import '../../support/side_panel_harness.dart';
+import '../../helpers/inline_worker_mutation.dart';
 
 typedef FormatPair = ({TextBook text, PdfBook pdf, Category category});
 
@@ -220,7 +221,8 @@ class FormatTabsBloc extends TabsBloc {
   }
 }
 
-class _HistoryRepository extends HistoryRepository {
+class _HistoryRepository extends HistoryRepository
+    with InlineWorkerMutation<Bookmark> {
   _HistoryRepository(this.entries);
   final List<Bookmark> entries;
   @override
@@ -452,7 +454,9 @@ Future<FormatTabsBloc> showFormatResults(
 }
 
 Future<void> pumpFormatUntil(WidgetTester tester, bool Function() done) async {
-  for (var attempt = 0; attempt < 100 && !done(); attempt++) {
+  // הגבול בזמן אמת ולא במספר סבבים: במעבד עמוס 100 סבבים (כשנייה) לא הספיקו.
+  final waited = Stopwatch()..start();
+  while (!done() && waited.elapsed < const Duration(seconds: 20)) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );

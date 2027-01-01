@@ -290,7 +290,9 @@ bool altTocFlatMatches(
   List<String> hostTitleTokens = const [],
   bool variants = false,
 }) {
-  if (maxRefTokens != null && refTokens.length > maxRefTokens) return false;
+  if (maxRefTokens != null && literalTokenCount(refTokens) > maxRefTokens) {
+    return false;
+  }
   if (dafCitation != null && !nearestDafInPathMatches(refTokens, dafCitation)) {
     return false;
   }

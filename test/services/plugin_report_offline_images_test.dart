@@ -140,9 +140,10 @@ void main() {
     }, timeout: const Timeout(Duration(minutes: 2)));
 
     test('${target.name}: תמונה של מגה-בתים מגיעה כלשונה, ודיווח בלי תמונות '
-        'אינו דורש אישור', () async {
+        'אינו דורש אישור תמונות', () async {
       final (server, bodies) = await _server(
-        (id) => id == 'text' ? '{}' : '{"success":true,"images":1}',
+        (id) =>
+            id == 'text' ? '{"success":true}' : '{"success":true,"images":1}',
       );
       final records = [
         _record('big', images: 1, imageBytes: 4 * 1024 * 1024),

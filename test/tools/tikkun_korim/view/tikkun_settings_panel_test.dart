@@ -21,7 +21,7 @@ Future<TikkunSettings?> _pumpPanel(
           body: SingleChildScrollView(
             child: TikkunSettingsPanel(
               settings: settings,
-              onChanged: onChanged,
+              onChanged: (change) => onChanged(change(settings)),
             ),
           ),
         ),

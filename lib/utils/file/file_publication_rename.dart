@@ -68,6 +68,8 @@ final _renameat2 = _process
       int Function(int, Pointer<Utf8>, int, Pointer<Utf8>, int)
     >('renameat2');
 
+// כמו dart:io: קידומת רק לנתיב ארוך, אחרת היא מבטלת את נרמול Win32
+// (רווח או נקודה בסוף השם) ונוצר קובץ ש-dart:io לא ימצא.
 String windowsPublicationPath(String path) {
   if (path.startsWith(r'\\?\') || path.startsWith(r'\\.\')) return path;
   final absolute = p.normalize(p.absolute(path));

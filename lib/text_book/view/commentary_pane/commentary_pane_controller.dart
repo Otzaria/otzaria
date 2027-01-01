@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
@@ -9,7 +7,6 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/models/commentary_scroll_request.dart';
 import 'package:otzaria/text_book/view/selection/selection_sync_controller.dart';
 import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
-import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 
 /// הספר והשורה שלשונית ההערות מציגה במקום הערות הספר הפתוח.
@@ -34,8 +31,9 @@ class CommentaryPaneController extends ChangeNotifier {
   bool rememberOpenState = false;
 
   final selectionSync = SelectionSyncController();
-  final openFilterRequest = ValueNotifier<int>(0);
-  final closeFilterRequest = ValueNotifier<int>(0);
+
+  /// true פותח, false סוגר, ו-null מציין שבקשת הסינון כבר טופלה.
+  final filterRequest = ValueNotifier<bool?>(null);
 
   /// יעד הגלילה ברשימת המפרשים, מלחיצה על עוגן או על מפרש בטקסט הראשי.
   final scrollTarget = ValueNotifier<CommentaryScrollRequest?>(null);
@@ -45,7 +43,6 @@ class CommentaryPaneController extends ChangeNotifier {
   int _tabIndex = kCommentaryTabIndex;
   bool _isOpen = false, _autoOpenSettled = false, _disposed = false;
   CommentaryNotesTarget? _notesTarget;
-  Timer? _filterTimer;
 
   TextBookTab? get tab => _tab;
   bool get isOpen => _isOpen;
@@ -82,6 +79,7 @@ class CommentaryPaneController extends ChangeNotifier {
   }
 
   void _detach() {
+    filterRequest.value = null;
     final tab = _tab;
     if (tab == null) return;
     tab.toggleCommentatorsPaneNotifier.removeListener(_onToggleRequest);
@@ -106,6 +104,7 @@ class CommentaryPaneController extends ChangeNotifier {
     _isOpen = true;
     _autoOpenSettled = true;
     _tabIndex = tabIndex;
+    if (tabIndex != kCommentaryTabIndex) filterRequest.value = null;
     _notesTarget = notesTarget;
     _remember();
     notifyListeners();
@@ -114,12 +113,14 @@ class CommentaryPaneController extends ChangeNotifier {
   /// מסתיר את החלונית בלי לשמור זאת כבחירה של המשתמש.
   void hide() {
     _isOpen = false;
+    filterRequest.value = null;
     notifyListeners();
   }
 
   void close() {
     if (_isOpen) onReaderWidthChange?.call();
     _isOpen = false;
+    filterRequest.value = null;
     _autoOpenSettled = true;
     _remember();
     notifyListeners();
@@ -131,6 +132,7 @@ class CommentaryPaneController extends ChangeNotifier {
   void selectTab(int index) {
     if (_tabIndex == index) return;
     _tabIndex = index;
+    if (index != kCommentaryTabIndex) filterRequest.value = null;
     notifyListeners();
   }
 
@@ -139,21 +141,14 @@ class CommentaryPaneController extends ChangeNotifier {
   }
 
   /// פותח את המפרשים, ומקפל מסך בחירה שנשאר פרוש מפעם קודמת.
-  void showCommentary() => _showCommentaryWithFilter(closeFilterRequest);
+  void showCommentary() => _showCommentaryWithFilter(false);
 
   /// פותח את המפרשים עם מסך בחירת המפרשים פרוש.
-  void showCommentatorsFilter() => _showCommentaryWithFilter(openFilterRequest);
+  void showCommentatorsFilter() => _showCommentaryWithFilter(true);
 
-  void _showCommentaryWithFilter(ValueNotifier<int> request) {
-    final alreadyShown = isShowing(kCommentaryTabIndex);
+  void _showCommentaryWithFilter(bool showFilter) {
     open(kCommentaryTabIndex);
-    _filterTimer?.cancel();
-    if (alreadyShown) {
-      request.value++;
-      return;
-    }
-    // הרשימה מורכבת בזמן מעבר הלשוניות; בקשה שקודמת למאזין שלה נבלעת.
-    _filterTimer = Timer(AppMotion.tabSwitch, () => request.value++);
+    filterRequest.value = showFilter;
   }
 
   void scrollToCommentary(String title, {String? linkKey, int? sourceLine}) {
@@ -218,10 +213,8 @@ class CommentaryPaneController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _detach();
-    _filterTimer?.cancel();
     selectionSync.dispose();
-    openFilterRequest.dispose();
-    closeFilterRequest.dispose();
+    filterRequest.dispose();
     scrollTarget.dispose();
     super.dispose();
   }

@@ -389,6 +389,70 @@ void main() {
       expect(s.artifactOf(_id), isNull);
       expect(s.latestIatOf(_id), 5);
     });
+
+    test('התקנה בלי ארכיון רשום מוחזרת להשוואה מול ארכיון החנות', () async {
+      final s = store();
+      final unrecorded = await s.applyOnlineCheck(
+        checked: _checked,
+        present: {_id: PluginStoreTokens(trustToken: _token(iat: 5))},
+      );
+      final install = unrecorded.single;
+      expect(install.pluginId, _id);
+      expect(install.installPath, _installPath);
+      expect(install.claim.artifact, _artifactA);
+
+      await s.recordInstall(
+        _id,
+        _artifactA,
+        installPath: install.installPath,
+        storeToken: install.token,
+      );
+      expect(s.marks, {_id: markA});
+    });
+
+    test(
+      'בלי ארכיון רשום: אין השוואה בלי סימון, לגרסה אחרת או בלי אסימון',
+      () async {
+        for (final token in [
+          _token(verified: false, iat: 5),
+          _token(version: '2.0.0', iat: 5),
+          null,
+        ]) {
+          final unrecorded = await store().applyOnlineCheck(
+            checked: _checked,
+            present: {_id: PluginStoreTokens(trustToken: token)},
+          );
+          expect(unrecorded, isEmpty);
+        }
+      },
+    );
+
+    test(
+      'התקנה שנמצאה שונה מהארכיון אינה מושווית שוב, גם אחרי טעינה',
+      () async {
+        final present = {_id: PluginStoreTokens(trustToken: _token(iat: 5))};
+        final s = store();
+        final unrecorded = await s.applyOnlineCheck(
+          checked: _checked,
+          present: present,
+        );
+        await s.recordMismatch(unrecorded.single);
+        expect(s.marks, isEmpty);
+
+        final reloaded = store(writes.last);
+        expect(
+          await reloaded.applyOnlineCheck(checked: _checked, present: present),
+          isEmpty,
+        );
+        expect(
+          await reloaded.applyOnlineCheck(
+            checked: const {_id: (version: '1.0.0', installPath: '/other')},
+            present: present,
+          ),
+          hasLength(1),
+        );
+      },
+    );
   });
 
   group('שמירה וטעינה', () {

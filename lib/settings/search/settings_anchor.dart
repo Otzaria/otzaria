@@ -31,6 +31,8 @@ class SettingsAnchor extends StatefulWidget {
 
 class _SettingsAnchorState extends State<SettingsAnchor>
     with SingleTickerProviderStateMixin {
+  static const _flashDuration = Duration(milliseconds: 1300);
+
   final GlobalKey _key = GlobalKey();
   late final AnimationController _flashController;
   late final Animation<double> _flashAnimation;
@@ -45,7 +47,7 @@ class _SettingsAnchorState extends State<SettingsAnchor>
     );
     _flashController = AnimationController(
       vsync: this,
-      duration: AppMotion.controller(const Duration(milliseconds: 1300)),
+      duration: AppMotion.controller(_flashDuration),
     );
     _flashAnimation =
         TweenSequence<double>([
@@ -101,7 +103,9 @@ class _SettingsAnchorState extends State<SettingsAnchor>
   }
 
   void _flash() {
-    if (mounted) _flashController.forward(from: 0.0);
+    if (!mounted) return;
+    _flashController.duration = AppMotion.controller(_flashDuration);
+    _flashController.forward(from: 0.0);
   }
 
   @override

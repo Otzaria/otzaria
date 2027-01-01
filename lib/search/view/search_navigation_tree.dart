@@ -69,6 +69,10 @@ class SearchNavigationTree extends StatelessWidget {
   /// היקף החיפוש (למשל מ-@ או מההיסטוריה).
   final Iterable<String> scopeFacets;
 
+  /// האם להציג את מספר התוצאות בשורה. בחיפוש החכם הוא מוסתר, כי נספר רק מתוך
+  /// התוצאות המוצגות (#7948). הספירות עדיין קובעות אילו שורות מוצגות.
+  final bool showCounts;
+
   const SearchNavigationTree({
     super.key,
     required this.library,
@@ -86,6 +90,7 @@ class SearchNavigationTree extends StatelessWidget {
     this.extraCategoriesFirst = false,
     this.rootHeaderAction,
     this.scopeFacets = const [],
+    this.showCounts = true,
   });
 
   static const double _iconBoxSize = 26;
@@ -102,6 +107,9 @@ class SearchNavigationTree extends StatelessWidget {
       _catalogues[library] ??= _SearchTreeCatalogue(library);
 
   bool _isSelected(String facet) => selectedFacets.contains(facet);
+
+  /// המספר שמוצג בשורה: אין מספר בזמן טעינה (‎-1) או כש-[showCounts] כבוי.
+  int? _shownCount(int count) => !showCounts || count == -1 ? null : count;
 
   /// ב-Mac המוסכמה לריבוי בחירה היא Cmd+Click, בשאר הפלטפורמות Ctrl+Click.
   static bool _isMultiSelectPressed() {
@@ -421,7 +429,7 @@ class SearchNavigationTree extends StatelessWidget {
               isSelected: _isSelected(row.facet!),
               isExpanded: row.isExpanded,
               hasChildren: row.hasChildren,
-              count: row.count == -1 ? null : row.count,
+              count: _shownCount(row.count),
               onTap: () => _isMultiSelectPressed()
                   ? onToggleFacet(row.facet!)
                   : onSetFacet(row.facet!),
@@ -442,7 +450,7 @@ class SearchNavigationTree extends StatelessWidget {
               level: row.level - 1,
               indentPerLevel: _indentPerLevel,
               isSelected: _isSelected(row.facet!),
-              count: row.count,
+              count: _shownCount(row.count),
               onTap: () => _isMultiSelectPressed()
                   ? onToggleFacet(row.facet!)
                   : onSetFacet(row.facet!),
@@ -571,7 +579,7 @@ class SearchNavigationTree extends StatelessWidget {
       isSelected: _isSelected(facet),
       isExpanded: isExpanded,
       hasChildren: hasChildren,
-      count: count == -1 ? null : count,
+      count: _shownCount(count),
       trailing: loadingTrailing,
       onTap: () =>
           _isMultiSelectPressed() ? onToggleFacet(facet) : onSetFacet(facet),
@@ -638,7 +646,7 @@ class SearchNavigationTree extends StatelessWidget {
       indentPerLevel: _indentPerLevel,
       subtitle: book.author,
       isSelected: _isSelected(facet),
-      count: count == -1 ? null : count,
+      count: _shownCount(count),
       leading: _bookIconBox(cs, book),
       onTap: () =>
           _isMultiSelectPressed() ? onToggleFacet(facet) : onSetFacet(facet),

@@ -93,6 +93,7 @@ import 'package:otzaria/text_book/view/alt_toc_sidebar_view.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
 import 'package:otzaria/utils/file/page_converter.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
+import 'package:otzaria/book_common/view/partial_book_builder.dart';
 import 'package:otzaria/book_common/view/reader_book_title.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
     show replaceHolyNames;
@@ -443,11 +444,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         : _navTabIndex;
 
     // יוצרים את בקר הלשוניות עם האינדקס ההתחלתי שקבענו
-    tabController = TabController(
+    tabController = AppTabController(
       length: _tabCount,
       vsync: this,
       initialIndex: initialIndex,
-      animationDuration: AppMotion.tabSwitch,
     );
     tabController.addListener(_handleTabChange);
     // ה-listener נורה רק על שינוי, ובלי סימון מיידי סרגל החיפוש מושבת
@@ -683,11 +683,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
   void _replaceTabController(int index) {
     tabController.dispose();
-    tabController = TabController(
+    tabController = AppTabController(
       length: _tabCount,
       vsync: this,
       initialIndex: index.clamp(0, _tabCount - 1),
-      animationDuration: AppMotion.tabSwitch,
     );
     tabController.addListener(_handleTabChange);
     _syncSearchHostActiveTab();
@@ -747,7 +746,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   void _focusActiveTabSearchField() {
     // במסך צר מיקוד יזום פותח את מקלדת המערכת על ספר שרק רצו לקרוא.
     if (!NavPanelSearch.isWide(context) ||
-        !TickerMode.valuesOf(context).enabled ||
+        !TickerMode.getValuesNotifier(context).value.enabled ||
         isContentCovered(context)) {
       return;
     }
@@ -1306,6 +1305,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           PluginTextReaderRegistry.instance,
           widget.tab.lines.history,
           TalmudDafAvailability.changes,
+          DafReaderCommands.registry,
         ]),
         builder: (context, _) => _buildReaderAppBar(context, state),
       );
@@ -1381,18 +1381,14 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           : ReaderNavCenter(
               placement: _navPlacement,
               title: _buildTitle(state),
-              prevMajorTooltip: state.showFixedPageView
-                  ? 'הדף הקודם'
-                  : 'הדף/פרק הקודם',
+              prevMajorTooltip: _prevMajorTooltip(state),
               prevMinorTooltip: state.showFixedPageView
                   ? context.settingsText('העמוד הקודם')
                   : 'הקטע הקודם',
               nextMinorTooltip: state.showFixedPageView
                   ? context.settingsText('העמוד הבא')
                   : 'הקטע הבא',
-              nextMajorTooltip: state.showFixedPageView
-                  ? 'הדף הבא'
-                  : 'הדף/פרק הבא',
+              nextMajorTooltip: _nextMajorTooltip(state),
               onPrevMajor: _onNavPreviousToc,
               onPrevMinor: _onNavPreviousSegment,
               onNextMinor: _onNavNextSegment,
@@ -1445,19 +1441,23 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     // בכרטיסייה של נוסח חלופי הכותרת זהה לזו של הנוסח הראשי; שם המהדורה הוא מה
     // שמבחין ביניהן, ולכן הוא מוצג במקום שם המחבר.
     final versionTitle = state.book.versionDisplayTitle;
-    return ReaderBookTitle(
-      title: hideHolyNames(fullTitle),
-      bookTitle: hideHolyNames(state.book.title),
-      fillWidth: true,
-      subtitle: versionTitle == null
-          ? state.book.author
-          : 'נוסח: $versionTitle',
-      headings: displayHeadings == null
-          ? null
-          : [
-              if (fullTitle != displayReference) state.book.title,
-              ...displayHeadings,
-            ].map(hideHolyNames).toList(),
+    return PartialBookBuilder.reader(
+      state.book,
+      builder: (context, isPartial) => ReaderBookTitle(
+        isPartial: isPartial,
+        title: hideHolyNames(fullTitle),
+        bookTitle: hideHolyNames(state.book.title),
+        fillWidth: true,
+        subtitle: versionTitle == null
+            ? state.book.author
+            : 'נוסח: $versionTitle',
+        headings: displayHeadings == null
+            ? null
+            : [
+                if (fullTitle != displayReference) state.book.title,
+                ...displayHeadings,
+              ].map(hideHolyNames).toList(),
+      ),
     );
   }
 
@@ -1918,6 +1918,24 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     ];
   }
 
+  /// בצורת הדף בספר בלי עמודי דף גם החץ החיצוני עובר עמוד, וכך הוא נקרא.
+  bool get _stepsByPage =>
+      DafReaderCommands.forTab(widget.tab)?.hasDafPages == false;
+
+  String _prevMajorTooltip(TextBookState state) {
+    if (state is! TextBookLoaded || !state.showFixedPageView) {
+      return 'הדף/פרק הקודם';
+    }
+    return _stepsByPage ? context.settingsText('העמוד הקודם') : 'הדף הקודם';
+  }
+
+  String _nextMajorTooltip(TextBookState state) {
+    if (state is! TextBookLoaded || !state.showFixedPageView) {
+      return 'הדף/פרק הבא';
+    }
+    return _stepsByPage ? context.settingsText('העמוד הבא') : 'הדף הבא';
+  }
+
   /// פעולות הניווט קוראות מצב עדכני כי התפריט נשאר פתוח בין לחיצות.
   /// אלה החיצים של הסרגל, כשאינם נכנסים בו.
   List<ActionButtonData> _buildNavigationActions() {
@@ -1926,7 +1944,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     return buildBookViewNavigationActions(
       firstAction: buildBookViewPreviousTocNavigationAction(
         widget: const SizedBox.shrink(),
-        tooltip: fixed ? 'הדף הקודם' : 'הדף/פרק הקודם',
+        tooltip: _prevMajorTooltip(state),
         onPressed: _onNavPreviousToc,
       ),
       previousAction: buildBookViewPreviousNavigationAction(
@@ -1941,7 +1959,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       ),
       lastAction: buildBookViewNextTocNavigationAction(
         widget: const SizedBox.shrink(),
-        tooltip: fixed ? 'הדף הבא' : 'הדף/פרק הבא',
+        tooltip: _nextMajorTooltip(state),
         onPressed: _onNavNextToc,
       ),
     );

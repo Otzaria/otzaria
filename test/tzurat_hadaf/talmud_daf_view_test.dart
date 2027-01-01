@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
@@ -733,6 +735,7 @@ void main() {
     addTearDown(commands.dispose);
     await tester.pumpWidget(app(commands: commands));
     await settle(tester);
+    expect(commands.hasDafPages, isTrue);
     expect(shownStem(tester), 'ב-ב');
     commands.nextDaf();
     await settle(tester);
@@ -759,6 +762,7 @@ void main() {
     addTearDown(commands.dispose);
     await tester.pumpWidget(app(commands: commands, initialStem: '1'));
     await settle(tester);
+    expect(commands.hasDafPages, isFalse);
     expect(shownStem(tester), '1');
     commands.nextDaf();
     await settle(tester);
@@ -769,6 +773,49 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await settle(tester);
   });
+
+  testWidgets(
+    'in book view a daf step in an edition without daf pages turns the spread',
+    (tester) async {
+      // issue #8632: בחומש (מקראות גדולות) העמודים ממוספרים אחד-אחד. בתצוגת
+      // ספר "הדף הבא" זז עמוד אחד, שלפעמים נמצא באותה כפולה, והמסך לא זז.
+      source = FakeDafSource({
+        'ברכות': ['1', '2', '3', '4', '5', '6', '7', '8'],
+      });
+      final commands = DafReaderCommands();
+      addTearDown(commands.dispose);
+      await tester.pumpWidget(app(commands: commands, initialStem: '1'));
+      await settle(tester);
+      Set<String> shown() => {
+        for (final view in tester.widgetList<DafPageView>(
+          find.byType(DafPageView),
+        ))
+          view.page.page.page,
+      };
+      Future<void> turned() async {
+        await settle(tester);
+        await tester.pump(const Duration(seconds: 2));
+        await settle(tester);
+      }
+
+      // כפולות עם שער: {1}, {2,3}, {4,5}... (#8577 מסיר את "כפולות מהעמוד
+      // הראשון", ולכן הבדיקה לא נשענת עליו).
+      commands.setLayout(DafBookLayout.cover);
+      await turned();
+      expect(shown(), {'1'});
+      commands.nextDaf();
+      await turned();
+      expect(shown(), {'2', '3'});
+      commands.nextDaf();
+      await turned();
+      expect(shown(), {'4', '5'});
+      commands.previousDaf();
+      await turned();
+      expect(shown(), {'2', '3'});
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+    },
+  );
 
   testWidgets('continuous page budget follows the prepared pages memory', (
     tester,
@@ -1102,6 +1149,62 @@ void main() {
       commands.dispose();
     }
   });
+
+  // #8608: בתצוגת ספר העמוד הראשון לבדו, והמשבצת שלידו ריקה. ההנפשה מכסה את
+  // הקורא בתמונה של המצב הקודם; כשהמשבצת שקופה בתמונה, העמוד החדש נראה דרכה
+  // לפני שהדף מתהפך.
+  testWidgets(
+    'the page-turn snapshot of the first page hides the next spread',
+    (
+      tester,
+    ) async {
+      final commands = DafReaderCommands();
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1200, 800);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(app(initialStem: 'ב-א', commands: commands));
+      await settle(tester);
+      commands.setLayout(DafBookLayout.cover);
+      await settle(tester);
+      expect(
+        [
+          for (final view in tester.widgetList<DafPageView>(
+            find.byType(DafPageView),
+          ))
+            view.page.page.page,
+        ],
+        ['ב-א'],
+      );
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find
+            .descendant(
+              of: find.byType(DafBookTurn),
+              matching: find.byType(RepaintBoundary),
+            )
+            .first,
+      );
+      final transparent = await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final bytes = await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        image.dispose();
+        var count = 0;
+        for (var i = 3; i < bytes!.lengthInBytes; i += 4) {
+          if (bytes.getUint8(i) < 255) count++;
+        }
+        return count;
+      });
+      expect(
+        transparent,
+        0,
+        reason: 'an empty slot in the snapshot shows the live next spread',
+      );
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+      commands.dispose();
+    },
+  );
 
   testWidgets('a narrow window keeps the saved manual zoom', (tester) async {
     await Settings.setValue<String>('key-daf-layout-narrow-zoom', 'cover');

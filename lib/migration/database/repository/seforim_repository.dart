@@ -3724,6 +3724,7 @@ extension BookAcronymRepository on SeforimRepository {
     int Function(T)? refMaskOf,
     List<String> Function(T)? rootOwnTokensOf,
   }) {
+    tokens = altTocParashaQueryTokens(tokens);
     Iterable<T> search(List<String> query) => _searchAltTocTokens(
       entries,
       query,
@@ -3872,12 +3873,16 @@ extension BookAcronymRepository on SeforimRepository {
 
     final db = await _database.database;
     final numbered = capabilities.hasAltTocEntryNumber;
+    final parasha = capabilities.hasColumn('alt_toc_structure', 'key')
+        ? 'e.parentId IS NULL AND (SELECT key FROM alt_toc_structure '
+              "WHERE id = e.structureId) = '$altTocParashaStructureKey'"
+        : '0';
 
     final rawEntries = db
         .select(
           '''
         SELECT e.id, t.text, e.level, e.lineId, e.parentId, e.textId,
-          ${numbered ? 'n.number' : 'NULL'} AS number
+          ${numbered ? 'n.number' : 'NULL'} AS number, $parasha AS parasha
         FROM alt_toc_entry e
         JOIN tocText t ON e.textId = t.id
         ${numbered ? "LEFT JOIN alt_toc_entry_number n ON n.altTocEntryId = e.id AND typeof(n.number) = 'integer' AND n.number > 0" : ''}
@@ -3907,6 +3912,10 @@ extension BookAcronymRepository on SeforimRepository {
       final row = rowsById[id];
       if (row == null) return null;
       final lineId = row['lineId'] as int?;
+      final ownTokens = withChapterNumber(
+        tokens.ownTokens(row['textId'] as int, row['text'] as String),
+        row['number'] as int?,
+      );
       return built[id] = AltTocIndexEntry(
         id: id,
         book: book,
@@ -3915,11 +3924,12 @@ extension BookAcronymRepository on SeforimRepository {
         segment: lineId == null ? 0 : (lineIndexes[lineId] ?? 0),
         level: row['level'] as int,
         dbLineId: lineId ?? 0,
-        ownTokens: withChapterNumber(
-          tokens.ownTokens(row['textId'] as int, row['text'] as String),
-          row['number'] as int?,
+        ownTokens: withParashaKeys(
+          ownTokens,
+          parashaRoot: row['parasha'] == 1,
         ),
         chapter: row['number'] as int?,
+        parasha: row['parasha'] == 1,
       );
     }
 
@@ -4036,6 +4046,7 @@ final class AltTocIndexEntry implements _TocSpan {
     required this.dbLineId,
     required this.ownTokens,
     this.chapter,
+    this.parasha = false,
   });
 
   /// `alt_toc_entry.id`.
@@ -4061,6 +4072,11 @@ final class AltTocIndexEntry implements _TocSpan {
 
   int? get _pathChapter => chapter ?? parent?._pathChapter;
 
+  /// כותרת שורש במבנה הפרשות ([withParashaKeys]).
+  final bool parasha;
+
+  bool get _pathParasha => parasha || (parent?._pathParasha ?? false);
+
   String get _path {
     final parentPath = parent?._path ?? '';
     return parentPath.isEmpty ? text : '$parentPath $text';
@@ -4077,6 +4093,7 @@ final class AltTocIndexEntry implements _TocSpan {
     'level': level,
     'dbLineId': dbLineId,
     'chapter': ?_pathChapter,
+    if (_pathParasha) 'parasha': true,
   };
 }
 

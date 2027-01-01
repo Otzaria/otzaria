@@ -107,6 +107,8 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
         await _onSwitchToWorkspace(event, emit);
       } else if (event is RenameWorkspace) {
         await _onRenameWorkspace(event, emit);
+      } else if (event is ReorderWorkspaces) {
+        await _onReorderWorkspaces(event, emit);
       } else if (event is UpdateCurrentWorkspaceTabs) {
         await _onUpdateCurrentWorkspaceTabs(event, emit);
       } else if (event is MoveTabsToWorkspace) {
@@ -444,6 +446,31 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
     } catch (e) {
       UiSnack.showError(NotesMessages.workspaceSaveFailed, window: _windowKeys);
       emit(state.copyWith(error: 'Failed to rename workspace: $e'));
+    }
+  }
+
+  Future<void> _onReorderWorkspaces(
+    ReorderWorkspaces event,
+    Emitter<WorkspaceState> emit,
+  ) async {
+    try {
+      final saved = await _repository.mutateWorkspaces((current) {
+        final from = current.indexWhere((w) => w.id == event.workspaceId);
+        final target = current.indexWhere(
+          (w) => w.id == event.targetWorkspaceId,
+        );
+        if (from == -1 || target == -1 || from == target) return current;
+        final destination =
+            target - (from < target ? 1 : 0) + (event.insertAfter ? 1 : 0);
+        if (destination == from) return current;
+        final reordered = List.of(current);
+        final moved = reordered.removeAt(from);
+        return reordered..insert(destination, moved);
+      });
+      emit(state.copyWith(workspaces: saved, clearError: true));
+    } catch (e) {
+      UiSnack.showError(NotesMessages.workspaceSaveFailed, window: _windowKeys);
+      emit(state.copyWith(error: 'Failed to reorder workspaces: $e'));
     }
   }
 
