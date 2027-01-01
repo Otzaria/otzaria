@@ -36,6 +36,7 @@ void main() {
     String Function(dynamic)? searchKeyBuilder,
     void Function(BuildContext, dynamic, int)? onItemTap,
     String? Function(dynamic)? subtitleBuilder,
+    String? Function(dynamic)? titleTooltipBuilder,
     double? width,
   }) {
     Widget child = ItemsListView(
@@ -47,6 +48,7 @@ void main() {
       additionalFilter: additionalFilter,
       searchKeyBuilder: searchKeyBuilder,
       subtitleBuilder: subtitleBuilder,
+      titleTooltipBuilder: titleTooltipBuilder,
     );
     if (width != null) {
       child = Center(
@@ -62,6 +64,27 @@ void main() {
       tester.getTopLeft(find.text(text)).dy;
 
   group('ItemsListView', () {
+    testWidgets('titleTooltipBuilder מציג את הכותרת המלאה בריחוף', (
+      tester,
+    ) async {
+      const longName = 'שולחן עבודה עם שם ארוך מאוד שנחתך בשורה אחת ברשימה';
+      const testItems = [_Item(longName)];
+
+      await tester.pumpWidget(buildWidget(testItems: testItems, width: 200));
+      await tester.pump();
+      expect(find.byTooltip(longName), findsNothing);
+
+      await tester.pumpWidget(
+        buildWidget(
+          testItems: testItems,
+          width: 200,
+          titleTooltipBuilder: (item) => (item as _Item).ref,
+        ),
+      );
+      await tester.pump();
+      expect(find.byTooltip(longName), findsOneWidget);
+    });
+
     testWidgets('מציג את כל הפריטים כשאין additionalFilter', (tester) async {
       await tester.binding.setSurfaceSize(const Size(800, 600));
       addTearDown(() => tester.binding.setSurfaceSize(null));
