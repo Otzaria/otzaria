@@ -1173,10 +1173,11 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
             previous.searchQuery != current.searchQuery ||
             previous.currentFacets.join('|') != current.currentFacets.join('|'),
         listener: (context, state) {
-          _queueParashaLabels(state.results);
           // שינוי הגדרות עשוי להקדים את החלפת התוצאות; הוא אינו מוכיח התאמה.
+          // ספירה וטעינה על אותה רשימה אינן מבטלות את קריאת תוויות הפרשה.
           if (!identical(state.results, _previewResultsState.results)) {
             _previewResultsState = state;
+            _queueParashaLabels(state.results);
           }
           if (!state.isLoading) {
             _isAutoLoadInFlight = false;
