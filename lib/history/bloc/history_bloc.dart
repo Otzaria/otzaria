@@ -330,6 +330,20 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
     return (next, (next, sources));
   };
 
+  /// מוחק ב-isolate הכותב את הרשומות שתואמות ל-[selected] (טקסט JSON, כמו
+  /// ב-[_snapshotsApplier]).
+  static (List<Bookmark>, List<Bookmark>) Function(List<Bookmark>)
+  _withoutMatches(String selected) => (current) {
+    final matches = _historyMatcher(
+      Bookmark.fromJson(castMap(jsonDecode(selected))),
+    );
+    final next = [
+      for (final b in current)
+        if (!matches(b)) b,
+    ];
+    return (next, next);
+  };
+
   /// רשומות ההיסטוריה של טאב: אחת לכל חלונית בטאב מפוצל, בסדר התצוגה.
   ///
   /// טאב מפוצל אינו ספר ולכן `_bookmarkFromTab` מחזיר עליו `null` — בלי הפירוק
@@ -618,9 +632,8 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
           (event.index < 0 || event.index >= state.history.length)) {
         return;
       }
-      final matches = _historyMatcher(selected ?? state.history[event.index]);
-      final updatedHistory = await _repository.mutateHistory(
-        (current) => current.where((b) => !matches(b)).toList(),
+      final updatedHistory = await _repository.mutateInWorker(
+        _withoutMatches(jsonEncode(selected ?? state.history[event.index])),
       );
       _emitWritten(emit, updatedHistory);
     } catch (e) {
