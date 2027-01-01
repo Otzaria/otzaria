@@ -42,6 +42,11 @@ List<TocEntry> filterTocEntriesForSearch(
     chain.allowGaps = true;
     kept = filter();
   }
+  // כשאין שום התאמה, השאילתה כולה נבדקת גם בכותרת אחת בלי פסיק.
+  if (chain != null && kept.isEmpty) {
+    chain.looseLiteral = ' $query';
+    kept = filter();
+  }
 
   return [for (final entry in kept) entry.toTocEntry(null)];
 }
@@ -74,11 +79,15 @@ class _HeadingChain {
   bool allowGaps = false;
   bool hasMatch = false;
 
+  /// כל השאילתה כמילים שלמות, והאחרונה עוד בהקלדה; רק כשלא נמצא דבר אחר.
+  String? looseLiteral;
+
   bool matchesLiteral(TocEntry entry) =>
       entry.text.contains(',') &&
-      (_commaTextCache[entry] ??=
-              ' ${entry.text.split(',').map(normalizeFindText).join(' , ')} ')
-          .contains(literal);
+          (_commaTextCache[entry] ??=
+                  ' ${entry.text.split(',').map(normalizeFindText).join(' , ')} ')
+              .contains(literal) ||
+      looseLiteral != null && _hasWords(entry, looseLiteral!);
 
   bool matchesEntry(TocEntry entry) {
     final matches = _hasWords(entry, parts.last);

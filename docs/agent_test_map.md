@@ -315,7 +315,7 @@
 | זרימת הקריסה בעלייה (never/ask/always, auto_crash, רישום במגבלה) | `test/app_report/crash_report_flow_test.dart` |
 | תיקוני טקסט — חוזה A (מודל schema 2, round-trip מדויק, null מול "", לקוח ישן, 409/413/429, `correction_supported`) | `test/models/direct_error_report_text_correction_test.dart`, `test/services/direct_error_report_service_test.dart` |
 | digest קנוני OCJ-1 מול ה-fixtures המשותפים לאתר | `test/utils/canonical_json_test.dart` |
-| סקריפט שליחה אופליין (bat/sh) — ה-payload מגיע לשרת כלשונו (הרצה אמיתית ב-bash/PowerShell), וחלון השליחה ב-Windows | `test/services/offline_report_script_payload_test.dart` |
+| סקריפט שליחה אופליין (bat/sh) — ה-payload מגיע לשרת כלשונו (הרצה אמיתית ב-bash/PowerShell), חלון השליחה ב-Windows ודילוג על מה שכבר נשלח | `test/services/offline_report_script_payload_test.dart` |
 
 **Calendar (`lib/tools/calendar/`)**
 | Area | Test File |

@@ -112,7 +112,7 @@ jobs:
       - uses: actions/setup-python@v5
         if: steps.on.outputs.run == 'true' && runner.os != 'Linux'
         with:
-          python-version: '3.14'
+          python-version: '3.15'
 
       - name: Linux build dependencies
         if: steps.on.outputs.run == 'true' && runner.os == 'Linux'
