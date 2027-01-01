@@ -3418,6 +3418,24 @@ void main() {
         expect(File('$dest.next.version').existsSync(), isFalse);
       });
 
+      test('חבילה עם .otzaria_db_backup אינה דורסת את גיבוי המסד', () async {
+        final backup = EmptyLibraryBloc.dbBackupDirFor(target.path);
+        final staged = EmptyLibraryBloc.dbBackupDirFor(staging.path);
+        await Directory(backup).create();
+        await Directory(staged).create();
+        await File(path.join(backup, dbName)).writeAsString('user-db');
+        await File(path.join(staged, dbName)).writeAsString('package');
+        await File(path.join(staging.path, dbName)).writeAsString('new-db');
+
+        await EmptyLibraryBloc.promoteStagedImport(staging.path, target.path);
+
+        expect(File(path.join(backup, dbName)).readAsStringSync(), 'user-db');
+        expect(
+          File(path.join(target.path, dbName)).readAsStringSync(),
+          'new-db',
+        );
+      });
+
       test('ZIP בלי מילון אינו מבטל עותק ממתין תקין', () async {
         final dest = path.join(target.path, 'lexical.db');
         await File(path.join(staging.path, dbName)).writeAsString('new-db');
