@@ -123,6 +123,15 @@ void main() {
       expect(newlyDisabledPluginIds(PluginSystemLoading(), disabled), isEmpty);
     });
 
+    test('#9: שחזור מגיבוי בחלון פתוח (התקנה חדשה, מושבתת) אינו סוגר', () {
+      // השחזור כותב את התוסף מחדש עם enabled=0 וזמן עדכון חדש, והחלון הפתוח
+      // טוען את הרשימה מחדש (inventoryChanges) לפני ההפעלה מחדש של האפליקציה.
+      final restored = PluginSystemLoaded([
+        _plugin(enabled: false).copyWith(updatedAt: DateTime.utc(2027)),
+      ]);
+      expect(newlyDisabledPluginIds(enabled, restored), isEmpty);
+    });
+
     test('מצב בטוח: הבחירה רק נשמרת והכרטיסיות נשארות', () {
       PluginSafeMode.active.value = true;
       expect(newlyDisabledPluginIds(enabled, disabled), isEmpty);

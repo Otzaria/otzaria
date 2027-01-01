@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
+import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
@@ -12,6 +13,7 @@ import 'package:otzaria/plugins/services/plugin_unsaved_changes_registry.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/plugins/utils/plugin_safe_mode.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/tools/open_tool_tab.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
 
@@ -143,6 +145,24 @@ void main() {
     await send(const DetachDevelopmentPluginRequested(_id));
     expect(await repository.getPlugin(_id), isNotNull);
   });
+
+  test(
+    '#9: השבתה שנשמרה סוגרת, ושחזור מגיבוי (מושבת, התקנה חדשה) אינו סוגר',
+    () async {
+      Future<PluginSystemLoaded> loaded() async =>
+          PluginSystemLoaded([(await repository.getPlugin(_id))!]);
+      final before = await loaded();
+      await send(const DisablePluginRequested(_id));
+      expect(newlyDisabledPluginIds(before, await loaded()), {_id});
+      await send(EnablePluginRequested(_id));
+      final enabled = await loaded();
+      // כמו BackupService._restorePlugins: enabled=0 וזמן עדכון חדש.
+      await database.insertOrUpdatePlugin(
+        _plugin().copyWith(enabled: false, updatedAt: DateTime.utc(2027)),
+      );
+      expect(newlyDisabledPluginIds(enabled, await loaded()), isEmpty);
+    },
+  );
 
   test('מצב בטוח: ההשבתה רק שומרת את הבחירה', () async {
     PluginSafeMode.active.value = true;
