@@ -635,6 +635,64 @@ void main() {
       },
     );
 
+    test(
+      'ספר שנמצא במסד הרשמי אינו בודק את תיקיית המסדים האישיים',
+      () async {
+        final catId = await seforimRepo.insertCategory(
+          const migration_models.Category(title: 'תורה'),
+        );
+        final sourceId = await seforimRepo.insertSource('test', -1);
+        await seforimRepo.insertBook(
+          migration_models.Book(
+            categoryId: catId,
+            sourceId: sourceId,
+            title: 'בראשית',
+            fileType: 'txt',
+          ),
+        );
+        final databasesDir = Directory(await AppPaths.getDatabasesPath());
+        expect(await databasesDir.exists(), isFalse);
+
+        for (var i = 0; i < 3; i++) {
+          final resolved = await BookDatabaseResolver.resolveBook(
+            title: 'בראשית',
+            categoryId: catId,
+          );
+          expect(resolved?.source, BookSource.official);
+        }
+
+        // בדיקת הכתיבה של תיקיית המסדים יוצרת אותה, כותבת בה קובץ ומוחקת אותו.
+        expect(
+          await databasesDir.exists(),
+          isFalse,
+          reason: 'המסד האישי נחוץ רק כשהספר לא נמצא במסד הרשמי',
+        );
+      },
+    );
+
+    test('ספר שאינו במסד הרשמי נמצא עדיין ב-user_books.db', () async {
+      final userBooksRepo = await UserBooksDatabaseHolder.instance.repository;
+      final catId = await userBooksRepo.insertCategory(
+        const migration_models.Category(title: 'ספרים אישיים'),
+      );
+      final sourceId = await userBooksRepo.insertSource('Personal::test', -1);
+      await userBooksRepo.insertBook(
+        migration_models.Book(
+          categoryId: catId,
+          sourceId: sourceId,
+          title: 'ספר אישי בלבד',
+          fileType: 'txt',
+        ),
+      );
+
+      final resolved = await BookDatabaseResolver.resolveBook(
+        title: 'ספר אישי בלבד',
+      );
+
+      expect(resolved?.book.title, 'ספר אישי בלבד');
+      expect(resolved?.source, BookSource.user);
+    });
+
     test('מסד מצורף אינו נופל לספר רשמי בשם זהה', () async {
       final catId = await seforimRepo.insertCategory(
         const migration_models.Category(title: 'תורה'),
