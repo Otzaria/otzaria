@@ -4794,12 +4794,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
               builder: (context, loaded) => ListenableBuilder(
                 // ההיסטוריה והמתאר: "קדימה" מופיע רק כשיש לאן להתקדם.
                 listenable: Listenable.merge([
-                  widget.tab.showLeftPane,
                   widget.tab.navigationHistory,
                   widget.tab.outline,
                 ]),
                 builder: (context, _) {
-                  final showLeftPane = widget.tab.showLeftPane.value;
                   final isCompact = AppDensity.of(context).isCompact;
                   final touch = BarButton.isTouch(context);
                   return AppTopBar(
@@ -4819,13 +4817,21 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                           ),
                     leadingItems: [
                       AppTopBarItem(
-                        widget: NavPanelToggleButton(
-                          key: TourTargetsScope.enabledOf(context)
-                              ? TourTargetKeys.of(context).pdfBookNavigation
-                              : null,
-                          isOpen: showLeftPane,
-                          peek: _navPeek,
-                          onToggle: () => _setLeftPaneVisibility(!showLeftPane),
+                        // פתיחת החלונית וסגירתה בונות רק את הכפתור.
+                        widget: ValueListenableBuilder<bool>(
+                          valueListenable: widget.tab.showLeftPane,
+                          builder: (context, showLeftPane, _) =>
+                              NavPanelToggleButton(
+                                key: TourTargetsScope.enabledOf(context)
+                                    ? TourTargetKeys.of(
+                                        context,
+                                      ).pdfBookNavigation
+                                    : null,
+                                isOpen: showLeftPane,
+                                peek: _navPeek,
+                                onToggle: () =>
+                                    _setLeftPaneVisibility(!showLeftPane),
+                              ),
                         ),
                       ),
                       AppTopBarItem(widget: _buildHistoryBackButton()),
