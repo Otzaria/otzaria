@@ -41,6 +41,7 @@ import 'package:otzaria/workspaces/workspace.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart';
 
+import '../helpers/inline_bookmark_removal.dart';
 import '../helpers/memory_settings_cache.dart';
 import '../test_helpers/empty_tabs_repository.dart';
 
@@ -569,7 +570,9 @@ class _NavigationBloc extends Cubit<NavigationState> implements NavigationBloc {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _BookmarkRepository implements BookmarkRepository {
+class _BookmarkRepository
+    with InlineBookmarkRemoval
+    implements BookmarkRepository {
   _BookmarkRepository(List<Bookmark> initial)
     : _saved = initial.map((b) => b.toJson()).toList();
   List<Map<String, dynamic>> _saved;

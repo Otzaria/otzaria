@@ -74,11 +74,19 @@ class BookmarkBloc extends Cubit<BookmarkState> {
   Future<bool> _applyBookmarks(
     List<Bookmark> Function(List<Bookmark> current) apply, {
     required List<Bookmark> optimistic,
+  }) => _writeBookmarks(
+    () => _repository.mutateBookmarks(apply),
+    optimistic: optimistic,
+  );
+
+  Future<bool> _writeBookmarks(
+    Future<List<Bookmark>> Function() write, {
+    required List<Bookmark> optimistic,
   }) async {
     _bookmarksGeneration++;
     emit(state.copyWith(bookmarks: optimistic));
     try {
-      final saved = await _repository.mutateBookmarks(apply);
+      final saved = await write();
       _bookmarksGeneration++;
       if (!isClosed) emit(state.copyWith(bookmarks: saved));
       return true;
@@ -299,9 +307,8 @@ class BookmarkBloc extends Cubit<BookmarkState> {
     // מחיקה לפי אינדקס אצל הבעלים הייתה מוחקת סימנייה אחרת אם חלון אחר
     // הוסיף בינתיים.
     final identity = state.bookmarks[index].bookmarkIdentity;
-    return _applyBookmarks(
-      (current) =>
-          current.where((b) => b.bookmarkIdentity != identity).toList(),
+    return _writeBookmarks(
+      () => _repository.removeBookmarkByIdentity(identity),
       optimistic: [...state.bookmarks]..removeAt(index),
     );
   }

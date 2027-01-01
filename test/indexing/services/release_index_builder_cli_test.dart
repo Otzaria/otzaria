@@ -10,6 +10,8 @@ import 'package:otzaria/search/seforim/library_index_job.dart';
 import 'package:otzaria/search/seforim/seforim_backend.dart';
 import 'package:path/path.dart' as p;
 import 'package:otzaria_search/otzaria_search.dart';
+import 'package:otzaria_search/seforim_db.dart'
+    show IndexBuildProgress, IndexBuildStage;
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
 import '../../helpers/seforim_fixture_db.dart';
@@ -69,6 +71,39 @@ Future<void> main() async {
     );
     expect(code, ReleaseIndexBuilderCliExitCode.success);
     expect(p.isAbsolute(seen!.indexPath), isTrue);
+  });
+
+  test('the progress log keeps a line per 500 books when the job sends '
+      'fewer counts', () {
+    // the job sends a count at most every 100ms, so a multiple of 500 rarely
+    // comes; a line goes at the first count of each 500
+    final lineOf = releaseProgressLines();
+    const indexing = IndexBuildStage.indexing;
+    final lines = [
+      ?lineOf(const IndexBuildProgress(IndexBuildStage.updating, 0, 0)),
+      for (final done in [0, 1, 137, 499, 503, 777, 1001, 1499, 1502, 2000])
+        ?lineOf(IndexBuildProgress(indexing, done, 2001)),
+      ?lineOf(const IndexBuildProgress(IndexBuildStage.merging, 0, 0)),
+    ];
+    expect(lines, [
+      'updating 0/0',
+      'indexing 0/2001',
+      'indexing 503/2001',
+      'indexing 1001/2001',
+      'indexing 1502/2001',
+      'indexing 2000/2001',
+      'merging 0/0',
+    ]);
+
+    // a count for every book: the same lines as before, at 0, 500, 1000
+    final everyBook = releaseProgressLines();
+    expect(
+      [
+        for (var done = 0; done < 1200; done++)
+          ?everyBook(IndexBuildProgress(indexing, done, 1200)),
+      ],
+      ['indexing 0/1200', 'indexing 500/1200', 'indexing 1000/1200'],
+    );
   });
 
   test('index meta carries what the release pipeline checks', () {

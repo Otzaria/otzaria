@@ -752,7 +752,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   void _focusActiveTabSearchField() {
     // במסך צר מיקוד יזום פותח את מקלדת המערכת על ספר שרק רצו לקרוא.
     if (!NavPanelSearch.isWide(context) ||
-        !TickerMode.valuesOf(context).enabled ||
+        !TickerMode.getValuesNotifier(context).value.enabled ||
         isContentCovered(context)) {
       return;
     }

@@ -454,6 +454,7 @@ class LibraryIndexJob {
           order: order,
           build: build,
           buildLinesPerCommit: buildLinesPerCommit,
+          progressInterval: progressInterval,
         ),
       ),
       onExit: port.sendPort,
@@ -486,6 +487,7 @@ class LibraryIndexJob {
           order: order,
           build: true,
           buildLinesPerCommit: buildLinesPerCommit,
+          progressInterval: Duration.zero,
         ),
         (event) {
           if (event is IndexBuildProgress && event.total > 0) {
@@ -503,6 +505,11 @@ class LibraryIndexJob {
   @visibleForTesting
   static int buildLinesPerCommit = _buildLinesPerCommit;
   static const _buildLinesPerCommit = 200000;
+
+  /// The owner shows a count: one per book is hundreds a second at small
+  /// books. Besides the first and the last book, one per this goes.
+  @visibleForTesting
+  static Duration progressInterval = const Duration(milliseconds: 100);
 
   static const _cancelByte = 0, _pauseByte = 1, _economyByte = 2;
 
@@ -542,6 +549,7 @@ typedef _JobArguments = ({
   List<int> order,
   bool build,
   int buildLinesPerCommit,
+  Duration progressInterval,
 });
 
 void _runJob((SendPort, _JobArguments) message) {
@@ -566,7 +574,8 @@ class _JobRun {
   final _JobArguments _a;
   final void Function(Object event) _send;
   final Pointer<Uint8> _control;
-  final _work = Stopwatch();
+  final _work = Stopwatch(), _sinceProgress = Stopwatch();
+  IndexBuildProgress? _heldProgress;
   bool _background = false;
   IndexBuildStage _stage = IndexBuildStage.updating;
   int _written = 0, _total = 0;
@@ -686,14 +695,31 @@ class _JobRun {
     _setBackground(_economy());
     _rest(_work.elapsed);
     while (_control[LibraryIndexJob._pauseByte] != 0) {
+      if (_heldProgress case final held?) _sendProgress(held, now: true);
       _checkCancelled();
       sleep(const Duration(milliseconds: 100));
     }
     _checkCancelled();
-    _send(IndexBuildProgress(_stage, _written++, _total));
+    _sendProgress(IndexBuildProgress(_stage, _written++, _total));
     _work
       ..reset()
       ..start();
+  }
+
+  void _sendProgress(IndexBuildProgress progress, {bool now = false}) {
+    final last = progress.done + 1 >= progress.total;
+    if (!now &&
+        !last &&
+        _sinceProgress.isRunning &&
+        _sinceProgress.elapsed < _a.progressInterval) {
+      _heldProgress = progress;
+      return;
+    }
+    _heldProgress = null;
+    _sinceProgress
+      ..reset()
+      ..start();
+    _send(progress);
   }
 
   bool _economy() => _control[LibraryIndexJob._economyByte] != 0;

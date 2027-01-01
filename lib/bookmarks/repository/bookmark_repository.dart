@@ -32,6 +32,21 @@ class BookmarkRepository extends BaseListRepository<Bookmark> {
     List<Bookmark> Function(List<Bookmark> current) apply,
   ) async => mutate(apply);
 
+  /// מוחק את [identity] ומחזיר את הרשימה ששמורה. הפענוח, המחיקה והקידוד
+  /// רצים ב-isolate הכותב, ולא ב-isolate של הממשק.
+  Future<List<Bookmark>> removeBookmarkByIdentity(String identity) =>
+      mutateInWorker(_without(identity));
+
+  static (List<Bookmark>, List<Bookmark>) Function(List<Bookmark>) _without(
+    String identity,
+  ) => (current) {
+    final next = [
+      for (final b in current)
+        if (b.bookmarkIdentity != identity) b,
+    ];
+    return (next, next);
+  };
+
   Future<void> clearBookmarks() async => clear();
 
   Future<List<BookmarkGroup>> loadGroups() async => _groupsRepository.load();

@@ -121,6 +121,36 @@ class UserStateListStore {
     return result;
   }
 
+  /// כמו [mutate], אבל [apply] רץ כולו ב-isolate הכותב, ורק [R] חוזר. כך
+  /// רשימה ארוכה אינה מפוענחת ומקודדת שוב ב-isolate של הממשק בכל שמירה.
+  /// [apply] נשלח לשם, ולכן חייב להיווצר בפונקציה סטטית.
+  Future<R> mutateInWorker<R>(
+    String box,
+    String key,
+    (List<dynamic>, R) Function(List<dynamic> current) apply, {
+    Object? origin,
+  }) async {
+    final result = await _database.runInWriteQueue(
+      (_) => _database.runOnWriteConnection(_workerMutation(box, key, apply)),
+    );
+    _notifyPeers(box, key, origin);
+    return result;
+  }
+
+  static Future<R> Function(Database db) _workerMutation<R>(
+    String box,
+    String key,
+    (List<dynamic>, R) Function(List<dynamic> current) apply,
+  ) => (db) async {
+    late R result;
+    await _mutateLocked(db, box, key, (current) {
+      final List<dynamic> next;
+      (next, result) = apply(current);
+      return next;
+    });
+    return result;
+  };
+
   Future<void> clear(String box, String key, {Object? origin}) async {
     await _database.enqueueWrite([
       ('DELETE FROM lists WHERE box = ? AND key = ?', [box, key]),

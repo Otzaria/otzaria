@@ -25,6 +25,7 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:path/path.dart' as p;
 
 import '../helpers/memory_settings_cache.dart';
+import '../helpers/inline_worker_mutation.dart';
 
 class _TabsRepository extends TabsRepository {
   _TabsRepository() : super(window: WindowTabsSession());
@@ -42,7 +43,8 @@ class _TabsRepository extends TabsRepository {
   Future<void> flushPendingWrites() async {}
 }
 
-class _HistoryRepository extends HistoryRepository {
+class _HistoryRepository extends HistoryRepository
+    with InlineWorkerMutation<Bookmark> {
   _HistoryRepository(this.items);
 
   final List<Bookmark> items;

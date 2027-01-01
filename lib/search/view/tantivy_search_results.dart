@@ -191,7 +191,9 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
       display = SearchResultBookDisplay.general;
     }
     if (!mounted) return;
-    setState(() => _bookDisplays[key] = display);
+    _bookDisplays[key] = display;
+    // עד הטעינה הכרטיס הוצג בהגדרות הכלליות; רק תצוגה אחרת מצדיקה בנייה.
+    if (display.isTanach || display.bookLayer.isNotEmpty) setState(() {});
   }
 
   Widget _buildSlowSearchNotice(BuildContext context) => Column(
