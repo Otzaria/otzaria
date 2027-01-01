@@ -40,13 +40,15 @@ Future<bool> showDeletePluginDialog(
 }
 
 /// אישור אחד למחיקת תוסף אחד או יותר, עם השמות. תוסף פיתוח רק מנותק.
-/// [onlyIfUnused]: מי שנעשה בו שימוש בזמן שהדיאלוג פתוח אינו נמחק.
+/// [onlyIfUnused] מגן על כל תוסף שלא סומן במפורש כשהיה בשימוש
+/// ([chosenInUse]), גם אם השימוש החל בזמן שהדיאלוג פתוח.
 ///
 /// מחזירה `true` אם המשתמש אישר והמחיקה הופעלה, `false` אם ביטל.
 Future<bool> showDeletePluginsDialog(
   BuildContext context,
   List<InstalledPlugin> plugins, {
   bool onlyIfUnused = false,
+  Set<String> chosenInUse = const {},
 }) async {
   if (plugins.isEmpty) return false;
   final bloc = context.read<PluginSystemBloc>();
@@ -76,6 +78,7 @@ Future<bool> showDeletePluginsDialog(
       plugins,
       deleteCorrectionDrafts: true,
       onlyIfUnused: onlyIfUnused,
+      chosenInUse: chosenInUse,
     ),
   );
   return true;
