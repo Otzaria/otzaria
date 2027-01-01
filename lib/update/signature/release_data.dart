@@ -681,40 +681,7 @@ LegacyManifestReport crossCheckLegacyManifest(
   required String releaseTag,
   String repository = kReleaseRepository,
 }) {
-  if (manifestBytes.length > kMaxSignedListBytes) {
-    _fail(
-      ReleaseVerificationFailure.malformed,
-      'the release manifest is too large',
-    );
-  }
-  final Object? decoded;
-  try {
-    decoded = jsonDecode(utf8.decode(manifestBytes));
-  } on Object catch (e) {
-    _fail(
-      ReleaseVerificationFailure.malformed,
-      'unreadable release manifest: $e',
-    );
-  }
-  if (decoded is! Map<String, dynamic> || decoded['schemaVersion'] != 1) {
-    _fail(
-      ReleaseVerificationFailure.malformed,
-      'the release manifest has an unknown schema',
-    );
-  }
-  if (decoded['releaseTag'] != releaseTag) {
-    _fail(
-      ReleaseVerificationFailure.wrongRelease,
-      'the release manifest is for ${decoded['releaseTag']}, not $releaseTag',
-    );
-  }
-  final components = decoded['components'];
-  if (components is! List) {
-    _fail(
-      ReleaseVerificationFailure.malformed,
-      'the release manifest has no components',
-    );
-  }
+  final components = _legacyManifestComponents(manifestBytes, releaseTag);
   var checked = 0;
   final external = <String>[];
   void expect(String name, Object? sha, String where) {
@@ -770,36 +737,86 @@ LegacyManifestReport crossCheckLegacyManifest(
         continue;
       }
       if (asset['kind'] == 'split') {
-        final manifestAsset = asset['manifestAsset'];
-        if (manifestAsset is! String || !isSafeAssetName(manifestAsset)) {
-          _fail(
-            ReleaseVerificationFailure.malformed,
-            '$name: a split asset needs a valid manifestAsset',
-          );
-        }
-        if (!signedSums.containsKey(manifestAsset)) {
-          _fail(
-            ReleaseVerificationFailure.mismatch,
-            '$name: $manifestAsset is not in the signed SHA256SUMS',
-          );
-        }
-        final parts = asset['parts'];
-        if (parts is! List || parts.isEmpty) {
-          _fail(
-            ReleaseVerificationFailure.malformed,
-            '$name: a split asset has no parts',
-          );
-        }
-        for (final part in parts) {
-          if (part is! Map<String, dynamic> || part['name'] is! String) {
-            _fail(ReleaseVerificationFailure.malformed, '$name: invalid part');
-          }
-          expect(part['name'] as String, part['sha256'], 'part of $name');
-        }
+        _checkSplitAsset(asset, name, signedSums, expect);
       } else {
         expect(name, asset['sha256'], name);
       }
     }
   }
   return LegacyManifestReport(checked: checked, external: external);
+}
+
+List<dynamic> _legacyManifestComponents(
+  Uint8List manifestBytes,
+  String releaseTag,
+) {
+  if (manifestBytes.length > kMaxSignedListBytes) {
+    _fail(
+      ReleaseVerificationFailure.malformed,
+      'the release manifest is too large',
+    );
+  }
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(utf8.decode(manifestBytes));
+  } on Object catch (e) {
+    _fail(
+      ReleaseVerificationFailure.malformed,
+      'unreadable release manifest: $e',
+    );
+  }
+  if (decoded is! Map<String, dynamic> || decoded['schemaVersion'] != 1) {
+    _fail(
+      ReleaseVerificationFailure.malformed,
+      'the release manifest has an unknown schema',
+    );
+  }
+  if (decoded['releaseTag'] != releaseTag) {
+    _fail(
+      ReleaseVerificationFailure.wrongRelease,
+      'the release manifest is for ${decoded['releaseTag']}, not $releaseTag',
+    );
+  }
+  final components = decoded['components'];
+  if (components is! List) {
+    _fail(
+      ReleaseVerificationFailure.malformed,
+      'the release manifest has no components',
+    );
+  }
+  return components;
+}
+
+void _checkSplitAsset(
+  Map<String, dynamic> asset,
+  String name,
+  Map<String, String> signedSums,
+  void Function(String name, Object? sha, String where) expect,
+) {
+  final manifestAsset = asset['manifestAsset'];
+  if (manifestAsset is! String || !isSafeAssetName(manifestAsset)) {
+    _fail(
+      ReleaseVerificationFailure.malformed,
+      '$name: a split asset needs a valid manifestAsset',
+    );
+  }
+  if (!signedSums.containsKey(manifestAsset)) {
+    _fail(
+      ReleaseVerificationFailure.mismatch,
+      '$name: $manifestAsset is not in the signed SHA256SUMS',
+    );
+  }
+  final parts = asset['parts'];
+  if (parts is! List || parts.isEmpty) {
+    _fail(
+      ReleaseVerificationFailure.malformed,
+      '$name: a split asset has no parts',
+    );
+  }
+  for (final part in parts) {
+    if (part is! Map<String, dynamic> || part['name'] is! String) {
+      _fail(ReleaseVerificationFailure.malformed, '$name: invalid part');
+    }
+    expect(part['name'] as String, part['sha256'], 'part of $name');
+  }
 }
