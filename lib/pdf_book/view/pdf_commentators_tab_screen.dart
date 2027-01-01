@@ -927,7 +927,8 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
       if (!mounted ||
           !_navPaneOpen ||
           _navTabController.index != 0 ||
-          !TickerMode.valuesOf(context).enabled ||
+          // בדיקה רגעית; valuesOf היה רושם את המסך לכל מעבר כרטיסייה.
+          !TickerMode.getValuesNotifier(context).value.enabled ||
           isContentCovered(context) ||
           !NavPanelSearch.isWide(context)) {
         return;
