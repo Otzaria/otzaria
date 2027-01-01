@@ -209,6 +209,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         TickerProviderStateMixin,
         WidgetsBindingObserver {
   AppLifecycleState? _appLifecycleState;
+
+  /// בונה מחדש רק כשהנראות משתנה (מזעור ושחזור). מעבר לתוכנה אחרת וחזרה
+  /// (inactive ו-resumed) אינו משנה את [_isPdfVisible].
+  late final AppLifecycleListener _appShownListener;
   final _snapshotBudgetEntries = <ui.Image, PdfImageCacheEntry>{};
 
   /// האם חיצי הניווט נכנסו לסרגל בפריסה האחרונה. כשלא, הם בראש "עוד".
@@ -654,6 +658,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _appLifecycleState = WidgetsBinding.instance.lifecycleState;
+    _appShownListener = AppLifecycleListener(
+      onHide: () => setState(() {}),
+      onShow: () => setState(() {}),
+    );
     // ה-listener ב-build יורה רק על שינוי; המצב ההתחלתי נקבע כאן, אחרת חלונית
     // שנפתחה כלא-פעילה הייתה מורשית לתפוס פוקוס עד השינוי הראשון.
     _pdfViewFocusNode.canRequestFocus = _isActivePane(
@@ -4318,6 +4326,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     _pdfTextSelectionActions.releaseSelectedTextSnapshot();
     _pdfTextSelectionActions.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    _appShownListener.dispose();
     _nextFitIsPage.dispose();
     _trackpadFling.stop();
     _pageTurnController.stop(canceled: false);
@@ -4674,7 +4683,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     _appLifecycleState = state;
     if (!_isPdfVisible) _releaseImagesWhileHidden();
     textSearcher?.isActive = _isPdfVisible;
-    setState(() {});
   }
 
   @override
