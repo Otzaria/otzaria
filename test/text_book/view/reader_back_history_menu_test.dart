@@ -4,6 +4,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/migration/models/toc_entry.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/settings/l10n/settings_text_scope.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
@@ -11,9 +12,12 @@ import 'package:otzaria/text_book/view/widgets/reader_back_button.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/bar_split_button.dart';
 
-LineScrollController _controller() {
+LineScrollController _controller({
+  Object? Function(ReadingAnchor)? historyEntryOf,
+}) {
   final lines = LineScrollController(
     initialAnchor: const ReadingAnchor(line: 5),
+    historyEntryOf: historyEntryOf,
   );
   addTearDown(lines.dispose);
   return lines;
@@ -184,9 +188,13 @@ void main() {
   testWidgets('places that look the same are listed once (issue #8331)', (
     tester,
   ) async {
-    final lines = _controller();
+    var identify = false;
+    final lines = _controller(
+      historyEntryOf: (anchor) => identify ? (anchor.line < 30 ? 1 : 2) : null,
+    );
     // 5, 10 ו-20 בפרק א, 40 בפרק ב: א, ב, א וגם א, א צמודים.
     await _visit(lines, [10, 40, 20, 50]);
+    identify = true;
     await _mount(
       tester,
       lines,
@@ -207,6 +215,24 @@ void main() {
       await lines.goForward();
       expect(lines.captureAnchor()!.line, expected);
     }
+  });
+
+  testWidgets('distinct headings with the same text remain selectable', (
+    tester,
+  ) async {
+    const first = TocEntry(id: 1, bookId: 1, text: 'פרק א', level: 1);
+    const second = TocEntry(id: 2, bookId: 1, text: 'פרק א', level: 1);
+    final lines = _controller(
+      historyEntryOf: (anchor) => anchor.line < 30 ? first : second,
+    );
+    await _visit(lines, [20, 40, 60]);
+    await _mount(tester, lines, describe: (_) => 'פרק א');
+    await tester.tap(_arrow());
+    await tester.pumpAndSettle();
+    expect(find.text('פרק א'), findsNWidgets(2));
+    await tester.tap(find.text('פרק א').last);
+    await tester.pumpAndSettle();
+    expect(lines.captureAnchor()!.line, 20);
   });
 
   testWidgets('opening reads the current middle entries', (tester) async {
