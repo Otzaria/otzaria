@@ -1106,6 +1106,7 @@ class TextBookSearchViewState extends State<TextBookSearchView>
               // אם זו כותרת קבוצה
               if (item.isHeader) {
                 return BlocBuilder<SettingsBloc, SettingsState>(
+                  buildWhen: SettingsState.changedForReader,
                   builder: (context, settingsState) {
                     return NavTreeHeader(
                       title: withHolyNamesSetting(item.header!, settingsState),
@@ -1119,6 +1120,7 @@ class TextBookSearchViewState extends State<TextBookSearchView>
               final resultListIndex = item.resultListIndex!;
               final lastResultListIndex = item.lastResultListIndex!;
               return BlocBuilder<SettingsBloc, SettingsState>(
+                buildWhen: SettingsState.changedForReader,
                 builder: (context, settingsState) {
                   final rowKey = (
                     settingsState,
