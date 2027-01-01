@@ -236,10 +236,13 @@ void main() {
           await mount(tester);
           await tester.pumpAndSettle();
           expect(update.status, UpdatStatus.availableWithChangelog);
+          // Bounded like the download waits of signed_ready_to_install_reset_test.dart:
+          // before the download Windows starts powershell.exe (Get-Acl), and its first
+          // start on a fresh CI runner takes seconds.
           await tester.runAsync(() async {
             update.startUpdate();
             await network.downloading.future.timeout(
-              const Duration(seconds: 10),
+              const Duration(minutes: 2),
             );
           });
           if (ready) await finishDownload(tester);
@@ -371,9 +374,10 @@ void main() {
         final checked = update.checkForUpdate();
         await tester.pumpAndSettle();
         expect(await checked, UpdatStatus.availableWithChangelog);
+        // Bounded by minutes for the same reason as above (powershell.exe on Windows).
         await tester.runAsync(() async {
           update.startUpdate();
-          await network.downloading.future.timeout(const Duration(seconds: 10));
+          await network.downloading.future.timeout(const Duration(minutes: 2));
         });
         await finishDownload(tester);
         await tester.pumpAndSettle();
