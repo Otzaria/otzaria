@@ -76,6 +76,7 @@ abstract class CommonMessages {
   // ── מצבי תצוגה (שגיאה / אין נתונים) ─────────────────────────────────────
   static const String loadFailed = 'אירעה שגיאה בטעינה';
   static const String noLibraryData = 'אין נתוני ספרייה להצגה';
+  static const String libraryMissing = 'לא נמצאה ספרייה';
   static const String unexpectedState = 'התרחש מצב לא צפוי';
   static const String pdfLoadFailed = 'טעינת קובץ ה-PDF נכשלה';
 

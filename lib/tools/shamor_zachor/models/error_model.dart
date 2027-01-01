@@ -1,3 +1,6 @@
+import 'package:otzaria/core/messages/common_messages.dart';
+import 'package:otzaria/data/constants/database_constants.dart';
+
 /// Enumeration of possible error types in Shamor Zachor
 enum ShamorZachorErrorType {
   /// Asset file not found
@@ -17,6 +20,9 @@ enum ShamorZachorErrorType {
 
   /// Permission denied
   permissionDenied,
+
+  /// אין ספרייה (seforim.db לא קיים): מצב, לא תקלה; נטען כשהספרייה מגיעה.
+  libraryMissing,
 
   /// Unknown error
   unknown,
@@ -69,6 +75,8 @@ class ShamorZachorError {
         return 'נתונים לא תקינים. אנא נסה שוב.';
       case ShamorZachorErrorType.permissionDenied:
         return 'אין הרשאה לבצע פעולה זו.';
+      case ShamorZachorErrorType.libraryMissing:
+        return CommonMessages.libraryMissing;
       case ShamorZachorErrorType.unknown:
         return 'אירעה שגיאה לא צפויה. אנא נסה שוב.';
     }
@@ -84,6 +92,7 @@ class ShamorZachorError {
       case ShamorZachorErrorType.parseError:
       case ShamorZachorErrorType.invalidData:
       case ShamorZachorErrorType.permissionDenied:
+      case ShamorZachorErrorType.libraryMissing:
       case ShamorZachorErrorType.unknown:
         return false;
     }
@@ -103,6 +112,8 @@ class ShamorZachorError {
         return 'נסה לרענן את הנתונים או התקן מחדש';
       case ShamorZachorErrorType.permissionDenied:
         return 'בדוק את הרשאות האפליקציה';
+      case ShamorZachorErrorType.libraryMissing:
+        return null;
       case ShamorZachorErrorType.unknown:
         return 'נסה שוב או פנה לתמיכה';
     }
@@ -128,6 +139,9 @@ class ShamorZachorError {
 
 /// Infer error type from exception
 ShamorZachorErrorType _inferErrorType(Object exception) {
+  if (exception is LibraryMissingError) {
+    return ShamorZachorErrorType.libraryMissing;
+  }
   final exceptionString = exception.toString().toLowerCase();
 
   if (exceptionString.contains('asset') || exceptionString.contains('file')) {
@@ -166,6 +180,8 @@ String _getDefaultMessage(ShamorZachorErrorType type) {
       return 'Invalid data';
     case ShamorZachorErrorType.permissionDenied:
       return 'Permission denied';
+    case ShamorZachorErrorType.libraryMissing:
+      return 'Library missing';
     case ShamorZachorErrorType.unknown:
       return 'Unknown error';
   }

@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
@@ -204,6 +205,12 @@ class GimatriaSearch {
         useWithKolel: useWithKolel,
       );
       all.addAll(results);
+    }
+    // אין ספרייה: אין מסד ואין תיקיות לחפש בהן. לא "לא נמצאו תוצאות".
+    if (all.isEmpty &&
+        !File(DatabaseConstants.getDatabasePath()).existsSync() &&
+        !folders.any((folder) => Directory(folder).existsSync())) {
+      throw LibraryMissingError();
     }
     return all;
   }

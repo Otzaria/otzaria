@@ -296,6 +296,9 @@ class ShamorZachorDataProvider with ChangeNotifier {
 
       if (!_isCurrent(generation)) return;
       if (_sqliteDataProvider?.repository == null) {
+        if (!await DatabaseConstants.databaseExists()) {
+          throw LibraryMissingError();
+        }
         throw Exception('Database repository not initialized');
       }
 

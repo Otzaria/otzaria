@@ -1183,7 +1183,7 @@ class SeforimBackend {
     check();
     if (_held) throw StateError('seforim.db is held for an external write');
     final dbPath = DatabaseConstants.getDatabasePath();
-    if (!File(dbPath).existsSync()) throw StateError('seforim.db not found');
+    if (!File(dbPath).existsSync()) throw LibraryMissingError();
     final dir = await indexDir();
     final lexicons = _load.phase(
       'lexicons',

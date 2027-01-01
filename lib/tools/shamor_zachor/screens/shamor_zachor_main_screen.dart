@@ -9,6 +9,7 @@ import 'package:logging/logging.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:collection/collection.dart';
+import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/messages/tools_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -25,6 +26,7 @@ import '../widgets/shamor_zachor_sidebar.dart';
 import '../widgets/category_books_grid.dart';
 import '../widgets/add_books_to_tracking_dialog.dart';
 import '../models/book_model.dart';
+import '../models/error_model.dart';
 import 'book_detail_screen.dart';
 
 import 'package:otzaria/settings/settings_exports.dart';
@@ -477,6 +479,9 @@ class _ShamorZachorMainScreenState extends State<ShamorZachorMainScreen>
                     final failed =
                         dataProvider.error != null ||
                         progressProvider.error != null;
+                    final libraryMissing =
+                        dataProvider.error?.type ==
+                        ShamorZachorErrorType.libraryMissing;
 
                     return Scaffold(
                       backgroundColor: Colors.transparent,
@@ -495,7 +500,11 @@ class _ShamorZachorMainScreenState extends State<ShamorZachorMainScreen>
                           return ToolScaffold(
                             centerContent: false,
                             loading: loading,
-                            loadError: failed ? 'שגיאה בטעינת הנתונים' : null,
+                            loadError: libraryMissing
+                                ? CommonMessages.libraryMissing
+                                : failed
+                                ? 'שגיאה בטעינת הנתונים'
+                                : null,
                             onRetry: () async {
                               if (dataProvider.error != null) {
                                 await dataProvider.loadAllData();
