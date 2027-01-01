@@ -182,6 +182,9 @@ class RenderSettings {
   /// האם לאפשר הדגשת חלקי מילים (ללא דרישת גבולות אסימון)
   final bool partialWordHighlight;
 
+  /// חיפוש ליטרלי מקומי אינו משתמש בתבנית שהוכנה לחיפוש באינדקס.
+  final bool localLiteralSearch;
+
   /// השורות הסמוכות כשגם הן שורות תוצאה: ביטוי שהמנוע מצא במעבר בין השורות
   /// מודגש גם בחלקו שבשורה הזו.
   final String? previousLineText;
@@ -215,6 +218,7 @@ class RenderSettings {
     this.justifyText = true,
     this.highlightYellowBackground = false,
     this.partialWordHighlight = false,
+    this.localLiteralSearch = false,
     this.previousLineText,
     this.nextLineText,
   });
@@ -243,6 +247,7 @@ class RenderSettings {
     bool justifyText = true,
     bool highlightYellowBackground = false,
     bool partialWordHighlight = false,
+    bool localLiteralSearch = false,
     String? previousLineText,
     String? nextLineText,
   }) {
@@ -274,6 +279,7 @@ class RenderSettings {
       justifyText: justifyText,
       highlightYellowBackground: highlightYellowBackground,
       partialWordHighlight: partialWordHighlight,
+      localLiteralSearch: localLiteralSearch,
       previousLineText: previousLineText,
       nextLineText: nextLineText,
     );
@@ -331,6 +337,7 @@ class RenderSettings {
     bool? justifyText,
     bool? highlightYellowBackground,
     bool? partialWordHighlight,
+    bool? localLiteralSearch,
     String? previousLineText,
     String? nextLineText,
   }) {
@@ -366,6 +373,7 @@ class RenderSettings {
       highlightYellowBackground:
           highlightYellowBackground ?? this.highlightYellowBackground,
       partialWordHighlight: partialWordHighlight ?? this.partialWordHighlight,
+      localLiteralSearch: localLiteralSearch ?? this.localLiteralSearch,
       previousLineText: previousLineText ?? this.previousLineText,
       nextLineText: nextLineText ?? this.nextLineText,
     );
@@ -402,6 +410,7 @@ class RenderSettings {
         justifyText == other.justifyText &&
         highlightYellowBackground == other.highlightYellowBackground &&
         partialWordHighlight == other.partialWordHighlight &&
+        localLiteralSearch == other.localLiteralSearch &&
         previousLineText == other.previousLineText &&
         nextLineText == other.nextLineText;
   }
@@ -436,6 +445,7 @@ class RenderSettings {
       justifyText,
       highlightYellowBackground,
       partialWordHighlight,
+      localLiteralSearch,
       previousLineText,
       nextLineText,
     ]);

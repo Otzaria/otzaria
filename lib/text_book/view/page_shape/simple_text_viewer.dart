@@ -1777,6 +1777,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       matchPolicy: widget.isMainText
           ? state.matchPolicy
           : SearchMatchPolicy.standard,
+      localLiteralSearch:
+          widget.isMainText && state.searchOrigin == InBookSearchOrigin.inBook,
       partialWordHighlight:
           widget.isMainText &&
           literalPartialWordMatch(
