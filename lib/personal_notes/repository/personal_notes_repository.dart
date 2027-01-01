@@ -426,15 +426,15 @@ class PersonalNotesRepository {
     return _database.listBooksWithNotes();
   }
 
-  /// הטקסט לקביעת מיקום של הערה. כשהוא לא נקרא, מספר השורה לבדו אינו מיקום,
-  /// וההערה נשארת בעורך.
+  /// הטקסט לקביעת מיקום של הערה. כשהוא לא נקרא, או שהספר אינו זמין, מספר
+  /// השורה לבדו אינו מיקום, וההערה נשארת בעורך עם המיקום השמור שלה.
   Future<NotesBookText> _bookForPlace(
     String bookId,
     int? categoryId, {
     PdfNoteAnchor? pdfAnchor,
   }) async {
     final book = await _loadBookText(bookId, categoryId: categoryId);
-    if (book.missing == NoteWithheld.loadFailed && pdfAnchor == null) {
+    if (book.missing != null && pdfAnchor == null) {
       throw StateError(NotesMessages.bookTextUnavailable);
     }
     return book;
