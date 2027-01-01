@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -132,7 +133,13 @@ void main() {
     await settle();
     expect(tab.navigationHistory.canGoBack, isTrue);
     expect(controller.pageNumber, isNot(saved.pageNumber));
-    await tester.tap(find.byKey(const ValueKey('pdf-back-location')));
+    // החלק הראשי של הכפתור המפוצל (במרכז שלו, במגע, עובר הקו שבין החלקים).
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('pdf-back-location')),
+        matching: find.byIcon(FluentIcons.bookmark_24_regular),
+      ),
+    );
     await settle();
     expectRestored(saved);
     expect(tab.navigationHistory.canGoBack, isFalse);

@@ -67,7 +67,6 @@ import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
-import 'package:otzaria/text_book/view/widgets/reader_back_button.dart';
 import 'package:otzaria/book_common/view/reading_history_tooltip.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/data/book_identity.dart';
@@ -1310,18 +1309,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         builder: (context, _) => _buildReaderAppBar(context, state),
       );
 
-  /// תיאור "קדימה" (גם כפתור וגם שורה ב"עוד"), או null כשאין לאן להתקדם.
-  String? _forwardTooltip(BuildContext context, TextBookLoaded state) {
-    final forward = widget.tab.lines.history.value.forward;
-    if (forward == null) return null;
-    return historyTooltip(
-      context,
-      widget.tab.describeReadingAnchor(state, forward),
-      'מעבר קדימה',
-      'מעבר קדימה אל {place}',
-    );
-  }
-
   Widget _buildReaderAppBar(BuildContext context, TextBookLoaded state) {
     return AppTopBar(
       minCenterWidth: ReaderNavCenter.minTitleWidth,
@@ -1330,40 +1317,20 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       mergeFoldedIntoTrailingMenu: true,
       leadingItems: [
         AppTopBarItem(widget: _buildMenuButton(context, state)),
-        AppTopBarItem(
-          priority: AppTopBarPriority.normal,
-          menuAction: AppTopBarMenuAction(
-            label: context.settingsText('חזרה למיקום הקודם'),
-            icon: FluentIcons.bookmark_24_regular,
-            onPressed: widget.tab.lines.history.value.back == null
-                ? null
-                : () => unawaited(widget.tab.lines.goBack()),
-          ),
-          widget: ReaderBackButton(
-            lines: widget.tab.lines,
+        ...readerHistoryItems(
+          context,
+          back: ReaderBackButton.lines(
+            widget.tab.lines,
             describe: (anchor) =>
                 widget.tab.describeReadingAnchor(state, anchor),
-            compact: AppDensity.of(context).isCompact,
           ),
+          forward: switch (widget.tab.lines.history.value.forward) {
+            final forward? => widget.tab.describeReadingAnchor(state, forward),
+            null => null,
+          },
+          onForward: () => unawaited(widget.tab.lines.goForward()),
+          backPriority: AppTopBarPriority.normal,
         ),
-        // "קדימה" צמוד ל"חזרה", כמו בדפדפן, ומופיע רק כשיש לאן להתקדם.
-        if (_forwardTooltip(context, state) case final forwardTooltip?)
-          AppTopBarItem(
-            priority: AppTopBarPriority.normal,
-            // ב"עוד" — אותה שורה כמו כשהכפתור היה בסרגל הפעולות.
-            menuAction: AppTopBarMenuAction(
-              label: forwardTooltip,
-              icon: FluentIcons.arrow_right_24_regular,
-              onPressed: () => unawaited(widget.tab.lines.goForward()),
-            ),
-            widget: BarButton.icon(
-              key: const ValueKey('reader-forward-location'),
-              icon: FluentIcons.arrow_right_24_regular,
-              tooltip: forwardTooltip,
-              onPressed: () => unawaited(widget.tab.lines.goForward()),
-              compact: AppDensity.of(context).isCompact,
-            ),
-          ),
         if (state.showPageShapeView)
           AppTopBarItem(
             // בחלונית צרה מאוד זה הראשון שעובר ל"עוד ⋮": הניווט והנעיצה קודמים.
@@ -1624,6 +1591,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           actionId: ToolbarActionId.textDisplay,
           toolbarWidth: BarSplitButton.toolbarWidth(
             AppDensity.of(context).isCompact,
+          ),
+          touchToolbarWidth: BarSplitButton.toolbarWidth(
+            AppDensity.of(context).isCompact,
+            touch: true,
           ),
           onPressed: () => toggleTextBookNikud(context, state, TextTarget.body),
         ),

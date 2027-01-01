@@ -10,7 +10,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
-import 'package:otzaria/text_book/view/widgets/reader_back_button.dart';
+import 'package:otzaria/text_book/view/text_book_screen.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/navigation/reader_nav_center.dart';
@@ -204,7 +204,8 @@ void main() {
       (tester) async {
         await _pumpReader(tester, Size(width, 640));
         final lines = tester
-            .widget<ReaderBackButton>(find.byType(ReaderBackButton))
+            .widget<TextBookViewerBloc>(find.byType(TextBookViewerBloc))
+            .tab
             .lines;
         final before = lines.captureAnchor()!.line;
         expect(await _arrowsInBar(tester, _readerArrows), isFalse);

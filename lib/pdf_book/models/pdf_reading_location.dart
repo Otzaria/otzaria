@@ -72,6 +72,10 @@ class PdfLocationHistory extends ChangeNotifier {
   PdfReadingLocation? get last => _locations.lastOrNull;
   PdfReadingLocation? get next => _forward.lastOrNull;
 
+  /// מיקומי החזרה, מהקרוב לרחוק.
+  List<PdfReadingLocation> get previous =>
+      List.unmodifiable(_locations.reversed);
+
   /// [at] — המיקום בעת השמירה; null כשאין היסטוריה.
   Map<String, Object>? toJson(PdfReadingLocation? Function() at) =>
       encodeReadingHistory(
@@ -111,6 +115,28 @@ class PdfLocationHistory extends ChangeNotifier {
   /// [current] נשמר לחזרה קדימה.
   PdfReadingLocation? takePrevious([PdfReadingLocation? current]) =>
       _travel(_locations, _forward, current);
+
+  /// האם [target] עדיין במקום [index] ב-[previous].
+  bool hasPreviousAt(int index, PdfReadingLocation target) {
+    final at = _locations.length - 1 - index;
+    return index >= 0 && at >= 0 && _locations[at] == target;
+  }
+
+  /// חוזר ל-[target], מקום [index] ב-[previous], כמו חזרות עוקבות; null
+  /// כשההיסטוריה השתנתה מאז שנלקח [previous].
+  PdfReadingLocation? takePreviousAt(
+    int index,
+    PdfReadingLocation target, [
+    PdfReadingLocation? current,
+  ]) {
+    if (!hasPreviousAt(index, target)) return null;
+    for (; index > 0; index--) {
+      final skipped = _locations.removeLast();
+      if (current != null && current != skipped) _push(_forward, current);
+      current = skipped;
+    }
+    return takePrevious(current);
+  }
 
   /// [current] נשמר לחזרה אחורה.
   PdfReadingLocation? takeNext([PdfReadingLocation? current]) =>

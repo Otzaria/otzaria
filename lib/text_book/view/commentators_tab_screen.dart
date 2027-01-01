@@ -1172,6 +1172,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
         tooltip: textDisplayBarTooltip(state.commentaryRemoveNikud),
         actionId: ToolbarActionId.textDisplay,
         toolbarWidth: BarSplitButton.toolbarWidth(isCompact),
+        touchToolbarWidth: BarSplitButton.toolbarWidth(isCompact, touch: true),
         onPressed: () =>
             toggleTextBookNikud(context, state, TextTarget.commentary),
       ),
