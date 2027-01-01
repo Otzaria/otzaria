@@ -143,29 +143,41 @@ class ReadingLayout {
   }
 }
 
-/// שורות השבירה של ספר במצב רציף: שורות ה-TOC בלבד.
-List<int> readingBreakLines(List<TocEntry> tableOfContents) => [
+/// שורות השבירה של ספר במצב רציף: שורות ה-TOC, ותחילת וסוף כל רצף של
+/// [hiddenLines] (#7861). כותרת מוסתרת אינה ב-TOC, ובלי השבירה הקטע שלה היה
+/// מצטרף לפסקה שלפניו ומוצג בתוכה.
+List<int> readingBreakLines(
+  List<TocEntry> tableOfContents, {
+  Set<int> hiddenLines = const {},
+}) => [
   for (final entry in flattenToc(tableOfContents)) entry.index,
+  for (final line in hiddenLines) ...[
+    if (!hiddenLines.contains(line - 1)) line,
+    if (!hiddenLines.contains(line + 1)) line + 1,
+  ],
 ];
 
 /// הפריסה הרציפה של ספר באורך [lineCount] עם [tableOfContents].
 ReadingLayout continuousReadingLayout({
   required int lineCount,
   required List<TocEntry> tableOfContents,
+  Set<int> hiddenLines = const {},
 }) => ReadingLayout.continuous(
   lineCount: lineCount,
-  breakLines: readingBreakLines(tableOfContents),
+  breakLines: readingBreakLines(tableOfContents, hiddenLines: hiddenLines),
 );
 
 class _LayoutMemo {
   _LayoutMemo(TextBookLoaded state, this.breakLines, this.layout)
     : bookTitle = state.book.title,
       lineCount = state.content.length,
-      tableOfContents = state.tableOfContents;
+      tableOfContents = state.tableOfContents,
+      hiddenLines = state.editionHiddenLines;
 
   final String bookTitle;
   final int lineCount;
   final List<TocEntry> tableOfContents;
+  final Set<int> hiddenLines;
 
   /// null במצב רגיל, שבו ה-TOC אינו משפיע.
   final List<int>? breakLines;
@@ -190,12 +202,17 @@ ReadingLayout readingLayoutOf(TextBookLoaded state) {
       memo.bookTitle == state.book.title &&
       memo.lineCount == state.content.length;
   if (sameBook &&
-      (!continuous || identical(memo.tableOfContents, state.tableOfContents))) {
+      (!continuous ||
+          identical(memo.tableOfContents, state.tableOfContents) &&
+              identical(memo.hiddenLines, state.editionHiddenLines))) {
     return memo.layout;
   }
 
   final breakLines = continuous
-      ? readingBreakLines(state.tableOfContents)
+      ? readingBreakLines(
+          state.tableOfContents,
+          hiddenLines: state.editionHiddenLines,
+        )
       : null;
   if (sameBook && listEquals(memo.breakLines, breakLines)) {
     slots[slot] = _LayoutMemo(state, breakLines, memo.layout);

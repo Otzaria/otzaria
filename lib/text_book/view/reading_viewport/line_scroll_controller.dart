@@ -696,6 +696,17 @@ class LineScrollController {
     _measure();
   }
 
+  /// מיקום הפריט של [target], או null כשאינו בתצוגה או בגובה אפס: שורה שאינה
+  /// מצוירת (קטע שמוסתר במהדורה, #7861) אינה המיקום, גם כשהקצה שלה על קו
+  /// העוגן.
+  ItemPosition? _paintedPositionOf(ReadingSegments segments, _Target target) {
+    final position = _positionOf(segments.layout.itemForLine(target.line));
+    return position != null &&
+            position.itemTrailingEdge > position.itemLeadingEdge
+        ? position
+        : null;
+  }
+
   ItemPosition? _positionOf(int item) => positionsListener.itemPositions.value
       .where((p) => p.index == item)
       .firstOrNull;
@@ -842,8 +853,7 @@ class LineScrollController {
   bool _restsAtOrAbove(ReadingSegments segments, _Target target) {
     final top = _positionOf(0);
     if (top == null || top.itemLeadingEdge < 0) return false;
-    final item = segments.layout.itemForLine(target.line);
-    final itemPosition = _positionOf(item);
+    final itemPosition = _paintedPositionOf(segments, target);
     if (itemPosition == null) return false;
     final edges = lineEdgesInViewport(
       segments,
@@ -883,7 +893,7 @@ class LineScrollController {
   }
 
   double? _edgeOf(ReadingSegments segments, _Target target) {
-    final itemPosition = _positionOf(segments.layout.itemForLine(target.line));
+    final itemPosition = _paintedPositionOf(segments, target);
     if (itemPosition == null) return null;
     final edges = lineEdgesInViewport(
       segments,
