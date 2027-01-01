@@ -51,24 +51,11 @@ ProcessedTorah processTorah(
   TikkunDecalogueTaam decalogueTaam = TikkunDecalogueTaam.merged,
   String methodId = '',
 }) {
-  final raw = <TikkunToken>[];
-  final order = TikkunData.booksOrder;
-
-  for (var i = 0; i < order.length; i++) {
-    final bookId = order[i];
-    final book = TikkunData.torahBooks[bookId];
-    final text = rawByBookId[bookId];
-    if (book == null || text == null) continue;
-    if (i > 0) raw.add(const TikkunToken(type: TikkunTokenType.bookBreak));
-    raw.addAll(
-      tokenizeBook(
-        text,
-        book.name,
-        tradition: tradition,
-        decalogueTaam: decalogueTaam,
-      ),
-    );
-  }
+  final raw = _tokenizeTorahBooks(
+    rawByBookId,
+    tradition: tradition,
+    decalogueTaam: decalogueTaam,
+  );
 
   final anchored = insertPageBreaks(
     raw,
@@ -105,88 +92,7 @@ ProcessedTorah processTorah(
   );
   // לפי העמודים עצמם: שורת שירה שחוצה עמוד נפתחת לפני מילת העוגן.
   if (pageStarts.isNotEmpty) {
-    final pages = buildOfficialPages(allLines, pageStarts, pageStarts.length);
-    final pageBudgets = [
-      for (var p = 0; p < pages.length; p++)
-        pageStarts[p] == null ? 1.0 : pageFactor(factors, p),
-    ];
-    double budgetOf(TikkunLine line, int p) =>
-        line.startTokenIdx >= 0 ? factors[line.startTokenIdx] : pageBudgets[p];
-    // כל דף רגיל ברוחב אחד. לא הרחב שבתקציבים — דפים בודדים צפופים בהרבה
-    // מהשאר והיו מרווחים את כל הספר; הם מכווצים בתצוגה, והשאר נסגר ברווחים.
-    final budgets = <double>[];
-    for (var p = 0; p < pages.length; p++) {
-      if (isShira[p]) continue;
-      var budget = 0.0;
-      for (final line in pages[p].lines) {
-        budget = math.max(budget, budgetOf(line, p));
-      }
-      if (budget > 0) budgets.add(budget);
-    }
-    budgets.sort();
-    final regularWidth = budgets.isEmpty
-        ? 1.0
-        : budgets[((budgets.length - 1) * _kRegularWidthPercentile).round()];
-    final display = [
-      for (var p = 0; p < pages.length; p++)
-        isShira[p] ? pageBudgets[p] : regularWidth,
-    ];
-    // דפי שירה סמוכים ברוחב אחד: הרחב שבתקציביהם, ולפחות זה שבו כל חצאי
-    // השיטין נכנסים — מניין שורות השירה אינו תלוי ברוחב.
-    for (var p = 0; p < display.length; p++) {
-      if (!isShira[p]) continue;
-      var end = p;
-      while (end + 1 < display.length && isShira[end + 1]) {
-        end++;
-      }
-      var shared = regularWidth;
-      var cells = 0.0;
-      var gaps = 0;
-      var prose = 0.0;
-      for (var k = p; k <= end; k++) {
-        prose = math.max(prose, display[k]);
-        for (final line in pages[k].lines) {
-          final row = tikkunManualCellsEm(line, widths);
-          if (row == null) continue;
-          cells = math.max(cells, row.cells);
-          gaps = math.max(gaps, row.gaps);
-        }
-      }
-      final gapEm = widths.setumaGapEm * gaps;
-      // הפרוזה שבדף השירה נדחסת כמו השירה; שירה שהמנוע אינו יודע את מידתה
-      // נשארת ברוחב שהעימוד נתן לה.
-      shared = math.max(
-        shared,
-        cells > 0 ? prose * kTikkunShiraMinCondense : prose,
-      );
-      shared = math.max(
-        shared,
-        (cells * kTikkunShiraMinCondense + gapEm * kTikkunShiraMinGapFactor) /
-            widths.lineWidthEm,
-      );
-      // הרווח נקבע לפי השורה הרחבה: מתכווץ כשצריך, ואז נדחסות האותיות; מתרחב
-      // כשיש מקום, כדי שהעודף לא ייפול בין המילים.
-      final gapFactor = gapEm == 0
-          ? 1.0
-          : ((shared * widths.lineWidthEm - cells) / gapEm).clamp(
-              kTikkunShiraMinGapFactor,
-              kTikkunShiraMaxGapFactor,
-            );
-      for (var k = p; k <= end; k++) {
-        for (final line in pages[k].lines) {
-          line.cellGapFactor = gapFactor;
-        }
-      }
-      display.fillRange(p, end + 1, shared);
-      p = end;
-    }
-    for (var p = 0; p < pages.length; p++) {
-      for (final line in pages[p].lines) {
-        line
-          ..widthFactor = display[p]
-          ..budgetFactor = budgetOf(line, p);
-      }
-    }
+    _setPageWidths(allLines, pageStarts, factors, isShira, widths, pageFactor);
   }
   annotateAliyotOnLines(tokens, allLines, bookStartTokenIdx);
   annotateCombinedAliyotOnLines(tokens, allLines, bookStartTokenIdx);
@@ -197,6 +103,137 @@ ProcessedTorah processTorah(
     bookStartTokenIdx: bookStartTokenIdx,
     pageStartTokenIdx: anchored.pageStarts,
   );
+}
+
+/// האסימונים של חמשת החומשים ברצף אחד, עם מעבר ספר בין ספר לספר.
+List<TikkunToken> _tokenizeTorahBooks(
+  Map<String, String> rawByBookId, {
+  required TikkunTradition tradition,
+  required TikkunDecalogueTaam decalogueTaam,
+}) {
+  final raw = <TikkunToken>[];
+  final order = TikkunData.booksOrder;
+
+  for (var i = 0; i < order.length; i++) {
+    final bookId = order[i];
+    final book = TikkunData.torahBooks[bookId];
+    final text = rawByBookId[bookId];
+    if (book == null || text == null) continue;
+    if (i > 0) raw.add(const TikkunToken(type: TikkunTokenType.bookBreak));
+    raw.addAll(
+      tokenizeBook(
+        text,
+        book.name,
+        tradition: tradition,
+        decalogueTaam: decalogueTaam,
+      ),
+    );
+  }
+  return raw;
+}
+
+/// רוחב התצוגה ותקציב הרוחב של כל שורה, לפי הדף שהיא בו.
+void _setPageWidths(
+  List<TikkunLine> allLines,
+  List<int?> pageStarts,
+  List<double> factors,
+  List<bool> isShira,
+  StamWidthModel widths,
+  double Function(List<double> perToken, int p) pageFactor,
+) {
+  final pages = buildOfficialPages(allLines, pageStarts, pageStarts.length);
+  final pageBudgets = [
+    for (var p = 0; p < pages.length; p++)
+      pageStarts[p] == null ? 1.0 : pageFactor(factors, p),
+  ];
+  double budgetOf(TikkunLine line, int p) =>
+      line.startTokenIdx >= 0 ? factors[line.startTokenIdx] : pageBudgets[p];
+  // כל דף רגיל ברוחב אחד. לא הרחב שבתקציבים — דפים בודדים צפופים בהרבה
+  // מהשאר והיו מרווחים את כל הספר; הם מכווצים בתצוגה, והשאר נסגר ברווחים.
+  final budgets = <double>[];
+  for (var p = 0; p < pages.length; p++) {
+    if (isShira[p]) continue;
+    var budget = 0.0;
+    for (final line in pages[p].lines) {
+      budget = math.max(budget, budgetOf(line, p));
+    }
+    if (budget > 0) budgets.add(budget);
+  }
+  budgets.sort();
+  final regularWidth = budgets.isEmpty
+      ? 1.0
+      : budgets[((budgets.length - 1) * _kRegularWidthPercentile).round()];
+  final display = [
+    for (var p = 0; p < pages.length; p++)
+      isShira[p] ? pageBudgets[p] : regularWidth,
+  ];
+  // דפי שירה סמוכים ברוחב אחד: הרחב שבתקציביהם, ולפחות זה שבו כל חצאי
+  // השיטין נכנסים — מניין שורות השירה אינו תלוי ברוחב.
+  _shareShiraPageWidths(display, isShira, pages, widths, regularWidth);
+  for (var p = 0; p < pages.length; p++) {
+    for (final line in pages[p].lines) {
+      line
+        ..widthFactor = display[p]
+        ..budgetFactor = budgetOf(line, p);
+    }
+  }
+}
+
+/// רוחב משותף ומקדם רווח משותף לכל רצף של דפי שירה סמוכים.
+void _shareShiraPageWidths(
+  List<double> display,
+  List<bool> isShira,
+  List<TikkunPage> pages,
+  StamWidthModel widths,
+  double regularWidth,
+) {
+  for (var p = 0; p < display.length; p++) {
+    if (!isShira[p]) continue;
+    var end = p;
+    while (end + 1 < display.length && isShira[end + 1]) {
+      end++;
+    }
+    var shared = regularWidth;
+    var cells = 0.0;
+    var gaps = 0;
+    var prose = 0.0;
+    for (var k = p; k <= end; k++) {
+      prose = math.max(prose, display[k]);
+      for (final line in pages[k].lines) {
+        final row = tikkunManualCellsEm(line, widths);
+        if (row == null) continue;
+        cells = math.max(cells, row.cells);
+        gaps = math.max(gaps, row.gaps);
+      }
+    }
+    final gapEm = widths.setumaGapEm * gaps;
+    // הפרוזה שבדף השירה נדחסת כמו השירה; שירה שהמנוע אינו יודע את מידתה
+    // נשארת ברוחב שהעימוד נתן לה.
+    shared = math.max(
+      shared,
+      cells > 0 ? prose * kTikkunShiraMinCondense : prose,
+    );
+    shared = math.max(
+      shared,
+      (cells * kTikkunShiraMinCondense + gapEm * kTikkunShiraMinGapFactor) /
+          widths.lineWidthEm,
+    );
+    // הרווח נקבע לפי השורה הרחבה: מתכווץ כשצריך, ואז נדחסות האותיות; מתרחב
+    // כשיש מקום, כדי שהעודף לא ייפול בין המילים.
+    final gapFactor = gapEm == 0
+        ? 1.0
+        : ((shared * widths.lineWidthEm - cells) / gapEm).clamp(
+            kTikkunShiraMinGapFactor,
+            kTikkunShiraMaxGapFactor,
+          );
+    for (var k = p; k <= end; k++) {
+      for (final line in pages[k].lines) {
+        line.cellGapFactor = gapFactor;
+      }
+    }
+    display.fillRange(p, end + 1, shared);
+    p = end;
+  }
 }
 
 /// רוחב שורת תאים ב-em: [cells] — בשורה מיושרת התא הרחב מנורמל לשורה שלמה,
