@@ -36,6 +36,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_dispatcher.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
+import 'package:otzaria/shortcuts/shortcut_recording.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/utils/ui/fullscreen_helper.dart';
 import 'package:otzaria/settings/settings_exports.dart';
@@ -116,7 +117,9 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
   bool get _isActiveWindow => mounted && AppWindowKeys.isActiveWindow(context);
 
   KeyEventResult _handleLateKeyEvent(KeyEvent event) {
-    if (!_isActiveWindow) return KeyEventResult.ignored;
+    if (!_isActiveWindow || ShortcutRecording.isActive) {
+      return KeyEventResult.ignored;
+    }
     final focusContext = FocusManager.instance.primaryFocus?.context;
     final route = focusContext == null ? null : ModalRoute.of(focusContext);
     if (route != null &&
@@ -184,7 +187,9 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
 
   /// בעריכת טקסט השדה קודם, והקיצור הדינמי נבדק רק ב-late handler.
   KeyEventResult _handleEarlyKeyEvent(KeyEvent event) {
-    if (!_isActiveWindow) return KeyEventResult.ignored;
+    if (!_isActiveWindow || ShortcutRecording.isActive) {
+      return KeyEventResult.ignored;
+    }
     if (event is KeyRepeatEvent && event.physicalKey == _earlyShortcutKey) {
       return KeyEventResult.handled;
     }
@@ -721,8 +726,9 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
 
     if (!includeFixedShortcuts) return KeyEventResult.ignored;
 
-    // Ctrl+Tab, Ctrl+1..9, Alt+1, F11 ו-Esc מוצגים בהגדרות בכרטיס "קיצורים קבועים"
-    // (shortcuts_settings_tab.dart) — שינוי כאן מחייב עדכון גם שם.
+    // Ctrl+Tab, Ctrl+1..9, Alt+1, F9, F11 ו-Esc מוצגים בהגדרות כקיצורים קבועים
+    // (shortcut_catalog.dart) — שינוי כאן מחייב עדכון גם שם.
+
     // Ctrl+Tab / Ctrl+Shift+Tab - מעבר בין טאבים.
     // לא משתמשים ב-matchesShortcut כדי לא להפוך ל-Cmd ב-Mac: Cmd+Tab
     // שמור למערכת ההפעלה, ולכן ב-Mac נשארים עם Ctrl פיזי (זמין שם).

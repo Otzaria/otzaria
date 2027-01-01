@@ -765,7 +765,8 @@
       "key-rejected-official-packages",
       "key-saved-alternative-words",
       "key-tabs",
-      "key-workspaces"
+      "key-workspaces",
+      "keyboard-shortcut-preferences-v1"
     ]
   },
   "manifest": {

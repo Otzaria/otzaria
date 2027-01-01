@@ -39,6 +39,9 @@ class SettingsSearchEntry {
   /// תוצאה שהכרטיס שלה לא מוצג אינה מוצעת (#7153). null = תמיד מוצג.
   final bool Function(BuildContext context)? isShown;
 
+  /// false: התיאור מוצג אבל אינו מחופש (למשל שם הנושא של קיצור).
+  final bool searchSubtitle;
+
   const SettingsSearchEntry({
     required this.id,
     required this.title,
@@ -49,6 +52,7 @@ class SettingsSearchEntry {
     this.expandSection,
     this.args = const {},
     this.isShown,
+    this.searchSubtitle = true,
   });
 
   /// הכותרת בשפת התצוגה, עם [args] מתורגמים.
@@ -80,7 +84,7 @@ class SettingsSearchEntry {
         language,
         () => SettingsSearchTexts._(
           normalize(titleIn(language)),
-          normalize(subtitleIn(language)),
+          searchSubtitle ? normalize(subtitleIn(language)) : '',
           [
             for (final keyword in keywords)
               normalize(resolveSettingsText(keyword, language: language)),

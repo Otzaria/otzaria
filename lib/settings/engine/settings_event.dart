@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
+import 'package:otzaria/shortcuts/shortcut_change.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 
 abstract class SettingsEvent extends Equatable {
@@ -330,16 +333,29 @@ class UpdateSearchShowPreview extends SettingsEvent {
   List<Object?> get props => [searchShowPreview];
 }
 
-class ResetShortcuts extends SettingsEvent {}
+/// שינוי בקיצורים. השינויים נשמרים בזה אחר זה, ו-[resolve] נקרא רק כשמגיע תורו:
+/// כך הוא מחושב מול מה ששמור באמת, גם אם חלון אחר שינה משהו בינתיים.
+class ChangeShortcuts extends SettingsEvent {
+  ChangeShortcuts(this.resolve, {this.onSaved});
 
-class UpdateShortcut extends SettingsEvent {
-  final String key;
-  final String value;
+  /// `null` = אין מה לשמור.
+  final ShortcutChange? Function() resolve;
 
-  const UpdateShortcut(this.key, this.value);
+  /// נקרא אחרי שמירה שהצליחה, לפני שהשינוי הבא בתור מחושב.
+  final void Function(ShortcutChange change)? onSaved;
+
+  final Completer<ShortcutChange?> _completer = Completer();
+
+  /// מה שנשמר (או היה שמור כבר). שגיאה = השמירה נכשלה ודבר לא השתנה.
+  Future<ShortcutChange?> get saved => _completer.future;
+
+  void complete(ShortcutChange? change) => _completer.complete(change);
+
+  void fail(Object error, StackTrace stackTrace) =>
+      _completer.completeError(error, stackTrace);
 
   @override
-  List<Object?> get props => [key, value];
+  List<Object?> get props => [_completer];
 }
 
 class UpdateEnablePerBookSettings extends SettingsEvent {

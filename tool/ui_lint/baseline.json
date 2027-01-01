@@ -150,10 +150,6 @@
       "lib/settings/panels/tools_management_panel.dart": [
         {"scope":"_AnimatedPluginMoveWrapperState.build","fp":"0997b441","n":1}
       ],
-      "lib/settings/search/settings_search_results_view.dart": [
-        {"scope":"_HighlightedText.build","fp":"82cb4554","n":1},
-        {"scope":"_SearchResultTile.build","fp":"f3629575","n":1}
-      ],
       "lib/settings/tabs/about_settings_tab.dart": [
         {"scope":"_ClosingQuote.build","fp":"61a39db6","n":1},
         {"scope":"_ClosingQuote.build","fp":"9dd646fd","n":2},
@@ -362,12 +358,6 @@
       "lib/settings/panels/user_import_files_dialog.dart": [
         {"scope":"_ImportFileRow.build","fp":"1a491541","n":1}
       ],
-      "lib/shortcuts/view/custom_shortcut_dialog.dart": [
-        {"scope":"_CustomShortcutDialogState.build","fp":"1a491541","n":1},
-        {"scope":"_CustomShortcutDialogState.build","fp":"2d3a28a0","n":1},
-        {"scope":"_CustomShortcutDialogState.build","fp":"37c97e5b","n":1},
-        {"scope":"_CustomShortcutDialogState.build","fp":"503c9e50","n":1}
-      ],
       "lib/tabs/view/pane_drag_handle.dart": [
         {"scope":"_PaneDragFeedback.build","fp":"a9c1e30c","n":1}
       ],
@@ -553,9 +543,7 @@
         {"scope":"_StatusBadges._badge","fp":"ff7e0700","n":1}
       ],
       "lib/settings/search/settings_search_results_view.dart": [
-        {"scope":"SettingsSearchResultsView.build","fp":"06da8626","n":1},
-        {"scope":"_SearchResultTile.build","fp":"2845e43e","n":1},
-        {"scope":"_SearchResultTile.build","fp":"46ceb5a2","n":1}
+        {"scope":"SettingsSearchResultsView.build","fp":"06da8626","n":1}
       ],
       "lib/settings/tabs/about_settings_tab.dart": [
         {"scope":"AboutSettingsTab._buildHeader","fp":"0a33fdc3","n":1},
@@ -900,9 +888,6 @@
         {"scope":"_ClosingQuote.build","fp":"fdf7b8de","n":1},
         {"scope":"_InfoChip.build","fp":"86f041c4","n":1},
         {"scope":"_MemorialCard.build","fp":"f5e8a1bc","n":1}
-      ],
-      "lib/shortcuts/view/custom_shortcut_dialog.dart": [
-        {"scope":"_CustomShortcutDialogState.build","fp":"fdf7b8de","n":1}
       ],
       "lib/tools/calendar/widgets/calendar_top_bar.dart": [
         {"scope":"_CalendarTopBarState._buildGoogleSyncStatus","fp":"87f04357","n":1}

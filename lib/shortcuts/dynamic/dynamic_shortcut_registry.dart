@@ -1,3 +1,5 @@
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -11,7 +13,7 @@ import 'package:otzaria/shortcuts/shortcut_validator.dart';
 /// ומדווחת ל-[ShortcutValidator] כדי שזיהוי הקונפליקטים ומסך הקיצורים
 /// יכירו בה כמו בכל קיצור אחר.
 class DynamicShortcutRegistry extends ChangeNotifier {
-  static const String settingsKey = 'key-dynamic-shortcuts';
+  static const String settingsKey = ShortcutPreferences.dynamicKey;
   static const int maxShortcuts = 64;
 
   static final DynamicShortcutRegistry instance = DynamicShortcutRegistry._();
@@ -43,37 +45,41 @@ class DynamicShortcutRegistry extends ChangeNotifier {
     return null;
   }
 
-  /// מוסיף או מחליף (לפי id).
-  void put(DynamicShortcut shortcut) {
-    _ensureLoaded();
-    final index = _shortcuts.indexWhere((s) => s.id == shortcut.id);
-    if (index >= 0) {
-      _shortcuts[index] = shortcut;
-    } else {
-      if (_shortcuts.length >= maxShortcuts) {
-        throw StateError('too many dynamic shortcuts');
-      }
-      _shortcuts.add(shortcut);
+  /// מחליף את הרשימה בזיכרון במה שכבר נשמר תחת [settingsKey].
+  void adopt(List<DynamicShortcut> shortcuts) {
+    _loaded = true;
+    final next = [...shortcuts];
+    _shortcuts
+      ..clear()
+      ..addAll(next);
+    _syncValidator();
+    notifyListeners();
+  }
+
+  @visibleForTesting
+  Future<void> replaceAll(List<DynamicShortcut> shortcuts) {
+    adopt(shortcuts);
+    if (!persist) return Future.value();
+    final raw = encode(shortcuts);
+    if (!Settings.containsKey(ShortcutPreferences.storageKey)) {
+      return Settings.setValue(settingsKey, raw);
     }
-    _commit();
+    return ShortcutPreferences.update(
+      (preferences) => preferences[settingsKey] = raw,
+    );
   }
 
-  void remove(String id) {
-    _ensureLoaded();
-    _shortcuts.removeWhere((s) => s.id == id);
-    _commit();
-  }
-
-  void clear() {
-    _ensureLoaded();
-    _shortcuts.clear();
-    _commit();
-  }
+  @visibleForTesting
+  void clear() => replaceAll(const []);
 
   /// מזהה חדש ייחודי.
   String newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36);
 
-  /// טוען מ-JSON גולמי (לבדיקות ולגיבוי).
+  /// קורא שוב את מה ששמור, אחרי שההגדרות אופסו או שוחזרו מגיבוי.
+  void reload() =>
+      loadFromJson(ShortcutPreferences.value(settingsKey) as String? ?? '');
+
+  /// טוען מ-JSON גולמי.
   void loadFromJson(String raw) {
     _parse(raw);
     notifyListeners();
@@ -99,22 +105,16 @@ class DynamicShortcutRegistry extends ChangeNotifier {
     _syncValidator();
   }
 
-  String toJsonString() => jsonEncode([for (final s in _shortcuts) s.toJson()]);
+  /// מה שנשמר תחת [settingsKey].
+  static String encode(List<DynamicShortcut> shortcuts) =>
+      jsonEncode([for (final s in shortcuts) s.toJson()]);
 
   void _ensureLoaded() {
     if (_loaded) return;
     _loaded = true;
     if (!persist) return;
     // בלי notifyListeners: הטעינה העצלה קורית בתוך build.
-    _parse(Settings.getValue<String>(settingsKey) ?? '');
-  }
-
-  void _commit() {
-    if (persist) {
-      Settings.setValue(settingsKey, toJsonString());
-    }
-    _syncValidator();
-    notifyListeners();
+    _parse(ShortcutPreferences.value(settingsKey) as String? ?? '');
   }
 
   void _syncValidator() {

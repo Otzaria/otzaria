@@ -20,6 +20,11 @@ import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/settings_exports.dart';
+import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut.dart';
+import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
+import 'package:otzaria/shortcuts/shortcut_change.dart';
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
+import 'package:otzaria/shortcuts/shortcut_undo_history.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 
@@ -169,6 +174,36 @@ void main() {
     expect(Settings.containsKey(TocExpansionSettings.autoExpandKey), isFalse);
     expect(TocExpansionSettings.autoExpand.value, isTrue);
     expect(TocExpansionSettings.loadLevel(), isNull);
+  });
+
+  test('הקיצורים הדינמיים ששוחזרו נטענים, וביטול ישן אינו דורס אותם', () async {
+    DynamicShortcut shortcut(String id) => DynamicShortcut(
+      id: id,
+      key: '',
+      kind: DynamicShortcutKind.setTextDisplay,
+      change: const DynamicDisplayChange(nikud: DynamicMarkChange.hide),
+    );
+    final settings = SettingsBloc(repository: SettingsRepository());
+    addTearDown(settings.close);
+    final registry = DynamicShortcutRegistry.instance;
+    addTearDown(registry.clear);
+    await registry.replaceAll([shortcut('old')]);
+    await ShortcutUndoHistory.save(
+      settings,
+      () => ShortcutChange.removeDynamic(shortcut('old')),
+    );
+
+    await ShortcutPreferences.update((preferences) {
+      preferences[DynamicShortcutRegistry.settingsKey] =
+          DynamicShortcutRegistry.encode([shortcut('restored')]);
+    });
+    expect(registry.shortcuts, isEmpty);
+    expect(ShortcutUndoHistory.isEmpty, isFalse);
+
+    await resetRuntimeStateAfterSettingsReset();
+
+    expect([for (final item in registry.shortcuts) item.id], ['restored']);
+    expect(ShortcutUndoHistory.isEmpty, isTrue);
   });
 
   for (final restored in [false, true]) {

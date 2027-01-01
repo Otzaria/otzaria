@@ -84,8 +84,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<UpdateCopyHeaderFormat>(_onUpdateCopyHeaderFormat);
     on<UpdateBookSortOrder>(_onUpdateBookSortOrder, transformer: sequential());
     on<UpdateSearchShowPreview>(_onUpdateSearchShowPreview);
-    on<ResetShortcuts>(_onResetShortcuts);
-    on<UpdateShortcut>(_onUpdateShortcut);
+    on<ChangeShortcuts>(_onChangeShortcuts, transformer: sequential());
     on<UpdateEnablePerBookSettings>(_onUpdateEnablePerBookSettings);
     on<UpdatePdfBookViewByDefault>(_onUpdatePdfBookViewByDefault);
     on<UpdateOfflineMode>(_onUpdateOfflineMode);
@@ -846,30 +845,22 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     emit(state.copyWith(searchShowPreview: event.searchShowPreview));
   }
 
-  Future<void> _onResetShortcuts(
-    ResetShortcuts event,
+  Future<void> _onChangeShortcuts(
+    ChangeShortcuts event,
     Emitter<SettingsState> emit,
   ) async {
-    await _repository.resetShortcuts();
-    final shortcuts = await _repository.getShortcuts();
-    emit(
-      state.copyWith(
-        shortcuts: Map<String, String>.unmodifiable(shortcuts),
-      ),
-    );
-  }
-
-  Future<void> _onUpdateShortcut(
-    UpdateShortcut event,
-    Emitter<SettingsState> emit,
-  ) async {
-    await _repository.updateShortcut(event.key, event.value);
-    final shortcuts = await _repository.getShortcuts();
-    emit(
-      state.copyWith(
-        shortcuts: Map<String, String>.unmodifiable(shortcuts),
-      ),
-    );
+    try {
+      final change = event.resolve();
+      if (change != null && !change.isEmpty) {
+        await _repository.saveShortcutChange(change);
+        event.onSaved?.call(change);
+        emit(state.copyWith(shortcuts: _repository.readShortcuts()));
+      }
+      event.complete(change);
+    } catch (error, stackTrace) {
+      addError(error, stackTrace);
+      event.fail(error, stackTrace);
+    }
   }
 
   Future<void> _onUpdateTextDisplayPolicy(

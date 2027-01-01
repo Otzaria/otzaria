@@ -32,6 +32,7 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
+import 'package:otzaria/shortcuts/shortcut_recording.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
@@ -1415,6 +1416,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   }
 
   bool _handleCommentaryKeyEvent(KeyEvent event) {
+    // המאזין גלובלי ופועל גם מאחורי דיאלוג; בהקלטה המקש שייך לחלון שלה.
+    if (ShortcutRecording.isActive) return false;
     if (!AppWindowKeys.isActiveWindow(context)) return false;
     // טאב רקע (TickerMode כבוי) נשאר חי; בחירה ישנה בו לא תחטוף קיצורים.
     if (!TickerMode.getValuesNotifier(context).value.enabled) return false;

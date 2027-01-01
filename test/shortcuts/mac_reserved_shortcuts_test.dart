@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
+import 'package:otzaria/shortcuts/shortcut_preferences.dart';
 
 import '../helpers/memory_settings_cache.dart';
 
@@ -74,8 +75,8 @@ void main() {
 
       await repository.removeUnrecognizedShortcuts();
 
-      expect(cache.getString(historyKey), isNull);
-      expect((await repository.getShortcuts())[historyKey], 'ctrl+y');
+      expect(ShortcutPreferences.value(historyKey), isNull);
+      expect(repository.readShortcuts()[historyKey], 'ctrl+y');
     });
 
     test('אינו נוגע באותו ערך מחוץ ל-Mac', () async {

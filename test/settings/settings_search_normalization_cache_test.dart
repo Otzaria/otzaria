@@ -20,7 +20,7 @@ int _referenceScore(
     } else if (t.contains(query)) {
       score += 40;
     }
-    if (n(subtitle).contains(query)) score += 15;
+    if (entry.searchSubtitle && n(subtitle).contains(query)) score += 15;
     if (keywords.map(n).any((k) => k.contains(query))) score += 10;
     return score;
   }
