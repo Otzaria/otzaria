@@ -5,14 +5,13 @@
 /// (ניקוד וטעמים במקומם) במקום כתמונה של הדף.
 library;
 
-import 'dart:collection';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:otzaria/theme/app_fonts.dart';
-import 'package:otzaria/tools/tikkun_korim/engine/verse_range_slicer.dart';
+import 'package:otzaria/tools/tikkun_korim/export/tikkun_export_options.dart';
+import 'package:otzaria/tools/tikkun_korim/export/tikkun_export_pagination.dart';
 import 'package:otzaria/tools/tikkun_korim/export/tikkun_pdf_writer.dart';
 import 'package:otzaria/tools/tikkun_korim/export/tikkun_vector_ops.dart';
 import 'package:otzaria/tools/tikkun_korim/models/tikkun_models.dart';
@@ -21,324 +20,29 @@ import 'package:otzaria/tools/tikkun_korim/settings/tikkun_settings.dart';
 import 'package:otzaria/tools/tikkun_korim/view/tikkun_render_metrics.dart';
 import 'package:otzaria/tools/tikkun_korim/view/widgets/reader_page.dart';
 import 'package:otzaria/tools/tikkun_korim/view/widgets/reader_row.dart';
-import 'package:pdf/pdf.dart' show PdfPageFormat;
+
+export 'package:otzaria/tools/tikkun_korim/export/tikkun_export_column_selection.dart'
+    show
+        selectTikkunExportColumns,
+        sliceTikkunBookColumns,
+        sliceTikkunParashaColumns,
+        tikkunParashaColumnRange,
+        tikkunVerseDomain;
+export 'package:otzaria/tools/tikkun_korim/export/tikkun_export_options.dart'
+    show
+        TikkunExportColumns,
+        TikkunExportMode,
+        TikkunExportOptions,
+        TikkunExportScope;
+export 'package:otzaria/tools/tikkun_korim/export/tikkun_export_pagination.dart'
+    show TikkunLineRange, paginateTikkunLines;
 
 /// שוליים בכל צד — 1 ס"מ, כמו בתוסף.
 const double kTikkunExportMarginPt = 28.35;
 
-/// מצב העימוד של הייצוא.
-enum TikkunExportMode {
-  /// כל טור של השיטה (42/51 שורות) מוקטן לדף PDF אחד.
-  originalPages,
-
-  /// השורות זורמות וממלאות כל דף עד סופו; מעבר דף רק בין שורות.
-  flow,
-}
-
-/// אילו טורים ייכללו בייצוא.
-enum TikkunExportColumns { both, stamOnly, nikudOnly }
-
-/// היקף הייצוא.
-enum TikkunExportScope {
-  /// הטור המוצג כרגע.
-  currentColumn,
-
-  /// כל הטורים של הקריאה הנוכחית (פרשה / הפטרה / פרק); בתורה — החומש.
-  all,
-
-  /// כל חמשת החומשים.
-  wholeTorah,
-
-  /// טווח טורים שנבחר.
-  range,
-
-  /// טווח פרקים ופסוקים.
-  verseRange,
-
-  /// העמודים השלמים של הפרשה הנוכחית — [TikkunExportOptions.parashaFromColumn]
-  /// עד [TikkunExportOptions.parashaToColumn].
-  parasha,
-}
-
-@immutable
-class TikkunExportOptions {
-  final TikkunExportScope scope;
-  final TikkunExportMode mode;
-  final PdfPageFormat pageFormat;
-  final TikkunExportColumns columns;
-
-  /// טווח הטורים (0-based, כולל) — רלוונטי רק ב-[TikkunExportScope.range].
-  final int fromColumn;
-  final int toColumn;
-
-  /// טווח הפסוקים (כולל) — רלוונטי רק ב-[TikkunExportScope.verseRange].
-  final int fromChapter;
-  final int fromVerse;
-  final int toChapter;
-  final int toVerse;
-
-  /// טווח העמודים של הפרשה (0-based, כולל) — רלוונטי רק ב-[TikkunExportScope.parasha].
-  final int parashaFromColumn;
-  final int parashaToColumn;
-
-  const TikkunExportOptions({
-    this.scope = TikkunExportScope.currentColumn,
-    this.mode = TikkunExportMode.originalPages,
-    this.pageFormat = PdfPageFormat.a4,
-    this.columns = TikkunExportColumns.both,
-    this.fromColumn = 0,
-    this.toColumn = 0,
-    this.fromChapter = 1,
-    this.fromVerse = 1,
-    this.toChapter = 1,
-    this.toVerse = 1,
-    this.parashaFromColumn = 0,
-    this.parashaToColumn = 0,
-  });
-
-  TikkunExportOptions copyWith({
-    TikkunExportScope? scope,
-    TikkunExportMode? mode,
-    PdfPageFormat? pageFormat,
-    TikkunExportColumns? columns,
-    int? fromColumn,
-    int? toColumn,
-    int? fromChapter,
-    int? fromVerse,
-    int? toChapter,
-    int? toVerse,
-    int? parashaFromColumn,
-    int? parashaToColumn,
-  }) => TikkunExportOptions(
-    scope: scope ?? this.scope,
-    mode: mode ?? this.mode,
-    pageFormat: pageFormat ?? this.pageFormat,
-    columns: columns ?? this.columns,
-    fromColumn: fromColumn ?? this.fromColumn,
-    toColumn: toColumn ?? this.toColumn,
-    fromChapter: fromChapter ?? this.fromChapter,
-    fromVerse: fromVerse ?? this.fromVerse,
-    toChapter: toChapter ?? this.toChapter,
-    toVerse: toVerse ?? this.toVerse,
-    parashaFromColumn: parashaFromColumn ?? this.parashaFromColumn,
-    parashaToColumn: parashaToColumn ?? this.parashaToColumn,
-  );
-
-  bool get hideStam => columns == TikkunExportColumns.nikudOnly;
-  bool get hideNikud => columns == TikkunExportColumns.stamOnly;
-}
-
-/// בוחר מתוך [columns] את הטורים שנכללים ב-[options].
-///
-/// [currentColumn] הוא הטור המוצג, ומשמש רק ב-[TikkunExportScope.currentColumn].
-List<List<TikkunLine>> selectTikkunExportColumns(
-  List<List<TikkunLine>> columns,
-  TikkunExportOptions options,
-  int currentColumn,
-) {
-  if (columns.isEmpty) return const [];
-  final last = columns.length - 1;
-  return switch (options.scope) {
-    TikkunExportScope.all || TikkunExportScope.wholeTorah => columns,
-    TikkunExportScope.currentColumn => [columns[currentColumn.clamp(0, last)]],
-    TikkunExportScope.range => _columnSpan(
-      columns,
-      options.fromColumn,
-      options.toColumn,
-    ),
-    TikkunExportScope.parasha => _columnSpan(
-      columns,
-      options.parashaFromColumn,
-      options.parashaToColumn,
-    ),
-    TikkunExportScope.verseRange => _sliceColumnsByVerses(columns, options),
-  };
-}
-
-List<List<TikkunLine>> _columnSpan(
-  List<List<TikkunLine>> columns,
-  int fromColumn,
-  int toColumn,
-) {
-  final last = columns.length - 1;
-  final from = fromColumn.clamp(0, last);
-  final to = toColumn.clamp(from, last);
-  return columns.sublist(from, to + 1);
-}
-
-/// טווח העמודים השלמים (0-based, כולל) של [parasha]: מעמוד פתיחתה ועד העמוד
-/// שלפני פתיחת הפרשה הבאה — או עמוד הפתיחה עצמו כשהיא נפתחת באמצעו.
-/// `null` כשהפרשה אינה נמצאת.
-({int from, int to})? tikkunParashaColumnRange(
-  List<List<TikkunLine>> columns,
-  String parasha,
-) {
-  int? from;
-  for (var c = 0; c < columns.length; c++) {
-    final column = columns[c];
-    for (var i = 0; i < column.length; i++) {
-      final name = column[i].parashaName;
-      if (name == null) continue;
-      if (from == null) {
-        if (name == parasha) from = c;
-      } else if (name != parasha) {
-        return (from: from, to: i > 0 || c == from ? c : c - 1);
-      }
-    }
-  }
-  return from == null ? null : (from: from, to: columns.length - 1);
-}
-
-/// שורות [parasha] בלבד: משורת פתיחתה ועד פתיחת הפרשה הבאה; טורים ריקים נשמטים.
-List<List<TikkunLine>> sliceTikkunParashaColumns(
-  List<List<TikkunLine>> columns,
-  String parasha,
-) {
-  var started = false;
-  final result = <List<TikkunLine>>[];
-  for (final column in columns) {
-    final kept = <TikkunLine>[];
-    for (final line in column) {
-      final name = line.parashaName;
-      if (!started && name == parasha) started = true;
-      if (started && name != null && name != parasha) {
-        if (kept.isNotEmpty) result.add(kept);
-        return result;
-      }
-      if (started) kept.add(line);
-    }
-    if (kept.isNotEmpty) result.add(kept);
-  }
-  return result;
-}
-
-/// השורות שבטווח הפסוקים, לפי הפרק והפסוק הרצים; טורים שנותרו ריקים נשמטים.
-List<List<TikkunLine>> _sliceColumnsByVerses(
-  List<List<TikkunLine>> columns,
-  TikkunExportOptions options,
-) {
-  var ch = 1;
-  var vs = 1;
-  final result = <List<TikkunLine>>[];
-  for (final column in columns) {
-    final kept = <TikkunLine>[];
-    for (final line in column) {
-      final fromCh = line.sourceFromChapter ?? line.firstChapterNum ?? ch;
-      final fromVs = line.sourceFromVerse ?? line.firstVerseNum ?? vs;
-      final toCh = line.sourceToChapter ?? fromCh;
-      final toVs = line.sourceToVerse ?? fromVs;
-      ch = toCh;
-      vs = toVs;
-      final startsBeforeEnd =
-          compareVerse(fromCh, fromVs, options.toChapter, options.toVerse) <= 0;
-      final endsAfterStart =
-          compareVerse(toCh, toVs, options.fromChapter, options.fromVerse) >= 0;
-      if (startsBeforeEnd && endsAfterStart) {
-        kept.add(line);
-      }
-    }
-    if (kept.isNotEmpty) result.add(kept);
-  }
-  return result;
-}
-
-/// חותך את טורי התורה לחומש אחד: מהשורה שבה מתחילה [firstParasha] ועד השורה
-/// שבה מתחילה [nextBookFirstParasha] (או הסוף). טורים ריקים נשמטים; כשהפרשה
-/// הראשונה אינה נמצאת מוחזרים כל הטורים.
-List<List<TikkunLine>> sliceTikkunBookColumns(
-  List<List<TikkunLine>> columns, {
-  required String firstParasha,
-  String? nextBookFirstParasha,
-}) {
-  var started = false;
-  final result = <List<TikkunLine>>[];
-  for (final column in columns) {
-    final kept = <TikkunLine>[];
-    for (final line in column) {
-      if (!started && line.parashaName == firstParasha) started = true;
-      if (started &&
-          nextBookFirstParasha != null &&
-          line.parashaName == nextBookFirstParasha) {
-        if (kept.isNotEmpty) result.add(kept);
-        return result;
-      }
-      if (started) kept.add(line);
-    }
-    if (kept.isNotEmpty) result.add(kept);
-  }
-  return started ? result : columns;
-}
-
-/// הפרקים שבטורים ומספר הפסוק הגבוה ביותר בכל אחד — תחום בוררי טווח הפסוקים.
-SplayTreeMap<int, int> tikkunVerseDomain(List<List<TikkunLine>> columns) {
-  final domain = SplayTreeMap<int, int>();
-  var ch = 1;
-  var vs = 1;
-  for (final column in columns) {
-    for (final line in column) {
-      if (line.sourceVerseMaxByChapter.isNotEmpty) {
-        for (final entry in line.sourceVerseMaxByChapter.entries) {
-          domain[entry.key] = math.max(domain[entry.key] ?? 1, entry.value);
-        }
-        ch = line.sourceToChapter ?? ch;
-        vs = line.sourceToVerse ?? vs;
-        continue;
-      }
-      ch = line.sourceToChapter ?? line.firstChapterNum ?? ch;
-      vs = line.sourceToVerse ?? line.firstVerseNum ?? vs;
-      domain[ch] = math.max(domain[ch] ?? 1, vs);
-    }
-  }
-  return domain;
-}
-
 /// נזרק כשהייצוא בוטל — מלחצן הביטול או מסגירת הטאב.
 class TikkunExportCancelled implements Exception {
   const TikkunExportCancelled();
-}
-
-/// טווח שורות רציף שנכנס לדף אחד.
-@immutable
-class TikkunLineRange {
-  final int start;
-  final int end; // כולל
-
-  const TikkunLineRange(this.start, this.end);
-
-  @override
-  bool operator ==(Object other) =>
-      other is TikkunLineRange && other.start == start && other.end == end;
-
-  @override
-  int get hashCode => Object.hash(start, end);
-
-  @override
-  String toString() => 'TikkunLineRange($start..$end)';
-}
-
-/// חלוקת שורות לדפים במצב רצף — שורה לעולם אינה נחתכת באמצע.
-///
-/// [heights] גובה כל שורה, [maxHeight] הגובה השמיש בדף. שורה גבוהה מדף שלם
-/// מקבלת דף לעצמה (בהמשך היא מוקטנת כדי להיכנס).
-List<TikkunLineRange> paginateTikkunLines(
-  List<double> heights,
-  double maxHeight,
-) {
-  final ranges = <TikkunLineRange>[];
-  if (heights.isEmpty || maxHeight <= 0) return ranges;
-  var start = 0;
-  var used = 0.0;
-  for (var i = 0; i < heights.length; i++) {
-    final height = heights[i];
-    if (used > 0 && used + height > maxHeight) {
-      ranges.add(TikkunLineRange(start, i - 1));
-      start = i;
-      used = 0;
-    }
-    used += height;
-  }
-  ranges.add(TikkunLineRange(start, heights.length - 1));
-  return ranges;
 }
 
 /// מייצא את שורות התיקון ל-PDF.
