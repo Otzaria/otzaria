@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/book_common/utils/commentary_plugin_menu_entries.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
@@ -197,6 +198,15 @@ class _CommentaryContentState extends State<CommentaryContent>
     return contents.join('<br>') == data ? contents : null;
   }
 
+  /// שורות הקטע שמהן [data] חובר, עם מקומן בספר המפרש.
+  List<({int section, String raw})>? _highlightLines(String data) {
+    if (_sourceLines(data) == null) return null;
+    return [
+      for (final line in widget.link.loadedContentLines!)
+        (section: line.lineIndex, raw: line.content),
+    ];
+  }
+
   Widget _buildContent(BuildContext context) {
     return GestureDetector(
       onDoubleTap: () {
@@ -290,6 +300,14 @@ class _CommentaryContentState extends State<CommentaryContent>
                     underlineColor: Theme.of(context).colorScheme.primary,
                   );
                   _reportRenderedText(displayData, renderSettings);
+                  // הדגשה מתייחסת לשורה, ולכן בקטע של כמה שורות כל שורה
+                  // נצבעת לפי שלה; בלי השורות שנטענו אין ציור.
+                  final passage = widget.link.index2End != null;
+                  final lines = passage ? _highlightLines(data) : null;
+                  final highlightBook =
+                      data.startsWith('שגיאה') || (passage && lines == null)
+                      ? null
+                      : commentaryTargetForLink(widget.link).book;
 
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -298,6 +316,15 @@ class _CommentaryContentState extends State<CommentaryContent>
                         child: SmartTextWidget(
                           text: displayData,
                           settings: renderSettings,
+                          highlightBookId: highlightBook?.title,
+                          highlightBookUid: highlightBook == null
+                              ? null
+                              : commentaryBookUid(highlightBook),
+                          highlightSectionIndex:
+                              lines?.first.section ?? widget.link.index2 - 1,
+                          highlightSourceText: data,
+                          highlightLines: lines,
+                          highlightCommentary: true,
                           onAnchorTap: !hasPanelLinks
                               ? null
                               : (url) {

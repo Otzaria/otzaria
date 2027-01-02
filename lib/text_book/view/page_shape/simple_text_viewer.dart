@@ -107,6 +107,9 @@ import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/text_book/view/selection/selection_sync_controller.dart';
 import 'package:otzaria/book_common/utils/commentary_plugin_menu_entries.dart';
+import 'package:otzaria/book_common/selection/selection_source_ranges.dart';
+import 'package:otzaria/plugins/models/plugin_highlight.dart';
+import 'package:otzaria/plugins/utils/highlight_click_resolver.dart';
 import 'package:otzaria/plugins/utils/plugin_context_menu_entries.dart';
 import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
 import 'package:otzaria/text_book/utils/toc_section_range.dart';
@@ -2437,6 +2440,22 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
 
     final entries = <AppContextMenuEntry>[];
     final sourceText = source.text;
+    final ReaderSelectionAnchor selectionAnchor = (
+      lineStart: _selectionLineStart,
+      lineEnd: _selectionLineEnd,
+      startColumn: source.column,
+      pointerColumn: SourceSelection.resolvePointerColumn(
+        _sourceSelection,
+        capturedText,
+        _selectionPointerColumn,
+        lineStart: _selectionLineStart,
+        pointerLineIndex: _selectionPointerLineIndex,
+      ),
+    );
+    RenderSettings selectionSettings() => _selectionRenderSettings(
+      state: state,
+      settingsState: menuContext.read<SettingsBloc>().state,
+    );
 
     // נקבע עכשיו, כמו בהעתקה: עד הלחיצה הבחירה כבר עשויה להתאפס. שורות מקור
     // באותה פסקה ממוזגת מופרדות ברווח, ולכן הספירה לפי הטקסט לבדו חסרה.
@@ -2575,22 +2594,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
             paragraphIndex: index,
             hasSelection: sourceText?.trim().isNotEmpty == true,
             selectedText: sourceText,
-            anchor: (
-              lineStart: _selectionLineStart,
-              lineEnd: _selectionLineEnd,
-              startColumn: source.column,
-              pointerColumn: SourceSelection.resolvePointerColumn(
-                _sourceSelection,
-                capturedText,
-                _selectionPointerColumn,
-                lineStart: _selectionLineStart,
-                pointerLineIndex: _selectionPointerLineIndex,
-              ),
-            ),
-            settings: () => _selectionRenderSettings(
-              state: state,
-              settingsState: menuContext.read<SettingsBloc>().state,
-            ),
+            anchor: selectionAnchor,
+            settings: selectionSettings,
             tapPosition: tapPosition,
             menuContext: menuContext,
             selectionContext: 'reader-page-shape-selection',
@@ -2687,7 +2692,15 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     ]);
 
     entries.addAll(
-      _commentaryPluginEntries(state, index, sourceText, menuContext),
+      _commentaryPluginEntries(
+        state,
+        index,
+        sourceText,
+        selectionAnchor,
+        menuContext,
+        tapPosition,
+        lineRange,
+      ),
     );
 
     return _normalizeEntries(entries);
@@ -2698,7 +2711,10 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     TextBookLoaded state,
     int index,
     String? selectedText,
+    ReaderSelectionAnchor anchor,
     BuildContext menuContext,
+    Offset tapPosition,
+    TextRange? lineRange,
   ) {
     final title = widget.bookTitle;
     final book =
@@ -2711,6 +2727,10 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       return const [];
     }
     final ref = widget.labelForIndex?.call(index);
+    final settings = _selectionRenderSettings(
+      state: state,
+      settingsState: menuContext.read<SettingsBloc>().state,
+    );
     // נקבע עכשיו: עד הלחיצה הבחירה כבר עשויה להתאפס.
     final segmentCount = selectionSegmentCount(
       start: _selectionLineStart,
@@ -2736,6 +2756,32 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         segmentCount: segmentCount,
       ),
       menuContext: menuContext,
+      place: (
+        ranges: (text) => selectionSourceRanges(
+          bookId: book.title,
+          lines: widget.content,
+          paragraphIndex: index,
+          selectedText: text,
+          anchor: anchor,
+          settings: settings,
+        ),
+        clicked: () {
+          final root = context.findRenderObject();
+          final clicked = root == null
+              ? const <PluginHighlight>[]
+              : resolveClickedHighlights(
+                  root: root,
+                  globalPosition: tapPosition,
+                  bookId: book.title,
+                  bookUid: commentaryBookUid(book),
+                  sectionIndex: index,
+                  rawText: widget.content[index],
+                  settings: settings,
+                  lineRange: lineRange,
+                );
+          return {if (clicked.isNotEmpty) index: clicked};
+        },
+      ),
       readerState: state,
     );
   }
@@ -4298,17 +4344,24 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     final lineIndex = spec.lineIndex;
     final main = widget.isMainText;
     final hasOwnAnchors = widget.anchorLinksByLine != null;
+    final commentary = widget.isBookNotesColumn ? null : widget.reportBook;
     return SmartTextWidget(
       text: spec.html,
-      highlightBookId: main ? state.book.title : null,
-      highlightBookUid: main ? PluginBookIdentity.uidOf(state.book) : null,
+      highlightBookId: main ? state.book.title : commentary?.title,
+      highlightBookUid: main
+          ? PluginBookIdentity.uidOf(state.book)
+          : commentary == null
+          ? null
+          : commentaryBookUid(commentary),
+      highlightBookVersion: main ? state.book.versionTitle : null,
       highlightBookDbId: main ? state.book.id : null,
       highlightBookType: main ? PluginBookIdentity.typeOf(state.book) : null,
       highlightBookSource: main
           ? PluginBookIdentity.sourceOf(state.book)
           : null,
-      highlightSectionIndex: main ? lineIndex : null,
-      highlightSourceText: main ? spec.sourceText : null,
+      highlightSectionIndex: lineIndex,
+      highlightSourceText: spec.sourceText,
+      highlightCommentary: !main,
       widgetKey: ValueKey('html_simple_text_$lineIndex'),
       settings: spec.settings,
       belowSectionHeadings: belowSectionHeadings,

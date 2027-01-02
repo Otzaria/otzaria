@@ -1,5 +1,8 @@
+import 'dart:ui' show BoxHeightStyle;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/plugins/models/plugin_highlight.dart';
 import 'package:otzaria/plugins/services/plugin_highlight_renderer.dart';
 import 'package:otzaria/widgets/smart_text/selection_fill_text.dart';
 
@@ -73,6 +76,37 @@ class RenderPluginHighlightFrameOverlay extends RenderProxyBox {
   @visibleForTesting
   List<PluginHighlightRenderedRange> get displayedRanges =>
       _displayedRanges(_collectParagraphs());
+
+  /// ההדגשות שהנקודה [globalPosition] על הצבע שלהן, כולל אותיות וסמנים
+  /// שהתצוגה הוסיפה בתוך הטווח.
+  List<PluginHighlight> highlightsAt(Offset globalPosition) {
+    final point = globalToLocal(globalPosition);
+    if (child == null || _ranges.isEmpty || !size.contains(point)) {
+      return const [];
+    }
+    final paragraphs = _collectParagraphs();
+    final hits = <PluginHighlight>[];
+    for (final range in _displayedRanges(paragraphs)) {
+      final hit = paragraphs.any((p) {
+        if (p.skipped) return false;
+        final count = p.utf16Offsets.length - 1;
+        final from = (range.start - p.start).clamp(0, count);
+        final to = (range.end - p.start).clamp(0, count);
+        return from < to &&
+            p.paragraph
+                .getBoxesForSelection(
+                  TextSelection(
+                    baseOffset: p.utf16Offsets[from],
+                    extentOffset: p.utf16Offsets[to],
+                  ),
+                  boxHeightStyle: BoxHeightStyle.includeLineSpacingMiddle,
+                )
+                .any((box) => box.toRect().shift(p.offset).contains(point));
+      });
+      if (hit) hits.add(range.highlight);
+    }
+    return hits;
+  }
 
   /// ממפה את הטווחים מ-[_rangeText] לטקסט המוצג לפי התווים שאינם רווח, שהם
   /// זהים בשניהם.

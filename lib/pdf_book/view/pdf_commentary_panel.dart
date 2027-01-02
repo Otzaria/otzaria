@@ -1222,6 +1222,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     BuildContext menuCtx,
     Link link, {
     LinkTargetReportContext? reportContext,
+    required Offset tapPosition,
   }) {
     return ContextMenuUtils.buildCommentaryContextMenu(
       context: menuCtx,
@@ -1236,12 +1237,16 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       onCopySelected: () => _copySelection(menuCtx, link),
       onCopySelectedWithoutNikud: () =>
           _copySelection(menuCtx, link, removeNikud: true),
-    )..addAll(_pluginEntries(menuCtx, link));
+    )..addAll(_pluginEntries(menuCtx, link, tapPosition));
   }
 
   /// פריטי התוספים בהקשרי המפרש, על הספר הנקרא — ה-PDF בעמוד הנוכחי. עם
   /// סימון — על המפרש המסומן, כמו בהעתקה.
-  List<AppContextMenuEntry> _pluginEntries(BuildContext menuCtx, Link link) {
+  List<AppContextMenuEntry> _pluginEntries(
+    BuildContext menuCtx,
+    Link link,
+    Offset tapPosition,
+  ) {
     if (!hasPluginContextMenuItems) return const [];
     final tab = widget.tab;
     final text = _restoreLineBreaks(_currentSelectedText) ?? '';
@@ -1273,6 +1278,15 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
         );
       },
       menuContext: menuCtx,
+      place: commentaryListPlace(
+        link: target,
+        selectedText: text,
+        itemKeys: _itemKeys,
+        linkKey: _getLinkKey,
+        displayProfile: widget.displayProfile,
+        fontSize: widget.fontSize,
+        tapPosition: tapPosition,
+      ),
     );
   }
 
@@ -2074,10 +2088,11 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
             settingsState: settingsState,
             fontSize: widget.fontSize,
             openBookCallback: widget.openBookCallback,
-            buildContextMenu: (context, link) =>
+            buildContextMenu: (context, link, tapPosition) =>
                 _buildCommentaryContextMenuEntries(
                   context,
                   link,
+                  tapPosition: tapPosition,
                   reportContext: reportContextForLink(link),
                 ),
             getSavedSelectedText: () => _currentSelectedText,
@@ -2529,7 +2544,8 @@ class _PdfCommentaryLinkItem extends StatelessWidget {
   final SettingsState settingsState;
   final double fontSize;
   final Function(OpenedTab) openBookCallback;
-  final List<AppContextMenuEntry> Function(BuildContext, Link) buildContextMenu;
+  final List<AppContextMenuEntry> Function(BuildContext, Link, Offset)
+  buildContextMenu;
   final String? Function() getSavedSelectedText;
   final String searchQuery;
   final Function(Link, int)? onSearchResultsCountUpdate;
@@ -2642,7 +2658,8 @@ class _PdfCommentaryLinkItem extends StatelessWidget {
                     ) ??
                     true; // לא הוכרע — סלחני
               },
-              menuBuilder: (menuCtx, _) => buildContextMenu(menuCtx, link),
+              menuBuilder: (menuCtx, tapPosition) =>
+                  buildContextMenu(menuCtx, link, tapPosition),
               child: CommentaryContent(
                 key: ValueKey(commentaryLinkKey(link)),
                 link: link,

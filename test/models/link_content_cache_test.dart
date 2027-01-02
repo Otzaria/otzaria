@@ -131,4 +131,16 @@ void main() {
     Link.clearContentCache();
     expect(link.loadedContentLines, isNull);
   });
+
+  test('שורות של תוכן שבשימוש נשמרות גם כשהמטמון מתמלא', () async {
+    seed(_ScriptedProvider(List.filled(1000, 'תוכן')));
+    final link = _link(20000);
+    await link.content;
+    for (var i = 1; i <= 450; i++) {
+      await _link(20000 + i).content;
+      if (i % 100 == 0) await link.content;
+    }
+    expect(link.loadedContent, isNotNull);
+    expect(link.loadedContentLines, isNotNull);
+  });
 }
