@@ -2050,6 +2050,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     final link = item.link;
     return BlocBuilder<SettingsBloc, SettingsState>(
       key: _flatItemKey(item),
+      buildWhen: SettingsState.changedForReader,
       builder: (context, settingsState) {
         final Widget child;
         if (link == null) {

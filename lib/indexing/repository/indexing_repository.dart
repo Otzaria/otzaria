@@ -1199,7 +1199,10 @@ class IndexingRepository {
       for (var bookIndex = 0; bookIndex < allBooks.length; bookIndex++) {
         final book = allBooks[bookIndex];
         await _waitWhilePaused();
-        await yieldToIndexingForeground();
+        // ספר שאצוות ספרייה כבר הוסיפה רק נספר כאן, ואין עבודה שתעכב פריים.
+        if (!libraryBatches.handled.contains(book)) {
+          await yieldToIndexingForeground();
+        }
         if (!_tantivyDataProvider.isIndexing.value) {
           debugPrint('⚠️ אינדוקס בוטל על ידי המשתמש');
           cancelled = true;

@@ -64,8 +64,13 @@ class _SearchBloc extends SearchBloc {
     emit(initial);
   }
 
+  /// כל פענוח קורא את קטלוג הספרייה (DataRepository.library).
+  int resolves = 0;
+
   void updateResults(List<SearchResult> results) =>
       emit(state.copyWith(results: results, totalResults: results.length));
+
+  void emitState(SearchState next) => emit(next);
 
   @override
   void add(SearchEvent event) {}
@@ -74,7 +79,10 @@ class _SearchBloc extends SearchBloc {
   Future<IndexedBookResolution> resolveBookForIndexedPath(
     String indexedFilePath, {
     required String indexedTitle,
-  }) async => (book: TextBook(id: 1, title: indexedTitle), isStale: false);
+  }) async {
+    resolves++;
+    return (book: TextBook(id: 1, title: indexedTitle), isStale: false);
+  }
 }
 
 class _SettingsBloc extends MockBloc<SettingsEvent, SettingsState>
@@ -89,6 +97,9 @@ class _LibraryBloc extends Bloc<LibraryEvent, LibraryState>
   void completeRefresh() => emit(
     state.copyWith(library: Library(categories: const []), isLoading: false),
   );
+
+  void failRefresh() =>
+      emit(state.copyWith(isLoading: false, error: 'refresh failed'));
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -351,6 +362,88 @@ void main() {
     expect(harness.search.state.results, same(results));
   });
 
+  testWidgets(
+    'בנייה בזמן רענון הספרייה אינה קוראת את הקטלוג, והתוויות נטענות בסופו',
+    (tester) async {
+      var generation = 1;
+      var calls = 0;
+      final harness = await pumpResults(
+        tester,
+        results: [_result(153)],
+        generation: () => generation,
+        loadLabels: (book, indices) async {
+          calls++;
+          return {153: generation == 1 ? 'פרשת נח' : 'פרשת שמות'};
+        },
+      );
+      final before = harness.search.resolves;
+      final loadsBefore = calls;
+      // עדכון הספרייה מחליף את המסד ומאפס את הקטלוג, ואז הרענון מתחיל.
+      generation++;
+      harness.library.startRefresh();
+      harness.rebuild();
+      await pumpLabels(tester);
+      // קריאה כאן הייתה בונה קטלוג מהמסד החדש, והרענון היה בונה אותו שוב.
+      expect(harness.search.resolves, before);
+      expect(calls, loadsBefore);
+      harness.library.completeRefresh();
+      await pumpLabels(tester);
+      expect(harness.search.resolves, before + 1);
+      expect(calls, loadsBefore + 1);
+      expect(find.text('בראשית ו:ט · פרשת שמות'), findsOneWidget);
+    },
+  );
+
+  testWidgets('רענון שנכשל: בנייה אחריו טוענת את התוויות פעם אחת', (
+    tester,
+  ) async {
+    var generation = 1;
+    var calls = 0;
+    final harness = await pumpResults(
+      tester,
+      results: [_result(153)],
+      generation: () => generation,
+      loadLabels: (book, indices) async {
+        calls++;
+        return {153: generation == 1 ? 'פרשת נח' : 'פרשת שמות'};
+      },
+    );
+    final loadsBefore = calls;
+    generation++;
+    harness.library.startRefresh();
+    harness.rebuild();
+    await pumpLabels(tester);
+    expect(calls, loadsBefore);
+    // ההורה נבנה מחדש כש-loadedLibrary חוזר לקטלוג הקודם.
+    harness.library.failRefresh();
+    harness.rebuild();
+    await pumpLabels(tester);
+    expect(calls, loadsBefore + 1);
+    expect(find.text('בראשית ו:ט · פרשת שמות'), findsOneWidget);
+  });
+
+  testWidgets('תוצאות חדשות בזמן רענון מקבלות תוויות בסופו', (tester) async {
+    var generation = 1;
+    final harness = await pumpResults(
+      tester,
+      results: [_result(153)],
+      generation: () => generation,
+      loadLabels: (book, indices) async => {
+        for (final i in indices) i: generation == 1 ? 'פרשת נח' : 'פרשת שמות',
+      },
+    );
+    generation++;
+    harness.library.startRefresh();
+    harness.rebuild();
+    await pumpLabels(tester);
+    harness.search.updateResults([_result(152), _result(153)]);
+    await pumpLabels(tester);
+    harness.library.completeRefresh();
+    await pumpLabels(tester);
+    expect(find.textContaining('· פרשת נח'), findsNothing);
+    expect(find.textContaining('· פרשת שמות'), findsNWidgets(2));
+  });
+
   testWidgets('החלפת קטלוג עם אותו results טוענת תווית מעודכנת', (
     tester,
   ) async {
@@ -430,6 +523,72 @@ void main() {
     ]);
     expect(find.text('בראשית ו:י · פרשת נח'), findsOneWidget);
     expect(find.textContaining('פרשת בראשית'), findsNothing);
+  });
+
+  testWidgets('ספירה וטעינה על אותן תוצאות אינן מתחילות מחדש את קריאת הפרשה', (
+    tester,
+  ) async {
+    final pending = Completer<Map<int, String>>();
+    final requests = <List<int>>[];
+    final harness = await pumpResults(
+      tester,
+      loadLabels: (book, indices) {
+        requests.add(indices.toList());
+        return pending.future;
+      },
+    );
+    final search = harness.search;
+    // התקדמות הספירה וטעינת עמוד המשך פולטות state עם אותה רשימת תוצאות.
+    for (var found = 10; found <= 30; found += 10) {
+      search.emitState(
+        search.state.copyWith(
+          totalResults: found,
+          isCounting: true,
+          isLoading: true,
+        ),
+      );
+      await tester.pump();
+    }
+    search.emitState(
+      search.state.copyWith(isCounting: false, isLoading: false),
+    );
+    await tester.pump();
+    pending.complete({152: 'פרשת בראשית', 153: 'פרשת נח'});
+    await pumpLabels(tester);
+    expect(requests, [
+      [152, 153],
+    ]);
+    expect(find.text('בראשית ו:ח · פרשת בראשית'), findsOneWidget);
+    expect(find.text('בראשית ו:ט · פרשת נח'), findsOneWidget);
+  });
+
+  testWidgets('קריאה שנכשלה נקראת שוב במקטע התוצאות הבא, לא בספירה', (
+    tester,
+  ) async {
+    final requests = <List<int>>[];
+    final harness = await pumpResults(
+      tester,
+      results: [_result(152)],
+      loadLabels: (book, indices) async {
+        requests.add(indices.toList());
+        if (requests.length == 1) throw StateError('database busy');
+        return {for (final i in indices) i: 'פרשת בראשית'};
+      },
+    );
+    await pumpLabels(tester);
+    final search = harness.search;
+    search.emitState(search.state.copyWith(totalResults: 40, isCounting: true));
+    await pumpLabels(tester);
+    expect(requests, [
+      [152],
+    ]);
+    search.updateResults([_result(152), _result(153)]);
+    await pumpLabels(tester);
+    expect(requests, [
+      [152],
+      [152, 153],
+    ]);
+    expect(find.text('בראשית ו:ח · פרשת בראשית'), findsOneWidget);
   });
 
   testWidgets('סגירה בזמן קריאה אינה מפרסמת תווית או שגיאת setState', (

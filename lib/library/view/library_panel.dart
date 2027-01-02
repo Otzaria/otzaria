@@ -1069,8 +1069,10 @@ class _LibraryPanelState extends State<LibraryPanel>
   Widget _buildContent() => BlocBuilder<LibraryBloc, LibraryState>(
     buildWhen: (p, c) =>
         p.isLoading != c.isLoading ||
-        p.isSearching != c.isSearching ||
+        // עם תוצאות קודמות על המסך "מחפש..." אינו מוצג, ואין מה לבנות.
+        p.isSearching != c.isSearching && !_hasAnyResults(c) ||
         p.error != c.error ||
+        p.authorFilter != c.authorFilter ||
         !identical(p.library, c.library) ||
         p.searchResults != c.searchResults ||
         p.searchCategoryResults != c.searchCategoryResults ||
@@ -1256,11 +1258,14 @@ class _LibraryPanelState extends State<LibraryPanel>
     );
   }
 
+  static bool _hasAnyResults(LibraryState state) =>
+      (state.searchResults?.isNotEmpty ?? false) ||
+      state.searchResults != null &&
+          (state.searchCategoryResults?.isNotEmpty ?? false);
+
   Widget _buildResults(LibraryState state) {
     final rows = _resultRows(state);
-    final hasAnyResults =
-        state.searchResults!.isNotEmpty ||
-        (state.searchCategoryResults?.isNotEmpty ?? false);
+    final hasAnyResults = _hasAnyResults(state);
     if (!hasAnyResults && state.isSearching) {
       return LoadingIndicator.compact(
         message: context.settingsText('מחפש...'),

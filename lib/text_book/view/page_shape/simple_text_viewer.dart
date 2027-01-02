@@ -3752,6 +3752,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         );
     if (segments == null) return buildList(null, null);
     return BlocBuilder<SettingsBloc, SettingsState>(
+      buildWhen: SettingsState.changedForReader,
       builder: (context, settings) {
         final family = widget.fontFamily ?? settings.fontFamily;
         final weight = settings.fontBold ? FontWeight.bold : null;
@@ -3895,6 +3896,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       decoration: BoxDecoration(color: backgroundColor),
       padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
       child: BlocBuilder<SettingsBloc, SettingsState>(
+        buildWhen: SettingsState.changedForReader,
         builder: (context, settingsState) {
           final lineContext = _readerLineContext(state, settingsState, noteMap);
           if (isMultiLine) {
@@ -4071,17 +4073,16 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                 context,
                 hit: hit,
               );
-              setState(() {
-                _contextMenuSelectedText = _menuForClearedSelection
-                    ? null
-                    : selectedTextAtSecondaryTap;
-                _savedSelectedIndex = hit?.lineIndex ?? primaryLineIndex;
-                if (!_menuForClearedSelection && occurrenceStart != null) {
-                  _selectionStartColumn =
-                      occurrenceStart +
-                      _selectionBlockPrefixLength(primaryLineIndex, state);
-                }
-              });
+              // שדות לפעולות התפריט בלבד; שום build אינו קורא אותם.
+              _contextMenuSelectedText = _menuForClearedSelection
+                  ? null
+                  : selectedTextAtSecondaryTap;
+              _savedSelectedIndex = hit?.lineIndex ?? primaryLineIndex;
+              if (!_menuForClearedSelection && occurrenceStart != null) {
+                _selectionStartColumn =
+                    occurrenceStart +
+                    _selectionBlockPrefixLength(primaryLineIndex, state);
+              }
             },
             // לחיצה ימנית על הטקסט המסומן (כולל הרווח שבין שורות-תצוגה של שורת-מקור
             // שנשברה) לא תשחרר את הבחירה; לחיצה על חלק לא-מסומן מבטלת כרגיל.
@@ -4211,6 +4212,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     TextBookLoaded state,
     List<InlineSectionHeading> headings,
   ) => BlocBuilder<SettingsBloc, SettingsState>(
+    buildWhen: SettingsState.changedForReader,
     builder: (context, settingsState) => SmartTextWidget(
       text: sectionHeadingsHtml(headings),
       settings: RenderSettings.fromProfile(

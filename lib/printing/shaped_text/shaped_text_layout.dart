@@ -8,6 +8,7 @@
 library;
 
 import 'package:bidi/bidi.dart' as bidi;
+import 'package:meta/meta.dart';
 import 'package:opentype_shaper/opentype_shaper.dart';
 
 enum ShapedTextAlign { start, end, center, justify }
@@ -125,6 +126,10 @@ class ShapedTextLayout {
 
   static final RegExp _whitespace = RegExp(r'\s+');
 
+  /// בדיקות בלבד: כמה מילים נסרקו בחיפוש מספר או מילה לועזית.
+  @visibleForTesting
+  static int debugLtrPartScans = 0;
+
   /// Characters that give a word its direction. Everything else is neutral and
   /// inherits the paragraph's direction.
   static bool _isRtlCharacter(int rune) =>
@@ -137,6 +142,10 @@ class ShapedTextLayout {
       (rune >= 0x0061 && rune <= 0x007A) ||
       (rune >= 0x00C0 && rune <= 0x024F) ||
       (rune >= 0x0370 && rune <= 0x058F);
+
+  /// The characters [_ltrPart] is built around: without one it cannot match.
+  static bool _isLtrPartCharacter(int rune) =>
+      (rune >= 0x30 && rune <= 0x39) || _isLtrCharacter(rune);
 
   ShaperFont get primaryFont => fonts.first;
 
@@ -252,11 +261,14 @@ class ShapedTextLayout {
   /// right-to-left run its digits and letters would print reversed.
   List<ShapedWord> _shapeParts(String paragraph, int start, int end) {
     final text = paragraph.substring(start, end);
-    if (!text.runes.any(_isRtlCharacter)) {
+    // A part needs a digit or a Latin letter; most Hebrew words have neither.
+    if (!text.runes.any(_isRtlCharacter) ||
+        !text.runes.any(_isLtrPartCharacter)) {
       return [_shapeWord(paragraph, start, end)];
     }
     final parts = <ShapedWord>[];
     var offset = 0;
+    debugLtrPartScans++;
     for (final match in _ltrPart.allMatches(text)) {
       if (match.start > offset) {
         parts.add(_shapeWord(paragraph, start + offset, start + match.start));

@@ -720,6 +720,30 @@ void main() {
       expect(engine.commitCount, 1);
     });
 
+    testWidgets('ספר שכבר נוסף באצווה אינו ממתין לפריים נוסף', (tester) async {
+      // כמו באפליקציה: כל דיווח התקדמות בונה את ה-UI מחדש ומבקש פריים.
+      var done = false;
+      final run = repository
+          .indexAllBooks(
+            libraryOf(officialBooks(20)),
+            onProgress: (_, _) => tester.binding.scheduleFrame(),
+          )
+          .whenComplete(() => done = true);
+
+      var frames = 0;
+      while (!done && frames < 100) {
+        await tester.pump(const Duration(milliseconds: 1));
+        frames++;
+      }
+      expect(done, isTrue);
+      final result = await run;
+
+      expect(result.indexedBooks, 20);
+      expect(engine.batches.length, 2);
+      // פריים לפני כל אצווה, ולא אחד לכל ספר שהאצווה כבר הוסיפה.
+      expect(frames, lessThanOrEqualTo(4));
+    });
+
     group('textBookContentMatchesIndex', () {
       test('ספר רשמי נחתם במנוע בלי לטעון את הטקסט ל-Dart', () async {
         final calls = <int>[];

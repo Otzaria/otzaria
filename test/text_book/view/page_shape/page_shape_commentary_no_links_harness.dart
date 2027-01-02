@@ -32,6 +32,7 @@ import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/view/page_shape/page_shape_screen.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
 
+import '../../../test_helpers/reader_settings_rebuilds.dart';
 import '../../../test_helpers/stub_navigation_bloc.dart';
 import '../../../test_helpers/stub_personal_notes_bloc.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
@@ -264,6 +265,43 @@ Future<void> _pumpUntilLinksLoaded(
   await tester.pumpAndSettle();
 }
 
+/// שמירת הגדרה שאף ספר לא מציג אינה בונה מחדש את טורי המפרשים; גודל גופן
+/// המפרשים, שהטור הצדדי מציג, עדיין בונה אותם.
+Future<void> expectCommentaryPanesIgnoreUnshownSettings(
+  WidgetTester tester,
+) async {
+  final root = Directory.systemTemp.createTempSync('speed67-');
+  AppPaths.debugOverrideDataRootPath(root.path);
+  addTearDown(() async {
+    AppPaths.debugOverrideDataRootPath(null);
+    LibraryProviderManager.instance.resetForTesting();
+    await root.delete(recursive: true);
+  });
+  LibraryProviderManager.instance.resetForTesting();
+  final settings = EmittingSettingsBloc();
+  final (bloc, _) = await _pumpPageShape(
+    tester,
+    initialIndex: 10,
+    links: _linksWithRashiOn([for (var i = 1; i <= 40; i++) i]),
+    settingsBloc: settings,
+  );
+  await _pumpUntilLinksLoaded(tester, bloc);
+  expect(_viewerFor(_left), findsOneWidget);
+  expect(_viewerFor(_right), findsOneWidget);
+
+  final rebuilds = countRebuildsUnder('_CommentaryPane');
+  await saveSettingsNoReaderShows(tester, settings);
+  expect(rebuilds(), 0);
+
+  final grown = await saveSetting(
+    tester,
+    settings,
+    rebuilds,
+    (s) => s.copyWith(commentatorsFontFamily: 'QaFont'),
+  );
+  expect(grown, greaterThan(0));
+}
+
 TextBookTab _tabOf(WidgetTester tester) =>
     tester.widget<PageShapeScreen>(find.byType(PageShapeScreen)).tab!;
 
@@ -278,6 +316,7 @@ Future<(TextBookBloc, TextBookTab)> _pumpPageShape(
   WidgetTester tester, {
   required int initialIndex,
   required List<Link> links,
+  SettingsBloc? settingsBloc,
 }) async {
   tester.view.physicalSize = const Size(1800, 1000);
   tester.view.devicePixelRatio = 1.0;
@@ -327,7 +366,7 @@ Future<(TextBookBloc, TextBookTab)> _pumpPageShape(
       preferSource = BookSource.official,
     }) async => null,
   );
-  final settings = StubSettingsBloc(SettingsState.initial());
+  final settings = settingsBloc ?? StubSettingsBloc(SettingsState.initial());
   final notes = StubPersonalNotesBloc(const PersonalNotesState.initial());
   final tabs = StubTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
   final navigation = StubNavigationBloc(

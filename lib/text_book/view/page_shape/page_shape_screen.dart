@@ -3132,6 +3132,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
           );
         }
         return BlocBuilder<SettingsBloc, SettingsState>(
+          buildWhen: SettingsState.changedForReader,
           builder: (context, settingsState) {
             // רק המפרשים התחתונים משתמשים בגופן שנבחר בדיאלוג צורת הדף;
             // המפרשים הצדדיים נשארים עם גופן המפרשים הגלובלי מההגדרות.

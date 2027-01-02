@@ -3997,6 +3997,7 @@ class _CombinedViewState extends State<CombinedView> {
   /// מציב את [child] ברוחב עמודת הטקסט, כמו שורות הספר.
   Widget _inTextColumn(Widget child) => LayoutBuilder(
     builder: (context, constraints) => BlocBuilder<SettingsBloc, SettingsState>(
+      buildWhen: SettingsState.changedForReader,
       builder: (context, settingsState) {
         final width = widget.isPreviewMode
             ? 0.0
@@ -4449,6 +4450,7 @@ class _CommentaryCardState extends State<_CommentaryCard> {
 
     // הרוחב נקבע ע"י המקום: עמודת הטקסט (_inTextColumn או פריט רב-שורתי).
     return BlocBuilder<SettingsBloc, SettingsState>(
+      buildWhen: SettingsState.changedForReader,
       builder: (context, settingsState) {
         final commentaryContainer = Container(
           margin: const EdgeInsets.only(bottom: 8.0),

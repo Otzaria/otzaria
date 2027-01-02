@@ -1759,7 +1759,8 @@ class CommentaryListBaseState extends State<CommentaryListBase>
 
   void _applySearchState(CommentarySearchState state) {
     if (!mounted || !identical(state, _searchBloc.currentSearch)) return;
-    if (state.counts.isEmpty) setState(() {});
+    // הבנייה מוסרת לפריטים בקשה חדשה לדיווח; בלי שאילתה הדיווח אינו נקלט.
+    if (state.counts.isEmpty && _activeSearchQuery.isNotEmpty) setState(() {});
     _searchStateNotifier.value = state;
     _searchResultOffsets = null;
     if (_currentSearchIndexNotifier.value >= state.total && state.total > 0) {

@@ -162,6 +162,15 @@ void main() {
       );
     });
 
+    test('Hebrew words alone are not scanned for a number or a Latin word', () {
+      ShapedTextLayout.debugLtrPartScans = 0;
+      layoutWith().layout(buildParagraph(40), maxWidth: 200);
+      expect(ShapedTextLayout.debugLtrPartScans, 0);
+
+      layoutWith().layout('שלום ב-10:30 שלום ה-PDF', maxWidth: 300);
+      expect(ShapedTextLayout.debugLtrPartScans, 2);
+    });
+
     test('a number inside a Hebrew word keeps its reading order', () {
       for (final (text, visual) in [
         ('ב-10:30', ['10:30', 'ב-']),

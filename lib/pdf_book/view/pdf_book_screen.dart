@@ -209,6 +209,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         TickerProviderStateMixin,
         WidgetsBindingObserver {
   AppLifecycleState? _appLifecycleState;
+
+  /// בונה מחדש רק כשהנראות משתנה (מזעור ושחזור). מעבר לתוכנה אחרת וחזרה
+  /// (inactive ו-resumed) אינו משנה את [_isPdfVisible].
+  late final AppLifecycleListener _appShownListener;
   final _snapshotBudgetEntries = <ui.Image, PdfImageCacheEntry>{};
 
   /// האם חיצי הניווט נכנסו לסרגל בפריסה האחרונה. כשלא, הם בראש "עוד".
@@ -654,6 +658,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _appLifecycleState = WidgetsBinding.instance.lifecycleState;
+    _appShownListener = AppLifecycleListener(
+      onHide: () => setState(() {}),
+      onShow: () => setState(() {}),
+    );
     // ה-listener ב-build יורה רק על שינוי; המצב ההתחלתי נקבע כאן, אחרת חלונית
     // שנפתחה כלא-פעילה הייתה מורשית לתפוס פוקוס עד השינוי הראשון.
     _pdfViewFocusNode.canRequestFocus = _isActivePane(
@@ -853,7 +861,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         // הפתיחה, כדי שטור/אונבורדינג ידע שהמשתמש השתמש במפרשים.
         _recordCommentaryOpenedIfNeeded();
       }
-      setState(() => _rightPaneInitialTabIndex = _currentRightPaneTabIndex);
+      // הפתיחה בונה את החלונית מחדש, והיא קוראת את הלשונית מכאן.
+      _rightPaneInitialTabIndex = _currentRightPaneTabIndex;
       _setRightPaneVisibility(true);
     };
     widget.tab.toggleCommentatorsPaneNotifier.addListener(
@@ -895,8 +904,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   }
 
   void _focusActiveLeftPaneSearchField() {
+    // getValuesNotifier ולא valuesOf: בדיקה רגעית, בלי להירשם ל-TickerMode.
+    // הרשמה הריצה שוב את didChangeDependencies בכל מעבר כרטיסייה.
     if (!widget.tab.showLeftPane.value ||
-        !TickerMode.valuesOf(context).enabled ||
+        !TickerMode.getValuesNotifier(context).value.enabled ||
         !_isActivePane(context.read<TabsBloc>().state) ||
         isContentCovered(context)) {
       return;
@@ -1482,7 +1493,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   /// צבע הרקע שמועבר ל-[PdfViewerParams.backgroundColor].
   Color _pdfViewerBgColor() => AppSurfaces.readerBackground(context);
 
-  PdfViewerParams _buildPdfViewerParams(PdfLayoutMode layoutMode) {
+  PdfViewerParams _buildPdfViewerParams(
+    PdfLayoutMode layoutMode, {
+    required bool isVisible,
+  }) {
     if (layoutMode.isBookView) {
       _openingNavPaneSizeDelegate.cancel();
       _lockedSpreadStartPage ??= pdfSpreadStartPage(
@@ -1492,7 +1506,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     }
 
     return PdfViewerParams(
-      isVisible: _isPdfVisible,
+      isVisible: isVisible,
       calculateInitialPageNumber: _initialViewerPage,
       imageCacheBudget: pdfSharedImageBudget,
       // מאזיני ה-controller קוראים את מספר העמוד לפני שהוא מתעדכן, ובפריים
@@ -2206,7 +2220,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                           initialPageNumber: widget.tab.pageNumber < 1
                               ? 1
                               : widget.tab.pageNumber,
-                          params: _buildPdfViewerParams(layoutMode),
+                          params: _buildPdfViewerParams(
+                            layoutMode,
+                            isVisible: _isPdfVisibleIn(context),
+                          ),
                         ),
                       ),
                     ),
@@ -4309,6 +4326,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     _pdfTextSelectionActions.releaseSelectedTextSnapshot();
     _pdfTextSelectionActions.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    _appShownListener.dispose();
     _nextFitIsPage.dispose();
     _trackpadFling.stop();
     _pageTurnController.stop(canceled: false);
@@ -4625,7 +4643,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
           listener: (context, state) {
             if (!_isShown(state)) _releaseImagesWhileHidden();
             textSearcher?.isActive = _isPdfVisible;
-            setState(() {});
           },
           child: BlocListener<PdfBookBloc, PdfBookState>(
             listener: _onBlocStateChanged,
@@ -4646,6 +4663,12 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         leafPanes(current).any((pane) => identical(pane, widget.tab));
   }
 
+  /// כמו [_isPdfVisible], ובנוסף נרשם לשינוי ההצגה בבונה של [context] בלבד:
+  /// מעבר כרטיסייה בונה מחדש רק את מה שקורא אותה, לא את כל המסך.
+  bool _isPdfVisibleIn(BuildContext context) =>
+      context.select<TabsBloc, bool>((bloc) => _isShown(bloc.state)) &&
+      _isPdfVisible;
+
   bool get _isPdfVisible =>
       _isShown(context.read<TabsBloc>().state) &&
       _appLifecycleState != AppLifecycleState.hidden &&
@@ -4660,7 +4683,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     _appLifecycleState = state;
     if (!_isPdfVisible) _releaseImagesWhileHidden();
     textSearcher?.isActive = _isPdfVisible;
-    setState(() {});
   }
 
   @override
@@ -4781,12 +4803,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
               builder: (context, loaded) => ListenableBuilder(
                 // ההיסטוריה והמתאר: "קדימה" מופיע רק כשיש לאן להתקדם.
                 listenable: Listenable.merge([
-                  widget.tab.showLeftPane,
                   widget.tab.navigationHistory,
                   widget.tab.outline,
                 ]),
                 builder: (context, _) {
-                  final showLeftPane = widget.tab.showLeftPane.value;
                   final isCompact = AppDensity.of(context).isCompact;
                   final touch = BarButton.isTouch(context);
                   return AppTopBar(
@@ -4806,13 +4826,21 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                           ),
                     leadingItems: [
                       AppTopBarItem(
-                        widget: NavPanelToggleButton(
-                          key: TourTargetsScope.enabledOf(context)
-                              ? TourTargetKeys.of(context).pdfBookNavigation
-                              : null,
-                          isOpen: showLeftPane,
-                          peek: _navPeek,
-                          onToggle: () => _setLeftPaneVisibility(!showLeftPane),
+                        // פתיחת החלונית וסגירתה בונות רק את הכפתור.
+                        widget: ValueListenableBuilder<bool>(
+                          valueListenable: widget.tab.showLeftPane,
+                          builder: (context, showLeftPane, _) =>
+                              NavPanelToggleButton(
+                                key: TourTargetsScope.enabledOf(context)
+                                    ? TourTargetKeys.of(
+                                        context,
+                                      ).pdfBookNavigation
+                                    : null,
+                                isOpen: showLeftPane,
+                                peek: _navPeek,
+                                onToggle: () =>
+                                    _setLeftPaneVisibility(!showLeftPane),
+                              ),
                         ),
                       ),
                       AppTopBarItem(widget: _buildHistoryBackButton()),
@@ -5378,7 +5406,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                         shownPagesFor: _spreadPageRangeFor,
                         thumbnailCache: _thumbnailCache,
                         isPaneOpen:
-                            _isPdfVisible &&
+                            _isPdfVisibleIn(context) &&
                             isVisible &&
                             _leftPaneTabController!.index == _pagesTabIndex,
                       ),
