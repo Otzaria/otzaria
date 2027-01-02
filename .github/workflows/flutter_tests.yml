@@ -248,6 +248,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: design-lint
+          overwrite: true
           path: ${{ runner.temp }}/design/
           if-no-files-found: ignore
           retention-days: 7
@@ -813,6 +814,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: golden-failures
+          overwrite: true
           path: |
             test/goldens/**/failures/
             golden-results.json
@@ -904,6 +906,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: responsive-failures
+          overwrite: true
           path: ${{ runner.temp }}/responsive/
           if-no-files-found: ignore
           retention-days: 7
@@ -938,6 +941,7 @@ jobs:
           path: ${{ runner.temp }}/design
 
       - name: Download responsive failures
+        if: needs.responsive_ui.result == 'failure'
         continue-on-error: true
         uses: actions/download-artifact@v8.0.2
         with:
@@ -945,6 +949,7 @@ jobs:
           path: ${{ runner.temp }}/responsive
 
       - name: Download golden failures
+        if: needs.goldens_windows.result == 'failure'
         continue-on-error: true
         uses: actions/download-artifact@v8.0.2
         with:
