@@ -702,7 +702,13 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
             if (showNewTabButton)
               PositionedDirectional(
                 start: visibleTabsWidth,
-                top: 4,
+                // באמצע גובה השורה, בקו אחד עם שאר האייקונים שבה.
+                top:
+                    (_topBarHeight -
+                        AppIconButtonSize.small.extent(
+                          compact: AppDensity.of(context).isCompact,
+                        )) /
+                    2,
                 child: MetaData(
                   metaData: _kTabHitMarker,
                   behavior: HitTestBehavior.opaque,

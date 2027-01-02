@@ -33,6 +33,7 @@ import 'package:otzaria/search/view/selected_result_anchor.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/tabs/models/external_book_matches.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
 import 'package:otzaria/widgets/layout/result_card_frame.dart';
@@ -785,8 +786,15 @@ class _ExternalSearchResultsSectionState
         ),
       );
     }
+    final density = AppDensity.of(context);
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      // במצומצם 8/8/8/2 במקום 16/12/16/4.
+      padding: EdgeInsetsDirectional.fromSTEB(
+        density.spacing(AppTokens.spaceMD),
+        density.spacing(AppTokens.spaceSMD),
+        density.spacing(AppTokens.spaceMD),
+        density.spacing(AppTokens.spaceXS),
+      ),
       sliver: SuperSliverList.builder(
         listController: _listController,
         delayPopulatingCacheArea: false,
@@ -862,7 +870,7 @@ class _ExternalSearchResultsSectionState
             : null,
         borderRadius: AppTokens.borderRadiusAll,
         child: Padding(
-          padding: AppTokens.cardPadding,
+          padding: AppDensity.of(context).cardPadding,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -889,7 +897,11 @@ class _ExternalSearchResultsSectionState
                     // הרחיקה את הגזיר מהכותרת.
                     if (result.snippet != null)
                       Padding(
-                        padding: const EdgeInsets.only(top: 8),
+                        padding: EdgeInsets.only(
+                          top: AppDensity.of(
+                            context,
+                          ).spacing(AppTokens.spaceSM),
+                        ),
                         child: RichText(
                           textScaler: MediaQuery.textScalerOf(context),
                           maxLines: 3,

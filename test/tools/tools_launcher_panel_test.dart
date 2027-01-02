@@ -159,8 +159,10 @@ Widget _launcherHost({
   ToolsLauncherSection section = ToolsLauncherSection.tools,
   PluginUpdatesCubit? pluginUpdates,
   TextDirection direction = TextDirection.rtl,
+  ThemeData? theme,
 }) => MaterialApp(
-  theme: ThemeData(colorSchemeSeed: Colors.blue),
+  themeAnimationDuration: Duration.zero,
+  theme: theme ?? ThemeData(colorSchemeSeed: Colors.blue),
   home: Directionality(
     textDirection: direction,
     child: Scaffold(
@@ -615,6 +617,152 @@ void main() {
     test('רשימה ריקה', () {
       expect(orderedToolEntries(const []), isEmpty);
     });
+  });
+
+  group('צפיפות מצומצמת', () {
+    ThemeData densityTheme({required bool compact}) => AppThemeData.light(
+      AppThemeData.createColorScheme(
+        AppSeedColors.defaultLight,
+        Brightness.light,
+      ),
+      compactMenuMode: compact,
+    );
+
+    Future<void> pumpPanel(
+      WidgetTester tester, {
+      required bool compact,
+      double width = 440,
+      double height = 600,
+      ValueChanged<ToolCatalogEntry>? onToolSelected,
+    }) async {
+      final pluginSystemBloc = _MockPluginSystemBloc();
+      final tabsBloc = _MockTabsBloc();
+      whenListen(
+        pluginSystemBloc,
+        const Stream<PluginSystemState>.empty(),
+        initialState: PluginSystemInitial(),
+      );
+      whenListen(
+        tabsBloc,
+        const Stream<TabsState>.empty(),
+        initialState: TabsState.initial(),
+      );
+      await tester.binding.setSurfaceSize(const Size(1024, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        _launcherHost(
+          settingsBloc: StubSettingsBloc(SettingsState.initial()),
+          pluginSystemBloc: pluginSystemBloc,
+          tabsBloc: tabsBloc,
+          onToolSelected: onToolSelected ?? (_) {},
+          width: width,
+          height: height,
+          theme: densityTheme(compact: compact),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    int highlighted(WidgetTester tester) => tester
+        .widgetList<ToolTile>(find.byType(ToolTile))
+        .toList()
+        .indexWhere((tile) => tile.isHighlighted);
+
+    testWidgets('הרשת נקבעת לפי הרוחב הפנוי בלבד, גם במצומצם', (tester) async {
+      final tiles = <Size>[];
+      for (final compact in [false, true]) {
+        await pumpPanel(tester, compact: compact);
+        tiles.add(tester.getSize(find.byType(ToolTile).first));
+      }
+      expect(tiles[1], tiles[0]);
+    });
+
+    testWidgets('החלפה בזמן שימוש: הסימון והחיפוש נשמרים', (tester) async {
+      await _asDesktop(() async {
+        await pumpPanel(tester, compact: false);
+        final state = tester.state(find.byType(ToolsLauncherPanel));
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+        expect(highlighted(tester), 1);
+
+        await pumpPanel(tester, compact: true);
+        expect(
+          identical(tester.state(find.byType(ToolsLauncherPanel)), state),
+          isTrue,
+        );
+        expect(highlighted(tester), 1);
+
+        final field = find.byType(EditableText).first;
+        await tester.enterText(field, 'לוח');
+        await tester.pumpAndSettle();
+        await pumpPanel(tester, compact: false);
+        expect(tester.widget<EditableText>(field).controller.text, 'לוח');
+        expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+      });
+    });
+
+    testWidgets('הכלי המסומן נשאר בתצוגה כשהוא עובר לשורה אחרת', (
+      tester,
+    ) async {
+      await _asDesktop(() async {
+        const height = 320.0;
+        ToolCatalogEntry? opened;
+        Future<void> pump({required bool compact, required double width}) =>
+            pumpPanel(
+              tester,
+              compact: compact,
+              width: width,
+              height: height,
+              onToolSelected: (entry) => opened = entry,
+            );
+        await pump(compact: false, width: 440);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        for (var i = 0; i < 6; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+          await tester.pumpAndSettle();
+        }
+        ToolTile marked() => tester
+            .widgetList<ToolTile>(find.byType(ToolTile, skipOffstage: false))
+            .singleWhere((tile) => tile.isHighlighted);
+        final toolId = marked().entry.toolId;
+
+        for (final (compact, width) in [
+          (true, 240.0),
+          (false, 440.0),
+          (true, 330.0),
+        ]) {
+          await pump(compact: compact, width: width);
+          final viewport = tester.getRect(find.byType(CustomScrollView));
+          final tile = tester.getRect(find.byWidget(marked()));
+          expect(marked().entry.toolId, toolId);
+          expect(tile.top, greaterThanOrEqualTo(viewport.top - 0.5));
+          expect(tile.bottom, lessThanOrEqualTo(viewport.bottom + 0.5));
+        }
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect(opened?.toolId, toolId);
+      });
+    });
+
+    for (final width in [240.0, 320.0, 440.0]) {
+      for (final textScale in [1.0, 1.3, 2.0]) {
+        testWidgets('מצומצם: רוחב $width וטקסט $textScale בלי גלישה', (
+          tester,
+        ) async {
+          tester.platformDispatcher.textScaleFactorTestValue = textScale;
+          addTearDown(
+            tester.platformDispatcher.clearTextScaleFactorTestValue,
+          );
+          await pumpPanel(tester, compact: true, width: width);
+          expect(tester.takeException(), isNull);
+          expect(
+            tester.getSize(find.byType(ToolTile).first).shortestSide,
+            greaterThanOrEqualTo(48),
+          );
+        });
+      }
+    }
   });
 
   group('toolGridColumns', () {

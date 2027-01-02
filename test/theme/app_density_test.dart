@@ -63,6 +63,40 @@ void main() {
       expect(_theme(compact: true).navigationBarTheme.height, 48);
     });
 
+    test('מידות סמנטיות: ברגיל הטוקן, במצומצם צעד אחד למטה', () {
+      const r = AppDensity.regular;
+      const c = AppDensity.compact;
+      expect(r.cardPadding, AppTokens.cardPadding);
+      expect(r.listItemGap, AppTokens.listItemGap);
+      expect(r.sectionGap, AppTokens.sectionGap);
+      expect(r.titleContentGap, AppTokens.titleContentGap);
+      expect(r.panelPadding, AppTokens.spaceMD);
+      expect(r.listRowPadding, AppTokens.listRowPadding);
+      expect(r.panelTabHeight, AppTokens.panelTabHeight);
+      expect(r.dialogPadding, AppTokens.dialogPadding);
+
+      expect(c.cardPadding, const EdgeInsets.all(AppTokens.spaceSM));
+      expect(c.listItemGap, AppTokens.spaceXS);
+      expect(c.sectionGap, AppTokens.spaceMD);
+      expect(c.titleContentGap, AppTokens.spaceSM);
+      expect(c.panelPadding, AppTokens.spaceSM);
+      expect(
+        c.listRowPadding,
+        const EdgeInsets.symmetric(
+          horizontal: AppTokens.spaceSMD,
+          vertical: AppTokens.spaceSM,
+        ),
+      );
+      expect(c.panelTabHeight, AppTokens.panelTabHeightCompact);
+      expect(
+        c.dialogPadding,
+        const EdgeInsets.symmetric(
+          horizontal: AppTokens.spaceMD,
+          vertical: AppTokens.spaceSM,
+        ),
+      );
+    });
+
     test('lerp מתחלף באמצע, copyWith', () {
       expect(
         AppDensity.regular.lerp(AppDensity.compact, 0.4),

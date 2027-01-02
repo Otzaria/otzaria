@@ -266,31 +266,53 @@ class _NavPanelTabHeaderState extends State<NavPanelTabHeader> {
 
   @override
   Widget build(BuildContext context) {
-    final sel = widget.controller.index;
     // הלשוניות נסרקות אחרי שורות הרשימה (NavTreeFocusGroup.traversalOrder).
     return FocusTraversalOrder(
       order: const NumericFocusOrder(1),
-      child: SizedBox(
-        height: AppTokens.panelTabHeight,
-        child: widget.leadingTab == null
-            ? TabBar(
-                controller: widget.controller,
-                splashBorderRadius: AppTokens.borderRadiusAll,
-                tabs: [
-                  for (var i = 0; i < widget.tabs.length; i++)
-                    _tab(widget.tabs[i], i == sel),
-                ],
-              )
-            : LayoutBuilder(builder: _buildWithLeadingTab),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final leadingWidth = widget.leadingTab == null ? 0 : _leadingTabWidth;
+          final tabWidth = (box.maxWidth - leadingWidth) / widget.tabs.length;
+          final metrics = PanelTabMetrics.of(
+            context,
+            tabWidth: tabWidth,
+            labels: [for (final tab in widget.tabs) ?tab.label],
+          );
+          return SizedBox(
+            height: metrics.height,
+            child: widget.leadingTab == null
+                ? _buildEqualTabs(context, metrics)
+                : _buildWithLeadingTab(context, metrics, tabWidth),
+          );
+        },
       ),
+    );
+  }
+
+  Widget _buildEqualTabs(BuildContext context, PanelTabMetrics metrics) {
+    final sel = widget.controller.index;
+    return TabBar(
+      controller: widget.controller,
+      // במצומצם החלונית צרה: הריפוד הרגיל (16) היה לוקח מהתווית.
+      labelPadding: AppDensity.of(context).isCompact
+          ? PanelTabMetrics.inlinePadding
+          : null,
+      splashBorderRadius: AppTokens.borderRadiusAll,
+      tabs: [
+        for (var i = 0; i < widget.tabs.length; i++)
+          _tab(widget.tabs[i], i == sel, metrics),
+      ],
     );
   }
 
   // TabBar רגיל נותן לכל הלשוניות רוחב שווה; כאן הרוחבות מחושבים כך שהשורה
   // עדיין ממלאת את החלונית, והלשונית הראשונה צרה, בקצה ה-start (ימין ב-RTL).
-  Widget _buildWithLeadingTab(BuildContext context, BoxConstraints box) {
+  Widget _buildWithLeadingTab(
+    BuildContext context,
+    PanelTabMetrics metrics,
+    double tabWidth,
+  ) {
     final sel = widget.controller.index;
-    final tabWidth = (box.maxWidth - _leadingTabWidth) / widget.tabs.length;
     return TabBar(
       controller: widget.controller,
       isScrollable: true,
@@ -301,16 +323,20 @@ class _NavPanelTabHeaderState extends State<NavPanelTabHeader> {
       tabs: [
         SizedBox(
           width: _leadingTabWidth,
-          child: _tab(widget.leadingTab!, sel == 0, iconOnly: true),
+          child: _tab(widget.leadingTab!, sel == 0, metrics, iconOnly: true),
         ),
         for (var i = 0; i < widget.tabs.length; i++)
           SizedBox(
             width: tabWidth,
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppTokens.spaceMD,
-              ),
-              child: _tab(widget.tabs[i], i + 1 == sel),
+              padding: metrics.layout == PanelTabLayout.inline
+                  ? PanelTabMetrics.inlinePadding
+                  : EdgeInsets.symmetric(
+                      horizontal: AppDensity.of(
+                        context,
+                      ).spacing(AppTokens.spaceMD),
+                    ),
+              child: _tab(widget.tabs[i], i + 1 == sel, metrics),
             ),
           ),
       ],
@@ -321,7 +347,12 @@ class _NavPanelTabHeaderState extends State<NavPanelTabHeader> {
   static const double _leadingTabWidth =
       AppTokens.iconLG + 2 * AppTokens.spaceXS;
 
-  Tab _tab(NavPanelTab data, bool sel, {bool iconOnly = false}) {
+  Tab _tab(
+    NavPanelTab data,
+    bool sel,
+    PanelTabMetrics metrics, {
+    bool iconOnly = false,
+  }) {
     final iconData = (sel && data.iconFilled != null)
         ? data.iconFilled!
         : data.icon;
@@ -334,13 +365,11 @@ class _NavPanelTabHeaderState extends State<NavPanelTabHeader> {
       ),
     );
     final label = data.label;
-    if (label != null && (iconOnly || !PanelTab.labelFits(context))) {
-      return PanelTab.buildTab(
-        Tooltip(message: label, child: iconWidget),
-        null,
-      );
+    if (label != null &&
+        (iconOnly || metrics.layout == PanelTabLayout.iconOnly)) {
+      return metrics.tab(Tooltip(message: label, child: iconWidget), null);
     }
-    return PanelTab.buildTab(iconWidget, label);
+    return metrics.tab(iconWidget, label);
   }
 }
 

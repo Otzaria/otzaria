@@ -667,7 +667,7 @@ class _CommentatorsSelectionPanelState
             delegate: delegate,
             child: NavTreeFocusGroup(
               child: ListView.builder(
-                padding: kNavTreeListPadding,
+                padding: navTreeListPadding(context),
                 // הכותרת תמיד נגללת; "הצג את כל" או מצב ריק נוסף כשיש צורך.
                 itemCount: _commentatorsList.length + leadingItemCount,
                 itemBuilder: (context, listIndex) {

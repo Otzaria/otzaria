@@ -761,9 +761,10 @@ class _DesktopHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final density = AppDensity.of(context);
     return Padding(
-      padding: const EdgeInsets.only(
-        top: AppTokens.spaceLG,
+      padding: EdgeInsets.only(
+        top: density.sectionGap,
         bottom: AppTokens.spaceXS,
       ),
       child: Row(
@@ -783,8 +784,9 @@ class _DesktopHeader extends StatelessWidget {
                   maxWidth: LayoutConstraints.panelContentMaxWidth,
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppTokens.spaceMD,
+                  // מיושר לתוכן ([SettingsTabScrollView]).
+                  padding: EdgeInsets.symmetric(
+                    horizontal: density.panelPadding,
                   ),
                   child: Row(
                     children: [
@@ -851,13 +853,13 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
             crossAxisMargin: 6,
             mainAxisMargin: 0,
           ),
-          // התוכן בריווח 16 משלו (SettingsTabScrollView), והפס יושב בתוכו.
+          // התוכן בריווח משלו (SettingsTabScrollView), והפס יושב בתוכו.
           child: AppScrollbar(
             controller: widget.scrollController,
             side: SettingsScrollbar.sideOf(context),
             thumbVisibility: true,
             interactive: true,
-            contentInset: AppTokens.spaceMD,
+            contentInset: AppDensity.of(context).panelPadding,
             child: widget.overrideContent ?? widget.child,
           ),
         ),

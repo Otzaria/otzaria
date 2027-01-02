@@ -331,6 +331,9 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
   List<ToolCatalogEntry> _keyboardEntries = const [];
   int _keyboardColumns = 2;
 
+  /// מידות אזור הרשת בפריסה האחרונה.
+  Size? _gridSize;
+
   /// הכלי שזז אחרון ומספר ההזזה — מריצים פעימת הדגשה על הקובייה שזזה.
   String? _movedToolId;
   int _moveNonce = 0;
@@ -462,6 +465,16 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
             AppTokens.spaceSM +
             AppTokens.spaceMD
       : AppTokens.spaceMD;
+
+  /// שינוי במידות הרשת מזיז את הקובייה המסומנת, וההיסט נשאר בפיקסלים: בלי
+  /// חשיפה Enter היה מפעיל כלי שאינו נראה.
+  void _revealAfterResize(Size size) {
+    if (_gridSize == size) return;
+    _gridSize = size;
+    if (_highlightedIndex >= 0) {
+      WidgetsBinding.instance.addPostFrameCallback(_revealHighlightedTile);
+    }
+  }
 
   void _revealHighlightedTile(Duration _) {
     if (!mounted ||
@@ -1315,6 +1328,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
     if (entries.isNotEmpty) {
       return LayoutBuilder(
         builder: (context, constraints) {
+          _revealAfterResize(constraints.biggest);
           final gridWidth = constraints.maxWidth - kToolGridScrollbarGutter;
           return _buildGrid(
             entries,
@@ -1426,6 +1440,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
     required int mainListLength,
   }) => LayoutBuilder(
     builder: (context, constraints) {
+      _revealAfterResize(constraints.biggest);
       _GridLayout layoutFor(double gutter) {
         final gridWidth = constraints.maxWidth - gutter;
         return (

@@ -14,6 +14,7 @@ import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
 import 'package:otzaria/tools/calendar/dialogs/jump_to_date_dialog.dart';
 import 'package:otzaria/tools/calendar/widgets/calendar_date_picker_panel.dart';
 import 'package:otzaria/settings/widgets/settings_widgets_exports.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/text/app_section_label.dart';
 import 'package:otzaria/theme/calendar_event_colors.dart';
@@ -1052,6 +1053,8 @@ class _CalendarEventDialogState extends State<CalendarEventDialog> {
   Widget build(BuildContext context) {
     final isEditMode = widget.existingEvent != null;
     final isRecurring = _selectedRecurrenceType != RecurrenceType.none;
+    // השדות מיושרים לשורות שב-[SettingsCard]: 16, ובמצומצם 12.
+    final rowInset = AppDensity.of(context).listRowPadding.left;
 
     return AppDialogFrame(
       size: AppDialogSize.medium,
@@ -1081,7 +1084,7 @@ class _CalendarEventDialogState extends State<CalendarEventDialog> {
             title: 'פרטי האירוע',
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                padding: EdgeInsets.fromLTRB(rowInset, 12, rowInset, 8),
                 child: RtlTextField(
                   controller: _titleController,
                   autofocus: true,
@@ -1096,7 +1099,7 @@ class _CalendarEventDialogState extends State<CalendarEventDialog> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                padding: EdgeInsets.fromLTRB(rowInset, 0, rowInset, 12),
                 child: RtlTextField(
                   controller: _descriptionController,
                   decoration: const InputDecoration(
@@ -1211,8 +1214,8 @@ class _CalendarEventDialogState extends State<CalendarEventDialog> {
                 ),
               if (_selectedRecurrenceType == RecurrenceType.weekly)
                 Padding(
-                  padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: AppTokens.spaceMD,
+                  padding: EdgeInsetsDirectional.symmetric(
+                    horizontal: rowInset,
                     vertical: AppTokens.spaceSM,
                   ),
                   child: Column(
@@ -1269,7 +1272,7 @@ class _CalendarEventDialogState extends State<CalendarEventDialog> {
                 ),
                 if (!_recurForever)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    padding: EdgeInsets.fromLTRB(rowInset, 0, rowInset, 8),
                     child: RtlTextField(
                       controller: _yearsController,
                       keyboardType: TextInputType.number,

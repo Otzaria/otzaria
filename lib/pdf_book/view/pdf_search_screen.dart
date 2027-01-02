@@ -1538,7 +1538,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
       resultsWidget: NavTreeFocusGroup(
         child: ScrollablePositionedList.builder(
           itemScrollController: _resultsScrollController,
-          padding: kNavTreeListPadding,
+          padding: navTreeListPadding(context),
           itemCount: items.length,
           itemBuilder: (context, index) {
             final item = items[index];

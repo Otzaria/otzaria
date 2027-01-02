@@ -45,12 +45,13 @@ class TitleBarFlyoutHeader extends StatelessWidget {
     final controller = TitleBarFlyoutController.of(context);
     final scope = TitleBarFlyoutScope.maybeOf(context);
     final docked = scope?.isDocked ?? false;
+    final density = AppDensity.of(context);
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
+      padding: EdgeInsetsDirectional.fromSTEB(
         AppTokens.spaceMD,
+        density.spacing(AppTokens.spaceSM),
         AppTokens.spaceSM,
-        AppTokens.spaceSM,
-        AppTokens.spaceXS,
+        density.spacing(AppTokens.spaceXS),
       ),
       child: Row(
         children: [

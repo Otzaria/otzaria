@@ -16,6 +16,7 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -454,10 +455,10 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final action = onAction;
     return Padding(
-      padding: const EdgeInsetsDirectional.only(
+      padding: EdgeInsetsDirectional.only(
         start: AppTokens.spaceMD,
         end: AppTokens.spaceXS,
-        top: AppTokens.spaceSM,
+        top: AppDensity.of(context).spacing(AppTokens.spaceSM),
         bottom: AppTokens.space2XS,
       ),
       child: Row(

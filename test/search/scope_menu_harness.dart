@@ -9,6 +9,7 @@ import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/view/search_scope_menu.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:positioned_sliver_list/positioned_sliver_list.dart'
     show SuperListView;
 
@@ -60,6 +61,7 @@ class ScopeMenuHarness {
     Size size = const Size(440, 900),
     ValueNotifier<Set<String>?>? coverage,
     Stream<LibraryState> libraryStates = const Stream.empty(),
+    ValueNotifier<bool>? density,
     bool settle = true,
   }) async {
     final harness = ScopeMenuHarness(selected);
@@ -74,11 +76,18 @@ class ScopeMenuHarness {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(
-        navigatorKey: navigatorKey,
-        builder: (context, child) =>
-            Directionality(textDirection: TextDirection.rtl, child: child!),
-        home: BlocProvider<LibraryBloc>.value(
+      ValueListenableBuilder(
+        valueListenable: density ?? ValueNotifier(false),
+        builder: (context, isCompact, home) => MaterialApp(
+          theme: ThemeData(
+            extensions: [isCompact ? AppDensity.compact : AppDensity.regular],
+          ),
+          navigatorKey: navigatorKey,
+          builder: (context, child) =>
+              Directionality(textDirection: TextDirection.rtl, child: child!),
+          home: home,
+        ),
+        child: BlocProvider<LibraryBloc>.value(
           value: bloc,
           child: Scaffold(
             body: StatefulBuilder(

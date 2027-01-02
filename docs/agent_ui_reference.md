@@ -218,6 +218,7 @@ A first "delete" button in a list or card is `neutral` or an icon button; the ir
 - A colour choice circle: `AppColorSwatch` (`lib/widgets/controls/app_color_swatch.dart`). New colour pickers use it and do not draw their own circle (diameter 40, tap target 48, a check mark and a thick border when selected, `Semantics(selected)`, `color: null` = "no colour").
 - The library shows one row per book or folder (`lib/library/view/library_rows.dart`, DD-34). The info button ("אודות הספר" / "אודות הקטגוריה", also in the context menu) shows on hover, focus and on the marked row, and always on touch. The hover preview is `LinkPreviewOverlay`, shared with reader links. Open folders are drawers whose headers stick to the top of the tree (`library_drawer_motion.dart`, `library_sticky_headers.dart`).
 - A list in a panel that scrolls under a fixed area: wrap it in `ScrollEdgeShadow(child:)` (`lib/widgets/layout/scroll_edge_shadow.dart`). Keyboard marking keeps the row `AppShadows.scrollEdgeExtent` below the edge.
+- A scroll view whose rows change size with the density: wrap it in `RevealFocusOnResize(child:)` (`lib/widgets/misc/reveal_focus_on_resize.dart`), so the keyboard-focused control stays in view.
 
 ## 7. Settings rows
 

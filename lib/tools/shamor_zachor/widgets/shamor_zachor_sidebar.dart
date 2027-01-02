@@ -3,6 +3,7 @@ import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 import 'package:provider/provider.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
+
 import '../providers/shamor_zachor_data_provider.dart';
 import '../models/book_model.dart';
 
@@ -93,7 +94,7 @@ class _ShamorZachorSidebarState extends State<ShamorZachorSidebar> {
 
     return NavTreeFocusGroup(
       child: ListView.builder(
-        padding: kNavTreeListPadding,
+        padding: navTreeListPadding(context),
         itemCount: rows.length,
         itemBuilder: (context, index) =>
             _buildNavRow(context, rows[index], selectAll),
