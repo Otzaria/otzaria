@@ -22,6 +22,7 @@ import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/misc/expanding_chevron.dart';
 
+import '../../helpers/key_chords.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 import 'library_panel_harness.dart';
 
@@ -466,6 +467,34 @@ void main() {
       expect(harness.focus.librarySearchFocusNode.hasFocus, isTrue);
     });
 
+    testWidgets('Ctrl+End ו־Ctrl+Home לקצות הרשימה, ועם Shift הם של השדה', (
+      tester,
+    ) async {
+      final tree = _tree();
+      final harness = await LibraryPanelHarness.live(
+        tester,
+        library: tree.library,
+        search: (_) => panelResults([
+          ...tree.halacha.books,
+          ...tree.chasidut.books,
+        ]),
+      );
+      await harness.search(tester, 'ספר');
+      const ctrl = LogicalKeyboardKey.controlLeft;
+      await tester.sendKeyChord(LogicalKeyboardKey.end, const [ctrl]);
+      await tester.pumpAndSettle();
+      expect(panelMarkedRow(tester), 'תניא');
+      await tester.sendKeyChord(LogicalKeyboardKey.home, const [
+        ctrl,
+        LogicalKeyboardKey.shiftLeft,
+      ]);
+      await tester.pumpAndSettle();
+      expect(panelMarkedRow(tester), 'תניא');
+      await tester.sendKeyChord(LogicalKeyboardKey.home, const [ctrl]);
+      await tester.pumpAndSettle();
+      expect(panelMarkedRow(tester), 'משנה ברורה');
+    });
+
     testWidgets('חצים ו־Enter פותחים תיקייה בעץ ואז ספר שבתוכה', (
       tester,
     ) async {
@@ -484,6 +513,38 @@ void main() {
       await harness.submit(tester);
       expect(harness.openedTitles, ['תניא']);
       expect(harness.panels.isOpen, isFalse);
+    }, variant: _desktop);
+
+    testWidgets('Tab ומקש התפריט בשדה מגיעים לשורה המסומנת', (tester) async {
+      final books = [for (var i = 0; i < 60; i++) TextBook(title: 'ספר $i')];
+      final harness = await LibraryPanelHarness.live(
+        tester,
+        library: panelLibrary([]),
+        search: (_) => panelResults(books),
+      );
+      await harness.search(tester, 'ספר');
+      for (var i = 0; i < 25; i++) {
+        await harness.press(tester, LogicalKeyboardKey.arrowDown);
+      }
+      expect(panelMarkedRow(tester), 'ספר 25');
+
+      await harness.press(tester, LogicalKeyboardKey.contextMenu);
+      expect(find.text('אודות הספר'), findsOneWidget);
+      await harness.press(tester, LogicalKeyboardKey.escape);
+      expect(find.text('אודות הספר'), findsNothing);
+      expect(harness.focus.librarySearchFocusNode.hasFocus, isTrue);
+
+      LibraryBookRow? focusedRow() => FocusManager
+          .instance
+          .primaryFocus
+          ?.context
+          ?.findAncestorWidgetOfExactType<LibraryBookRow>();
+      for (var i = 0; i < 12 && focusedRow() == null; i++) {
+        await harness.press(tester, LogicalKeyboardKey.tab);
+      }
+      expect(focusedRow()?.book.title, 'ספר 25');
+      await harness.press(tester, LogicalKeyboardKey.tab);
+      expect(focusedRow()?.book.title, 'ספר 26');
     }, variant: _desktop);
 
     testWidgets('השורה המסומנת נגללת אל תוך התצוגה', (tester) async {

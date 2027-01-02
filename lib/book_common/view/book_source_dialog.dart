@@ -214,6 +214,7 @@ Future<void> showBookDetailsDialog(
     size: AppDialogSize.medium,
     confirmText: 'סגור',
     customContent: content,
+    scrollBodyWithKeys: true,
   );
 }
 

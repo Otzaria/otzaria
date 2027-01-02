@@ -3,10 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/utils/ui/editable_focus.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/feedback/edge_scrollbar_behavior.dart';
 import 'package:otzaria/widgets/layout/floating_panel.dart';
 import 'package:otzaria/widgets/layout/resizable_drag_handle.dart';
+import 'package:otzaria/widgets/misc/page_keys.dart';
 
 /// חלונית צד אדפטיבית:
 /// במסך רחב דוחקת תוכן (או מרחפת מעליו — [floatOverContent]), ובמסך צר נפתחת כ-overlay.
@@ -159,6 +161,9 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
     skipTraversal: true,
   );
 
+  /// הרכיב האחרון שהיה ממוקד בתוכן שליד החלונית; אליו חוזרים כשהיא נסגרת.
+  FocusNode? _contentFocus;
+
   /// תוכן החלונית עם מפתח קבוע — מעבר בין הפריסות לא בונה אותו מחדש
   /// (גלילה, ענפים פתוחים ושדה חיפוש פתוח נשמרים).
   Widget get _paneContent => KeyedSubtree(
@@ -168,11 +173,19 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
       excluding: !widget.isOpen,
       child: Focus(
         focusNode: _paneFocusNode,
+        // בקשת פוקוס לתוכן בפריים שפותח את החלונית נדחית: מבקשים אחרי הפריים.
+        descendantsAreFocusable: widget.isOpen,
         includeSemantics: false,
+        onKeyEvent: _onPaneKey,
         child: FocusTraversalGroup(child: widget.paneContent),
       ),
     ),
   );
+
+  KeyEventResult _onPaneKey(FocusNode node, KeyEvent event) {
+    final pane = node.context;
+    return pane == null ? KeyEventResult.ignored : handlePageKeys(pane, event);
+  }
 
   static const double _kWideTopGap = 14;
   static const double _kWideBottomGap = 10;
@@ -196,6 +209,24 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
     super.initState();
     _livePaneWidth = ValueNotifier<double>(widget.paneWidth);
     _paneEverOpened = widget.isOpen || widget.maintainState;
+    FocusManager.instance.addListener(_rememberContentFocus);
+  }
+
+  void _rememberContentFocus() {
+    final node = FocusManager.instance.primaryFocus;
+    final content = _mainContentKey.currentContext;
+    if (content == null || node is FocusScopeNode) return;
+    node?.context?.visitAncestorElements((element) {
+      if (identical(element, content)) _contentFocus = node;
+      return !identical(element, content);
+    });
+  }
+
+  /// מוציא את הפוקוס מהחלונית: אל התוכן, כדי שהמקלדת תמשיך לפעול בו בלי לחיצה.
+  void _releasePaneFocus() {
+    if (!_paneFocusNode.hasFocus || restoreFocusTo(_contentFocus)) return;
+    // הצומת העוטף ולא הממוקד: אחרת הפוקוס נשאר ב-scope שבתוך החלונית.
+    _paneFocusNode.unfocus();
   }
 
   @override
@@ -224,14 +255,12 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
       _autoClosePending = false;
     }
     // החלונית הסגורה נשארת בעץ: שורה ממוקדת בה הייתה בולעת את החיצים של הספר.
-    // unfocus של הצומת העוטף ולא של הממוקד: אחרת הפוקוס נשאר ב-scope שבתוך החלונית.
-    if (oldWidget.isOpen && !widget.isOpen && _paneFocusNode.hasFocus) {
-      _paneFocusNode.unfocus();
-    }
+    if (oldWidget.isOpen && !widget.isOpen) _releasePaneFocus();
   }
 
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_rememberContentFocus);
     _livePaneWidth.dispose();
     _paneFocusNode.dispose();
     super.dispose();
@@ -445,7 +474,7 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
         !_overlaysContent) {
       return KeyEventResult.ignored;
     }
-    if (_paneFocusNode.hasFocus) FocusManager.instance.primaryFocus?.unfocus();
+    _releasePaneFocus();
     widget.onClose();
     return KeyEventResult.handled;
   }

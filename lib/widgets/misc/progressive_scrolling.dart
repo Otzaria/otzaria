@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import 'package:positioned_sliver_list/positioned_list.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 
@@ -339,11 +340,7 @@ class _ProgressiveScrollState extends State<ProgressiveScroll>
       return result;
     }
 
-    final modified =
-        keyboard.isShiftPressed ||
-        keyboard.isControlPressed ||
-        keyboard.isAltPressed ||
-        keyboard.isMetaPressed;
+    final modified = !ShortcutHelper.hasNoModifiers;
     if (modified) _stopScrolling();
 
     final isPageDown = event.logicalKey == LogicalKeyboardKey.pageDown;

@@ -141,6 +141,7 @@ class PersonalNoteViewDialog extends StatelessWidget {
       icon: FluentIcons.note_24_regular,
       size: AppDialogSize.medium,
       scrollable: true,
+      scrollBodyWithKeys: true,
       actions: [
         if (openInBook != null)
           ActionButton.neutral(

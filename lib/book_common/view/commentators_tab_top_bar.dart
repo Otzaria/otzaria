@@ -8,6 +8,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
+import 'package:otzaria/widgets/misc/page_keys.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/navigation/book_view_actions.dart';
 import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
@@ -16,11 +17,14 @@ import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 
 /// קיצורי המקלדת של כרטיסיית מפרשים — אותן פעולות של כפתורי הסרגל.
+/// Home/End גוללים את המפרשים לקצה, כי אין בכרטיסייה ספר שהם שייכים לו.
 KeyEventResult handleCommentatorsTabShortcuts(
+  BuildContext context,
   KeyEvent event, {
   required ValueChanged<double> onZoom,
   required VoidCallback onResetZoom,
   required VoidCallback onPrint,
+  required VoidCallback onAddBookmark,
   required VoidCallback onSearch,
   required VoidCallback onToggleNavPane,
   required VoidCallback onPrevMajor,
@@ -34,6 +38,7 @@ KeyEventResult handleCommentatorsTabShortcuts(
   }
   for (final (key, action) in [
     (ShortcutValidator.printKey, onPrint),
+    (ShortcutValidator.addBookmarkKey, onAddBookmark),
     (ShortcutValidator.currentWindowSearchKey, onSearch),
     ('key-shortcut-toggle-nav-pane', onToggleNavPane),
     if (!ShortcutHelper.isEditingText) ...[
@@ -61,7 +66,7 @@ KeyEventResult handleCommentatorsTabShortcuts(
       return KeyEventResult.handled;
     }
   }
-  return KeyEventResult.ignored;
+  return handlePageKeys(context, event);
 }
 
 /// קיצור "הרחב/כווץ את כל המפרשים" בחלונית מפרשים שבפוקוס (issue #6836).

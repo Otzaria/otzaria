@@ -64,6 +64,8 @@ class PluginHostShortcuts {
     'key-shortcut-close-tab',
     'key-shortcut-close-all-tabs',
     'key-shortcut-restore-closed-tab',
+    ShortcutValidator.lastViewedTabKey,
+    'key-shortcut-save-group-bookmark',
     'key-shortcut-search-tabs',
     'key-shortcut-open-reading-screen',
     'key-shortcut-open-new-search',
@@ -116,7 +118,10 @@ class PluginHostShortcuts {
     bool includeFullscreenToolbarShortcut = false,
   }) {
     final result = <PluginHostShortcut>[];
-    for (final key in forwardedSettingKeys) {
+    for (final key in [
+      ...forwardedSettingKeys,
+      ...ShortcutValidator.pluginShortcutKeys,
+    ]) {
       final value =
           shortcutSettings[key] ??
           ShortcutValidator.defaultShortcuts[key] ??

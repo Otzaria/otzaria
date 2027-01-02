@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -24,6 +25,7 @@ import 'package:otzaria/settings/tabs/settings_tabs_exports.dart';
 import 'package:otzaria/settings/services/safer_mode_guard.dart';
 import 'package:otzaria/settings/shortcuts/shortcut_key_handlers.dart';
 import 'package:otzaria/settings/shortcuts/shortcut_search_results.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/navigation/keyboard_navigator.dart';
@@ -33,6 +35,7 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/tour/models/live_tip.dart';
 import 'package:otzaria/tour/tour_target_keys.dart';
+import 'package:otzaria/widgets/misc/page_keys.dart';
 import 'package:otzaria/widgets/misc/rtl_icon.dart';
 import 'package:otzaria/widgets/navigation/sidebar_nav_item.dart';
 import 'package:otzaria/widgets/feedback/app_scrollbar.dart';
@@ -511,21 +514,48 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
       _selectedIndex == _tabToIndex(SettingsTab.shortcuts);
 
   /// בלשונית הקיצורים אפשר גם להקיש בשדה צירוף, במקום לכתוב אותו.
-  Widget _buildSearchField({required bool inShortcutsTab}) => ShortcutKeySearch(
-    enabled: inShortcutsTab,
-    onKeys: (query) {
-      _searchController.value = TextEditingValue(
-        text: query,
-        selection: TextSelection(baseOffset: 0, extentOffset: query.length),
-      );
-      _onSearchChanged(query);
-    },
-    child: SettingsSearchField(
-      controller: _searchController,
-      focusNode: _searchFocusNode,
-      onChanged: _onSearchChanged,
+  Widget _buildSearchField({required bool inShortcutsTab}) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onKeyEvent: _onSearchFieldKey,
+    child: ShortcutKeySearch(
+      enabled: inShortcutsTab,
+      onKeys: (query) {
+        _searchController.value = TextEditingValue(
+          text: query,
+          selection: TextSelection(baseOffset: 0, extentOffset: query.length),
+        );
+        _onSearchChanged(query);
+      },
+      child: SettingsSearchField(
+        controller: _searchController,
+        focusNode: _searchFocusNode,
+        onChanged: _onSearchChanged,
+      ),
     ),
   );
+
+  /// משדה החיפוש: חץ למטה נכנס לתוצאה הראשונה, ו-PageUp/PageDown גוללים את
+  /// התוכן, שאינו מעל השדה בעץ.
+  KeyEventResult _onSearchFieldKey(FocusNode _, KeyEvent event) {
+    if (event is! KeyUpEvent &&
+        event.logicalKey == LogicalKeyboardKey.arrowDown &&
+        ShortcutHelper.hasNoModifiers &&
+        _searchFocusNode.hasPrimaryFocus) {
+      // בדסקטופ אזור התוכן עצמו מקבל פוקוס, ומעבר לפי כיוון היה נעצר עליו.
+      final first = minBy(
+        _contentFocusNode.traversalDescendants,
+        (node) => node.rect.top,
+      );
+      first == null
+          ? _searchFocusNode.focusInDirection(TraversalDirection.down)
+          : FocusTraversalPolicy.defaultTraversalRequestFocusCallback(first);
+      return KeyEventResult.handled;
+    }
+    return _contentScrollController.hasClients
+        ? handlePageKeysOf(_contentScrollController, event)
+        : handlePageKeys(context, event);
+  }
 
   /// בלשונית הקיצורים התוצאות הן שורות הפעולות עצמן, שאפשר לשנות במקום.
   Widget _buildSearchResults({required bool inShortcutsTab}) => inShortcutsTab
@@ -548,6 +578,7 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
     final isSearching = _searchQuery.trim().isNotEmpty;
 
     return SaferModeGuard(
+      onUnlocked: _requestSettingsFocus,
       child: ShortcutUndoKeys(
         isEnabled: () =>
             _isShortcutsTab &&
@@ -844,6 +875,7 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
   Widget build(BuildContext context) {
     return Focus(
       focusNode: widget.focusNode,
+      onKeyEvent: handleScreenScrollKeys,
       child: ColoredBox(
         color: widget.bgColor,
         child: ScrollbarTheme(

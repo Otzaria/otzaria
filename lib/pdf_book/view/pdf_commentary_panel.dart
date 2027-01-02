@@ -1365,7 +1365,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
         // כל לשונית עוטפת את עצמה ב-SelectionArea; המפרשים בנוסף ב-
         // ProgressiveScroll (מעל ה-SelectionArea) כדי שגלילת החיצים תעבוד.
         Expanded(
-          child: TabBarView(
+          child: PanelTabView(
             controller: _tabController,
             children: [
               // מפתחות חייבים להישאר קבועים: מפתח תלוי-עמוד הורס את שלושת

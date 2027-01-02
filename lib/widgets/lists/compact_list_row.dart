@@ -45,6 +45,7 @@ class CompactListRow extends StatefulWidget {
     this.actions = const [],
     this.isSelected = false,
     this.isMarked = false,
+    this.onFocusChange,
   });
 
   /// בדרך כלל [Text]; הסגנון ושורה אחת נקבעים כאן.
@@ -64,6 +65,9 @@ class CompactListRow extends StatefulWidget {
 
   /// סמן המקלדת של הרשימה, כשהפוקוס עצמו בשדה החיפוש.
   final bool isMarked;
+
+  /// פוקוס שנכנס לשורה או לאחד מכפתוריה, או יצא מהם.
+  final ValueChanged<bool>? onFocusChange;
 
   static const double minHeight = 44;
 
@@ -187,7 +191,10 @@ class _CompactListRowState extends State<CompactListRow> {
       child: Focus(
         canRequestFocus: false,
         skipTraversal: true,
-        onFocusChange: (focused) => setState(() => _focused = focused),
+        onFocusChange: (focused) {
+          setState(() => _focused = focused);
+          widget.onFocusChange?.call(focused);
+        },
         child: row,
       ),
     );

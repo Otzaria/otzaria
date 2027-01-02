@@ -79,6 +79,19 @@ void main() {
       expect(repository.readShortcuts()[historyKey], 'ctrl+y');
     });
 
+    for (final reserved in ['ctrl+q', 'ctrl+alt+h']) {
+      test('$reserved ששייך לתפריט המערכת נמחק ב-Mac ונשאר מחוץ לו', () async {
+        ShortcutHelper.isMacForTesting = false;
+        await storeShortcut(historyKey, reserved);
+        await repository.removeUnrecognizedShortcuts();
+        expect(ShortcutPreferences.value(historyKey), reserved);
+
+        ShortcutHelper.isMacForTesting = true;
+        await repository.removeUnrecognizedShortcuts();
+        expect(ShortcutPreferences.value(historyKey), isNull);
+      });
+    }
+
     test('אינו נוגע באותו ערך מחוץ ל-Mac', () async {
       ShortcutHelper.isMacForTesting = false;
       await storeShortcut(historyKey, 'ctrl+h');

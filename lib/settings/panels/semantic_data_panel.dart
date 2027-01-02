@@ -374,6 +374,7 @@ Future<void> showSemanticLicenseDialog(
     icon: FluentIcons.certificate_24_regular,
     size: AppDialogSize.medium,
     customContent: _LicenseContent(license: license),
+    scrollBodyWithKeys: true,
     confirmText: context.settingsText('סגור'),
   );
 }

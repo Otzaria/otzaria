@@ -168,6 +168,7 @@ showDialogUntilTornDown(
 Behaviour contract (Escape, Enter, focus, barrier): `DESIGN_SYSTEM.md` §3.1. Checklist for a new dialog: `DESIGN_SYSTEM.md` §8.2.
 
 - **Enter** belongs to the focused control: `DialogKeyboardNavigator` (`lib/widgets/misc/keyboard_dialog_navigation.dart`) confirms the dialog on Enter only when the focus is not on a multi-line field or on something that handles `ActivateIntent` (a button, a list item, a switch). So Enter on a focused "ביטול" cancels and does not submit. A custom dialog body that wants the same rule calls `DialogKeyboardNavigator.focusedControlOwnsEnter(primaryFocus!.context!)` instead of re-implementing it.
+- Shortcuts, key precedence, focus and platform rules, with a checklist for a new screen: `docs/agent_keyboard_reference.md`.
 - A new dialog gets a `testResponsive` scene (§14); `test/design_system/responsive/responsive_dialogs_test.dart` is the model.
 
 ## 5. Buttons
@@ -209,6 +210,8 @@ A first "delete" button in a list or card is `neutral` or an icon button; the ir
 | Expand arrow | `ExpandingChevron(isExpanded:, style: ExpandingChevronStyle.accordion/tree)` | `lib/widgets/misc/expanding_chevron.dart` |
 | Read-only tag or counter | `MetaChip(label:, tone: MetaChipTone.…, size: MetaChipSize.regular/small)` | `lib/widgets/layout/meta_chip.dart` |
 | Dense row in a side panel or a title bar menu | `CompactListRow` | `lib/widgets/lists/compact_list_row.dart` |
+| Search field above a list to pick from, in a dialog | `SearchSelectionList(items:, controller:, itemBuilder:, onActivate:)` (`showSelectionDialog` already uses it) | `lib/widgets/lists/search_selection_list.dart` |
+| Row that arrows mark while the focus stays in the search field | `MarkedListRow(isMarked:)` inside `MarkedListFocusGroup`; the menu key goes through `MarkedListRow.openMenu` | `lib/widgets/lists/marked_list_row.dart` |
 | Section heading | `AppSectionLabel('…')` | `lib/widgets/text/app_section_label.dart` |
 
 - An `AppCard` has radius 8, an `outlineVariant` border and no shadow. Do not rebuild it with `Container` + `BoxDecoration`. Raw `Card` fails UIL-012.
@@ -391,6 +394,7 @@ NavPanelTabHeader(controller: _tabController, tabs: const [(icon: ..., iconFille
   - A tab without search shows no field. Never build a bare `OtzariaSearchField` or `RtlTextField` in a panel tab.
   - Up/Down move focus from the field into the rows (`NavPanelSearchHost.paneFocusScope`). A delegate with `onArrowDown`/`onArrowUp` instead browses a highlight while focus stays in the field.
   - Header actions that should stay reachable after the header scrolls away go in `floatingActions`; they remain available with a persistent field too. `NavPanelSearchHost.openCollapsibleSearch(tab)` opens or focuses a tab's field from outside.
+  - The tab contents of any side panel go in `PanelTabView` (`panel_tab_header.dart`), not a bare `TabBarView`: it keeps hidden tabs alive but out of keyboard focus. A field in a tab or panel that opens in the same event is focused with `NavPanelSearch.focusField`; a plain `requestFocus` is dropped until the next frame.
   - The screen requests focus only when its active panel or tab opens, on a wide screen. Do not request it on rebuild, scrolling, or results arrival, or from a hidden/background panel. Persistent presentation alone never requests focus.
 - **Panel content** comes from `lib/widgets/lists/nav_tree_tile.dart`: `NavTreeHeader` for titles, `NavTreeTile.category` / `NavTreeTile.book` for tree rows, `NavTreeContentRow` for free-form rows, `NavTreeGroupCard(isGroupStart:, isGroupEnd:)` for a run of rows in one card, and `NavTreeFocusGroup` so Tab lands on the selected row. In a reading tree set `focusOnTap: true` so arrows continue from the clicked row; leave it off where focus must stay in a search field. The horizontal inset is `kNavTreeSideInset` inside the card/header; a list passes only `kNavTreeListPadding`.
 

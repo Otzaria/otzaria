@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:kosher_dart/kosher_dart.dart';
 import 'package:otzaria/core/messages/tools_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
 import 'package:otzaria/tools/calendar/dialogs/jump_to_date_dialog.dart';
@@ -19,6 +20,7 @@ import 'package:otzaria/widgets/text/app_section_label.dart';
 import 'package:otzaria/theme/calendar_event_colors.dart';
 import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
+import 'package:otzaria/widgets/misc/keyboard_dialog_navigation.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/segmented_control.dart';
 import 'package:otzaria/widgets/controls/app_color_swatch.dart';
@@ -537,7 +539,6 @@ class _CalendarEventDialogState extends State<CalendarEventDialog> {
         builder: (ctx, setInnerState) => AppDialog.twoActions(
           title: 'זמן התראה מותאם אישית',
           icon: FluentIcons.alert_24_regular,
-          handleEnterKey: false,
           cancelText: 'ביטול',
           confirmText: 'אישור',
           customContent: Column(
@@ -1367,8 +1368,16 @@ class _AnchoredMenuState extends State<_AnchoredMenu> {
     if (_controller.isShowing) _controller.hide();
   }
 
-  void _onEnter() {
+  /// Enter שייך לרכיב הממוקד (יום, צבע, כפתור); בשדה ההקלדה הוא של התפריט.
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    final focused = primaryFocus?.context;
+    if (!DialogKeyboardNavigator.isConfirmKey(event) ||
+        focused != null &&
+            DialogKeyboardNavigator.focusedControlOwnsEnter(focused)) {
+      return KeyEventResult.ignored;
+    }
     if (widget.onEnter?.call() ?? false) _close();
+    return KeyEventResult.handled;
   }
 
   Widget _buildOverlay(BuildContext ctx) {
@@ -1413,11 +1422,10 @@ class _AnchoredMenuState extends State<_AnchoredMenu> {
             child: CallbackShortcuts(
               bindings: {
                 const SingleActivator(LogicalKeyboardKey.escape): _close,
-                const SingleActivator(LogicalKeyboardKey.enter): _onEnter,
-                const SingleActivator(LogicalKeyboardKey.numpadEnter): _onEnter,
               },
               child: Focus(
                 focusNode: _popupFocus,
+                onKeyEvent: _onKeyEvent,
                 child: widget.popupBuilder(ctx, _close),
               ),
             ),
@@ -1529,8 +1537,9 @@ class _InlineTimeEditorState extends State<_InlineTimeEditor> {
   }
 
   KeyEventResult _onHourKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    final digit = _digitOf(event);
+    final digit = event is KeyDownEvent && ShortcutHelper.hasNoModifiers
+        ? _digitOf(event)
+        : null;
     if (digit != null) {
       if (_combine) {
         final combined = _hour * 10 + digit;
@@ -1551,8 +1560,9 @@ class _InlineTimeEditorState extends State<_InlineTimeEditor> {
   }
 
   KeyEventResult _onMinuteKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    final digit = _digitOf(event);
+    final digit = event is KeyDownEvent && ShortcutHelper.hasNoModifiers
+        ? _digitOf(event)
+        : null;
     if (digit != null) {
       if (_combine) {
         final combined = _minute * 10 + digit;
@@ -1567,7 +1577,11 @@ class _InlineTimeEditorState extends State<_InlineTimeEditor> {
     return _handleNav(event, isHour: false);
   }
 
+  /// גם החזקת חץ: בלי הטיפול כאן היא מעבירה את הפוקוס לפקד אחר.
   KeyEventResult _handleNav(KeyEvent event, {required bool isHour}) {
+    if (event is KeyUpEvent || !ShortcutHelper.hasNoModifiers) {
+      return KeyEventResult.ignored;
+    }
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.arrowRight) {
       if (isHour) _focusMinute();

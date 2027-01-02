@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/pdf_book/view/pdf_thumbnails_screen.dart';
 import 'package:pdfrx/pdfrx.dart';
+
 import '../test_helpers/pdf_document_dispose.dart';
 
 List<int> _blankPdf(int pageCount) {
@@ -32,6 +33,20 @@ List<int> _blankPdf(int pageCount) {
     'startxref\n$xref\n%%EOF\n',
   );
   return latin1.encode(out.toString());
+}
+
+class _PageController extends PdfViewerController {
+  @override
+  bool get isReady => true;
+
+  @override
+  int? get pageNumber => 3;
+
+  @override
+  void addListener(VoidCallback listener) {}
+
+  @override
+  void removeListener(VoidCallback listener) {}
 }
 
 void main() {
@@ -71,6 +86,46 @@ void main() {
 
   RawImage firstThumbnail(WidgetTester tester) =>
       tester.widget<RawImage>(find.byType(RawImage).first);
+
+  testWidgets('Tab נוחת על העמוד המוצג וממשיך ממנו לבא אחריו', (tester) async {
+    final document = (await tester.runAsync(() async {
+      await pdfrxFlutterInitialize();
+      return PdfDocument.openData(
+        Uint8List.fromList(_blankPdf(6)),
+        sourceName: 'thumbs-focus.pdf',
+      );
+    }))!;
+    final ref = PdfDocumentRefDirect(document);
+    await tester.runAsync(() => ref.resolveListenable().load());
+    final pages = <int>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 200,
+            height: 600,
+            child: ThumbnailsView(
+              documentRef: ref,
+              controller: _PageController(),
+              onNavigateToPage: (page) async => pages.add(page),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    for (var i = 0; i < 2; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+    }
+    expect(pages, [3, 4]);
+
+    await tester.pumpWidget(const SizedBox());
+    await disposePdfDocument(tester, document);
+  });
 
   testWidgets('תמונה ממוזערת שחוזרת למסך מוצגת מהמטמון בלי רינדור חוזר', (
     tester,

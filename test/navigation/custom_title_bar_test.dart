@@ -3642,7 +3642,7 @@ void main() {
     });
 
     testWidgets(
-      'במק: Command+לחיצה שולחת ToggleTabSelection',
+      'במק ובאייפד: Command+לחיצה שולחת ToggleTabSelection',
       (tester) async {
         await pumpWithTabs(tester);
 
@@ -3657,7 +3657,10 @@ void main() {
         expect(toggles, hasLength(1));
         expect(toggles.single.tab, same(second));
       },
-      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+      variant: const TargetPlatformVariant({
+        TargetPlatform.macOS,
+        TargetPlatform.iOS,
+      }),
     );
 
     testWidgets('לחיצה רגילה מנקה בחירה קיימת ומחליפה טאב', (tester) async {

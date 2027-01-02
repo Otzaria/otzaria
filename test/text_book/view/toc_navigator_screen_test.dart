@@ -765,6 +765,54 @@ Future<void> main() async {
     skip: !engineReady,
   );
 
+  testWidgets('חץ מטה מהשדה נכנס לכותרת הפעילה גם אחרי שנגללה החוצה', (
+    tester,
+  ) async {
+    final toc = List.generate(
+      200,
+      (index) => TocEntry(text: 'alpha $index', index: index, level: 1),
+    );
+    final bloc = _TestTextBookBloc(
+      _loadedState(toc: toc, visibleIndices: const [150]),
+    );
+    addTearDown(bloc.close);
+    final focusNode = FocusNode();
+    addTearDown(focusNode.dispose);
+    final host = NavPanelSearchHost();
+    addTearDown(host.dispose);
+    await tester.pumpWidget(
+      _wrap(
+        NavPanelSearchScope(
+          host: host,
+          child: TocViewer(
+            lines: LineScrollController(),
+            closeLeftPaneCallback: () {},
+            focusNode: focusNode,
+          ),
+        ),
+        bloc,
+      ),
+    );
+    await tester.pumpAndSettle();
+    tester
+        .widget<ScrollablePositionedList>(
+          find.byType(ScrollablePositionedList),
+        )
+        .itemScrollController!
+        .jumpTo(index: 0);
+    await tester.pumpAndSettle();
+    focusNode.requestFocus();
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+
+    final focused = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<NavTreeTile>();
+    expect(focused?.title, 'alpha 150');
+    expect(find.text('alpha 150').hitTestable(), findsOneWidget);
+  });
+
   testWidgets(
     'חץ למטה גולל לתוצאה הראשונה גם כשהיא כבר מסומנת ממיקום הקריאה',
     (tester) async {

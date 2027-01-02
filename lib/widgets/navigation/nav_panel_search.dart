@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
@@ -47,7 +48,7 @@ class NavPanelSearchDelegate {
   /// מטפל בחיצי מעלה/מטה עבור שדה חיפוש שמחובר לפעולה זו. מוחזר
   /// [KeyEventResult.ignored] כשאין callback מתאים — ואז חל המנגנון הרגיל.
   KeyEventResult handleArrowKey(KeyEvent event) {
-    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+    if (event is KeyUpEvent || !ShortcutHelper.hasNoModifiers) {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
@@ -170,6 +171,20 @@ abstract final class NavPanelSearch {
     required bool autoSelected,
   }) => !autoSelected || isWide(context);
 
+  /// ממקד שדה בחלונית. בלשונית שנבחרה או בחלונית שנפתחה באותו אירוע הפוקוס
+  /// חסום עד הבנייה, ולכן הבקשה חוזרת אחרי הפריים.
+  static void focusField(FocusNode node) {
+    if (node.canRequestFocus) {
+      node.requestFocus();
+      return;
+    }
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (node.context != null) node.requestFocus();
+      })
+      ..ensureVisualUpdate();
+  }
+
   /// מקשי שדה חיפוש בחלונית: דפדוף של הלשונית אם יש, ואחרת חץ למטה/למעלה
   /// מעביר את הפוקוס אל שורות החלונית. ימין ושמאל נשארים לעריכת הטקסט.
   static KeyEventResult handleFieldKey(
@@ -197,7 +212,8 @@ abstract final class NavPanelSearch {
       return KeyEventResult.handled;
     }
     if (key != LogicalKeyboardKey.arrowDown &&
-        key != LogicalKeyboardKey.arrowUp) {
+            key != LogicalKeyboardKey.arrowUp ||
+        !ShortcutHelper.hasNoModifiers) {
       return KeyEventResult.ignored;
     }
     final host = NavPanelSearchScope.readHost(context);
@@ -390,7 +406,7 @@ class _NavPanelCollapsibleSearchState extends State<NavPanelCollapsibleSearch> {
   // autofocus מוותר כשיש פוקוס אחר (טקסט הספר) — לכן מבקשים במפורש.
   void _open() {
     if (!_isOpen) setState(() => _expanded = true);
-    _focusNode.requestFocus();
+    NavPanelSearch.focusField(_focusNode);
   }
 
   void _close() {

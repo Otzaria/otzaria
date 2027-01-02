@@ -1,3 +1,4 @@
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
@@ -799,8 +800,10 @@ class _SettingsSwitchTileState extends State<SettingsSwitchTile> {
         if (event is! KeyDownEvent) return KeyEventResult.ignored;
         // Enter על כפתור מ-extraActions שייך לכפתור, לא למתג.
         if (!_focusNode.hasPrimaryFocus) return KeyEventResult.ignored;
-        if (event.logicalKey == LogicalKeyboardKey.enter ||
-            event.logicalKey == LogicalKeyboardKey.space) {
+        if (ShortcutHelper.hasNoModifiers &&
+            (event.logicalKey == LogicalKeyboardKey.enter ||
+                event.logicalKey == LogicalKeyboardKey.numpadEnter ||
+                event.logicalKey == LogicalKeyboardKey.space)) {
           _toggle();
           return KeyEventResult.handled;
         }

@@ -3,10 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/widgets/misc/escape_layers.dart';
 import 'package:otzaria/widgets/misc/progressive_scrolling.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
+
+import '../helpers/key_chords.dart';
 
 /// מקליט קריאות גלילה במקום להזיז רשימה אמיתית.
 class _RecordingItemScrollController extends ItemScrollController {
@@ -247,6 +250,23 @@ void main() {
     final count = offsetController.offsets.length;
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
     expect(offsetController.offsets.length, count);
+  });
+
+  testWidgets('AltGr (Alt ימני בפריסה עברית ב-Linux) עם חץ אינו גולל', (
+    tester,
+  ) async {
+    await pumpProgressiveScroll(tester);
+    holdAltGraph(true);
+    for (final key in [
+      LogicalKeyboardKey.arrowDown,
+      LogicalKeyboardKey.pageDown,
+    ]) {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+    holdAltGraph(false);
+    expect(offsetController.offsets, isEmpty);
+    expect(offsetController.directOffsets, isEmpty);
   });
 
   testWidgets('PageDown מתחיל רצף חדש אחרי עריכה בתוך אותו קורא', (
@@ -1145,5 +1165,28 @@ void main() {
     }
     expect(offsetController.offsets.length, before);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+  });
+
+  testWidgets('שחרור חץ שנבלע בתפריט צף, לפני עץ הפוקוס, עוצר את הגלילה', (
+    tester,
+  ) async {
+    await pumpProgressiveScroll(tester);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    // תפריט הקשר אינו לוקח פוקוס: הוא קולט מקשים דרך EscapeLayers.
+    KeyEventResult menu(KeyEvent _) => KeyEventResult.handled;
+    EscapeLayers.add(menu);
+    addTearDown(() => EscapeLayers.remove(menu));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(focusNode.hasFocus, isTrue);
+
+    final before = offsetController.offsets.length;
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(offsetController.offsets.length, before);
   });
 }

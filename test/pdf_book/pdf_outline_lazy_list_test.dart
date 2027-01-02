@@ -273,6 +273,31 @@ void main() {
     expect(row('סימן 2-24'), findsNothing);
   });
 
+  testWidgets('Enter בסינון פותח את ההתאמה הראשונה, והפוקוס נשאר בשדה', (
+    tester,
+  ) async {
+    final pages = <int>[];
+    await pumpOutline(tester, onNavigate: (page) async => pages.add(page));
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(pages, isEmpty, reason: 'בלי סינון אין התאמה לפתוח');
+
+    await tester.enterText(find.byType(TextField), 'סימן 3-24');
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(pages, [3 * 250 + 24 + 1]);
+    expect(fieldHasFocus(tester), isTrue);
+
+    await tester.enterText(find.byType(TextField), 'אין כזה');
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(pages, hasLength(1));
+  });
+
   testWidgets('חץ למטה ממשיך מעבר לתחתית התצוגה וגולל אחריו', (tester) async {
     await pumpOutline(tester);
     final inkWell = find.descendant(

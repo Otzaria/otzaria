@@ -1,7 +1,10 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
+
+import '../helpers/key_chords.dart';
 
 KeyDownEvent _keyDown(LogicalKeyboardKey key, PhysicalKeyboardKey physical) =>
     KeyDownEvent(
@@ -128,12 +131,63 @@ void main() {
     });
 
     test('activatorsFromShortcut מוסיף מפעיל למקבילים', () {
-      expect(ShortcutHelper.activatorsFromShortcut('ctrl+equal'), hasLength(3));
+      // הצירוף עצמו, לוח הספרות, '+' הלוגי, ושני הדיווחים של Shift+Equal.
+      expect(ShortcutHelper.activatorsFromShortcut('ctrl+equal'), hasLength(5));
       expect(ShortcutHelper.activatorsFromShortcut('ctrl+f'), hasLength(1));
     });
   });
 
   group('קיצורי הזום', () {
+    for (final shortcut in ['ctrl+equal', 'ctrl+plus']) {
+      testWidgets('מפעילי $shortcut מקבלים גם Ctrl++ במקלדת הראשית', (
+        tester,
+      ) async {
+        var runs = 0;
+        await tester.pumpWidget(
+          CallbackShortcuts(
+            bindings: {
+              for (final activator in ShortcutHelper.activatorsFromShortcut(
+                shortcut,
+              ))
+                activator: () => runs++,
+            },
+            child: const Focus(autofocus: true, child: SizedBox()),
+          ),
+        );
+        await tester.pump();
+
+        // Windows מדווח equal, ו-Linux ו-macOS מדווחים add על אותו מקש פיזי.
+        for (final logical in [
+          LogicalKeyboardKey.equal,
+          LogicalKeyboardKey.add,
+        ]) {
+          runs = 0;
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+          await sendPhysicalKey(tester, PhysicalKeyboardKey.equal, logical);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+          expect(runs, 1, reason: '${logical.debugName}');
+        }
+      });
+    }
+
+    test('Shift אינו נוסף למפעילי קיצור אחר', () {
+      for (final shortcut in ['ctrl+minus', 'ctrl+f', 'ctrl+0']) {
+        expect(
+          ShortcutHelper.activatorsFromShortcut(shortcut),
+          isNot(
+            contains(
+              ShortcutHelper.activatorFromShortcut(
+                shortcut.replaceFirst('+', '+shift+'),
+              ),
+            ),
+          ),
+          reason: shortcut,
+        );
+      }
+    });
+
     test('לכל קיצורי ברירת המחדל יש שם תצוגה וערך ייחודי', () {
       final used = <String, String>{};
       for (final entry in ShortcutValidator.defaultShortcuts.entries) {

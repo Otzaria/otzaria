@@ -170,6 +170,12 @@
 | כללי ui_lint (UIL-xxx) ב־baseline ובחריגים: חריגה חדשה, רשומת baseline מתה, הערת allow פגומה | `test/design_system/ui_lint_test.dart` |
 | כל נתיב במסמכי ההנחיה (`AGENTS.md`, `docs/agent_*.md`, מסמכי מערכת העיצוב) קיים | `test/design_system/agent_docs_paths_test.dart` |
 | חוזי הרכיבים המשותפים: דיאלוגים, מקלדת וסגירה, נגישות, ערכת הנושא, רכיבים | `test/design_system/contracts/` |
+| חוזה המקלדת: דיאלוגים; רשימות בחירה, שורה מסומנת ולשוניות חלונית | `test/design_system/contracts/dialog_keyboard_contract_test.dart`, `test/design_system/contracts/keyboard_navigation_contract_test.dart` |
+| מקשי הדפדוף וחץ על המסך: שדה, חלונית, כלי ודיאלוג | `test/widgets/misc/page_keys_test.dart` |
+| קיצורים כלליים, כולל תצוגה מפוצלת; מקשי צירוף ולוח נומרי | `test/shortcuts/keyboard_shortcuts_test.dart`, `test/shortcuts/shortcut_helper_test.dart`, `test/shortcuts/numpad_shortcut_test.dart` |
+| Escape בתוסף במסך מלא | `test/plugins/view/plugin_escape_fullscreen_test.dart`, `test/plugins/view/plugin_host_shortcut_script_test.dart` |
+| מיקוד בחזרה לכרטיסיית חיפוש | `test/tabs/reading_screen_search_tab_focus_test.dart` |
+| מקשי ה־PDF | `test/pdf_book/pdf_page_keys_test.dart` |
 | Goldens של הרכיבים המשותפים (`ActionButton`, `AppDialog`, `BarButton`, `AppCard`, `NavTreeTile`, `AppSegmentedControl`, `AppTopBar`, הצ'יפים, `AppInfoBanner`, מצב ריק ושגיאה), והסובלנות של ההשוואה (0.05%) | `test/goldens/`, `test/goldens/golden_comparator_test.dart` |
 | בחירת טקסט מציגה את תפריט אוצריא, לא את תפריט Flutter (issue #1590): UIL-032 | `test/design_system/ui_lint_test.dart` |
 | אין `Markdown` גלילתי ב־`lib`, רק `MarkdownBody` | `test/settings/no_scrollable_markdown_test.dart` |

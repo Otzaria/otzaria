@@ -670,4 +670,126 @@ void main() {
       expect(text.didExceedMaxLines, isFalse);
     });
   });
+
+  group('מקלדת בתפריט', () {
+    final entries = [
+      for (var i = 0; i < 40; i++)
+        AppMenuEntry(value: i, label: 'פריט $i', enabled: i != 0),
+    ];
+
+    Future<List<int?>> open(
+      WidgetTester tester, {
+      required bool enableSearch,
+      LogicalKeyboardKey key = LogicalKeyboardKey.enter,
+    }) async {
+      final picked = <int?>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 240,
+                child: AppDropdownField<int>(
+                  value: 20,
+                  entries: entries,
+                  enableSearch: enableSearch,
+                  onSelected: picked.add,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+      return picked;
+    }
+
+    Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    for (final enableSearch in [false, true]) {
+      testWidgets(
+        'החץ הראשון נוחת על הנבחר והבא על הפריט שאחריו (search=$enableSearch)',
+        (tester) async {
+          final picked = await open(tester, enableSearch: enableSearch);
+          await press(tester, LogicalKeyboardKey.arrowDown);
+          await press(tester, LogicalKeyboardKey.arrowDown);
+          await press(tester, LogicalKeyboardKey.numpadEnter);
+          expect(picked, [21]);
+        },
+      );
+    }
+
+    testWidgets('חיפוש: חץ למטה נכנס לפריט הזמין הראשון שתואם', (tester) async {
+      final picked = await open(tester, enableSearch: true);
+      await tester.enterText(find.byType(TextField), 'פריט 3');
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(picked, [3]);
+    });
+
+    testWidgets('חיפוש: חץ למטה מגיע ליעד גם אחרי שהשורה שלו יצאה מהתצוגה', (
+      tester,
+    ) async {
+      final picked = await open(tester, enableSearch: true);
+      await tester.drag(find.text('פריט 20').last, const Offset(0, 2000));
+      await tester.pumpAndSettle();
+      expect(find.text('פריט 20').hitTestable(), findsNothing);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(picked, [20]);
+    });
+
+    testWidgets('חיפוש בלי תוצאות: חץ למטה לא חוטף אחר כך את ההקלדה', (
+      tester,
+    ) async {
+      await open(tester, enableSearch: true);
+      await tester.enterText(find.byType(TextField), 'אין כזה');
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await tester.enterText(find.byType(TextField), 'פריט');
+      await tester.pumpAndSettle();
+      expect(
+        primaryFocus!.context!.findAncestorWidgetOfExactType<EditableText>(),
+        isNotNull,
+      );
+    });
+
+    testWidgets('Tab נוחת על הנבחר, ו-Home/End על הקצוות הזמינים', (
+      tester,
+    ) async {
+      final picked = await open(tester, enableSearch: false);
+      FocusNode focusOf(int i) =>
+          Focus.of(tester.element(find.text('פריט $i').last));
+      await press(tester, LogicalKeyboardKey.tab);
+      expect(primaryFocus, focusOf(20));
+      await press(tester, LogicalKeyboardKey.home);
+      expect(primaryFocus, focusOf(1));
+      await press(tester, LogicalKeyboardKey.end);
+      expect(primaryFocus, focusOf(39));
+      expect(find.text('פריט 39').hitTestable(), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(picked, [39]);
+    });
+
+    testWidgets('החזקת Enter על פריט אינה פותחת את התפריט שוב', (tester) async {
+      final picked = await open(tester, enableSearch: false);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(picked, [20]);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('פריט 21'), findsNothing);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(find.text('פריט 21'), findsOneWidget);
+    });
+  });
 }

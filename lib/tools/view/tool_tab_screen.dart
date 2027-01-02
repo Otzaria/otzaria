@@ -6,6 +6,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/plugins/utils/plugin_safe_mode.dart';
 import 'package:otzaria/core/focus_repository.dart';
+import 'package:otzaria/core/windowing/device_chrome.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
@@ -26,7 +27,9 @@ import 'package:otzaria/tools/tool_catalog_entry.dart';
 import 'package:otzaria/tools/tool_page_factory.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
+import 'package:otzaria/utils/ui/editable_focus.dart';
 import 'package:otzaria/widgets/misc/exit_fullscreen_button.dart';
+import 'package:otzaria/widgets/misc/page_keys.dart';
 
 /// האם למקד את צומת התוכן של טאב כלי.
 /// WebView של תוסף מאבד את סמן הכתיבה אם צומת האב מקבל פוקוס.
@@ -84,6 +87,10 @@ class ToolTabScreenState extends State<ToolTabScreen>
       GlobalKey<GematriaSearchScreenState>();
   final FocusNode _contentFocusNode = FocusNode(skipTraversal: true);
 
+  /// הרכיב שהחזיק את הפוקוס בתוך הכלי. חזרה לטאב ממקדת אותו ולא את העוטף:
+  /// מהעוטף קיצורי הכלי אינם נשמעים, כי הם רשומים מתחתיו.
+  FocusNode? _lastContentFocus;
+
   /// התוכן נבנה רק כשהטאב מוצג, כדי לא ליצור WebView מראש.
   bool _activated = false;
 
@@ -109,11 +116,19 @@ class ToolTabScreenState extends State<ToolTabScreen>
       widget.tab,
       _requestContentFocus,
     );
+    FocusManager.instance.addListener(_rememberContentFocus);
+  }
+
+  void _rememberContentFocus() {
+    if (_contentFocusNode.hasFocus && !_contentFocusNode.hasPrimaryFocus) {
+      _lastContentFocus = FocusManager.instance.primaryFocus;
+    }
   }
 
   @override
   void dispose() {
     _visibility?.removeListener(_onVisibilityChanged);
+    FocusManager.instance.removeListener(_rememberContentFocus);
     _focus.unregisterTabContentFocusRequester(widget.tab);
     _contentFocusNode.dispose();
     super.dispose();
@@ -140,7 +155,12 @@ class ToolTabScreenState extends State<ToolTabScreen>
       contentIsAttached: _contentFocusNode.enclosingScope != null,
       contentHasFocus: _contentFocusNode.hasFocus,
     )) {
-      _contentFocusNode.requestFocus();
+      final last = _lastContentFocus;
+      if (last == null ||
+          !_contentFocusNode.descendants.contains(last) ||
+          !restoreFocusTo(last, allowTextField: !DeviceChrome.isMobile)) {
+        _contentFocusNode.requestFocus();
+      }
     }
   }
 
@@ -247,6 +267,7 @@ class ToolTabScreenState extends State<ToolTabScreen>
         Positioned.fill(
           child: Focus(
             focusNode: _contentFocusNode,
+            onKeyEvent: handleScreenScrollKeys,
             child: ColoredBox(
               color: AppSurfaces.panelBackground(context),
               child: content,

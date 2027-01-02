@@ -6,11 +6,15 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/tools/calendar/calendar_screen.dart';
+import 'package:otzaria/tools/calendar/widgets/calendar_events_panel.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../test_helpers/memory_cache_provider.dart';
+import '../../../test_helpers/stub_settings_bloc.dart';
 import '../support/calendar_cubit_fakes.dart';
 
 /// מקשי ניווט חודש/שנה בלוח השנה: Ctrl+חצים (המקורי) ו-PageUp/PageDown
@@ -121,6 +125,35 @@ void main() {
       expect(cubit.state.selectedGregorianDate, DateTime(2025, 6, 15));
     });
 
+    testWidgets('חצים בשדה חיפוש האירועים אינם מזיזים את התאריך', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpAt(tester, start);
+      if (find.byType(CalendarEventsPanel).evaluate().isEmpty) {
+        await press(
+          tester,
+          LogicalKeyboardKey.keyE,
+          modifiers: [LogicalKeyboardKey.controlLeft],
+        );
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(
+        find.descendant(
+          of: find.byType(CalendarEventsPanel),
+          matching: find.byType(TextField),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(ShortcutHelper.isEditingText, isTrue);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(cubit.state.selectedGregorianDate, start);
+    });
+
     testWidgets('Ctrl+arrows still navigate month and year', (tester) async {
       await pumpAt(tester, start);
       await press(
@@ -142,6 +175,74 @@ void main() {
       );
       expect(cubit.state.selectedGregorianDate, DateTime(2027, 6, 15));
     });
+
+    testWidgets('חץ עם Alt, Shift או Meta אינו מעביר יום', (tester) async {
+      await pumpAt(tester, start);
+      for (final modifier in const [
+        LogicalKeyboardKey.altLeft,
+        LogicalKeyboardKey.shiftLeft,
+        LogicalKeyboardKey.metaLeft,
+      ]) {
+        await press(
+          tester,
+          LogicalKeyboardKey.arrowLeft,
+          modifiers: [modifier],
+        );
+        expect(
+          cubit.state.selectedGregorianDate,
+          start,
+          reason: '${modifier.debugName}',
+        );
+      }
+
+      await press(tester, LogicalKeyboardKey.arrowLeft);
+      expect(cubit.state.selectedGregorianDate, DateTime(2026, 6, 16));
+    });
+
+    for (final (isMac, modifier) in const [
+      (false, LogicalKeyboardKey.controlLeft),
+      (true, LogicalKeyboardKey.metaLeft),
+    ]) {
+      testWidgets(
+        '${modifier.debugName} מפעיל קיצור כלי, גם על ספרה בלוח הספרות',
+        (tester) async {
+          ShortcutHelper.isMacForTesting = isMac;
+          addTearDown(() => ShortcutHelper.isMacForTesting = null);
+          DateTime selected() {
+            final date = cubit.state.selectedGregorianDate;
+            return DateTime(date.year, date.month, date.day);
+          }
+
+          // אחרי השקיעה "היום" של הלוח הוא כבר התאריך הלועזי הבא.
+          cubit.jumpToToday();
+          final today = selected();
+          expect(today, isNot(DateUtils.dateOnly(start)));
+
+          await pumpAt(tester, start);
+          await press(tester, LogicalKeyboardKey.keyD, modifiers: [modifier]);
+          expect(selected(), today);
+
+          addTearDown(settingsBloc.close);
+          settingsBloc = StubSettingsBloc(
+            SettingsState.initial().copyWith(
+              shortcuts: const {'key-shortcut-calendar-today': 'ctrl+1'},
+            ),
+          );
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pumpWidget(host());
+          await tester.pumpAndSettle();
+          for (final key in [
+            LogicalKeyboardKey.digit1,
+            LogicalKeyboardKey.numpad1,
+          ]) {
+            cubit.jumpToDate(start);
+            await tester.pumpAndSettle();
+            await press(tester, key, modifiers: [modifier]);
+            expect(selected(), today, reason: '${key.debugName}');
+          }
+        },
+      );
+    }
 
     testWidgets('page keys do nothing while a text field has focus', (
       tester,

@@ -19,9 +19,11 @@ import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/widgets/smart_text/smart_text.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
+
 import '../../test_helpers/fake_commentary_library_provider.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
+import '../../helpers/key_chords.dart';
 
 /// רגרסיה לבאג החיתוך: כש'הערות' פעיל לצד מפרשים, חלונית "הערות + מפרשים"
 /// חילקה את הגובה 50/50 (Flexible+Expanded שניהם flex:1), כך שרשימת המפרשים
@@ -166,6 +168,37 @@ void main() {
       findsWidgets,
       reason: 'תוכן ההערות חייב להיות בתוך SelectionArea כדי לאפשר בחירה',
     );
+  });
+
+  testWidgets('עטיפת ההערות אינה תחנת Tab בפני עצמה', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider<TextBookBloc>.value(value: textBookBloc),
+            BlocProvider<SettingsBloc>.value(value: settingsBloc),
+          ],
+          child: Scaffold(
+            body: CommentaryListBase(
+              openBookCallback: (_) {},
+              fontSize: 18,
+              showSearch: true,
+              shrinkWrap: false,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final noteText = find
+        .textContaining('הערה לבדיקה', findRichText: true)
+        .first;
+    final selectionArea = tester.widget<SelectionArea>(
+      find.ancestor(of: noteText, matching: find.byType(SelectionArea)).first,
+    );
+    final wrappers = focusStopsAround(selectionArea.focusNode!);
+    expect(wrappers.map((node) => node.context?.widget), isEmpty);
   });
 
   testWidgets('תפריט ההקשר בהערות כולל "דווח על טעות בספר"', (tester) async {

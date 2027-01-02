@@ -1882,6 +1882,251 @@ void main() {
     expect(harness.source.fetches, isEmpty);
     expect(harness.recorder.total, 0);
   });
+
+  group('מקלדת ברשימת התוצאות', () {
+    /// הדירוג של הכרטיס שבפוקוס; null כשהפוקוס על הרשימה או על פקד בכרטיס.
+    int? focusedRank() {
+      final context = FocusManager.instance.primaryFocus?.context;
+      if (context == null ||
+          context.findAncestorWidgetOfExactType<IconButton>() != null) {
+        return null;
+      }
+      return context.findAncestorWidgetOfExactType<SemanticResultCard>()?.rank;
+    }
+
+    Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await settle(tester);
+    }
+
+    Future<void> focusCard(WidgetTester tester, int rank) async {
+      Focus.of(tester.element(find.text('ספר $rank, א'))).requestFocus();
+      await tester.pump();
+      expect(focusedRank(), rank);
+    }
+
+    void expectCardInView(WidgetTester tester, int rank) {
+      final list = tester.getRect(find.byType(SuperListView));
+      final title = tester.getRect(find.text('ספר $rank, א'));
+      expect(title.top, greaterThanOrEqualTo(list.top), reason: 'ספר $rank');
+      expect(title.bottom, lessThanOrEqualTo(list.bottom));
+    }
+
+    /// פוקוס ברשימה בלי לחיצה, כמו אחרי מעבר אל הכרטיסייה.
+    Future<void> focusList(WidgetTester tester) async {
+      Focus.of(tester.element(find.byType(SuperListView))).requestFocus();
+      await tester.pump();
+      expect(focusedRank(), isNull);
+    }
+
+    testWidgets('חיצים, Home ו-End מעבירים את הפוקוס בין תוצאות', (
+      tester,
+    ) async {
+      final setup = await pumpScreen(tester);
+      await focusList(tester);
+
+      for (var rank = 1; rank <= 12; rank++) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(focusedRank(), rank);
+        expectCardInView(tester, rank);
+      }
+      for (var rank = 11; rank >= 1; rank--) {
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(focusedRank(), rank);
+        expectCardInView(tester, rank);
+      }
+      final loaded = setup.tab.resultsBloc.state.items.length;
+      await press(tester, LogicalKeyboardKey.end);
+      expect(focusedRank(), loaded);
+      expectCardInView(tester, loaded);
+      await press(tester, LogicalKeyboardKey.home);
+      expect(focusedRank(), 1);
+      expectCardInView(tester, 1);
+      expect(setup.tab.previewTarget.value, isNull);
+    });
+
+    testWidgets('החזקת חץ ממשיכה לדפדף', (tester) async {
+      await pumpScreen(tester);
+      await focusCard(tester, 1);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
+      expect(focusedRank(), 4);
+    });
+
+    testWidgets('PageDown ו-PageUp גוללים מסך', (tester) async {
+      await pumpScreen(tester);
+      await focusList(tester);
+      final position = tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(SuperListView),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+      await press(tester, LogicalKeyboardKey.pageDown);
+      expect(position.pixels, closeTo(position.viewportDimension * 0.8, 1));
+      await press(tester, LogicalKeyboardKey.pageUp);
+      expect(position.pixels, 0);
+    });
+
+    testWidgets('חץ מטה בסוף הרשימה טוען תוצאות נוספות', (tester) async {
+      final setup = await pumpScreen(tester);
+      await focusCard(tester, 1);
+      await press(tester, LogicalKeyboardKey.end);
+      for (var i = 0; i < 8; i++) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+      }
+      expect(setup.tab.resultsBloc.state.items, hasLength(35));
+      expect(focusedRank(), 35);
+      expectCardInView(tester, 35);
+    });
+
+    testWidgets('בלי תצוגה מקדימה Enter פותח את הספר, גם בלוח הספרות', (
+      tester,
+    ) async {
+      final setup = await pumpScreen(tester);
+      await focusCard(tester, 2);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(setup.tabs.opened, hasLength(1));
+      await press(tester, LogicalKeyboardKey.numpadEnter);
+      expect(setup.tabs.opened, hasLength(2));
+      expect(
+        setup.recorder.opens.map((open) => open.via),
+        everyElement(SearchFeedbackOpenVia.keyboard),
+      );
+      SemanticDwellBinding.resetForTesting();
+    });
+
+    testWidgets('Enter מציג, חיצים מחליפים את התצוגה, ו-Enter נוסף פותח', (
+      tester,
+    ) async {
+      await useWideScreen(tester);
+      final setup = await pumpScreen(
+        tester,
+        preview: true,
+        screenSize: const Size(1400, 900),
+      );
+      await focusCard(tester, 1);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(setup.tab.previewTarget.value?.segment, 1);
+      expect(setup.tabs.opened, isEmpty);
+
+      for (var i = 2; i <= 9; i++) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(setup.tab.previewTarget.value?.segment, i);
+        expectCardInView(tester, i);
+      }
+      await press(tester, LogicalKeyboardKey.home);
+      expect(setup.tab.previewTarget.value?.segment, 1);
+      await press(tester, LogicalKeyboardKey.home);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(
+        setup.tab.previewTarget.value?.segment,
+        1,
+        reason: 'בקצה הרשימה התצוגה אינה נסגרת',
+      );
+
+      await press(tester, LogicalKeyboardKey.numpadEnter);
+      expect(setup.tabs.opened, hasLength(1));
+      SemanticDwellBinding.resetForTesting();
+    });
+
+    testWidgets('תצוגה מקדימה שהתעכבה לא חוטפת פוקוס שעבר למקום אחר', (
+      tester,
+    ) async {
+      await useWideScreen(tester);
+      final library = Library(categories: const [])
+        ..books.addAll([
+          TextBook(id: 1, title: 'ספר 1'),
+          TextBook(id: 2, title: 'ספר 2'),
+        ]);
+      final setup = await pumpScreen(
+        tester,
+        preview: true,
+        library: library,
+        screenSize: const Size(1400, 900),
+        injectedSource: FakeResultsSource(
+          items: [resultItem(1), resultItem(2)],
+        ),
+      );
+      final pending = Completer<Library>();
+      DataRepository.instance.library = pending.future;
+      await focusCard(tester, 1);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(setup.tab.previewTarget.value, isNull);
+      final field = tester
+          .state<EditableTextState>(find.byType(EditableText).first)
+          .widget
+          .focusNode;
+      field.requestFocus();
+      await tester.pump();
+
+      pending.complete(library);
+      await settle(tester);
+      expect(setup.tab.previewTarget.value?.segment, 1);
+      expect(field.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('Enter ורווח על כפתורי הכרטיס מפעילים את הכפתור', (
+      tester,
+    ) async {
+      final setup = await pumpScreen(tester);
+      for (final (key, vote) in [
+        ('semantic-like-1', SearchFeedbackVote.like),
+        ('semantic-dislike-1', SearchFeedbackVote.dislike),
+      ]) {
+        for (final trigger in [
+          LogicalKeyboardKey.enter,
+          LogicalKeyboardKey.numpadEnter,
+          LogicalKeyboardKey.space,
+        ]) {
+          final button = find.descendant(
+            of: find.byKey(ValueKey(key)),
+            matching: find.byType(Icon),
+          );
+          Focus.of(tester.element(button)).requestFocus();
+          await tester.pump();
+          final before = setup.tab.resultsBloc.state.votes[0];
+          await press(tester, trigger);
+          expect(
+            setup.tab.resultsBloc.state.votes[0],
+            before == vote ? isNull : vote,
+          );
+        }
+      }
+      expect(setup.tabs.opened, isEmpty);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusedRank(), 2, reason: 'חץ מכפתור ממשיך לתוצאה הבאה');
+    });
+
+    for (final modifier in [
+      LogicalKeyboardKey.controlLeft,
+      LogicalKeyboardKey.shiftLeft,
+      LogicalKeyboardKey.altLeft,
+      LogicalKeyboardKey.metaLeft,
+    ]) {
+      testWidgets('${modifier.keyLabel}: צירוף אינו מדפדף ואינו פותח', (
+        tester,
+      ) async {
+        final setup = await pumpScreen(tester);
+        await focusCard(tester, 2);
+        await tester.sendKeyDownEvent(modifier);
+        for (final key in [LogicalKeyboardKey.end, LogicalKeyboardKey.enter]) {
+          await tester.sendKeyEvent(key);
+        }
+        await tester.sendKeyUpEvent(modifier);
+        await settle(tester);
+        expect(focusedRank(), 2);
+        expect(setup.tabs.opened, isEmpty);
+      });
+    }
+  });
 }
 
 /// מחכה לעבודה האסינכרונית האמיתית (פענוח הספר) ולפריימים שאחריה.

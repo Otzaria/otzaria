@@ -249,6 +249,48 @@ void main() {
     expect(_shownIds(tester), unorderedEquals(['a', 'm']));
   });
 
+  testWidgets('Enter על קישור עובר לערך שנפתח, והרשימה המוסתרת מחוץ ל-Tab', (
+    tester,
+  ) async {
+    await pumpScreen(tester);
+    await tester.tap(
+      find.descendant(of: _card('a'), matching: find.text('הצג עוד')),
+    );
+    await tester.pumpAndSettle();
+    final link = Focus.of(
+      tester.element(
+        find.descendant(of: _card('a'), matching: find.text('רבי מאיר')),
+      ),
+    )..requestFocus();
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(_shownIds(tester), ['m']);
+    expect(
+      Focus.of(tester.element(find.text('חזרה לרשימה'))).hasPrimaryFocus,
+      isTrue,
+    );
+
+    for (var i = 0; i < 12; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final focused = FocusManager.instance.primaryFocus!.context!;
+      expect(
+        focused.findAncestorWidgetOfExactType<Offstage>()?.offstage ?? false,
+        isFalse,
+        reason: 'Tab מספר ${i + 1} נחת ברשימה המוסתרת',
+      );
+    }
+
+    Focus.of(tester.element(find.text('חזרה לרשימה'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('חזרה לרשימה'), findsNothing);
+    expect(link.hasPrimaryFocus, isTrue);
+  });
+
   testWidgets('no results under a search and an era offers to reset', (
     tester,
   ) async {

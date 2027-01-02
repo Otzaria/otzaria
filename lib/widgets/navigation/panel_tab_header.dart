@@ -262,3 +262,33 @@ class PanelTabHeader extends StatelessWidget {
     );
   }
 }
+
+/// תוכן הלשוניות של חלונית. לשונית מוסתרת נשארת חיה, אבל Tab, חצים והקלדה
+/// אינם מגיעים אליה; מיקוד שדה בלשונית שנבחרה עכשיו: [NavPanelSearch.focusField].
+class PanelTabView extends StatelessWidget {
+  final TabController controller;
+  final List<Widget> children;
+
+  const PanelTabView({
+    super.key,
+    required this.controller,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) => TabBarView(
+    controller: controller,
+    children: [
+      for (final (index, child) in children.indexed)
+        ListenableBuilder(
+          key: child.key == null ? null : ValueKey(child.key),
+          listenable: controller,
+          builder: (context, child) => ExcludeFocus(
+            excluding: controller.index != index,
+            child: child!,
+          ),
+          child: child,
+        ),
+    ],
+  );
+}

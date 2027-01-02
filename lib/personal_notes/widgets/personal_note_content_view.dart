@@ -34,6 +34,7 @@ Future<bool?> showPersonalNotesDialog({
   icon: FluentIcons.note_24_regular,
   size: AppDialogSize.medium,
   customContent: PersonalNotesListView(notes: notes),
+  scrollBodyWithKeys: true,
   confirmText: 'סגור',
 );
 

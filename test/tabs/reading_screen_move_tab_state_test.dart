@@ -31,6 +31,7 @@ import 'package:otzaria/tabs/reading_screen.dart';
 import 'package:otzaria/tabs/utils/trackpad_tab_swipe_recognizer.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tabs/utils/tab_swipe_log.dart';
+import 'package:otzaria/widgets/misc/hidden_content_ticker_mode.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/memory_settings_cache.dart';
@@ -185,7 +186,8 @@ void main() {
           (widget) => widget is ExcludeFocus && widget.key == ObjectKey(tab),
         ),
       );
-      return ((page.child as TickerMode).child as RepaintBoundary).key!
+      return ((page.child as HiddenContentTickerMode).child as RepaintBoundary)
+              .key!
           as GlobalKey;
     }
 

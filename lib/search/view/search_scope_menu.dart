@@ -28,6 +28,7 @@ import 'package:otzaria/search/view/search_panel_rows.dart';
 import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -618,13 +619,19 @@ class _SearchScopeMenuState extends State<SearchScopeMenu> {
       if (event is KeyDownEvent) _goBack();
       return KeyEventResult.handled;
     }
-    if (!_fieldFocus.hasFocus) return KeyEventResult.ignored;
+    if (!_fieldFocus.hasFocus || !ShortcutHelper.hasNoModifiers) {
+      return KeyEventResult.ignored;
+    }
     final emptyQuery = _searchController.text.isEmpty;
     switch (key) {
       case LogicalKeyboardKey.arrowDown:
         _moveHighlight(1);
       case LogicalKeyboardKey.arrowUp:
         _moveHighlight(-1);
+      case LogicalKeyboardKey.pageDown:
+        _moveHighlightByPage(1);
+      case LogicalKeyboardKey.pageUp:
+        _moveHighlightByPage(-1);
       case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter:
         final row = _highlightedRow;
         if (row != null) {
@@ -672,6 +679,32 @@ class _SearchScopeMenuState extends State<SearchScopeMenu> {
             : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
       );
     });
+  }
+
+  /// PageUp/PageDown. הרשימה זזה קודם, כי שורה במרחק עמוד עדיין לא נבנתה.
+  void _moveHighlightByPage(int direction) {
+    final rows = _rows;
+    if (rows.isEmpty ||
+        !_scrollController.hasClients ||
+        direction < 0 && _highlight < 0) {
+      return;
+    }
+    final position = _scrollController.position;
+    final rowHeight = SearchPanelRow.tapHeight(context);
+    final page = (position.viewportDimension / rowHeight).floor().clamp(1, 20);
+    final target = (_highlight + direction * page).clamp(0, rows.length - 1);
+    position.jumpTo(
+      (position.pixels + direction * page * rowHeight).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      ),
+    );
+    // שורה מושבתת ביעד: הפעילה הבאה בכיוון, ובקצה הרשימה זו שלפניה.
+    final next = _highlight = target - direction;
+    _moveHighlight(direction);
+    if (_highlight != next || rows[target].isEnabled) return;
+    _highlight = target + direction;
+    _moveHighlight(-direction);
   }
 
   // ── תוכן הרשימה ───────────────────────────────────────────────────────

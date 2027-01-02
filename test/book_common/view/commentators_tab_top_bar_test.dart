@@ -51,11 +51,13 @@ void main() {
       MaterialApp(
         home: Focus(
           autofocus: true,
-          onKeyEvent: (_, event) => handleCommentatorsTabShortcuts(
+          onKeyEvent: (node, event) => handleCommentatorsTabShortcuts(
+            node.context!,
             event,
             onZoom: deltas.add,
             onResetZoom: () => resets++,
             onPrint: () {},
+            onAddBookmark: () {},
             onSearch: () {},
             onToggleNavPane: () {},
             onPrevMajor: () {},
@@ -99,11 +101,13 @@ void main() {
         MaterialApp(
           home: Focus(
             autofocus: true,
-            onKeyEvent: (_, event) => handleCommentatorsTabShortcuts(
+            onKeyEvent: (node, event) => handleCommentatorsTabShortcuts(
+              node.context!,
               event,
               onZoom: (_) {},
               onResetZoom: () {},
               onPrint: () {},
+              onAddBookmark: () {},
               onSearch: () {},
               onToggleNavPane: () {},
               onPrevMajor: () {},
@@ -128,6 +132,45 @@ void main() {
       expect(toggles, 1);
     },
   );
+
+  testWidgets('End ו-Home בכרטיסיית מפרשים לקצות הרשימה', (tester) async {
+    final list = ScrollController();
+    addTearDown(list.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Focus(
+          autofocus: true,
+          onKeyEvent: (node, event) => handleCommentatorsTabShortcuts(
+            node.context!,
+            event,
+            onZoom: (_) {},
+            onResetZoom: () {},
+            onPrint: () {},
+            onAddBookmark: () {},
+            onSearch: () {},
+            onToggleNavPane: () {},
+            onPrevMajor: () {},
+            onPrevMinor: () {},
+            onNextMinor: () {},
+            onNextMajor: () {},
+            onToggleAllExpanded: () {},
+          ),
+          child: ListView.builder(
+            controller: list,
+            itemCount: 200,
+            itemBuilder: (_, i) => SizedBox(height: 40, child: Text('$i')),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pumpAndSettle();
+    expect(list.position.extentAfter, lessThan(1));
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.pumpAndSettle();
+    expect(list.offset, 0);
+  });
 
   testWidgets('shows the title and runs the screen actions', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1600, 400));

@@ -303,9 +303,14 @@ class ShortcutValidator {
     copyTextMarkLinkKey,
   ];
 
-  /// מקשים שתפריט המערכת ב-Mac בולע לפני שהאירוע מגיע ל-Flutter (⌘H הסתרת
-  /// היישום, ⌘M מזעור החלון) — קיצור בערך כזה לא ייתפס שם לעולם.
-  static const Set<String> macReservedShortcuts = {'ctrl+h', 'ctrl+m'};
+  /// מקשים של תפריט המערכת ב-Mac: ⌘H הסתרת היישום, ⌥⌘H הסתרת השאר, ⌘M מזעור
+  /// ו-⌘Q יציאה. קיצור בערך כזה לא ייתפס שם, או יחסום את פעולת המערכת.
+  static const Set<String> macReservedShortcuts = {
+    'ctrl+h',
+    'ctrl+m',
+    'ctrl+q',
+    'ctrl+alt+h',
+  };
 
   /// ברירות המחדל שמחליפות ב-Mac את הקיצורים שב-[macReservedShortcuts].
   static const Map<String, String> macDefaultShortcutOverrides = {

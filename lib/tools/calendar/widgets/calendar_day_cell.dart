@@ -532,6 +532,7 @@ class DayExtras extends StatelessWidget {
         icon: FluentIcons.calendar_24_regular,
         size: AppDialogSize.small,
         scrollable: true,
+        scrollBodyWithKeys: true,
         actions: [
           ActionButton.neutral(
             text: 'סגור',

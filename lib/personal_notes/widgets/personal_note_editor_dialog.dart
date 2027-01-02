@@ -331,6 +331,8 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
                 ))
         : moveButton;
     return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
       onKeyEvent: (node, event) {
         if (event is! KeyDownEvent) {
           return KeyEventResult.ignored;
@@ -344,8 +346,7 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
         // Ctrl+Enter (במק Cmd+Enter) / Alt+Enter (תאימות לאחור) -
         // שליחת הטופס מכל מקום
         if (ShortcutHelper.matchesShortcut(event, 'ctrl+enter') ||
-            (event.logicalKey == LogicalKeyboardKey.enter &&
-                HardwareKeyboard.instance.isAltPressed)) {
+            ShortcutHelper.matchesShortcut(event, 'alt+enter')) {
           _submit();
           return KeyEventResult.handled;
         }

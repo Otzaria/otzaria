@@ -6,6 +6,7 @@ import 'package:otzaria/search/models/search_engine_types.dart';
 
 import 'package:otzaria/search/view/search_result_rank_badge.dart';
 import 'package:otzaria/search/search_paint_trace.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -58,7 +59,7 @@ import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/copy_feedback.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/misc/middle_click_open.dart';
-import 'package:otzaria/widgets/misc/progressive_scrolling.dart';
+import 'package:otzaria/widgets/misc/page_keys.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
@@ -481,15 +482,10 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
   }
 
   /// Enter ללא מקשי עזר (גם ב-numpad).
-  static bool _isPlainEnter(KeyEvent event) {
-    final keyboard = HardwareKeyboard.instance;
-    return (event.logicalKey == LogicalKeyboardKey.enter ||
-            event.logicalKey == LogicalKeyboardKey.numpadEnter) &&
-        !keyboard.isControlPressed &&
-        !keyboard.isShiftPressed &&
-        !keyboard.isAltPressed &&
-        !keyboard.isMetaPressed;
-  }
+  static bool _isPlainEnter(KeyEvent event) =>
+      (event.logicalKey == LogicalKeyboardKey.enter ||
+          event.logicalKey == LogicalKeyboardKey.numpadEnter) &&
+      ShortcutHelper.hasNoModifiers;
 
   /// התוצאה שמוצגת עכשיו בתצוגה המקדימה; null כשאין תצוגה מקדימה, או
   /// כשהסינון הסתיר את התוצאה והחלונית מבקשת לבחור (אין מה לפתוח).
@@ -569,7 +565,8 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
       return KeyEventResult.handled;
     }
     final isDown = event.logicalKey == LogicalKeyboardKey.arrowDown;
-    if (!isDown && event.logicalKey != LogicalKeyboardKey.arrowUp) {
+    if (!isDown && event.logicalKey != LogicalKeyboardKey.arrowUp ||
+        !ShortcutHelper.hasNoModifiers) {
       return KeyEventResult.ignored;
     }
     final target = widget.tab.previewTarget.value;
@@ -577,10 +574,19 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
         target != null &&
         widget.showPreviewPane &&
         context.read<SettingsBloc>().state.searchShowPreview;
-    if (isPreviewing ? cardIndex != null : cardIndex == null) {
-      return KeyEventResult.ignored;
-    }
+    if (isPreviewing && cardIndex != null) return KeyEventResult.ignored;
     final results = widget.tab.searchBloc.state.results;
+    if (!isPreviewing && cardIndex == null) {
+      // בלי כרטיס ממוקד חץ למטה נכנס לתוצאה הראשונה שעל המסך.
+      final first = isDown && _engineListController.isAttached
+          ? _engineListController.visibleRange?.first
+          : null;
+      if (first == null || first >= results.length) {
+        return KeyEventResult.ignored;
+      }
+      _ensureResultVisible(first, forward: true, focusResult: results[first]);
+      return KeyEventResult.handled;
+    }
     // תוצאה חיצונית (או sibling מאוחד) אינה ברשימה הראשית — אין ממנה ניווט.
     final currentIndex = isPreviewing
         ? results.indexWhere(
@@ -623,26 +629,16 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
     return KeyEventResult.handled;
   }
 
-  /// PageDown/PageUp — גלילת הרשימה במסך: ה-`ScrollAction` של Flutter מחפש
+  /// מקש שהגיע למסך כשהפוקוס עליו ולא על הרשימה (כרטיסייה שנפתחה זה עתה).
+  KeyEventResult handleListKey(KeyEvent event) =>
+      _handleResultsKey(_arrowNavFocusNode, event);
+
+  /// דפדוף ו-Home/End גוללים את הרשימה: ה-`ScrollAction` של Flutter מחפש
   /// Scrollable מעל הפוקוס, והפוקוס כאן יושב מעל הרשימה (issue #4966).
   KeyEventResult _handleResultsKey(FocusNode node, KeyEvent event) {
-    final isPageDown = event.logicalKey == LogicalKeyboardKey.pageDown;
-    if (!isPageDown && event.logicalKey != LogicalKeyboardKey.pageUp) {
-      return _handleArrowNavKey(node, event);
-    }
-    final keyboard = HardwareKeyboard.instance;
-    // צירופים (Ctrl+PageDown וכו') שמורים לקיצורים.
-    if (event is KeyUpEvent ||
-        keyboard.isControlPressed ||
-        keyboard.isShiftPressed ||
-        keyboard.isAltPressed ||
-        keyboard.isMetaPressed ||
-        !_scrollController.hasClients) {
-      return KeyEventResult.ignored;
-    }
+    if (!isPageKey(event)) return _handleArrowNavKey(node, event);
     _anchor.clear();
-    animatePageScroll(_scrollController.position, forward: isPageDown);
-    return KeyEventResult.handled;
+    return handlePageKeysOf(_scrollController, event);
   }
 
   /// מסגרת הכרטיס ([ResultCardFrame]) שמעל [cardContext]; null כשלא נבנה.

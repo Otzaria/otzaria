@@ -1,7 +1,7 @@
-import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:positioned_sliver_list/positioned_sliver_list.dart'
     show SuperSliverList;
 import 'package:flutter/services.dart';
@@ -114,7 +114,7 @@ class SearchNavigationTree extends StatelessWidget {
   /// ב-Mac המוסכמה לריבוי בחירה היא Cmd+Click, בשאר הפלטפורמות Ctrl+Click.
   static bool _isMultiSelectPressed() {
     final keyboard = HardwareKeyboard.instance;
-    if (Platform.isMacOS) {
+    if (ShortcutHelper.usesMacModifiers) {
       return keyboard.isMetaPressed || keyboard.isControlPressed;
     }
     return keyboard.isControlPressed;

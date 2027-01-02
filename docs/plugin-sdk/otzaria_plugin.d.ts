@@ -1421,7 +1421,8 @@ export interface UiSetTabInfoArgs {
  * ארגומנטים ל-`ui.setFullscreen` (מ-0.9.99).
  *
  * `true` נכנס למסך מלא של אוצריא — רק מפעולת משתמש, ורק במסך העיון. `false`
- * יוצא. Escape ו"חזור" יוצאים תמיד, בלי לשאול את התוסף.
+ * יוצא. "חזור" וכפתור היציאה יוצאים תמיד. Escape יוצא רק כשהדף לא השתמש בו
+ * (`preventDefault`, `stopPropagation`, או `<dialog>`/`popover` פתוח).
  */
 export interface UiSetFullscreenArgs {
   fullscreen: boolean;

@@ -41,6 +41,10 @@ class _BiographiesScreenState extends State<BiographiesScreen>
     with ToolQueryConsumer {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
+  final FocusNode _backFocusNode = FocusNode();
+
+  /// הקישור שממנו יצאו מהרשימה; אליו חוזרים כשהיא מוצגת שוב.
+  FocusNode? _listFocusBeforeEntry;
   late final BiographiesRepository _repository =
       widget.repository ?? BiographiesRepository.instance;
   final ItemScrollController _itemScrollController = ItemScrollController();
@@ -100,6 +104,7 @@ class _BiographiesScreenState extends State<BiographiesScreen>
     _repository.removeListener(_loadBiographies);
     _searchController.dispose();
     _searchFocusNode.dispose();
+    _backFocusNode.dispose();
     _eraScroll.dispose();
     super.dispose();
   }
@@ -230,10 +235,34 @@ class _BiographiesScreenState extends State<BiographiesScreen>
 
   void _openEntry(String id) {
     final bio = _byId[id];
-    if (bio != null) setState(() => _opened.add(bio));
+    if (bio == null) return;
+    if (_opened.isEmpty) {
+      _listFocusBeforeEntry = FocusManager.instance.primaryFocus;
+    }
+    setState(() => _opened.add(bio));
+    _focusAfterEntryChange();
   }
 
-  void _closeEntry() => setState(_opened.removeLast);
+  void _closeEntry() {
+    setState(_opened.removeLast);
+    _focusAfterEntryChange();
+  }
+
+  /// הקישור או הלחצן שהופעל הוסתר: הפוקוס עובר לתחילת מה שמוצג עכשיו.
+  void _focusAfterEntryChange() {
+    if (_searchFocusNode.hasFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_opened.isNotEmpty) {
+        _backFocusNode.requestFocus();
+        return;
+      }
+      final link = _listFocusBeforeEntry;
+      _listFocusBeforeEntry = null;
+      (link?.context?.mounted ?? false ? link! : _searchFocusNode)
+          .requestFocus();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -275,7 +304,10 @@ class _BiographiesScreenState extends State<BiographiesScreen>
               children: [
                 Offstage(
                   offstage: _opened.isNotEmpty,
-                  child: _buildResultsList(),
+                  child: ExcludeFocus(
+                    excluding: _opened.isNotEmpty,
+                    child: _buildResultsList(),
+                  ),
                 ),
                 if (_opened.isNotEmpty) _buildOpenedEntry(),
               ],
@@ -337,6 +369,7 @@ class _BiographiesScreenState extends State<BiographiesScreen>
           child: ActionButton.ghost(
             text: previous == null ? 'חזרה לרשימה' : 'חזרה אל ${previous.name}',
             iconWidget: const Icon(FluentIcons.arrow_left_24_regular),
+            focusNode: _backFocusNode,
             onPressed: _closeEntry,
           ),
         ),

@@ -16,14 +16,17 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
+import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
+import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/text_book_screen.dart';
 import 'package:otzaria/text_book/view/text_book_search_screen.dart';
+import 'package:otzaria/widgets/misc/progressive_scrolling.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
@@ -62,7 +65,10 @@ void main() {
     ShortcutHelper.isMacForTesting = null;
   });
 
-  Future<void> pumpScreen(WidgetTester tester) async {
+  Future<TextBookBloc> pumpScreen(
+    WidgetTester tester, {
+    bool showLeftPane = true,
+  }) async {
     final book = TextBook(title: 'ספר בדיקה');
     final bloc = TextBookBloc(
       repository: TextBookRepository(fileSystem: FileSystemData.instance),
@@ -74,7 +80,7 @@ void main() {
         book: book,
         content: const ['שורה א', 'שורה ב'],
         fontSize: 18,
-        showLeftPane: true,
+        showLeftPane: showLeftPane,
         showSplitView: false,
         activeCommentators: const [],
         commentatorGroups: const [],
@@ -136,7 +142,130 @@ void main() {
       ),
     );
     await settle(tester);
+    return bloc;
   }
+
+  FocusNode searchField(WidgetTester tester) => tester
+      .widget<EditableText>(
+        find.descendant(
+          of: find.byType(TextBookSearchView, skipOffstage: false),
+          matching: find.byType(EditableText, skipOffstage: false),
+          skipOffstage: false,
+        ),
+      )
+      .focusNode;
+
+  Future<void> pressCtrlF(WidgetTester tester) async {
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await settle(tester);
+  }
+
+  testWidgets('חלונית שנסגרת יוצאת ממעבר Tab, ו-Ctrl+F פותח וממקד מחדש', (
+    tester,
+  ) async {
+    ShortcutHelper.isMacForTesting = false;
+    final bloc = await pumpScreen(tester, showLeftPane: false);
+    for (var round = 0; round < 2; round++) {
+      await pressCtrlF(tester);
+      final field = searchField(tester);
+      expect(field.hasPrimaryFocus, isTrue, reason: 'פתיחה מספר $round');
+
+      bloc.add(const ToggleLeftPane(false));
+      await settle(tester);
+      expect(field.hasFocus, isFalse);
+      if (round == 0) {
+        expect(
+          FocusManager.instance.primaryFocus!.context!
+              .findAncestorWidgetOfExactType<ProgressiveScroll>(),
+          isNotNull,
+          reason: 'המקלדת חוזרת לטקסט',
+        );
+      }
+      final pane = Focus.of(
+        tester.element(find.byType(TextBookSearchView, skipOffstage: false)),
+      ).enclosingScope!;
+      for (var i = 0; i < 25; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(pane.hasFocus, isFalse, reason: 'Tab מספר $i');
+      }
+    }
+  });
+
+  group('קיצור החיפוש בספר לפי ההגדרה', () {
+    tearDown(() => ShortcutHelper.isMacForTesting = null);
+
+    for (final (setting, name) in [('', 'בוטל'), ('f6', 'הועבר ל-F6')]) {
+      for (final mac in [false, true]) {
+        testWidgets('כשהקיצור $name, ${mac ? 'Cmd' : 'Ctrl'}+F פנוי', (
+          tester,
+        ) async {
+          ShortcutHelper.isMacForTesting = mac;
+          await Settings.setValue(
+            ShortcutValidator.currentWindowSearchKey,
+            setting,
+          );
+          final bloc = await pumpScreen(tester, showLeftPane: false);
+          Future<bool> press(
+            LogicalKeyboardKey key, [
+            LogicalKeyboardKey? modifier,
+          ]) async {
+            if (modifier != null) await tester.sendKeyDownEvent(modifier);
+            final handled = await tester.sendKeyDownEvent(key);
+            await tester.sendKeyUpEvent(key);
+            if (modifier != null) await tester.sendKeyUpEvent(modifier);
+            await settle(tester);
+            return handled;
+          }
+
+          bool isPaneOpen() => (bloc.state as TextBookLoaded).showLeftPane;
+          for (final modifier in [
+            LogicalKeyboardKey.controlLeft,
+            LogicalKeyboardKey.metaLeft,
+          ]) {
+            expect(await press(LogicalKeyboardKey.keyF, modifier), isFalse);
+            expect(isPaneOpen(), isFalse);
+          }
+
+          await press(LogicalKeyboardKey.f6);
+          expect(isPaneOpen(), setting.isNotEmpty);
+
+          if (setting.isEmpty) return;
+          // גם כשהפוקוס בלשונית החיפוש עצמה.
+          expect(searchField(tester).hasPrimaryFocus, isTrue);
+          expect(await press(LogicalKeyboardKey.f6), isTrue);
+          expect(
+            await press(
+              LogicalKeyboardKey.keyF,
+              mac
+                  ? LogicalKeyboardKey.metaLeft
+                  : LogicalKeyboardKey.controlLeft,
+            ),
+            isFalse,
+          );
+        });
+      }
+    }
+  });
+
+  testWidgets('בחירת לשונית בכותרת החלונית ממקדת את השדה שלה', (tester) async {
+    ShortcutHelper.isMacForTesting = false;
+    await pumpScreen(tester);
+    await pressCtrlF(tester);
+    final search = searchField(tester);
+    expect(search.hasPrimaryFocus, isTrue);
+
+    await tester.tap(find.text('ניווט'));
+    await settle(tester);
+    expect(search.hasFocus, isFalse);
+    expect(ShortcutHelper.isEditingText, isTrue);
+
+    await tester.tap(find.text('חיפוש'));
+    await settle(tester);
+    expect(search.hasPrimaryFocus, isTrue);
+  });
 
   for (final mac in [false, true]) {
     final modifier = mac

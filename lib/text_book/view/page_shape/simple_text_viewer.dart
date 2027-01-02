@@ -58,6 +58,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/widgets/misc/page_keys.dart';
 import 'package:otzaria/widgets/selection/item_selection_container.dart';
 import 'package:otzaria/widgets/selection/pen_selection_gestures.dart';
 import 'package:otzaria/widgets/selection/touch_selection_handles.dart';
@@ -209,9 +210,15 @@ CommentaryKeyAction resolveCommentaryKeyAction({
   if (event is! KeyDownEvent) return CommentaryKeyAction.none;
   if (!hasSelection) return CommentaryKeyAction.none;
 
-  final ctrl = isControlPressed ?? HardwareKeyboard.instance.isControlPressed;
-  final meta = isMetaPressed ?? HardwareKeyboard.instance.isMetaPressed;
-  if ((ctrl || meta) && event.logicalKey == LogicalKeyboardKey.keyC) {
+  // בדיוק Ctrl+C: ‏Ctrl+Shift+C הוא קיצור של חלונית המפרשים.
+  if (ShortcutHelper.matchesShortcut(
+    event,
+    'ctrl+c',
+    isControlPressed: isControlPressed,
+    isShiftPressed: isShiftPressed,
+    isAltPressed: isAltPressed,
+    isMetaPressed: isMetaPressed,
+  )) {
     return CommentaryKeyAction.copy;
   }
 
@@ -1250,6 +1257,19 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     return true;
   }
 
+  /// Home/End בחלונית מפרש שייכים לה ולא לספר; עם Ctrl הם קצות הספר.
+  bool _scrollCommentaryToEdge(KeyEvent event) {
+    final toStart = event.logicalKey == LogicalKeyboardKey.home;
+    if (!isPageKey(event) ||
+        !toStart && event.logicalKey != LogicalKeyboardKey.end) {
+      return false;
+    }
+    final position =
+        findScrollPosition(context) ?? Scrollable.maybeOf(context)?.position;
+    if (position != null) unawaited(scrollToEdge(position, start: toStart));
+    return position != null;
+  }
+
   /// לחיצה מעבירה את מקשי הגלילה לחלונית שנלחצה. אחרי הפריים — כי
   /// ה-SelectableRegion לוקח את הפוקוס לעצמו באותה לחיצה.
   void _focusKeyboardAfterPointerDown() {
@@ -1452,12 +1472,13 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
 
     switch (action) {
       case CommentaryKeyAction.copy:
-        _commentaryCopyHandled = true;
         _copyFormattedText().whenComplete(() {
           Future.delayed(const Duration(milliseconds: 100), () {
             _commentaryCopyHandled = false;
           });
         });
+        // אחרי הקריאה: הדגל חוסם את ההעתקה שהאירוע מפעיל בהמשך דרך עץ הפוקוס.
+        _commentaryCopyHandled = true;
         return true;
       case CommentaryKeyAction.addNote:
         // הערה אישית ממפרש חייבת להישמר תחת ספר המפרש (דרך
@@ -2114,7 +2135,9 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                 isAltPressed: ShortcutHelper.isAltModifierPressed,
                 isShiftPressed: isShiftPressed,
               )
-        : !widget.useInternalScroll && _scrollCommentaryByKey(event.logicalKey);
+        : _scrollCommentaryToEdge(event) ||
+              !widget.useInternalScroll &&
+                  _scrollCommentaryByKey(event.logicalKey);
     return handled ? KeyEventResult.handled : KeyEventResult.ignored;
   }
 
@@ -2254,7 +2277,11 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       return true;
     }
 
-    if (logicalKey == LogicalKeyboardKey.space) {
+    final keyboard = HardwareKeyboard.instance;
+    if (logicalKey == LogicalKeyboardKey.space &&
+        !isAltPressed &&
+        !keyboard.isControlPressed &&
+        !keyboard.isMetaPressed) {
       final liveVisibleIndices = _visibleSourceLines();
       final currentIndex = resolvePageShapeNavigationBaseIndex(
         selectedIndex: state.selectedIndex,
@@ -3386,8 +3413,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     TextDisplayProfile? profile,
     bool plainTextOnly = false,
   ]) async {
-    // מפרש כבר טיפל בהעתקה - לא נדרוס
-    if (widget.isMainText && _commentaryCopyHandled) return;
+    // ההקשה כבר טופלה במאזין של המפרש - לא מעתיקים שוב
+    if (_commentaryCopyHandled) return;
 
     final plainText = capturedText ?? _savedSelectedText;
 

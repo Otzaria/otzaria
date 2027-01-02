@@ -16,6 +16,7 @@ import 'package:otzaria/widgets/dialogs/app_dialog_header.dart';
 import 'package:otzaria/widgets/dialogs/dialog_dismiss_guard.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
+import '../../helpers/key_chords.dart';
 
 void main() {
   Object? result;
@@ -108,6 +109,27 @@ void main() {
     await tester.pump();
     await press(tester, LogicalKeyboardKey.enter);
     expect((result as PersonalNoteEditorResult).contentPlain.trim(), 'שלום');
+  });
+
+  for (final modifier in const [
+    LogicalKeyboardKey.controlLeft,
+    LogicalKeyboardKey.altLeft,
+  ]) {
+    testWidgets('${modifier.debugName} עם Enter של לוח הספרות שומר מהעורך', (
+      tester,
+    ) async {
+      await open(tester);
+
+      await tester.sendKeyChord(LogicalKeyboardKey.numpadEnter, [modifier]);
+      await tester.pumpAndSettle();
+
+      expect((result as PersonalNoteEditorResult).contentPlain.trim(), 'שלום');
+    });
+  }
+
+  testWidgets('עטיפת המקשים של החלון אינה תחנת Tab', (tester) async {
+    await open(tester);
+    expect(focusStopsAround(actionFocus(tester, 'שמור')), isEmpty);
   });
 
   testWidgets('חיצים מחליפים בין שמירה וביטול לפי הפוקוס בפועל', (

@@ -174,6 +174,7 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
       title: 'הוסף קישור',
       icon: FluentIcons.link_24_regular,
       size: AppDialogSize.medium,
+      onConfirm: _submit,
       actions: [
         ActionButton.neutral(
           text: 'ביטול',

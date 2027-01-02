@@ -305,6 +305,33 @@ void main() {
     expect(anchor(), findsNothing);
   });
 
+  testWidgets('Esc מסיים רק את הגלילה, ולא את השכבה שמתחתיה', (tester) async {
+    var escapes = 0;
+    await tester.pumpWidget(
+      CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): () => escapes++,
+        },
+        child: buildApp(child: const _FocusedList()),
+      ),
+    );
+    final gesture = await middleClick(
+      tester,
+      tester.getCenter(find.byType(ListView)),
+    );
+    await gesture.up();
+    await tester.pump();
+    expect(anchor(), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(anchor(), findsNothing);
+    expect(escapes, 0);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(escapes, 1);
+  });
+
   testWidgets('Esc מחלון אחר אינו מסיים את הגלילה בחלון שאינו פעיל', (
     tester,
   ) async {
@@ -708,4 +735,18 @@ void main() {
     );
     await mouse.removePointer();
   });
+}
+
+class _FocusedList extends StatelessWidget {
+  const _FocusedList();
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    autofocus: true,
+    child: ListView.builder(
+      itemCount: 100,
+      itemExtent: 50,
+      itemBuilder: (_, index) => Text('שורה $index'),
+    ),
+  );
 }

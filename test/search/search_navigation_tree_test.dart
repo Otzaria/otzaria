@@ -2,12 +2,14 @@ import 'dart:collection';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/view/search_navigation_tree.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria/widgets/navigation/nav_tree_collapse_all_button.dart';
 
@@ -60,6 +62,7 @@ void main() {
     bool isLoading = false,
     bool hasResults = true,
     void Function(String facet)? onSetFacet,
+    void Function(String facet)? onToggleFacet,
     void Function(String path, bool isExpanded)? onToggleExpand,
     VoidCallback? onClearAll,
     List<SearchTreeExtraCategory> extraRootCategories = const [],
@@ -84,7 +87,7 @@ void main() {
               isLoading: isLoading,
               hasResults: hasResults,
               onSetFacet: onSetFacet ?? (_) {},
-              onToggleFacet: (_) {},
+              onToggleFacet: onToggleFacet ?? (_) {},
               onToggleExpand: onToggleExpand ?? (_, _) {},
               onClearAll: onClearAll ?? () {},
               extraRootCategories: extraRootCategories,
@@ -1149,6 +1152,37 @@ void main() {
       expect(find.text('משלי'), findsNothing);
       expect(find.text('משנה'), findsNothing);
     });
+
+    for (final (isMac, modifier, toggles) in const [
+      (false, LogicalKeyboardKey.controlLeft, true),
+      (false, LogicalKeyboardKey.metaLeft, false),
+      (true, LogicalKeyboardKey.metaLeft, true),
+    ]) {
+      testWidgets(
+        'לחיצה עם ${modifier.debugName} (Mac=$isMac): בחירה מרובה=$toggles',
+        (tester) async {
+          ShortcutHelper.isMacForTesting = isMac;
+          addTearDown(() => ShortcutHelper.isMacForTesting = null);
+          final set = <String>[];
+          final toggled = <String>[];
+          await pumpTree(
+            tester,
+            library: nestedLibrary(),
+            facetCounts: const {'/': 2, '/משנה': 2},
+            onSetFacet: set.add,
+            onToggleFacet: toggled.add,
+          );
+
+          await tester.sendKeyDownEvent(modifier);
+          await tester.tap(find.text('משנה'));
+          await tester.sendKeyUpEvent(modifier);
+          await tester.pumpAndSettle();
+
+          expect(toggled, toggles ? ['/משנה'] : isEmpty);
+          expect(set, toggles ? isEmpty : ['/משנה']);
+        },
+      );
+    }
 
     testWidgets('בחירת ספר מציגה "נקה סינון" בכותרת השורש', (tester) async {
       await pumpTree(

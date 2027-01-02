@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/app_report/services/app_report_image_sources.dart';
@@ -79,7 +80,7 @@ class _AppReportImagesSectionState extends State<AppReportImagesSection>
     final isV =
         event.logicalKey == LogicalKeyboardKey.keyV ||
         event.physicalKey == PhysicalKeyboardKey.keyV;
-    final modifier = !kIsWeb && Platform.isMacOS
+    final modifier = ShortcutHelper.usesMacModifiers
         ? keyboard.isMetaPressed
         : keyboard.isControlPressed;
     return (isV && modifier) ||

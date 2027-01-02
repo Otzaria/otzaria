@@ -119,6 +119,15 @@ void main() {
       expect(column(tester).pixels, closeTo(line, 1));
     });
 
+    testWidgets('End לסוף הטור, Home לתחילתו', (tester) async {
+      await pumpScreen(tester);
+      await press(tester, LogicalKeyboardKey.end);
+      expect(column(tester).pixels, greaterThan(0));
+      expect(column(tester).extentAfter, lessThan(1));
+      await press(tester, LogicalKeyboardKey.home);
+      expect(column(tester).extentBefore, lessThan(1));
+    });
+
     testWidgets('Ctrl+← עדיין מדפדף לעמוד הבא, בלי לגלול', (tester) async {
       final bloc = await pumpScreen(tester);
       expect(bloc.state.nav.currentColumnIndex, 0);

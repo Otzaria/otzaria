@@ -1,4 +1,6 @@
 import 'package:otzaria/navigation/side_panels/content_covered.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
+import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 import 'package:flutter/foundation.dart';
 
@@ -1141,7 +1143,12 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     final key = event.logicalKey;
     // חזרה אוטומטית של מקש פעולה נבלעת בלי לפתוח שוב הדפסה או העתקה.
     final repeat = event is KeyRepeatEvent;
-    if (_command(event, LogicalKeyboardKey.keyP) && widget.onPrint != null) {
+    if (widget.onPrint != null &&
+        ShortcutHelper.matchesShortcut(
+          event,
+          ShortcutValidator.getShortcutValue(ShortcutValidator.printKey) ?? '',
+          includeRepeats: true,
+        )) {
       if (!repeat) unawaited(_printShortcut());
       return KeyEventResult.handled;
     }
@@ -1165,7 +1172,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     }
     if (keyboard.isControlPressed ||
         keyboard.isMetaPressed ||
-        keyboard.isAltPressed) {
+        ShortcutHelper.isAltModifierPressed) {
       return KeyEventResult.ignored;
     }
     // רווח על לחצן בסרגל מפעיל אותו; רק בעמוד עצמו הוא מדפדף.
@@ -1862,13 +1869,12 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
         event.kind == PointerDeviceKind.trackpad) {
       return;
     }
-    if (_mode == DafBookLayout.single &&
-        !HardwareKeyboard.instance.isControlPressed) {
+    if (_mode == DafBookLayout.single && !ShortcutHelper.isCtrlOrMacCmdOnly) {
       return;
     }
     GestureBinding.instance.pointerSignalResolver.register(event, (e) {
       final scroll = e as PointerScrollEvent;
-      if (HardwareKeyboard.instance.isControlPressed) {
+      if (ShortcutHelper.isCtrlOrMacCmdOnly) {
         _zoomAt(
           _transform.toScene(scroll.localPosition),
           math.exp(-scroll.scrollDelta.dy / 200),
@@ -2367,16 +2373,19 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
               child: AnimatedOpacity(
                 opacity: visible ? 1 : 0,
                 duration: AppMotion.duration(context, AppTokens.animFast),
-                child: BookViewTurnButton(
-                  icon: icon,
-                  tooltip: tip,
-                  size: size,
-                  onPressed: callback == null
-                      ? () {}
-                      : () {
-                          callback();
-                          _requestFocus();
-                        },
+                child: ExcludeFocus(
+                  excluding: !visible,
+                  child: BookViewTurnButton(
+                    icon: icon,
+                    tooltip: tip,
+                    size: size,
+                    onPressed: callback == null
+                        ? () {}
+                        : () {
+                            callback();
+                            _requestFocus();
+                          },
+                  ),
                 ),
               ),
             ),

@@ -36,14 +36,17 @@ Widget buildReportActions({required List<Widget> children}) {
   );
 }
 
-/// Dims [child] and blocks taps on it while [enabled] is false.
+/// Dims [child] and blocks taps and keyboard focus while [enabled] is false.
 Widget buildManagedActionButton({
   required bool enabled,
   required Widget child,
 }) {
   return IgnorePointer(
     ignoring: !enabled,
-    child: Opacity(opacity: enabled ? 1 : 0.45, child: child),
+    child: ExcludeFocus(
+      excluding: !enabled,
+      child: Opacity(opacity: enabled ? 1 : 0.45, child: child),
+    ),
   );
 }
 
@@ -221,6 +224,7 @@ Future<void> showReportDetailsDialog(
     title: title,
     icon: FluentIcons.document_text_24_regular,
     size: AppDialogSize.medium,
+    scrollBodyWithKeys: true,
     confirmText: context.settingsText('סגור'),
     customContent: SizedBox(
       width: 560,

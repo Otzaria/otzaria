@@ -6,9 +6,8 @@ import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/core/focus_repository.dart';
-import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
-import 'package:otzaria/widgets/text/otzaria_search_field.dart';
+import 'package:otzaria/widgets/lists/search_selection_list.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 
 /// דיאלוג בחירה עם חיפוש
@@ -70,9 +69,11 @@ class _SelectionDialogState<T> extends State<SelectionDialog<T>>
     });
   }
 
+  bool _isSelected(SelectionItem<T> item) => item.value == widget.initialValue;
+
   @override
   Widget build(BuildContext context) {
-    // Enter על פריט בוחר אותו (הפריט עצמו מגיב ל-Enter); בשדה החיפוש אינו סוגר.
+    // Enter שייך לרשימה: בשדה הוא בוחר את המסומן, ועל פריט ממוקד — אותו.
     return AppDialogFrame(
       title: widget.title,
       icon: widget.icon ?? AppDialogIcons.selection,
@@ -86,43 +87,27 @@ class _SelectionDialogState<T> extends State<SelectionDialog<T>>
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],
-      child: Column(
-        children: [
-          OtzariaSearchField(
-            controller: _searchController,
-            focusNode: _searchFocusNode,
-            hintText: widget.searchHint ?? context.settingsText('חיפוש...'),
-            autofocus: true,
-          ),
-          const SizedBox(height: AppTokens.spaceSM),
-          Expanded(
-            child: filteredItems.isEmpty
-                ? OtzariaEmptyState(
-                    icon: OtzariaIcons.search_24_regular,
-                    title: context.settingsText('לא נמצאו תוצאות'),
-                  )
-                : ListView.builder(
-                    itemCount: filteredItems.length,
-                    itemBuilder: (context, index) {
-                      final item = filteredItems[index];
-                      final isSelected = item.value == widget.initialValue;
-
-                      return ListTile(
-                        title: Text(
-                          item.label,
-                        ),
-                        selected: isSelected,
-                        trailing: isSelected
-                            ? const Icon(FluentIcons.checkmark_24_regular)
-                            : null,
-                        onTap: () {
-                          Navigator.of(context).pop(item.value);
-                        },
-                      );
-                    },
-                  ),
-          ),
-        ],
+      child: SearchSelectionList<SelectionItem<T>>(
+        items: filteredItems,
+        controller: _searchController,
+        focusNode: _searchFocusNode,
+        hintText: widget.searchHint ?? context.settingsText('חיפוש...'),
+        isEnabled: (item) => item.enabled,
+        isSelected: _isSelected,
+        onActivate: (item) => Navigator.of(context).pop(item.value),
+        emptyBuilder: (context) => OtzariaEmptyState(
+          icon: OtzariaIcons.search_24_regular,
+          title: context.settingsText('לא נמצאו תוצאות'),
+        ),
+        itemBuilder: (context, item) => ListTile(
+          title: Text(item.label),
+          enabled: item.enabled,
+          selected: _isSelected(item),
+          trailing: _isSelected(item)
+              ? const Icon(FluentIcons.checkmark_24_regular)
+              : null,
+          onTap: () => Navigator.of(context).pop(item.value),
+        ),
       ),
     );
   }
@@ -160,9 +145,13 @@ class SelectionItem<T> {
   final String searchValue;
   final T value;
 
+  /// false — מוצג ואינו ניתן לבחירה, והחיצים מדלגים עליו.
+  final bool enabled;
+
   const SelectionItem({
     required this.label,
     required this.value,
+    this.enabled = true,
     String? searchValue,
   }) : searchValue = searchValue ?? label;
 }

@@ -145,9 +145,16 @@ class CalendarWidgetState extends State<CalendarWidget> {
   KeyEventResult _handleCalendarKeyEvent(FocusNode node, KeyEvent event) {
     final key = event.logicalKey;
     if (!_isNavigationKey(key)) return KeyEventResult.ignored;
-    // Ctrl+חצים הם ניווט חודש/שנה (CallbackShortcuts שמעל); בלי זה הצומת הזה
-    // בולע אותם כמעבר יום/שבוע.
-    if (HardwareKeyboard.instance.isControlPressed) {
+    // בשדה החיפוש ובחלונית ההגדרות החיצים שייכים להם, לא לתאריך.
+    if (event is! KeyUpEvent &&
+        (ShortcutHelper.isEditingText ||
+            _isSettingsPanelOpen && !node.hasPrimaryFocus)) {
+      return KeyEventResult.ignored;
+    }
+    // Ctrl+חצים הם ניווט חודש/שנה (CallbackShortcuts שמעל), ושאר הצירופים
+    // לקיצורי המשתמש; בלי זה הצומת הזה בולע אותם כמעבר יום/שבוע.
+    if (!ShortcutHelper.hasNoModifiers) {
+      if (event is KeyUpEvent) _stopKeyRepeat();
       return KeyEventResult.ignored;
     }
     final cubit = context.read<CalendarCubit>();
@@ -215,16 +222,12 @@ class CalendarWidgetState extends State<CalendarWidget> {
         ? null
         : ShortcutHelper.activatorFromShortcut(
             configuredShortcut,
-            mapCtrlToMeta: false,
           );
     if (configuredShortcut != null && configuredActivator == null) {
       debugPrint('Invalid shortcut for $key: $configuredShortcut');
     }
 
-    final fallbackActivator = ShortcutHelper.activatorFromShortcut(
-      fallback,
-      mapCtrlToMeta: false,
-    );
+    final fallbackActivator = ShortcutHelper.activatorFromShortcut(fallback);
     if (fallbackActivator == null) {
       debugPrint('Invalid fallback shortcut for $key: $fallback');
     }
@@ -319,6 +322,12 @@ class CalendarWidgetState extends State<CalendarWidget> {
           );
           if (activator != null) {
             bindings[activator] = callback;
+          }
+          // מקשי לוח הספרות המקבילים.
+          for (final equivalent in ShortcutHelper.activatorsFromShortcut(
+            shortcuts[settingsKey] ?? fallback,
+          ).skip(1)) {
+            bindings[equivalent] = callback;
           }
         }
 

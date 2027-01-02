@@ -341,4 +341,32 @@ void main() {
       expect(find.byType(EmailFieldWithAutocomplete), findsNothing);
     },
   );
+
+  testWidgets('הצעה שהוסתרה ב-Escape אינה מוחלת בחץ ו-Enter', (tester) async {
+    String? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async => result =
+                  await showErrorReportSenderEmailDialog(context: context),
+              child: const Text('פתח'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('פתח'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'a@g');
+    await tester.pumpAndSettle();
+    expect(find.text('@gmail.com'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(result, 'a@g');
+  });
 }

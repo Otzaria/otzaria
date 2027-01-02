@@ -13,6 +13,13 @@ class PluginWebViewFocusRestorer extends StatefulWidget {
   final VoidCallback onRestore;
   final Widget child;
 
+  /// האם דף של תוסף מחזיק את הפוקוס. הוא מקבל את המקש בעצמו, ומחזיר למארח
+  /// Escape שלא השתמש בו (`otzaria_escape_pressed`).
+  static bool get pageHasFocus =>
+      primaryFocus?.context
+          ?.findAncestorStateOfType<PluginWebViewFocusRestorerState>() !=
+      null;
+
   @override
   State<PluginWebViewFocusRestorer> createState() =>
       PluginWebViewFocusRestorerState();

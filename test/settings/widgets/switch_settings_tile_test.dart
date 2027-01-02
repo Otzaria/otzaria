@@ -63,6 +63,12 @@ void main() {
 
     expect(listTile.focusNode!.hasFocus, isTrue);
 
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(currentValue, isFalse, reason: 'Ctrl+רווח אינו לחיצה על המתג');
+
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pump();
     await tester.pump();

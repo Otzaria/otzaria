@@ -26,6 +26,7 @@ class BiographiesCreditLine extends StatelessWidget {
         size: AppDialogSize.medium,
         confirmText: 'סגור',
         customContent: _CreditsContent(bundle: bundle),
+        scrollBodyWithKeys: true,
       ),
     );
   }

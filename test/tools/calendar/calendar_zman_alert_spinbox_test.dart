@@ -101,6 +101,19 @@ void main() {
     expect(result!.cancelAlert, isFalse);
   });
 
+  testWidgets('Enter בשדה מאשר את הערך שהוקלד', (tester) async {
+    ZmanAlertDialogResult? result;
+    await _openDialog(tester, (value) => result = value);
+
+    await tester.enterText(_field(_minutes), '7');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(result?.minutesBefore, 67);
+    expect(result?.cancelAlert, isFalse);
+  });
+
   for (final (name, index, expectedMinutes) in [
     ('hours', _hours, 5),
     ('minutes', _minutes, 60),

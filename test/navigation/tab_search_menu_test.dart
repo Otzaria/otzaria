@@ -259,6 +259,58 @@ void main() {
     );
   });
 
+  testWidgets('Tab מהשדה נוחת על הכרטיסייה המסומנת ואז על כפתור הסגירה שלה', (
+    tester,
+  ) async {
+    await openMenu(
+      tester,
+      openTitles: [for (var i = 0; i < 40; i++) 'כרטיסייה $i'],
+    );
+    for (var i = 0; i < 21; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    }
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byElementPredicate(
+          (e) => e == FocusManager.instance.primaryFocus!.context,
+        ),
+        matching: find.text('כרטיסייה 20'),
+      ),
+      findsOneWidget,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(
+      tabsBloc.addedEvents.whereType<RemoveTab>().map((e) => e.tab),
+      [same(tabs[20])],
+    );
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('PageDown ו-PageUp מהשדה מזיזים את הסימון במסך', (tester) async {
+    await openMenu(
+      tester,
+      openTitles: [for (var i = 0; i < 60; i++) 'ספר $i'],
+    );
+    for (var i = 0; i < 2; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+      await tester.pumpAndSettle();
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    final selected = tabsBloc.addedEvents
+        .whereType<SetCurrentTab>()
+        .single
+        .index;
+    expect(selected, inInclusiveRange(4, 30));
+  });
+
   testWidgets('שאילתה ללא התאמות מציגה הודעה', (tester) async {
     await openMenu(tester);
 

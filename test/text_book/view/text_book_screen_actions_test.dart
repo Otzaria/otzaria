@@ -100,6 +100,7 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
 import 'package:otzaria/text_book/utils/reading_position.dart';
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
+import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
 
 import '../../test_helpers/capture_file_saves.dart';
 import '../../test_helpers/stub_personal_notes_bloc.dart';
@@ -3520,6 +3521,28 @@ void main() {
         });
       }
     }
+
+    testWidgets('Ctrl+Shift+End עם טקסט מסומן אינו קופץ לסוף הספר', (
+      tester,
+    ) async {
+      final (tab, _) = await pumpLongBook(tester);
+      final text = tester.getRect(find.text('שורה מספר 2'));
+      await tester.tapAt(text.center);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(text.center);
+      await tester.pumpAndSettle();
+      expect(hasFocusedSelectableRegionSelection(), isTrue);
+      final modifier = Platform.isMacOS
+          ? LogicalKeyboardKey.metaLeft
+          : LogicalKeyboardKey.controlLeft;
+      await tester.sendKeyDownEvent(modifier);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyUpEvent(modifier);
+      await tester.pumpAndSettle();
+      expect(tab.lines.position.value?.visibleLines, isNot(contains(199)));
+    });
 
     for (final continuous in [false, true]) {
       testWidgets('Ctrl+End ו-Ctrl+Home גוללים לקצות הספר '

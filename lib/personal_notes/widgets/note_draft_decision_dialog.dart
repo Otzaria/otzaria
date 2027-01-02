@@ -20,6 +20,7 @@ Future<NoteDraftDecision?> showNoteDraftDecisionDialog(BuildContext context) {
       tone: AppDialogHeaderTone.error,
       actions: [
         ActionButton.neutral(
+          autofocus: true,
           text: 'ביטול',
           onPressed: () => Navigator.of(context).pop(NoteDraftDecision.cancel),
         ),

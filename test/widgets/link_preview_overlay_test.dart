@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
@@ -502,6 +505,99 @@ void main() {
     await tester.pump();
 
     expect(find.text('תוכן חלונית'), findsNothing);
+  });
+
+  group('Escape', () {
+    late int escapes;
+
+    /// המארח מחזיק את הפוקוס וסופר את ה-Escape שהגיע אליו.
+    Future<BuildContext> pumpFocusedHost(WidgetTester tester) async {
+      escapes = 0;
+      late BuildContext hostContext;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Focus(
+              autofocus: true,
+              onKeyEvent: (_, event) {
+                if (event is KeyDownEvent) escapes++;
+                return KeyEventResult.ignored;
+              },
+              child: LinkPreviewLayer(
+                child: Builder(
+                  builder: (context) {
+                    hostContext = context;
+                    return const SizedBox.expand();
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      return hostContext;
+    }
+
+    for (final hoverMode in [false, true]) {
+      testWidgets('סוגר רק את החלונית (hoverMode=$hoverMode)', (tester) async {
+        final hostContext = await pumpFocusedHost(tester);
+        LinkPreviewOverlay.showContent(
+          hostContext,
+          contentBuilder: (_) => const Text('תוכן חלונית'),
+          globalPosition: const Offset(300, 300),
+          hoverMode: hoverMode,
+        );
+        await pumpPanel(tester);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pump();
+        expect(find.text('תוכן חלונית'), findsNothing);
+        expect(escapes, 0);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        expect(escapes, 1);
+      });
+    }
+
+    testWidgets('תצוגת ריחוף צמודה לפריט אינה בולעת, ומקובעת נסגרת', (
+      tester,
+    ) async {
+      final hostContext = await pumpFocusedHost(tester);
+      showBesideItem(hostContext);
+      await pumpPanel(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(escapes, 1);
+      expect(find.text('תוכן חלונית'), findsOneWidget);
+
+      await tester.tapAt(tester.getCenter(find.text('תוכן חלונית')));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(escapes, 1);
+      expect(find.text('תוכן חלונית'), findsNothing);
+    });
+
+    testWidgets('דיאלוג שנפתח מעל החלונית נסגר לפניה', (tester) async {
+      final hostContext = await pumpFocusedHost(tester);
+      LinkPreviewOverlay.showContent(
+        hostContext,
+        contentBuilder: (_) => const Text('תוכן חלונית'),
+        globalPosition: const Offset(300, 300),
+      );
+      await pumpPanel(tester);
+      unawaited(
+        showDialog<void>(
+          context: hostContext,
+          builder: (_) => const Dialog(child: Text('דיאלוג')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('דיאלוג'), findsNothing);
+      expect(find.text('תוכן חלונית'), findsOneWidget);
+    });
   });
 
   testWidgets('חלונית מקובעת זזה יחד עם גלילת הרשימה שעליה נפתחה', (

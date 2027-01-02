@@ -51,6 +51,10 @@ class _ZmanAlertDialogState extends State<ZmanAlertDialog> {
 
   int get totalMinutes => (hours * 60) + minutes;
 
+  void _confirm() => Navigator.of(context).pop(
+    ZmanAlertDialogResult(minutesBefore: totalMinutes, cancelAlert: false),
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -58,6 +62,7 @@ class _ZmanAlertDialogState extends State<ZmanAlertDialog> {
       size: AppDialogSize.small,
       title: widget.zmanName,
       icon: FluentIcons.alert_24_regular,
+      onConfirm: _confirm,
       actions: _actions(context),
       // סגנון הגוף של AlertDialog.
       child: DefaultTextStyle.merge(
@@ -138,12 +143,7 @@ class _ZmanAlertDialogState extends State<ZmanAlertDialog> {
     ),
     ActionButton.recommended(
       text: widget.isEnabled ? 'עדכן' : 'הפעל',
-      onPressed: () => Navigator.of(context).pop(
-        ZmanAlertDialogResult(
-          minutesBefore: totalMinutes,
-          cancelAlert: false,
-        ),
-      ),
+      onPressed: _confirm,
     ),
   ];
 }

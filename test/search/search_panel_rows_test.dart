@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/view/search_panel_rows.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
+
+import '../helpers/key_chords.dart';
 
 Future<void> _pump(WidgetTester tester, Widget row) => tester.pumpWidget(
   MaterialApp(
@@ -86,5 +89,38 @@ void main() {
     await tester.tap(find.byType(TextField));
     await tester.pumpAndSettle();
     expect(field.textEditingValue.selection.isCollapsed, isTrue);
+  });
+
+  testWidgets('חץ חשוף משנה את המספר, וחץ עם צירוף נשאר לשדה', (tester) async {
+    final sent = <int>[];
+    await _pump(
+      tester,
+      SearchStepperRow(
+        title: 'מרווח',
+        value: 12,
+        min: 0,
+        max: 30,
+        onChanged: sent.add,
+      ),
+    );
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+
+    for (final modifier in const [
+      LogicalKeyboardKey.altLeft,
+      LogicalKeyboardKey.shiftLeft,
+      LogicalKeyboardKey.controlLeft,
+      LogicalKeyboardKey.metaLeft,
+    ]) {
+      await tester.sendKeyChord(LogicalKeyboardKey.arrowUp, [modifier]);
+    }
+    expect(sent, isEmpty);
+
+    await tester.sendKeyChord(
+      LogicalKeyboardKey.arrowUp,
+      const [],
+      repeats: 1,
+    );
+    expect(sent, [13, 14]);
   });
 }

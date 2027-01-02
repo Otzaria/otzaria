@@ -2,6 +2,7 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +18,7 @@ import 'package:otzaria/tools/tool_query.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 
+import '../helpers/key_chords.dart';
 import '../test_helpers/memory_cache_provider.dart';
 import '../test_helpers/stub_settings_bloc.dart';
 
@@ -103,6 +105,130 @@ void main() {
     expect(sizeWithout, equals(sizeWith));
     // בפונט אמיתי גובה השורה אינו בדיוק fontSize, ורק משבצת הסיומת מחזיקה את הגובה
     expect(editableSize().width, editableWith.width);
+  });
+
+  group('הקלדה כשהמוקד בגוף המסך', () {
+    late TextEditingController input;
+
+    Future<void> pumpConverter(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BlocProvider.value(
+            value: settingsBloc,
+            child: const Scaffold(body: MeasurementConverterScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      input = tester
+          .widget<RtlTextField>(find.byType(RtlTextField))
+          .controller!;
+      input.text = '12';
+      await tester.pumpAndSettle();
+      expect(ShortcutHelper.isEditingText, isFalse);
+    }
+
+    testWidgets('מקש עם Ctrl, Alt או Meta אינו מקליד, מוחק או מעביר מוקד', (
+      tester,
+    ) async {
+      await pumpConverter(tester);
+      for (final modifier in const [
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.altLeft,
+        LogicalKeyboardKey.metaLeft,
+      ]) {
+        for (final (key, character) in const [
+          (LogicalKeyboardKey.digit1, '1'),
+          (LogicalKeyboardKey.numpad1, '1'),
+          (LogicalKeyboardKey.period, '.'),
+          (LogicalKeyboardKey.backspace, null),
+          (LogicalKeyboardKey.delete, null),
+          (LogicalKeyboardKey.pageDown, null),
+        ]) {
+          final sent = '${modifier.debugName}+${key.debugName}';
+          expect(
+            await tester.sendKeyChord(key, [modifier], character: character),
+            isFalse,
+            reason: sent,
+          );
+          await tester.pumpAndSettle();
+          expect(input.text, '12', reason: sent);
+          expect(ShortcutHelper.isEditingText, isFalse, reason: sent);
+        }
+      }
+    });
+
+    // בפריסה צרפתית הספרות מוקלדות עם Shift.
+    for (final modifiers in const [
+      <LogicalKeyboardKey>[],
+      [LogicalKeyboardKey.shiftLeft],
+    ]) {
+      testWidgets('ספרה ממשיכה להקליד בשדה, מקשי צירוף: ${modifiers.length}', (
+        tester,
+      ) async {
+        await pumpConverter(tester);
+        await tester.sendKeyChord(
+          LogicalKeyboardKey.digit3,
+          modifiers,
+          character: '3',
+        );
+        await tester.pumpAndSettle();
+        expect(input.text, '123');
+        expect(ShortcutHelper.isEditingText, isTrue);
+      });
+    }
+
+    testWidgets('תו ש-AltGr מפיק ממשיך להקליד', (tester) async {
+      await pumpConverter(tester);
+      await tester.sendAltGrChord(LogicalKeyboardKey.digit5, character: '5');
+      await tester.pumpAndSettle();
+      expect(input.text, '125');
+    });
+
+    testWidgets('Backspace ו-Delete חשופים מוחקים את התו האחרון', (
+      tester,
+    ) async {
+      await pumpConverter(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pumpAndSettle();
+      expect(input.text, '1');
+    });
+  });
+
+  testWidgets('כפתורי ההעתקה אינם תחנת Tab כשאין תוצאה להעתיק', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BlocProvider.value(
+          value: settingsBloc,
+          child: const Scaffold(body: MeasurementConverterScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    List<bool> canFocus() => [
+      for (final tooltip in const ['העתק', 'העתק קישור לחישוב'])
+        Focus.of(
+          tester.element(
+            find.descendant(
+              of: find.byTooltip(tooltip),
+              matching: find.byType(Icon),
+            ),
+          ),
+        ).canRequestFocus,
+    ];
+    for (final (text, copyable) in const [('12', true), ('', false)]) {
+      await tester.enterText(find.byType(RtlTextField), text);
+      await tester.pumpAndSettle();
+      expect(canFocus(), [copyable, copyable], reason: 'ערך: "$text"');
+    }
   });
 
   testWidgets('גודל תיבת ההקלדה נשמר גם במצב compactMenuMode', (tester) async {

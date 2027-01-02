@@ -817,10 +817,12 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
     return Focus(
       autofocus: true,
       onKeyEvent: (_, event) => handleCommentatorsTabShortcuts(
+        context,
         event,
         onZoom: _changeCommentaryFontSize,
         onResetZoom: _changeCommentaryFontSize,
         onPrint: () => _panelKey.currentState?.printDisplayedCommentaries(),
+        onAddBookmark: () => _addBookmark(context),
         onSearch: _openSearchPanel,
         onToggleNavPane: _toggleNavPane,
         onPrevMajor: _navigateToPrevHeading,

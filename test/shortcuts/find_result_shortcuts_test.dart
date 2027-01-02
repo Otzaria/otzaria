@@ -60,4 +60,72 @@ void main() {
     expect(handled, isFalse);
     expect(search.hasFocus, isTrue);
   }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
+
+  testWidgets('מחוץ ל-Mac קיצור עם Alt פועל גם כשהסמן בשדה החיפוש', (
+    tester,
+  ) async {
+    await Settings.init(cacheProvider: MemorySettingsCache());
+    ShortcutHelper.isMacForTesting = false;
+    addTearDown(() => ShortcutHelper.isMacForTesting = null);
+    await Settings.setValue(ShortcutValidator.findNextKey, 'alt+shift+h');
+    var next = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FindResultShortcuts(
+            onNext: () => next++,
+            onPrevious: () {},
+            child: const TextField(autofocus: true),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyH, character: 'H');
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    expect(next, 1);
+  });
+
+  testWidgets('ב-Windows Ctrl+Alt השמאליים שמפיקים תו נשארים הקלדה', (
+    tester,
+  ) async {
+    ShortcutHelper.isMacForTesting = false;
+    ShortcutHelper.isWindowsForTesting = true;
+    addTearDown(() {
+      ShortcutHelper.isMacForTesting = null;
+      ShortcutHelper.isWindowsForTesting = null;
+    });
+    final ignored = <bool>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Focus(
+            onKeyEvent: (_, event) {
+              if (event.logicalKey == LogicalKeyboardKey.digit4) {
+                ignored.add(
+                  ShortcutHelper.shouldIgnoreWhileEditing(
+                    event,
+                    preserveModifiedText: true,
+                  ),
+                );
+              }
+              return KeyEventResult.ignored;
+            },
+            child: const TextField(autofocus: true),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.digit4, character: '₪');
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.digit4);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(ignored.first, isTrue);
+  });
 }

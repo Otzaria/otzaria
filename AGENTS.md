@@ -366,6 +366,7 @@ Component-specific usage notes (icons, UiSnack catalogs, settings strings, nav p
 - Icons: prefer `otzaria_icons` for its supported cases, and use Fluent for generic chrome and the documented exceptions. `OtzariaIcons` always uses plain `Icon`; registered directional Fluent icons use `RtlIcon`. Never use Material/Cupertino icons, and never flip icons manually.
 - New settings, navigation and tour strings use `context.settingsText` and `settings_en.arb`. Regenerate the catalog and run `flutter test test/settings/l10n/`.
 - Messages go through the `UiSnack` catalogs in `lib/core/messages/`. Never show `e.toString()` to the user.
+- Shortcuts, bare keys and focus follow `docs/agent_keyboard_reference.md`: configured shortcuts through `ShortcutHelper`, `TabsState.activePane` for the active book, and `ExcludeFocus` on anything hidden.
 - Navigation panels use `NavSidePanel` and its shared search/tree components. Middle-click autoscroll is global; use `AutoScrollBarrier` only where middle-click has another action.
 
 ### Which shared component to use

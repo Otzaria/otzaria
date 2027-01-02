@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/tools/tikkun_korim/models/tikkun_models.dart';
 import 'package:otzaria/tools/tikkun_korim/settings/tikkun_settings.dart';
 import 'package:otzaria/tools/tikkun_korim/view/tikkun_render_metrics.dart';
@@ -98,7 +99,7 @@ class _ReaderPageState extends State<ReaderPage> {
   double _pinchStartZoom = 1;
 
   bool _onKeyEvent(KeyEvent event) {
-    final down = HardwareKeyboard.instance.isControlPressed;
+    final down = ShortcutHelper.isCtrlOrMacCmdOnly;
     if (down != _zoomModifier && mounted) setState(() => _zoomModifier = down);
     return false;
   }
@@ -239,7 +240,7 @@ class _ReaderPageState extends State<ReaderPage> {
     return Listener(
       onPointerSignal: (event) {
         if (event is! PointerScrollEvent) return;
-        if (!HardwareKeyboard.instance.isControlPressed) return;
+        if (!ShortcutHelper.isCtrlOrMacCmdOnly) return;
         _stepZoom(event.scrollDelta.dy < 0 ? 1 : -1);
       },
       child: RawGestureDetector(

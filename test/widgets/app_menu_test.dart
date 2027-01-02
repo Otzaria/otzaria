@@ -1,5 +1,6 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
@@ -29,6 +30,25 @@ void main() {
     await tester.tap(find.text('פריט'));
     await tester.pumpAndSettle();
     await menuFuture;
+  });
+
+  testWidgets('כפתור תפריט מושבת בסרגל אינו מקבל פוקוס ב-Tab', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: AppPopupMenuButton<String>(
+            enabled: false,
+            iconData: FluentIcons.copy_24_regular,
+            tooltip: 'תפריט',
+            entries: [AppMenuEntry<String>(value: 'copy', label: 'העתק')],
+          ),
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    final icon = tester.element(find.byIcon(FluentIcons.copy_24_regular));
+    expect(Focus.of(icon).hasFocus, isFalse);
   });
 
   testWidgets('Disabled app menu entries use muted foreground color', (

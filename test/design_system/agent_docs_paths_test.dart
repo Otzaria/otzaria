@@ -9,6 +9,7 @@ const _docs = [
   '.github/PULL_REQUEST_TEMPLATE.md',
   'docs/agent_ui_reference.md',
   'docs/agent_test_map.md',
+  'docs/agent_keyboard_reference.md',
   'docs/design-system/DESIGN_SYSTEM.md',
   'docs/design-system/DESIGN_DECISIONS.md',
   'docs/design-system/CI_ENFORCEMENT.md',

@@ -44,7 +44,15 @@ void main() {
             groupIdenticalText: true,
             showSource: false,
             onTap: () {},
-            onKeyboardOpen: () => opened++,
+            onKeyEvent: (node, event) {
+              if (event is! KeyDownEvent ||
+                  event.logicalKey != LogicalKeyboardKey.enter ||
+                  !node.children.any((child) => child.hasPrimaryFocus)) {
+                return KeyEventResult.ignored;
+              }
+              opened++;
+              return KeyEventResult.handled;
+            },
             onOpenInBackground: () {},
             onVote: (_) {},
             onCopy: () async => true,

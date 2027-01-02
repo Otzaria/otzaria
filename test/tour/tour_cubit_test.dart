@@ -1412,6 +1412,71 @@ void main() {
       await cubit.close();
     });
 
+    /// סיור מעל כפתור ממוקד של התוכנה, שיושב בשכבה שמגיבה ל-Escape.
+    Future<(TourCubit, List<String>)> pumpTourOverButton(
+      WidgetTester tester,
+    ) async {
+      final cubit = TourCubit()..start(libraryLoaded: true);
+      final pressed = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BlocProvider.value(
+            value: cubit,
+            child: Material(
+              child: Stack(
+                children: [
+                  CallbackShortcuts(
+                    bindings: {
+                      const SingleActivator(LogicalKeyboardKey.escape): () =>
+                          pressed.add('escape'),
+                    },
+                    child: TextButton(
+                      autofocus: true,
+                      onPressed: () => pressed.add('button'),
+                      child: const Text('כפתור'),
+                    ),
+                  ),
+                  TourOverlayScreen(
+                    onStepChanged: (_) {},
+                    targetRectResolver: (_) =>
+                        const Rect.fromLTWH(24, 40, 120, 48),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      return (cubit, pressed);
+    }
+
+    testWidgets('Enter לא מפעיל גם את הכפתור הממוקד שמתחת לסיור', (
+      tester,
+    ) async {
+      final (cubit, pressed) = await pumpTourOverButton(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(cubit.state.currentIndex, 1);
+      expect(pressed, isEmpty);
+      await cubit.close();
+    });
+
+    testWidgets('Escape מדלג על הסיור בלבד', (tester) async {
+      final (cubit, pressed) = await pumpTourOverButton(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(cubit.state.isActive, isFalse);
+      expect(
+        Settings.getValue<String>(TourSteps.statusKey),
+        TourSteps.skipped,
+      );
+      expect(pressed, isEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      expect(pressed, ['escape']);
+      await cubit.close();
+    });
+
     testWidgets('כפתור ממוקד בכרטיס מפעיל את עצמו', (tester) async {
       final (cubit, _, _) = await pumpTour(tester);
       final skipButton = find.ancestor(

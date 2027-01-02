@@ -24,6 +24,7 @@ import 'package:otzaria/pdf_book/bloc/pdf_book_bloc.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_event.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_state.dart';
 import 'package:otzaria/pdf_book/models/pdf_reading_location.dart';
+import 'package:otzaria/pdf_book/view/book_view_turn_button.dart';
 import 'package:otzaria/pdf_book/view/pdf_book_screen.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
@@ -1427,6 +1428,338 @@ void main() {
         closeTo(0, 1),
         reason: 'הלחיצה על → מחזירה את הגלילה של ←',
       );
+      expect(tester.takeException(), isNull);
+    } finally {
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await disposePdfDocument(tester, document);
+    }
+  });
+
+  group('חץ אנכי מוחזק נעצר כשהפוקוס עוזב', () {
+    /// מחזיק חץ למטה עד שהגלילה רצה, מבצע [interrupt] ובודק שהגלילה נעצרה
+    /// ושהפוקוס לא נלקח בחזרה.
+    Future<void> checkInterrupted(
+      WidgetTester tester,
+      Future<void> Function(PdfBookBloc bloc, PdfBookTab tab) interrupt, {
+      Future<void> Function()? restore,
+    }) async {
+      final (bloc, tab) = await pumpBook(tester);
+      final controller = tab.pdfViewerController;
+      final document = controller.document;
+      try {
+        final viewer = Focus.of(tester.element(find.byType(PdfViewer)));
+        viewer.requestFocus();
+        await tester.pump();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+        final start = controller.value.getTranslation().y;
+        await settle(tester, rounds: 5);
+        expect(controller.value.getTranslation().y, lessThan(start));
+
+        await interrupt(bloc, tab);
+        await settle(tester, rounds: 3);
+        final stopped = controller.value.getTranslation().y;
+        final focus = FocusManager.instance.primaryFocus;
+        expect(viewer.hasFocus, isFalse);
+        await settle(tester, rounds: 8);
+        // הצופה מאט עוד כמה פיקסלים; גלילה נמשכת הייתה עוברת כ-200.
+        expect(controller.value.getTranslation().y, closeTo(stopped, 15));
+        expect(FocusManager.instance.primaryFocus, same(focus));
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+        await restore?.call();
+        await settle(tester, rounds: 5);
+        expect(controller.value.getTranslation().y, closeTo(stopped, 15));
+        expect(tester.takeException(), isNull);
+      } finally {
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await disposePdfDocument(tester, document);
+      }
+    }
+
+    testWidgets('דיאלוג שנפתח באמצע ההחזקה', (tester) async {
+      await checkInterrupted(tester, (_, _) async {
+        unawaited(
+          showDialog<void>(
+            context: tester.element(find.byType(PdfBookScreen)),
+            builder: (_) => const AlertDialog(
+              content: TextField(autofocus: true),
+            ),
+          ),
+        );
+        await tester.pump();
+      });
+    });
+
+    testWidgets('לחיצה על שדה החיפוש באמצע ההחזקה', (tester) async {
+      ShortcutHelper.isMacForTesting = false;
+      await checkInterrupted(tester, (bloc, tab) async {
+        bloc.add(const ToggleLeftPane(true));
+        await settle(tester, rounds: 10);
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavPanelTabHeader),
+            matching: find.text('חיפוש'),
+          ),
+        );
+      });
+    });
+
+    testWidgets('מעבר כרטיסייה באמצע ההחזקה', (tester) async {
+      await checkInterrupted(tester, (_, tab) async {
+        final tabs = tester
+            .element(find.byType(PdfBookScreen))
+            .read<TabsBloc>();
+        final other = PdfBookTab(
+          book: PdfBook(title: 'ספר אחר', path: '/other.pdf'),
+          pageNumber: 1,
+        );
+        // ignore: invalid_use_of_visible_for_testing_member
+        tabs.emit(TabsState(tabs: [tab, other], currentTabIndex: 1));
+      });
+    });
+
+    testWidgets(
+      'מעבר לחלון אחר באמצע ההחזקה',
+      (tester) async {
+        await checkInterrupted(
+          tester,
+          (_, _) async => tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.inactive,
+          ),
+          restore: () async => tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          ),
+        );
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+  });
+
+  for (final insideViewer in [false, true]) {
+    final where = insideViewer ? 'אחרי גרירה בדף' : 'אחרי פתיחת הספר';
+
+    testWidgets('חץ אנכי עם מקש צירוף אינו גולל ועובר לקיצורים, $where', (
+      tester,
+    ) async {
+      ShortcutHelper.isMacForTesting = false;
+      final (_, tab) = await pumpBook(tester);
+      final controller = tab.pdfViewerController;
+      final document = controller.document;
+      final passed = <LogicalKeyboardKey>[];
+      KeyEventResult late(KeyEvent event) {
+        if (event is! KeyUpEvent &&
+            (event.logicalKey == LogicalKeyboardKey.arrowDown ||
+                event.logicalKey == LogicalKeyboardKey.arrowUp)) {
+          passed.add(event.logicalKey);
+        }
+        return KeyEventResult.ignored;
+      }
+
+      FocusManager.instance.addLateKeyEventHandler(late);
+      try {
+        await controller.goToPage(pageNumber: 4, duration: Duration.zero);
+        if (insideViewer) {
+          await dragIntoViewer(tester);
+        } else {
+          Focus.of(tester.element(find.byType(PdfViewer))).requestFocus();
+        }
+        await settle(tester, rounds: 10);
+        final start = controller.value.getTranslation().y;
+        for (final modifier in [
+          LogicalKeyboardKey.shiftLeft,
+          LogicalKeyboardKey.controlLeft,
+          LogicalKeyboardKey.altLeft,
+          LogicalKeyboardKey.metaLeft,
+        ]) {
+          for (final key in [
+            LogicalKeyboardKey.arrowDown,
+            LogicalKeyboardKey.arrowUp,
+          ]) {
+            passed.clear();
+            await tester.sendKeyDownEvent(modifier);
+            await tester.sendKeyDownEvent(key);
+            await tester.sendKeyRepeatEvent(key);
+            await tester.sendKeyUpEvent(key);
+            await tester.sendKeyUpEvent(modifier);
+            await settle(tester, rounds: 2);
+            expect(
+              controller.value.getTranslation().y,
+              closeTo(start, 0.5),
+              reason: '${modifier.keyLabel}+${key.keyLabel}',
+            );
+            expect(passed, [key, key]);
+          }
+        }
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await settle(tester, rounds: 5);
+        expect(controller.value.getTranslation().y, lessThan(start - 50));
+        expect(tester.takeException(), isNull);
+      } finally {
+        FocusManager.instance.removeLateKeyEventHandler(late);
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await disposePdfDocument(tester, document);
+      }
+    });
+
+    for (final isMac in [false, true]) {
+      testWidgets(
+        'Home/End ו-${isMac ? 'Cmd' : 'Ctrl'}+Home/End לקצות הספר, $where',
+        (tester) async {
+          ShortcutHelper.isMacForTesting = isMac;
+          final (_, tab) = await pumpBook(tester);
+          final controller = tab.pdfViewerController;
+          final document = controller.document;
+          Future<void> press(
+            LogicalKeyboardKey key, [
+            LogicalKeyboardKey? modifier,
+          ]) async {
+            if (modifier != null) await tester.sendKeyDownEvent(modifier);
+            await tester.sendKeyEvent(key);
+            if (modifier != null) await tester.sendKeyUpEvent(modifier);
+            await settle(tester, rounds: 10);
+          }
+
+          try {
+            if (insideViewer) {
+              await dragIntoViewer(tester);
+            } else {
+              Focus.of(tester.element(find.byType(PdfViewer))).requestFocus();
+              await tester.pump();
+            }
+            final command = isMac
+                ? LogicalKeyboardKey.metaLeft
+                : LogicalKeyboardKey.controlLeft;
+            for (final modifier in [command, null]) {
+              await press(LogicalKeyboardKey.end, modifier);
+              expect(controller.pageNumber, 12);
+              // תחתית העמוד האחרון, לא רק ראשו.
+              expect(
+                controller.visibleRect.bottom,
+                closeTo(controller.layout.pageLayouts.last.bottom, 40),
+              );
+              await press(LogicalKeyboardKey.home, modifier);
+              expect(controller.pageNumber, 1);
+            }
+            // כמו לחצני הסרגל, הקפיצה נשמרת ב"חזרה למיקום הקודם".
+            expect(tab.navigationHistory.last?.pageNumber, 12);
+
+            await press(LogicalKeyboardKey.end, LogicalKeyboardKey.altLeft);
+            expect(controller.pageNumber, 1);
+            expect(tester.takeException(), isNull);
+          } finally {
+            await tester.pump(const Duration(seconds: 4));
+            await tester.pumpWidget(const SizedBox.shrink());
+            await disposePdfDocument(tester, document);
+          }
+        },
+      );
+    }
+  }
+
+  testWidgets('קיצור שהוקצה ל-Ctrl+Home קודם לקפיצה לתחילת הספר', (
+    tester,
+  ) async {
+    ShortcutHelper.isMacForTesting = false;
+    await Settings.setValue(ShortcutValidator.zoomInKey, 'ctrl+home');
+    final (_, tab) = await pumpBook(tester);
+    final controller = tab.pdfViewerController;
+    final document = controller.document;
+    try {
+      await controller.goToPage(pageNumber: 4, duration: Duration.zero);
+      Focus.of(tester.element(find.byType(PdfViewer))).requestFocus();
+      await settle(tester, rounds: 5);
+      final zoom = controller.currentZoom;
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.home);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await settle(tester, rounds: 10);
+      expect(controller.pageNumber, 4);
+      expect(controller.currentZoom, greaterThan(zoom));
+    } finally {
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await disposePdfDocument(tester, document);
+    }
+  });
+
+  testWidgets('Ctrl+F מלשונית הניווט הפתוחה ממקד את שדה החיפוש', (
+    tester,
+  ) async {
+    ShortcutHelper.isMacForTesting = false;
+    final (bloc, tab) = await pumpBook(tester);
+    final document = tab.pdfViewerController.document;
+    FocusNode searchField() => tester
+        .widget<EditableText>(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is EditableText &&
+                widget.controller == tab.searchController,
+            skipOffstage: false,
+          ),
+        )
+        .focusNode;
+    Future<void> pressCtrlF() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await settle(tester, rounds: 10);
+    }
+
+    try {
+      // ביקור בשתי הלשוניות, כדי ששתיהן יישארו חיות.
+      bloc.add(const ToggleLeftPane(false));
+      await settle(tester, rounds: 5);
+      await dragIntoViewer(tester);
+      await pressCtrlF();
+      expect(searchField().hasPrimaryFocus, isTrue);
+      await tester.tap(find.text('ניווט'));
+      await settle(tester, rounds: 10);
+      expect(searchField().hasFocus, isFalse);
+
+      for (var i = 0; i < 25; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(searchField().hasFocus, isFalse, reason: 'Tab מספר $i');
+      }
+
+      await dragIntoViewer(tester);
+      await pressCtrlF();
+      expect(searchField().hasPrimaryFocus, isTrue);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await disposePdfDocument(tester, document);
+    }
+  });
+
+  testWidgets('לחצן דפדוף שקוף בתצוגת ספר אינו תחנת Tab', (tester) async {
+    // חלון צר: הכפולה ממלאת את הרוחב, והלחצנים מופיעים רק בריחוף.
+    final (bloc, tab) = await pumpBook(tester, size: const Size(900, 1000));
+    final document = tab.pdfViewerController.document;
+    try {
+      bloc
+        ..add(const ToggleLeftPane(false))
+        ..add(const SetLayoutMode(PdfLayoutMode.bookView));
+      await tab.pdfViewerController.goToPage(
+        pageNumber: 4,
+        duration: Duration.zero,
+      );
+      await settle(tester, rounds: 30);
+      expect(find.byType(BookViewTurnButton), findsWidgets);
+      bool turnButtonHasFocus() =>
+          FocusManager.instance.primaryFocus!.context
+              ?.findAncestorWidgetOfExactType<BookViewTurnButton>() !=
+          null;
+      final page = tab.pdfViewerController.pageNumber;
+      for (var i = 0; i < 40; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(turnButtonHasFocus(), isFalse, reason: 'Tab מספר $i');
+      }
+      expect(tab.pdfViewerController.pageNumber, page);
       expect(tester.takeException(), isNull);
     } finally {
       await tester.pump(const Duration(seconds: 4));

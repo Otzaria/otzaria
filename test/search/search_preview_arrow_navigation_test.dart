@@ -17,10 +17,12 @@ import 'package:otzaria/search/view/tantivy_search_results.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/widgets/layout/result_card_frame.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
+import '../helpers/key_chords.dart';
 
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
     implements SettingsBloc {}
@@ -107,7 +109,11 @@ void main() {
     await settingsBloc.close();
   });
 
-  Future<void> pumpResults(WidgetTester tester) async {
+  Future<void> pumpResults(
+    WidgetTester tester, {
+    Widget Function(Widget child)? wrap,
+  }) async {
+    final results = TantivySearchResults(tab: tab, showPreviewPane: true);
     await tester.pumpWidget(
       MaterialApp(
         home: MultiBlocProvider(
@@ -119,7 +125,7 @@ void main() {
             body: SizedBox(
               width: 1200,
               height: 600,
-              child: TantivySearchResults(tab: tab, showPreviewPane: true),
+              child: wrap?.call(results) ?? results,
             ),
           ),
         ),
@@ -161,6 +167,59 @@ void main() {
 
     await pressArrow(tester, LogicalKeyboardKey.arrowUp);
     expect(tab.previewTarget.value?.segment, 100);
+  });
+
+  testWidgets('חץ עם מקש צירוף אינו מחליף תוצאה, והקיצור שעליו פועל', (
+    tester,
+  ) async {
+    var shortcutRuns = 0;
+    await pumpResults(
+      tester,
+      wrap: (child) => CallbackShortcuts(
+        bindings: {
+          for (final activator in ShortcutHelper.activatorsFromShortcut(
+            'alt+arrowdown',
+          ))
+            activator: () => shortcutRuns++,
+        },
+        child: child,
+      ),
+    );
+    await openPreviewOnFirstResult(tester);
+
+    await tester.sendKeyChord(LogicalKeyboardKey.arrowDown, const [
+      LogicalKeyboardKey.altLeft,
+    ]);
+    await settle(tester);
+    expect(tab.previewTarget.value?.segment, 100);
+    expect(shortcutRuns, 1);
+
+    for (final modifier in const [
+      LogicalKeyboardKey.shiftLeft,
+      LogicalKeyboardKey.controlLeft,
+      LogicalKeyboardKey.metaLeft,
+    ]) {
+      await tester.sendKeyChord(LogicalKeyboardKey.arrowDown, [modifier]);
+      await settle(tester);
+      expect(
+        tab.previewTarget.value?.segment,
+        100,
+        reason: '${modifier.debugName}',
+      );
+    }
+  });
+
+  testWidgets('החזקת חץ מתקדמת תוצאה בכל אירוע החזקה', (tester) async {
+    await pumpResults(tester);
+    await openPreviewOnFirstResult(tester);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    await settle(tester);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+    await settle(tester);
+
+    expect(tab.previewTarget.value?.segment, 102);
   });
 
   testWidgets('חץ מעלה בתוצאה הראשונה נשאר בה והתצוגה לא נסגרת', (
@@ -291,6 +350,39 @@ void main() {
       await expectOnePressPerResult(tester);
     },
   );
+
+  testWidgets('חץ למטה מהרשימה עצמה, בלי Tab, נכנס לתוצאה הראשונה', (
+    tester,
+  ) async {
+    await pumpResults(tester);
+    final results = tester.state<TantivySearchResultsState>(
+      find.byType(TantivySearchResults),
+    );
+    const down = KeyDownEvent(
+      logicalKey: LogicalKeyboardKey.arrowDown,
+      physicalKey: PhysicalKeyboardKey.arrowDown,
+      timeStamp: Duration.zero,
+    );
+    expect(results.handleListKey(down), KeyEventResult.handled);
+    await settle(tester);
+    expect(focusedCardSegment(), 100);
+    await pressArrow(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusedCardSegment(), 101);
+  });
+
+  testWidgets('חץ למטה כשאין תוצאות עובר הלאה בלי שגיאה', (tester) async {
+    searchBloc.emit(searchBloc.state.copyWith(results: const []));
+    await pumpResults(tester);
+    final results = tester.state<TantivySearchResultsState>(
+      find.byType(TantivySearchResults),
+    );
+    const down = KeyDownEvent(
+      logicalKey: LogicalKeyboardKey.arrowDown,
+      physicalKey: PhysicalKeyboardKey.arrowDown,
+      timeStamp: Duration.zero,
+    );
+    expect(results.handleListKey(down), KeyEventResult.ignored);
+  });
 
   testWidgets('חץ גולל וממקד כרטיס שכן שטרם נבנה', (tester) async {
     await tester.binding.setSurfaceSize(const Size(800, 320));

@@ -107,6 +107,7 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
 
   @override
   void dispose() {
+    _focus.unregisterTabContentFocusRequester(widget.tab);
     PluginSearchDialogRegistry.instance.removeListener(_onPluginActionsChanged);
     _contentFocusNode.dispose();
     super.dispose();
@@ -166,6 +167,10 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
   void initState() {
     super.initState();
     _focus = FocusRepository.of(context);
+    // מעבר חזרה לכרטיסייה אינו בונה אותה מחדש, ולכן צריך יעד רשום.
+    _focus.registerTabContentFocusRequester(widget.tab, () {
+      if (mounted) _focusTabContent();
+    });
     PluginSearchDialogRegistry.instance.addListener(_onPluginActionsChanged);
 
     // Request focus on search field when the widget is first created
@@ -271,6 +276,11 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
         },
         child: Focus(
           focusNode: _contentFocusNode,
+          // בפתיחת הכרטיסייה הפוקוס כאן, מעל הרשימה: מקשי הרשימה שייכים לה.
+          onKeyEvent: (node, event) => node.hasPrimaryFocus
+              ? _resultsKey.currentState?.handleListKey(event) ??
+                    KeyEventResult.ignored
+              : KeyEventResult.ignored,
           child: Scaffold(
             body: BlocBuilder<SearchBloc, SearchState>(
               // המונים והתוצאות מאזינים בעצמם, כך ש"איתור ספר" וספירות העץ אינם

@@ -515,6 +515,10 @@
   $$(document, '[data-action="close-dialog"]').forEach((b) => b.addEventListener('click', () => $(document, '[data-dialog]').close()));
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
+    // Escape שסגר משהו נשאר של הדף; אחרת אוצריא יוצאת בו ממסך מלא.
+    if (document.querySelector('[data-side-panel].open, [data-menu]:not([hidden])')) {
+      event.preventDefault();
+    }
     openPanel(false);
     closeMenus();
   });

@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
@@ -147,6 +148,7 @@ class _TextDisplayPopupPanelState extends State<TextDisplayPopupPanel> {
   bool _onHardwareKey(KeyEvent event) {
     if (!mounted || event is! KeyDownEvent) return false;
     if (event.logicalKey != LogicalKeyboardKey.escape) return false;
+    if (!AppWindowKeys.isActiveWindow(context)) return false;
     // רק כשהחלונית היא ה-route העליון (לא כשנפתח מעליה משהו אחר).
     if (!(ModalRoute.of(context)?.isCurrent ?? false)) return false;
     Navigator.of(context).maybePop();

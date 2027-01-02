@@ -54,7 +54,7 @@ class ZipExtractionProgressDialog {
               // שאלת המשתמש
               final shouldDelete = await showDialogUntilTornDown<bool>(
                 context: context,
-                builder: (dialogContext) => const AppDialog.twoActions(
+                builder: (dialogContext) => const AppDialog.warning(
                   title: 'למחוק את הקובץ הדחוס?',
                   content:
                       'האם למחוק את קובץ ה-ZIP המקורי?\n\n'

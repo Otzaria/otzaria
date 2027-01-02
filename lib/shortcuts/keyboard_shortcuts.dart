@@ -42,6 +42,7 @@ import 'package:otzaria/utils/ui/fullscreen_helper.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
+import 'package:otzaria/plugins/view/widgets/plugin_webview_focus_restorer.dart';
 import 'package:otzaria/widgets/misc/middle_click_autoscroll.dart';
 import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
 
@@ -135,8 +136,9 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     return _handleKeyEvent(event, context.read<SettingsBloc>().state.shortcuts);
   }
 
-  /// חץ בלי מקש צירוף, ומקש ששוחרר מאזור הקריאה, נבלעים בהעברת הפוקוס ובאזורי
-  /// הבחירה לפני ה-late handler, ולכן קיצור שהוקצה להם מופעל כאן.
+  /// חץ, ומקש ששוחרר מאזור הקריאה, נבלעים בהעברת הפוקוס, בגלילה ובאזורי
+  /// הבחירה לפני ה-late handler, ולכן קיצור שהוקצה להם מופעל כאן. כשיש טקסט
+  /// מסומן חץ עם מקש צירוף שייך לבחירה.
   KeyEventResult _handleScopedKeyEvent(FocusNode _, KeyEvent event) {
     if (event is KeyRepeatEvent && event.physicalKey == _arrowShortcutKey) {
       return KeyEventResult.handled;
@@ -162,9 +164,10 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
       );
     }
     if (ShortcutHelper.isEditingText ||
-        !(_focusArrows.any((arrow) => arrow.accepts(event, keyboard)) ||
-            (ShortcutValidator.isReleasedReaderKey(event) &&
-                !hasFocusedSelectableRegionSelection()))) {
+        !(_arrows.contains(event.logicalKey) && ShortcutHelper.hasNoModifiers ||
+            (_arrows.contains(event.logicalKey) ||
+                    ShortcutValidator.isReleasedReaderKey(event)) &&
+                !hasFocusedSelectableRegionSelection())) {
       return KeyEventResult.ignored;
     }
     final result = _handleKeyEvent(
@@ -177,13 +180,12 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     return result;
   }
 
-  /// החיצים ש-WidgetsApp ממפה להעברת פוקוס.
-  static const _focusArrows = [
-    SingleActivator(LogicalKeyboardKey.arrowLeft),
-    SingleActivator(LogicalKeyboardKey.arrowRight),
-    SingleActivator(LogicalKeyboardKey.arrowUp),
-    SingleActivator(LogicalKeyboardKey.arrowDown),
-  ];
+  static final _arrows = {
+    LogicalKeyboardKey.arrowLeft,
+    LogicalKeyboardKey.arrowRight,
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.arrowDown,
+  };
 
   /// בעריכת טקסט השדה קודם, והקיצור הדינמי נבדק רק ב-late handler.
   KeyEventResult _handleEarlyKeyEvent(KeyEvent event) {
@@ -233,7 +235,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
   KeyEventResult? _handleDynamicShortcut(KeyEvent event) {
     final shortcut = DynamicShortcutRegistry.instance.match(event);
     if (shortcut == null || !_isReadingScreen) return null;
-    final tab = context.read<TabsBloc>().state.currentTab;
+    final tab = context.read<TabsBloc>().state.activePane;
     if (tab is! TextBookTab) return null;
     return DynamicShortcutDispatcher.run(shortcut, tab)
         ? KeyEventResult.handled
@@ -355,7 +357,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     final isReadingScreen = _isReadingScreen;
 
     if (isReadingScreen &&
-        context.read<TabsBloc>().state.currentTab is PdfBookTab) {
+        context.read<TabsBloc>().state.activePane is PdfBookTab) {
       for (final entry in ShortcutValidator.pluginShortcuts.entries) {
         final target = entry.value;
         final shortcut = ShortcutValidator.getShortcutValue(entry.key) ?? '';
@@ -379,12 +381,12 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
       }
     }
 
-    // פתח/סגור חלונית ניווט. אם הטאב הפעיל אינו ספר — מחזירים `ignored`
+    // פתח/סגור חלונית ניווט. אם החלונית הפעילה אינה ספר — מחזירים `ignored`
     // כדי לא לבלוע את הקיצור (כך מנוע ה-shortcut יכול להמשיך הלאה במקום
     // להציג למשתמש "כלום קרה" שקטה).
     if (isReadingScreen &&
         ShortcutHelper.matchesShortcut(event, toggleNavPaneShortcut)) {
-      final tab = context.read<TabsBloc>().state.currentTab;
+      final tab = context.read<TabsBloc>().state.activePane;
       if (tab is TextBookTab) {
         final state = tab.bloc.state;
         if (state is TextBookLoaded) {
@@ -403,7 +405,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     // (תיקון לבאג שב-PR המקורי שבלע את האירוע ב-PDF בלי השפעה).
     if (isReadingScreen &&
         ShortcutHelper.matchesShortcut(event, toggleCommentatorsPaneShortcut)) {
-      final tab = context.read<TabsBloc>().state.currentTab;
+      final tab = context.read<TabsBloc>().state.activePane;
       if (tab is TextBookTab) {
         tab.toggleCommentatorsPaneNotifier.value++;
         return KeyEventResult.handled;
@@ -420,7 +422,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     if (isReadingScreen &&
         togglePdfViewShortcut.isNotEmpty &&
         ShortcutHelper.matchesShortcut(event, togglePdfViewShortcut)) {
-      final tab = context.read<TabsBloc>().state.currentTab;
+      final tab = context.read<TabsBloc>().state.activePane;
       if (tab is PdfBookTab) {
         tab.toggleTextViewNotifier.value++;
         return KeyEventResult.handled;
@@ -428,12 +430,12 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
       return KeyEventResult.ignored;
     }
 
-    // פתיחת כרטיסיית מפרשים נפרדת מהטאב הנוכחי
+    // פתיחת כרטיסיית מפרשים נפרדת מהספר שבחלונית הפעילה
     if (isReadingScreen &&
         openCommentatorsTabShortcut.isNotEmpty &&
         ShortcutHelper.matchesShortcut(event, openCommentatorsTabShortcut)) {
       final tabsBloc = context.read<TabsBloc>();
-      final tab = tabsBloc.state.currentTab;
+      final tab = tabsBloc.state.activePane;
       if (tab is TextBookTab) {
         tabsBloc.add(
           AddTab(CommentatorsTab(sourceTab: tab), insertAdjacent: true),
@@ -444,7 +446,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
         unawaited(
           DataRepository.instance.librarySnapshotForRefresh().then((library) {
             if (mounted &&
-                identical(tabsBloc.state.currentTab, tab) &&
+                identical(tabsBloc.state.activePane, tab) &&
                 library?.getCompanionBook(tab.book, TextBook) != null) {
               tabsBloc.add(
                 AddTab(PdfCommentatorsTab.of(tab), insertAdjacent: true),
@@ -460,7 +462,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     // ניווט קטע/דף-פרק בספר טקסט — מגלגל את ה-notifier המתאים בטאב, שהמסך
     // מאזין לו ומבצע בדיוק את אותו ניווט כמו לחיצה על הכפתור. רלוונטי רק
     // ל-TextBookTab; במסכים אחרים מחזירים `ignored` כדי לא לבלוע את הקיצור.
-    final navTab = context.read<TabsBloc>().state.currentTab;
+    final navTab = context.read<TabsBloc>().state.activePane;
     if (isReadingScreen && navTab is TextBookTab) {
       ValueNotifier<int>? navNotifier;
       if (ShortcutHelper.matchesShortcut(event, prevSegmentShortcut)) {
@@ -771,7 +773,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     // Alt+1 / Alt+Shift+1 - הכותרת הבאה/הקודמת ברמה העליונה של תוכן העניינים
     // בספר טקסט (issue #5990). לא בעת הקלדה בשדה.
     if (isReadingScreen && !ShortcutHelper.isEditingText) {
-      final tab = context.read<TabsBloc>().state.currentTab;
+      final tab = context.read<TabsBloc>().state.activePane;
       if (tab is TextBookTab) {
         final notifier = ShortcutHelper.matchesShortcut(event, 'alt+1')
             ? tab.navNextTopTocNotifier
@@ -808,8 +810,11 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
       return KeyEventResult.handled;
     }
 
-    // ESC - יציאה ממסך מלא
-    if (ShortcutHelper.matchesShortcut(event, 'escape')) {
+    // ESC - יציאה ממסך מלא. ב-Linux מקש שמגיע לדף תוסף מגיע גם לכאן; הדף קודם,
+    // והוא מחזיר מקש שלא השתמש בו.
+    if (ShortcutHelper.matchesShortcut(event, 'escape') &&
+        !(defaultTargetPlatform == TargetPlatform.linux &&
+            PluginWebViewFocusRestorer.pageHasFocus)) {
       if (context.read<WindowFullscreenCubit>().state) {
         FullscreenHelper.toggleFullscreen(context, false);
         return KeyEventResult.handled;

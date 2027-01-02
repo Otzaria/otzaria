@@ -3,7 +3,11 @@
 // עזרי UI משותפים למסכי כלים.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/widgets/misc/page_keys.dart';
+import 'package:otzaria/widgets/misc/progressive_scrolling.dart';
 
 /// עוטף תוכן כלי עם אפשרות למרכוז אופקי והגבלת רוחב.
 class ToolPanelWrapper extends StatelessWidget {
@@ -45,22 +49,23 @@ class ToolPanelWrapper extends StatelessWidget {
   }
 }
 
-/// גולל את [controller] בעמוד אחד (85% מגובה התצוגה) קדימה או אחורה.
-void scrollToolContentByPage(
-  ScrollController controller, {
-  required bool forward,
-}) {
-  if (!controller.hasClients) return;
-  final position = controller.position;
-  final delta = (position.viewportDimension * 0.85) * (forward ? 1 : -1);
-  final target = (position.pixels + delta).clamp(
-    0.0,
-    position.maxScrollExtent,
-  );
-  AppMotion.scrollPosition(
-    position,
-    target,
-    AppTokens.animPanelOpacity,
-    curve: Curves.easeOut,
-  );
+/// מקשי הגלילה של גוף כלי: [handlePageKeysOf], [handleLineKeys] ורווח קדימה.
+/// צירוף עם מקש אחר (Ctrl+PageDown, Shift+רווח) נשאר לקיצורים.
+KeyEventResult handleToolPageKey(
+  FocusNode node,
+  KeyEvent event,
+  ScrollController controller,
+) {
+  if (event.logicalKey != LogicalKeyboardKey.space) {
+    return isPageKey(event)
+        ? handlePageKeysOf(controller, event)
+        : handleLineKeys(node, event);
+  }
+  if (event is KeyUpEvent || !ShortcutHelper.hasNoModifiers) {
+    return KeyEventResult.ignored;
+  }
+  if (controller.hasClients) {
+    animatePageScroll(controller.position, forward: true);
+  }
+  return KeyEventResult.handled;
 }
