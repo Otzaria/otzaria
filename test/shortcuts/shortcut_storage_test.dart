@@ -19,7 +19,8 @@ void main() {
       await init();
       final repository = SettingsRepository();
       await repository.saveShortcutChange(
-        ShortcutChange.assign(_history, 'ctrl+k', takenFrom: [_workspace]),
+        () =>
+            ShortcutChange.assign(_history, 'ctrl+k', takenFrom: [_workspace]),
       );
       expect(ShortcutPreferences.value(ShortcutPreferences.centralKey), {
         _history: 'ctrl+k',
@@ -34,7 +35,7 @@ void main() {
   test('השינוי נשאר אחרי פתיחה מחדש של הקובץ', () async {
     await useHiveSettings();
     await SettingsRepository().saveShortcutChange(
-      ShortcutChange.assign(_history, 'ctrl+j'),
+      () => ShortcutChange.assign(_history, 'ctrl+j'),
     );
     await Hive.close();
     await Settings.init(cacheProvider: HiveCache());

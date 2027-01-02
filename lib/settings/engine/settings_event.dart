@@ -334,7 +334,7 @@ class UpdateSearchShowPreview extends SettingsEvent {
 }
 
 /// שינוי בקיצורים. השינויים נשמרים בזה אחר זה, ו-[resolve] נקרא רק כשמגיע תורו:
-/// כך הוא מחושב מול מה ששמור באמת, גם אם חלון אחר שינה משהו בינתיים.
+/// כך הוא מחושב מול מה ששמור באמת, גם אם חלון אחר או שחזור גיבוי שינו משהו.
 class ChangeShortcuts extends SettingsEvent {
   ChangeShortcuts(this.resolve, {this.onSaved});
 

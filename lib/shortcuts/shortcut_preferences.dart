@@ -65,13 +65,23 @@ class ShortcutPreferences {
   static Future<void> update(
     void Function(Map<String, Object?>) edit, {
     void Function()? onSaved,
+  }) => updateIf((preferences) {
+    edit(preferences);
+    return true;
+  }, onSaved: onSaved);
+
+  /// Runs [edit] and [onSaved] inside the write queue, so both see what earlier
+  /// writes (such as a backup restore) stored. [edit] returning false = no write.
+  static Future<void> updateIf(
+    bool Function(Map<String, Object?>) edit, {
+    void Function()? onSaved,
   }) {
     if (_resetting) {
       return Future.error(StateError('Shortcut settings are being reset'));
     }
     return Settings.runConfirmedWrite(() async {
       final preferences = read();
-      edit(preferences);
+      if (!edit(preferences)) return;
       preferences.removeWhere((key, value) => !_validEntry(key, value));
       if (preferences[centralKey] case final Map central) {
         preferences[centralKey] = {

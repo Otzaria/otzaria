@@ -850,10 +850,11 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     Emitter<SettingsState> emit,
   ) async {
     try {
-      final change = event.resolve();
+      final change = await _repository.saveShortcutChange(
+        event.resolve,
+        onSaved: event.onSaved,
+      );
       if (change != null && !change.isEmpty) {
-        await _repository.saveShortcutChange(change);
-        event.onSaved?.call(change);
         emit(state.copyWith(shortcuts: _repository.readShortcuts()));
       }
       event.complete(change);
