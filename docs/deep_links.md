@@ -10,7 +10,7 @@
 
 נייד (Android/iOS/macOS) — רישום סטטי דרך קונפיגורציית הפלטפורמה:
 
-- **Android** — [`android/app/src/main/AndroidManifest.xml`](../android/app/src/main/AndroidManifest.xml) (`<intent-filter>` עם `<data android:scheme="otzaria"/>`).
+- **Android** — [`android/app/src/main/AndroidManifest.xml`](../android/app/src/main/AndroidManifest.xml) (`<intent-filter>` עם `<data android:scheme="otzaria"/>`). מסנן נוסף, `SEND` עם הסוג `application/vnd.otzaria.link`, אינו מטפל בשיתוף (ולכן אין בו `DEFAULT`): הוא רק חושף את אוצריא ל‑Kiwix, שמאנדרואיד 11 מזהה רק אפליקציות שתואמות ל‑`<queries>` שלו.
 - **iOS** — [`ios/Runner/Info.plist`](../ios/Runner/Info.plist) (`CFBundleURLSchemes`).
 - **macOS** — [`macos/Runner/Info.plist`](../macos/Runner/Info.plist) (זהה ל‑iOS).
 
