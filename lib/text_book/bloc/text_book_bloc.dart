@@ -206,6 +206,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   ({TextBook book, List<String> titles})? _pageShapeTargets;
   bool _isLoadingLinks = false;
   String? _linksWorkspaceId;
+
+  /// שולחן העבודה הפעיל של החלון; המסך קובע אותו לפני הטעינה הראשונה.
+  String? _workspaceId;
   ({bool force, Iterable<String>? targetBookTitlesOverride})?
   _pendingLinksReload;
   List<int>? _pendingForceLoadIndices;
@@ -380,6 +383,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     on<UpdateAvailableCommentators>(_onUpdateAvailableCommentators);
     on<RefreshCommentatorVisibility>(_onRefreshCommentatorVisibility);
     on<RefreshLinksForCurrentWindow>(_onRefreshLinksForCurrentWindow);
+    on<SetBookWorkspace>((event, _) => _workspaceId = event.workspaceId);
     on<LoadAllLinksForIndices>(_onLoadAllLinksForIndices);
     on<SetTabVisibility>(_onSetTabVisibility);
     _hiddenSelectionSubscription = const HiddenLibraryStore().visibilityChanges
@@ -1163,7 +1167,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         fileType: book.fileType,
       );
       final perBookSettings = perBookSettingsEnabled
-          ? await TextBookPerBookSettings.load(book)
+          ? await TextBookPerBookSettings.load(book, workspaceId: _workspaceId)
           : null;
       if (resolveReaderViewKind || resolveCommentaryPosition) {
         final groupsLoad = TalmudDafAvailability.loadGroupsForReader(book);
@@ -1846,6 +1850,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           policy: currentState.displayPolicy,
           slot: slot,
           patch: event.patch,
+          workspaceId: _workspaceId,
         ),
       );
     }
@@ -1913,7 +1918,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         selectedIndex: currentState.selectedIndex,
       ),
     );
-    unawaited(clearPerBookDisplayLayer(currentState.book));
+    unawaited(
+      clearPerBookDisplayLayer(currentState.book, workspaceId: _workspaceId),
+    );
   }
 
   void _onToggleContinuousReadingMode(
@@ -4246,11 +4253,13 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
 
       // מפרסמים זמינות יחד עם הבחירה השמורה, כדי שלא לפתוח על בחירה זמנית.
       final saved = !loaded.hasExplicitCommentators
-          ? await TextBookPerBookSettings.load(book)
-                .onError<Object>((error, stackTrace) {
-                  _logCommentatorsFailure(book, error, stackTrace);
-                  return null;
-                })
+          ? await TextBookPerBookSettings.load(
+              book,
+              workspaceId: _workspaceId,
+            ).onError<Object>((error, stackTrace) {
+              _logCommentatorsFailure(book, error, stackTrace);
+              return null;
+            })
           : null;
       if (!openingCurrent()) return;
       final restoredSelection = saved?.activeCommentators;
@@ -4332,6 +4341,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         (existing) => (existing ?? TextBookPerBookSettings()).copyWith(
           activeCommentators: List<String>.from(commentators),
         ),
+        workspaceId: _workspaceId,
       );
     } catch (e) {
       debugPrint('⚠️ Failed to save active commentators per book: $e');

@@ -1,3 +1,4 @@
+import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:flutter/foundation.dart' show listEquals, setEquals;
@@ -67,6 +68,7 @@ class CommentatorsListViewState extends State<CommentatorsListView> {
               TextBookPerBookSettings.clearActiveCommentators(
                 state.book,
                 expected: state.activeCommentators,
+                workspaceId: activeWorkspaceIdOf(context),
               ),
         );
       },

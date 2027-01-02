@@ -1,5 +1,6 @@
 import 'package:otzaria/navigation/side_panels/content_covered.dart';
 import 'package:otzaria/text_book/utils/view_mode_preferences.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:otzaria/migration/models/alt_toc_structure.dart';
 import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 import 'package:otzaria/widgets/layout/chrome_auto_hide.dart';
@@ -368,6 +369,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   @override
   void initState() {
     super.initState();
+    context.read<TextBookBloc>().add(
+      SetBookWorkspace(activeWorkspaceIdOf(context)),
+    );
 
     // כפתור שמור וזכור צריך לדעת אם הספר במעקב
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -805,7 +809,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       return;
     }
 
-    final settings = await TextBookPerBookSettings.load(widget.tab.book);
+    final settings = await TextBookPerBookSettings.load(
+      widget.tab.book,
+      workspaceId: activeWorkspaceIdOf(context),
+    );
 
     if (settings == null) {
       return;
@@ -832,7 +839,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
   /// איפוס הגדרות פר-ספר
   Future<void> _resetPerBookSettings() async {
-    await TextBookPerBookSettings.delete(widget.tab.book);
+    await TextBookPerBookSettings.delete(
+      widget.tab.book,
+      workspaceId: activeWorkspaceIdOf(context),
+    );
 
     // טעינה מחדש של ההגדרות הכלליות
     if (!mounted) return;

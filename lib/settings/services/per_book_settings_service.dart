@@ -35,6 +35,42 @@ class PerBookSettings {
     return '${scope}__${cat}__${book.title}$version';
   }
 
+  /// מפתח ההגדרות של ספר בשולחן עבודה; בלי שולחן הוא המפתח הגלובלי.
+  static String scopedKey(String key, String? workspaceId) =>
+      workspaceId == null || workspaceId.isEmpty ? key : '$key@ws:$workspaceId';
+
+  /// ההגדרות של השולחן, ובהיעדרן ההגדרות הגלובליות של הספר.
+  static Future<Map<String, dynamic>?> _loadLayered(
+    String key,
+    String legacyName,
+    String? workspaceId,
+  ) async {
+    final scoped = scopedKey(key, workspaceId);
+    if (scoped != key) {
+      final json = await loadSettings(scoped);
+      if (json != null) return json;
+    }
+    await _migrateLegacyFile(key, legacyName);
+    return loadSettings(key);
+  }
+
+  /// כותב לקובץ השולחן; בלי שולחן, לקובץ הגלובלי.
+  static Future<void> _saveScoped(
+    String key,
+    String legacyName,
+    String? workspaceId,
+    Map<String, dynamic> json,
+  ) async {
+    final scoped = scopedKey(key, workspaceId);
+    if (json.isEmpty) {
+      await (scoped == key
+          ? _clearOrTombstone(key, legacyName)
+          : deleteSettings(scoped));
+    } else {
+      await saveSettings(scoped, json);
+    }
+  }
+
   /// שם קובץ יציב באורך קבוע מהמפתח (hash). מונע התנגשות מהמרה לא-חד-חד-ערכית
   /// של נתיבים (a_b.pdf מול a\b.pdf) וחריגה ממגבלת אורך שם הקובץ.
   static String _hashKey(String key) =>
@@ -582,12 +618,16 @@ class TextBookPerBookSettings {
     FutureOr<TextBookPerBookSettings?> Function(
       TextBookPerBookSettings? existing,
     )
-    transform,
-  ) async {
+    transform, {
+    String? workspaceId,
+  }) async {
     final key = PerBookSettings.bookKey(book);
     await PerBookSettings.runLockedForKey(key, () async {
-      await PerBookSettings._migrateLegacyFile(key, book.title);
-      final existingJson = await PerBookSettings.loadSettings(key);
+      final existingJson = await PerBookSettings._loadLayered(
+        key,
+        book.title,
+        workspaceId,
+      );
       final existing = existingJson == null
           ? null
           : TextBookPerBookSettings.fromJson(
@@ -595,55 +635,67 @@ class TextBookPerBookSettings {
               forUserBook: book.isUserBook,
             );
       final updated = await transform(existing);
-      final updatedJson = updated?.toJson(forUserBook: book.isUserBook);
-      if (updatedJson == null || updatedJson.isEmpty) {
-        await PerBookSettings._clearOrTombstone(key, book.title);
-      } else {
-        await PerBookSettings.saveSettings(key, updatedJson);
-      }
+      await PerBookSettings._saveScoped(
+        key,
+        book.title,
+        workspaceId,
+        updated?.toJson(forUserBook: book.isUserBook) ?? const {},
+      );
     });
   }
 
   /// שומר את בחירת המפרשים של כרטיסיית מפרשים לספר (issue #5810).
   static Future<void> saveCommentatorsTabSelection(
     Book book,
-    List<String> commentators,
-  ) => mutate(
+    List<String> commentators, {
+    String? workspaceId,
+  }) => mutate(
     book,
     (existing) => (existing ?? TextBookPerBookSettings()).copyWith(
       commentatorsTabSelection: List<String>.from(commentators),
     ),
+    workspaceId: workspaceId,
   );
 
   /// מחיל את ברירת המחדל לקטגוריה על החלונית אם הבחירה עודנה אותה בחירה.
   static Future<void> clearActiveCommentators(
     Book book, {
     List<String>? expected,
+    String? workspaceId,
   }) => mutate(
     book,
     (existing) =>
         expected == null || listEquals(existing?.activeCommentators, expected)
         ? existing?.copyWith(clearActiveCommentators: true)
         : existing,
+    workspaceId: workspaceId,
   );
 
   /// מחיל ברירת מחדל לכרטיסייה בלי לדרוס בחירה ששונתה בזמן השמירה.
   static Future<void> clearCommentatorsTabSelection(
     Book book,
-    List<String> expected,
-  ) => mutate(
+    List<String> expected, {
+    String? workspaceId,
+  }) => mutate(
     book,
     (existing) => listEquals(existing?.commentatorsTabSelection, expected)
         ? existing?.copyWith(clearCommentatorsTabSelection: true)
         : existing,
+    workspaceId: workspaceId,
   );
 
   /// טעינת הגדרות
-  static Future<TextBookPerBookSettings?> load(Book book) async {
+  static Future<TextBookPerBookSettings?> load(
+    Book book, {
+    String? workspaceId,
+  }) async {
     final key = PerBookSettings.bookKey(book);
     return PerBookSettings.runLockedForKey(key, () async {
-      await PerBookSettings._migrateLegacyFile(key, book.title);
-      final json = await PerBookSettings.loadSettings(key);
+      final json = await PerBookSettings._loadLayered(
+        key,
+        book.title,
+        workspaceId,
+      );
       if (json == null) return null;
       return TextBookPerBookSettings.fromJson(
         json,
@@ -653,11 +705,11 @@ class TextBookPerBookSettings {
   }
 
   /// מחיקת הגדרות
-  static Future<void> delete(Book book) async {
+  static Future<void> delete(Book book, {String? workspaceId}) async {
     final key = PerBookSettings.bookKey(book);
     await PerBookSettings.runLockedForKey(
       key,
-      () => PerBookSettings._clearOrTombstone(key, book.title),
+      () => PerBookSettings._saveScoped(key, book.title, workspaceId, const {}),
     );
   }
 }
@@ -757,11 +809,15 @@ class PdfBookPerBookSettings {
   Future<void> save(
     Book book, {
     bool clearCommentatorsFontSize = false,
+    String? workspaceId,
   }) async {
     final key = PerBookSettings.bookKey(book);
     await PerBookSettings.runLockedForKey(key, () async {
-      await PerBookSettings._migrateLegacyFile(key, book.title);
-      final existingJson = await PerBookSettings.loadSettings(key);
+      final existingJson = await PerBookSettings._loadLayered(
+        key,
+        book.title,
+        workspaceId,
+      );
       final existingSettings = existingJson == null
           ? null
           : PdfBookPerBookSettings.fromJson(existingJson);
@@ -777,10 +833,13 @@ class PdfBookPerBookSettings {
           copyWith(clearCommentatorsFontSize: clearCommentatorsFontSize);
 
       final json = settingsToSave.toJson();
-      if (clearCommentatorsFontSize && json.isEmpty) {
-        await PerBookSettings._clearOrTombstone(key, book.title);
+      if (clearCommentatorsFontSize || json.isNotEmpty) {
+        await PerBookSettings._saveScoped(key, book.title, workspaceId, json);
       } else {
-        await PerBookSettings.saveSettings(key, json);
+        await PerBookSettings.saveSettings(
+          PerBookSettings.scopedKey(key, workspaceId),
+          json,
+        );
       }
     });
   }
@@ -790,22 +849,38 @@ class PdfBookPerBookSettings {
   static Future<void> clearActiveCommentators(
     Book book, {
     List<String>? expected,
-  }) => _clearSelection(book, expected: expected, tab: false);
+    String? workspaceId,
+  }) => _clearSelection(
+    book,
+    expected: expected,
+    tab: false,
+    workspaceId: workspaceId,
+  );
 
   static Future<void> clearCommentatorsTabSelection(
     Book book,
-    List<String> expected,
-  ) => _clearSelection(book, expected: expected, tab: true);
+    List<String> expected, {
+    String? workspaceId,
+  }) => _clearSelection(
+    book,
+    expected: expected,
+    tab: true,
+    workspaceId: workspaceId,
+  );
 
   static Future<void> _clearSelection(
     Book book, {
     required List<String>? expected,
     required bool tab,
+    String? workspaceId,
   }) async {
     final key = PerBookSettings.bookKey(book);
     await PerBookSettings.runLockedForKey(key, () async {
-      await PerBookSettings._migrateLegacyFile(key, book.title);
-      final json = await PerBookSettings.loadSettings(key);
+      final json = await PerBookSettings._loadLayered(
+        key,
+        book.title,
+        workspaceId,
+      );
       if (json == null) return;
       final existing = PdfBookPerBookSettings.fromJson(json);
       final current = tab
@@ -824,31 +899,38 @@ class PdfBookPerBookSettings {
             : existing.commentatorsTabSelection,
         layoutMode: existing.layoutMode,
       );
-      if (updated.toJson().isEmpty) {
-        await PerBookSettings._clearOrTombstone(key, book.title);
-      } else {
-        await PerBookSettings.saveSettings(key, updated.toJson());
-      }
+      await PerBookSettings._saveScoped(
+        key,
+        book.title,
+        workspaceId,
+        updated.toJson(),
+      );
     });
   }
 
   /// טעינת הגדרות
-  static Future<PdfBookPerBookSettings?> load(Book book) async {
+  static Future<PdfBookPerBookSettings?> load(
+    Book book, {
+    String? workspaceId,
+  }) async {
     final key = PerBookSettings.bookKey(book);
     return PerBookSettings.runLockedForKey(key, () async {
-      await PerBookSettings._migrateLegacyFile(key, book.title);
-      final json = await PerBookSettings.loadSettings(key);
+      final json = await PerBookSettings._loadLayered(
+        key,
+        book.title,
+        workspaceId,
+      );
       if (json == null) return null;
       return PdfBookPerBookSettings.fromJson(json);
     });
   }
 
   /// מחיקת הגדרות
-  static Future<void> delete(Book book) async {
+  static Future<void> delete(Book book, {String? workspaceId}) async {
     final key = PerBookSettings.bookKey(book);
     await PerBookSettings.runLockedForKey(
       key,
-      () => PerBookSettings._clearOrTombstone(key, book.title),
+      () => PerBookSettings._saveScoped(key, book.title, workspaceId, const {}),
     );
   }
 }
