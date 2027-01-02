@@ -62,6 +62,12 @@
 
                 <data android:scheme="otzaria" />
             </intent-filter>
+            <!-- חושף את אוצריא ל-Kiwix, שמאנדרואיד 11 לא מזהה אותה בלי המסנן הזה ולא פותח קישורי otzaria://.
+                 בכוונה בלי DEFAULT ועם סוג ייחודי, כדי שאוצריא לא תופיע בתפריט השיתוף. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <data android:mimeType="application/vnd.otzaria.link" />
+            </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
