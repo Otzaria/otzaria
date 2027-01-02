@@ -1361,15 +1361,21 @@ class SettingsRepository {
     return !ShortcutValidator.macReservedShortcuts.contains(normalized);
   }
 
-  /// שומר שינוי בקיצורים בכתיבה אחת.
-  Future<void> saveShortcutChange(ShortcutChange change) async {
-    final dynamicShortcuts = change.dynamicAfter;
-    await ShortcutPreferences.update(
+  /// שומר בכתיבה אחת את מה ש-[resolve] מחזיר, ומחזיר אותו. [resolve] ו-[onSaved]
+  /// נקראים בתוך תור הכתיבה, ולכן שחזור גיבוי אינו נכנס ביניהם לבין השמירה.
+  Future<ShortcutChange?> saveShortcutChange(
+    ShortcutChange? Function() resolve, {
+    void Function(ShortcutChange change)? onSaved,
+  }) async {
+    late final ShortcutChange? change;
+    await ShortcutPreferences.updateIf(
       (preferences) {
+        final resolved = change = resolve();
+        if (resolved == null || resolved.isEmpty) return false;
         final central = Map<String, String>.from(
           preferences[ShortcutPreferences.centralKey] as Map? ?? {},
         );
-        for (final MapEntry(:key, value: stored) in change.after.entries) {
+        for (final MapEntry(:key, value: stored) in resolved.after.entries) {
           for (final storageKey in StoredShortcut.storageKeysOf(key)) {
             preferences.remove(storageKey);
             central.remove(storageKey);
@@ -1382,15 +1388,21 @@ class SettingsRepository {
         } else {
           preferences[ShortcutPreferences.centralKey] = central;
         }
-        if (dynamicShortcuts != null) {
+        if (resolved.dynamicAfter case final dynamicShortcuts?) {
           preferences[ShortcutPreferences.dynamicKey] =
               DynamicShortcutRegistry.encode(dynamicShortcuts);
         }
+        return true;
       },
-      onSaved: dynamicShortcuts == null
-          ? null
-          : () => DynamicShortcutRegistry.instance.adopt(dynamicShortcuts),
+      onSaved: () {
+        final saved = change!;
+        if (saved.dynamicAfter case final dynamicShortcuts?) {
+          DynamicShortcutRegistry.instance.adopt(dynamicShortcuts);
+        }
+        onSaved?.call(saved);
+      },
     );
+    return change;
   }
 
   /// כותב את ברירות המחדל לפני הטעינה הראשונה או לפני החלת גיבוי.
