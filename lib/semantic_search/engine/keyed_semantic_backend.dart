@@ -56,11 +56,17 @@ import 'package:path/path.dart' as p;
 /// a vector set in the engine's format (`keyed`). Anything else, a missing
 /// folder or an engine that cannot be loaded, is false: the app's existing
 /// backend keeps it.
-Future<bool> isKeyedVectorsDir(String dir) async {
+Future<bool> isKeyedVectorsDir(String dir) => _holdsFormat(dir, 'keyed');
+
+/// True when [dir] holds a set of Otzaria's earlier format (`oxv`, as the
+/// engine reads it): the engine does not open it, an update replaces it.
+Future<bool> isPreviousFormatVectorsDir(String dir) => _holdsFormat(dir, 'oxv');
+
+Future<bool> _holdsFormat(String dir, String format) async {
   if (dir.isEmpty || !await Directory(dir).exists()) return false;
   try {
     return await Isolate.run(
-      () => SemanticEngine.vectorsFormat(dir) == 'keyed',
+      () => SemanticEngine.vectorsFormat(dir) == format,
     );
   } catch (_) {
     return false;

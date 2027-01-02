@@ -216,6 +216,7 @@ class RoutingSemanticBackend implements SemanticEngineBackend {
     required this.keyed,
     required this.other,
     this.isKeyed = isKeyedVectorsDir,
+    this.isPreviousFormat = isPreviousFormatVectorsDir,
   });
 
   final SemanticEngineBackend keyed;
@@ -223,6 +224,9 @@ class RoutingSemanticBackend implements SemanticEngineBackend {
 
   /// The format decision ([isKeyedVectorsDir]).
   final Future<bool> Function(String dir) isKeyed;
+
+  /// A set of the earlier format ([isPreviousFormatVectorsDir]).
+  final Future<bool> Function(String dir) isPreviousFormat;
 
   SemanticEngineBackend? _opened;
 
