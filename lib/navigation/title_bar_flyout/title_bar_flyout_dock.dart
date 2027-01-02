@@ -19,18 +19,6 @@ import 'package:otzaria/workspaces/view/workspaces_view.dart';
 class TitleBarFlyoutDock extends StatelessWidget {
   const TitleBarFlyoutDock({super.key});
 
-  /// עד רוחב חלון זה (כולל) אין מקום לעמודה ולטקסט זה לצד זה.
-  static const double _maxUndockableWindow = 760;
-
-  /// מעל רוחב חלון זה העמודה רחבה יותר.
-  static const double _maxNarrowDockWindow = 1200;
-
-  /// רוחב העמודה לפי רוחב החלון. null — החלון צר מכדי לנעוץ.
-  static double? widthFor(double windowWidth) {
-    if (windowWidth <= _maxUndockableWindow) return null;
-    return windowWidth > _maxNarrowDockWindow ? 340 : 290;
-  }
-
   @override
   Widget build(BuildContext context) => _FlyoutHost(
     controller: TitleBarFlyoutController.of(context),
@@ -103,7 +91,7 @@ class _FlyoutHostState extends State<_FlyoutHost> {
   }
 
   double? get _dockWidth => _controller.isPinned
-      ? TitleBarFlyoutDock.widthFor(MediaQuery.sizeOf(context).width)
+      ? TitleBarFlyoutController.dockWidthFor(MediaQuery.sizeOf(context).width)
       : null;
 
   void _onChanged() {
@@ -201,7 +189,9 @@ class _FlyoutHostState extends State<_FlyoutHost> {
           child: TitleBarFlyoutScope(
             isDocked: docked,
             canPin:
-                TitleBarFlyoutDock.widthFor(MediaQuery.sizeOf(context).width) !=
+                TitleBarFlyoutController.dockWidthFor(
+                  MediaQuery.sizeOf(context).width,
+                ) !=
                 null,
             child: _FlyoutSurface(
               docked: docked,
@@ -229,6 +219,10 @@ class _FlyoutHostState extends State<_FlyoutHost> {
     final media = MediaQuery.of(context);
     return CustomSingleChildLayout(
       delegate: _FloatingLayout(
+        width: math.max(
+          AppDensity.widthOf(context, _FloatingLayout.regularWidth),
+          _FloatingLayout.minWidth,
+        ),
         anchor: anchor,
         isRtl: Directionality.of(context) == TextDirection.rtl,
         fallbackTop: media.padding.top + AppTokens.spaceSM,
@@ -302,16 +296,22 @@ class _FlyoutSurface extends StatelessWidget {
 /// בפינת ההתחלה העליונה.
 class _FloatingLayout extends SingleChildLayoutDelegate {
   const _FloatingLayout({
+    required this.width,
     required this.anchor,
     required this.isRtl,
     required this.fallbackTop,
     required this.bottomInset,
   });
 
-  static const double _width = 384;
+  static const double regularWidth = 384;
+
+  /// המזערי במצומצם: בפחות מזה הלשונית האחרונה של ההיסטוריה נחתכת בקצה.
+  static const double minWidth = 320;
   static const double _maxHeight = 640;
   static const double _margin = AppTokens.spaceSM;
 
+  /// [regularWidth] לפי הצפיפות ([AppDensity.widthOf]), עד [minWidth].
+  final double width;
   final Rect? anchor;
   final bool isRtl;
   final double fallbackTop;
@@ -327,7 +327,7 @@ class _FloatingLayout extends SingleChildLayoutDelegate {
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     final width = math.max(
       0.0,
-      math.min(_width, constraints.maxWidth - 2 * _margin),
+      math.min(this.width, constraints.maxWidth - 2 * _margin),
     );
     final room =
         constraints.maxHeight -
@@ -356,6 +356,7 @@ class _FloatingLayout extends SingleChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_FloatingLayout oldDelegate) =>
+      width != oldDelegate.width ||
       anchor != oldDelegate.anchor ||
       isRtl != oldDelegate.isRtl ||
       fallbackTop != oldDelegate.fallbackTop ||

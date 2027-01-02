@@ -22,6 +22,9 @@
 // Segmented control (AppSegmentedControl, SegmentOption):
 //   → lib/widgets/controls/segmented_control.dart
 //
+// בלון בשתי שורות, שם הפקד ומתחתיו קיצור המקשים (ShortcutTooltip):
+//   → lib/widgets/controls/shortcut_tooltip.dart
+//
 // גלולת מצב בשורת הכותרת (StatusChip):
 //   → lib/widgets/controls/status_chip.dart
 //
@@ -42,6 +45,7 @@ export 'package:otzaria/widgets/controls/bar_button.dart';
 export 'package:otzaria/widgets/controls/bar_split_button.dart';
 export 'package:otzaria/widgets/controls/contained_tooltip.dart';
 export 'package:otzaria/widgets/controls/segmented_control.dart';
+export 'package:otzaria/widgets/controls/shortcut_tooltip.dart';
 export 'package:otzaria/widgets/controls/status_chip.dart';
 export 'package:otzaria/widgets/layout/app_card.dart';
 export 'package:otzaria/widgets/layout/centered_scrollable_state.dart';

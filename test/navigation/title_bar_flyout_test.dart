@@ -27,6 +27,7 @@ import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/lists/compact_list_row.dart';
 import 'package:otzaria/workspaces/workspace_scope.dart';
 
@@ -120,6 +121,7 @@ void main() {
     Size window = const Size(1400, 900),
     bool showButtons = true,
     SettingsLanguage language = SettingsLanguage.hebrew,
+    bool compact = false,
   }) async {
     controller = TitleBarFlyoutController.current;
     history = _HistoryBloc(HistoryLoaded(entries));
@@ -149,6 +151,15 @@ void main() {
           BlocProvider<NavigationBloc>.value(value: navigation),
         ],
         child: MaterialApp(
+          theme: compact
+              ? AppThemeData.light(
+                  AppThemeData.createColorScheme(
+                    AppSeedColors.defaultLight,
+                    Brightness.light,
+                  ),
+                  compactMenuMode: true,
+                )
+              : null,
           locale: const Locale('he', 'IL'),
           supportedLocales: const [Locale('he', 'IL')],
           localizationsDelegates: const [
@@ -356,6 +367,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byType(BookmarkView)).width, 384);
       expect(tester.getSize(find.byType(TitleBarFlyoutDock)).width, 0);
+    }, variant: desktop);
+  }
+
+  for (final (window, width) in [
+    (1400.0, 384.0),
+    (1000.0, 331.0),
+    (700.0, 320.0),
+  ]) {
+    testWidgets('במצומצם, חלון $window: החלונית הצפה ברוחב $width', (
+      tester,
+    ) async {
+      await pump(tester, window: Size(window, 900), compact: true);
+      await openHistory(tester);
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(HistoryView)).width, width);
     }, variant: desktop);
   }
 

@@ -28,6 +28,7 @@ import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 
+import '../design_system/density/density_harness.dart';
 import '../support/search_engine_test_init.dart';
 import '../test_helpers/memory_cache_provider.dart';
 import 'scope_menu_harness.dart';
@@ -55,6 +56,7 @@ class _Surface {
   final navigation = _MockNavigationBloc();
   final outsideFocus = FocusNode();
   final events = <TabsEvent>[];
+  final compact = ValueNotifier(false);
 
   Future<void> pump(
     WidgetTester tester, {
@@ -111,6 +113,7 @@ class _Surface {
         event.tab.dispose();
       }
       outsideFocus.dispose();
+      compact.dispose();
       await history.close();
       await indexing.close();
       await library.close();
@@ -131,8 +134,13 @@ class _Surface {
           BlocProvider<LibraryBloc>.value(value: library),
           BlocProvider<TabsBloc>.value(value: tabs),
         ],
-        child: MaterialApp(
-          home: Scaffold(
+        child: ValueListenableBuilder(
+          valueListenable: compact,
+          builder: (context, compact, home) => MaterialApp(
+            theme: DensityHost.theme(compact: compact),
+            home: home,
+          ),
+          child: Scaffold(
             body: Row(
               children: [
                 SizedBox(
@@ -197,6 +205,33 @@ Future<void> main() async {
     expect(surface.controller.isOpen, isFalse);
     // רק החלונית נסגרת; המסך שמתחתיה נשאר.
     expect(find.byType(Scaffold), findsOneWidget);
+  }, skip: !engineReady);
+
+  testWidgets('רשימת הספרים הפתוחה עוברת עם השורה שלה', (tester) async {
+    final surface = _Surface();
+    await surface.pump(tester);
+    await openScopeMenu(tester);
+    double gap() {
+      final row = tester.getRect(
+        find
+            .ancestor(of: searchScopeRow, matching: find.byType(Semantics))
+            .first,
+      );
+      return tester.getRect(find.byType(SearchScopeMenu)).top - row.bottom;
+    }
+
+    final regularRow = tester.getRect(searchScopeRow);
+    expect(gap(), closeTo(4, 0.01));
+
+    surface.compact.value = true;
+    await tester.pumpAndSettle();
+    expect(tester.getRect(searchScopeRow).top, lessThan(regularRow.top));
+    expect(gap(), closeTo(4, 0.01));
+
+    surface.compact.value = false;
+    await tester.pumpAndSettle();
+    expect(tester.getRect(searchScopeRow), regularRow);
+    expect(gap(), closeTo(4, 0.01));
   }, skip: !engineReady);
 
   testWidgets('Enter בשדה שולח', (tester) async {

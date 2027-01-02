@@ -27,8 +27,9 @@ class SearchPanelSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final density = AppDensity.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: AppTokens.spaceMD),
+      padding: EdgeInsets.only(top: density.spacing(AppTokens.spaceMD)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -38,7 +39,7 @@ class SearchPanelSection extends StatelessWidget {
               ?action,
             ],
           ),
-          const SizedBox(height: AppTokens.spaceXS),
+          SizedBox(height: density.spacing(AppTokens.spaceXS)),
           AppCard.section(children: children),
         ],
       ),
@@ -79,11 +80,15 @@ class SearchPanelRow extends StatelessWidget {
     this.enabled = true,
   });
 
-  static const double minHeight = 44;
+  static const double _minHeight = 44;
+
+  /// 44, ובמצומצם 40, יעד הלחיצה בדסקטופ (סעיף 2.5.6).
+  static double minHeight(BuildContext context) =>
+      AppDensity.of(context).isCompact ? 40 : _minHeight;
 
   /// גובה שורה שנלחצת: במגע לפחות יעד מגע מלא.
   static double tapHeight(BuildContext context) =>
-      AppDensity.minTapTarget(context).clamp(minHeight, 48);
+      AppDensity.minTapTarget(context).clamp(minHeight(context), 48);
 
   /// החלק המרבי של השורה שהערך או הפקד תופסים, כדי שהשם יישאר קריא.
   static const double _maxTrailingShare = 0.6;
@@ -99,16 +104,17 @@ class SearchPanelRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final density = AppDensity.of(context);
     final trailing = this.trailing;
     final content = LayoutBuilder(
       builder: (context, constraints) => ConstrainedBox(
         constraints: BoxConstraints(
-          minHeight: onTap == null ? minHeight : tapHeight(context),
+          minHeight: onTap == null ? minHeight(context) : tapHeight(context),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppTokens.spaceSMD,
-            vertical: AppTokens.spaceXS,
+          padding: EdgeInsets.symmetric(
+            horizontal: density.spacing(AppTokens.spaceSMD),
+            vertical: density.spacing(AppTokens.spaceXS),
           ),
           child: Row(
             children: [
@@ -544,12 +550,13 @@ class SearchChipGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final density = AppDensity.of(context);
     return SizedBox(
       width: double.infinity,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.spaceSMD,
-          vertical: AppTokens.spaceSM,
+        padding: EdgeInsets.symmetric(
+          horizontal: density.spacing(AppTokens.spaceSMD),
+          vertical: density.spacing(AppTokens.spaceSM),
         ),
         child: Column(
           children: [

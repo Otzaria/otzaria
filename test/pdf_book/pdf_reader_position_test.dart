@@ -538,6 +538,37 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('במצומצם העיגון נגמר ברוחב המוצג של חלונית הניווט', (
+    tester,
+  ) async {
+    const initialPage = 5;
+    final tab = await pumpReader(
+      tester,
+      List.filled(12, PdfPageFormat.a4),
+      initialPage: initialPage,
+      openLeftPane: true,
+      isCompact: true,
+    );
+    await settle(tester, 20);
+    final controller = tab.pdfViewerController;
+    final targetPage = controller.layout.pageLayouts[initialPage - 1];
+    expect(controller.visibleRect.top, closeTo(targetPage.top, 0.1));
+
+    // הפתיחה הסתיימה: הרחבת החלונית שומרת את המרכז ולא את ראש העמוד.
+    final width = controller.viewSize.width;
+    final center = controller.centerPosition.dy;
+    tester
+        .element(find.byType(PdfViewer))
+        .read<PdfBookBloc>()
+        .add(const UpdateSidebarWidth(340));
+    await settle(tester, 20);
+    // 40 ברוחב הרגיל הם 30 במצומצם.
+    expect(width - controller.viewSize.width, closeTo(30, 0.1));
+    expect(controller.centerPosition.dy, closeTo(center, 0.1));
+
+    await unmount(tester);
+  });
+
   testWidgets('ניווט תכנותי אחרי isReady אינו נדרס בתיקון הפתיחה', (
     tester,
   ) async {

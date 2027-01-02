@@ -63,8 +63,8 @@ void main() {
     'ריחוף על ה-X של כרטיסיה בעלת tooltip כותרת אינו שולח צומת נגישות יתום '
     '(issue #1399)',
     (tester) async {
-      final closeTooltip =
-          'סגור כרטיסייה (${ShortcutHelper.formatShortcutForDisplay('ctrl+w')})';
+      final shortcut = ShortcutHelper.formatShortcutForDisplay('ctrl+w');
+      final closeTooltip = 'סגור כרטיסייה\n$shortcut';
       final tab = _makeTextTab('ספר א', currentTitle: 'פרק א');
       final tabsBloc = _TestTabsBloc(
         TabsState(tabs: [tab], currentTabIndex: 0),
@@ -106,7 +106,10 @@ void main() {
       final closeNode = tester.getSemantics(find.byTooltip(closeTooltip));
       expect(
         closeNode,
-        isSemantics(isButton: true, tooltip: closeTooltip),
+        isSemantics(
+          isButton: true,
+          tooltip: 'סגור כרטיסייה ($shortcut)',
+        ),
       );
       expect(
         closeNode.traversalParentIdentifier,

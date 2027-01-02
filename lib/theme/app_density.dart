@@ -71,6 +71,92 @@ class AppDensity extends ThemeExtension<AppDensity> {
     };
   }
 
+  // ── מידות סמנטיות לפי צפיפות ———————————————————————————————
+  // ברגיל כל מידה שווה לטוקן הסמנטי שב-[AppTokens], ולכן המראה הרגיל לא
+  // משתנה. במצומצם היא צעד אחד למטה בסולם, כמו [spacing]. רכיב שמשתמש
+  // בטוקן הקבוע ורוצה להגיב לצפיפות קורא את המידה מכאן במקומו.
+
+  /// ריפוד כרטיס תוצאה או פריט ([AppTokens.cardPadding]): 12, ובמצומצם 8.
+  EdgeInsets get cardPadding => isCompact
+      ? const EdgeInsets.all(AppTokens.spaceSM)
+      : AppTokens.cardPadding;
+
+  /// בין כרטיסים ושורות ברשימה ([AppTokens.listItemGap]): 8, ובמצומצם 4.
+  double get listItemGap => spacing(AppTokens.listItemGap);
+
+  /// בין מקטעים ([AppTokens.sectionGap]): 24, ובמצומצם 16.
+  double get sectionGap => isCompact ? AppTokens.spaceMD : AppTokens.sectionGap;
+
+  /// בין כותרת מקטע לתוכן ([AppTokens.titleContentGap]): 12, ובמצומצם 8.
+  double get titleContentGap => spacing(AppTokens.titleContentGap);
+
+  /// שוליים פנימיים של חלונית, מסך הגדרות או רשימה ארוכה: 16, ובמצומצם 8.
+  double get panelPadding => spacing(AppTokens.spaceMD);
+
+  /// ריפוד שורה ברשימה ([AppTokens.listRowPadding]): 16/12, ובמצומצם 12/8.
+  EdgeInsets get listRowPadding => isCompact
+      ? const EdgeInsets.symmetric(
+          horizontal: AppTokens.spaceSMD,
+          vertical: AppTokens.spaceSM,
+        )
+      : AppTokens.listRowPadding;
+
+  /// גובה לשונית בראש חלונית צד ([AppTokens.panelTabHeight]): 44, ובמצומצם
+  /// 40, יעד הלחיצה בדסקטופ. במגע היא נשארת 44 (`PanelTabMetrics`).
+  double get panelTabHeight =>
+      isCompact ? AppTokens.panelTabHeightCompact : AppTokens.panelTabHeight;
+
+  /// ריפוד התוכן של דיאלוג ([AppTokens.dialogPadding]): 24/16, ובמצומצם 16/8.
+  EdgeInsets get dialogPadding => isCompact
+      ? const EdgeInsets.symmetric(
+          horizontal: AppTokens.spaceMD,
+          vertical: AppTokens.spaceSM,
+        )
+      : AppTokens.dialogPadding;
+
+  // ── רוחב לפי צפיפות ————————————————————————————————————————
+
+  /// חלק הרוחב שנשאר במצומצם לכלי ברוחב קבוע, בחלון צר מ-840
+  /// ([LayoutBreakpoints.medium]). שם נגמר המקום: חלונית הניווט ברוחב הרגיל
+  /// (300) לצד טקסט של 520 והעמודה צריכות כ-880, ובחלק הזה 225, כ-800.
+  static const double narrowWindowWidthFactor = 0.75;
+
+  /// היחס בין רוחב כלי במצומצם לרוחבו ברגיל, לפי רוחב החלון: 1 ברגיל ובחלון
+  /// רחב. מ-840 הוא עולה ברציפות עד 1 ב-1200 ([LayoutBreakpoints.expanded]):
+  /// מדרגה הייתה מרחיבה את החלונית יותר משהחלון גדל, והיא הייתה עוברת אל מעל
+  /// הטקסט דווקא כשמגדילים את החלון. בהגדלת טקסט הרוחב חוזר וגדל יחד עם הטקסט, עד הרוחב הרגיל, כדי
+  /// שהצמצום לא יחתוך כיתוב.
+  static double widthScaleOf(BuildContext context) => widthScaleFor(
+    isCompact: of(context).isCompact,
+    windowWidth: MediaQuery.sizeOf(context).width,
+    textScale:
+        MediaQuery.textScalerOf(context).scale(AppTokens.fontMD) /
+        AppTokens.fontMD,
+  );
+
+  /// כמו [widthScaleOf], להחלטה שמתקבלת לפני שיש context של החלון.
+  static double widthScaleFor({
+    required bool isCompact,
+    required double windowWidth,
+    double textScale = 1,
+  }) {
+    if (!isCompact) return 1;
+    final growth =
+        ((windowWidth - LayoutBreakpoints.medium) /
+                (LayoutBreakpoints.expanded - LayoutBreakpoints.medium))
+            .clamp(0.0, 1.0);
+    final factor =
+        narrowWindowWidthFactor + (1 - narrowWindowWidthFactor) * growth;
+    return (factor * textScale).clamp(factor, 1.0);
+  }
+
+  /// רוחב של כלי (דיאלוג, תפריט, חלונית, שדה) שברגיל הוא [regular].
+  ///
+  /// חל על ממשק בלבד. אזור שמציג את הספר עצמו (גוף הספר, חלונית מפרשים,
+  /// תצוגה מקדימה) שומר על רוחבו: שם הצמצום היה שובר שורות של תוכן.
+  static double widthOf(BuildContext context, double regular) =>
+      (regular * widthScaleOf(context)).roundToDouble();
+
   @override
   AppDensity copyWith({bool? isCompact}) =>
       AppDensity(isCompact: isCompact ?? this.isCompact);

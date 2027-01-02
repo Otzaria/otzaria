@@ -106,6 +106,7 @@ class TextDisplayPopupPanel extends StatefulWidget {
     this.onReset,
   });
 
+  /// הרוחב ברגיל; במצומצם לפי [AppDensity.widthOf].
   static const double width = 300;
 
   /// הנוסח שהמשתמש בחר לשם הוי"ה — מחריץ השורש של ההגדרות הכלליות.
@@ -192,7 +193,7 @@ class _TextDisplayPopupPanelState extends State<TextDisplayPopupPanel> {
     bool shared,
   ) {
     return SizedBox(
-      width: TextDisplayPopupPanel.width,
+      width: AppDensity.widthOf(context, TextDisplayPopupPanel.width),
       child: Padding(
         // הכותרת צמודה לקצה העליון, כמו בכל דיאלוג.
         padding: const EdgeInsets.only(bottom: AppTokens.spaceXS),

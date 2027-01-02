@@ -349,7 +349,7 @@ AlertDialog(...) / TextButton(...) / Card()  // showTwoActionsDialog / ActionBut
 | סרגל עליון רגיל / קומפקטי | לפי `AppDensity.topBarHeight` | `AppDensity` | קיים |
 | כפתור סרגל | 40 / 36 | `BarButton` (פרמטר `compact`) | חלקי: הקורא מעביר את הצפיפות מ־`AppDensity` |
 | פריט תפריט | `AppMenuMetrics` | `packages/otzaria_context_menu` | קיים. צפוף יותר במצב הקומפקטי (DD-10). תווית רחבה מהתפריט מתקצרת ב־"…" ולא גולשת (סקירת 4.11, סבב שני) |
-| לשונית חלונית | 44 | `AppTokens.panelTabHeight` | קיים |
+| לשונית חלונית | 44, ובמצומצם 40 עם האייקון לצד התווית | `PanelTabMetrics` | קיים |
 | סרגל ניווט תחתון (טלפון לאורך) | 64, תווית לכל יעד; רק לנבחר כשהתווית הארוכה לא נכנסת ברוחב של יעד (נמדד) | `LayoutConstraints.bottomNavigationBarHeight`, דרך `navigationBarTheme`; `BottomNavLabels.behaviorFor` | קיים (q12 Q8, ss6, סקירת 4.11, סבב שלישי) |
 
 #### 2.5.3 גבולות
@@ -413,7 +413,7 @@ AppMotion.scroll(context, AppTokens.animPanelSlide,
 | טוקן | ערך | סטטוס |
 |---|---|---|
 | `LayoutConstraints.panelContentMaxWidth` | 860 | קיים |
-| רוחבי דיאלוג | `AppDialogSize.small` ‏400 / `medium` ‏560 / `large` ‏720 / `full` (DD-07) | קיים |
+| רוחבי דיאלוג | `AppDialogSize.small` ‏400 / `medium` ‏560 / `large` ‏720 / `full` (DD-07). במצומצם בחלון צר מ־840: ‏300 / 420 / 540 (§2.5.8) | קיים |
 | חלונית צד | `LayoutConstraints.sidePaneWidth` ‏340, טוקן אחד (DD-28). מידות כל חלונית לפי מסך: `SidePaneSpecs` (§5.3) | קיים |
 | חלונית צפה (`ContextOverlayPanel`) | `SidePaneSpecs.overlayPanelWidth` ‏350 (קבוע ב־`SidePaneSpecs`, לא רשומת `SidePaneSpec`; סעיף 45, מומש 19.11.2026; 340 בסבב ג', 350 מ־19.11 סבב ג'־2, כמו חלונית המפרשים). `LayoutConstraints.overlayPanelWidth` ‏400 נשאר לשכבת ההשלמה בשמור וזכור | קיים |
 | רוחב תוכן מינימלי ליד חלונית | `LayoutConstraints.mainContentMinWidth` ‏500 | קיים |
@@ -423,9 +423,15 @@ AppMotion.scroll(context, AppTokens.animPanelSlide,
 `ThemeExtension<AppDensity>` אחד שנבנה ב־`AppThemeData` מתוך ההגדרה "צפיפות ממשק" ומכיל:
 - גובה סרגל, גובה שדה וגודל כפתור סרגל;
 - גודל אייקון בסרגל ו־menu metrics. **התפריטים צפופים יותר במצב הקומפקטי**;
-- `isCompact`.
+- `isCompact`;
+- **מידות תוכן לפי תפקיד** (DD-10, השלמה 22.12.2026): `cardPadding` (12→8), `listItemGap` (8→4), `sectionGap` (24→16), `titleContentGap` (12→8), `panelPadding` (16→8), `listRowPadding` (16/12→12/8), `panelTabHeight` (44→40) ו־`dialogPadding` (24/16→16/8), ו־`spacing(x)` לשאר. ברגיל כל מידה שווה לטוקן הקבוע שב־`AppTokens`, ולכן המראה הרגיל לא משתנה. מידה של פיצ'ר אחד (רוחב כרטיס ספר, גובה תמונת עמוד ב־PDF) היא זוג קבועים בעלי שם בקובץ הפיצ'ר, לא שדה ב־`AppDensity`.
+- **רוחב הכלים לפי רוחב החלון** (DD-10, השלמה 24.12.2026): כלי ברוחב קבוע (דיאלוג, חלונית ניווט או הגדרות, חלונית צפה, שדה, עמודת לשוניות) מקבל את רוחבו מ־`AppDensity.widthOf(context, regular)`. במצומצם: 0.75 בחלון צר מ־840, ומשם עלייה רציפה עד הרוחב הרגיל ב־1200. בהגדלת טקסט הרוחב גדל חזרה, עד הרגיל. הרוחב שנשמר בהגדרות הוא תמיד הרגיל. **[אסור]** להצר כך אזור שמציג ספר (מפרשים, תצוגה מקדימה): זו ברירת המחדל של `AdaptiveSidePane`, וחלונית כלי מעבירה `followsDensity: true`. דיאלוג שתוכנו לא מצטמצם מקבל `AppDialogFrame(minWidth:)`. תפריטים צמודים לתוכן בכל רוחב חלון (`AppMenuMetrics.widthStep` ‏4 במקום 56, רצפה 112 במקום 150, אייקון 16 במקום 18).
+- **גובה מזערי לשורה לחיצה:** הריפוד המצומצם לא קובע לבדו את גובה השורה. במגע שורה מצומצמת לא יורדת מהנמוך מבין 48 והגובה הרגיל שלה; בדסקטופ היא לא יורדת מהנמוך מבין 40 (`AppDensity.minTapTarget`) והגובה הרגיל שלה. שורות `NavTreeTile.category`, `NavTreeTile.book` ו־`NavTreeContentRow` לא תלויות בצפיפות (#8033).
+- **[אסור]** להוסיף או להסיר מעטפת סביב רכיב לחיץ לפי הצפיפות: "אוטומטי" מתחלף תוך כדי עבודה, והרכיב נבנה מחדש ומאבד את מיקוד המקלדת. המעטפת נשארת, בלי ערכים (`SettingsCard.compactRows`, `NavRailItem`).
 
 שינוי ההגדרה מתעדכן מיד בכל הממשק. שם ההגדרה למשתמש נשאר **"צפיפות ממשק"**, והבורר הוא "רגיל | אוטומטי | מצומצם" ("אוטומטי" באמצע; סקירת 4.11, סבבים רביעי וחמישי, q-density-auto ו־q-auto-order). "אוטומטי" הוא ברירת המחדל, בלי מפתח שמור (`key-compact-menu-mode` נמחק): מצומצם ב"חלון קטן" (`AppDensity.isSmallWindow`: בטלפון ובטאבלט צד קצר מתחת ל־600, במחשב רוחב מתחת ל־600 או גובה מתחת ל־480, לכל חלון לפי גודלו) ורגיל בשאר, ותת־הכותרת אומרת למה הוא מתורגם כרגע. "רגיל" ו"מצומצם" נשמרים כבחירה מפורשת, גם בחלון נמוך. כשהצפיפות שבפועל מתהפכת עם החלון, התוספים מקבלים `theme.changed` (DD-15). רכיבים קוראים `AppDensity.of(context)`. **[אסור]** לקרוא את `compactMenuMode` מתוך רכיב תצוגה. מחוץ ל־`lib/theme` ולהגדרות הוא נקרא היום רק ב־`app.dart` וב־`main_window_screen.dart`, וב־`lib/widgets` הכלל UIL-025 נועל אותו.
+
+**עמודת הניווט:** 74 ברגיל, 52 במצומצם. האייקונים תמיד באמצע העמודה, גם כשהיא גוללת, ו״הגדרות״ מקובע בתחתית ונראה שלם (`NavRailColumn`). במצומצם עם תוויות הכפתור 40×32 והתווית צמודה לו, כך ששבעה פריטים נכנסים בחלון של 440, וכל הפריט לחיץ. כשהמשתמש בחר "מצומצם" (ולא "אוטומטי" שהצטמצם) אייקונים בלבד, ברוחב יעד הלחיצה: 40 במחשב ו־48 במגע. שם הפריט, ומתחתיו הקיצור, בבלון שלצד העמודה (DD-10).
 
 ---
 
@@ -521,7 +527,7 @@ AppMotion.scroll(context, AppTokens.animPanelSlide,
 - **disabled:** `onPressed: null`.
 - **loading:** `ActionButton(isLoading:)`. יעד: לשמור על רוחב הכפתור ולהוסיף `Semantics(liveRegion)` "טוען".
 
-**מדיניות Tooltip [מחייב]:** לכל כפתור שמכיל אייקון בלבד יש `tooltip` (UIL-003). הטקסט שלו הוא גם השם הנגיש. אם יש קיצור מקשים, הוא מופיע ב־tooltip בצורה `"הדפסה (Ctrl+P)"`, בעזרת `ShortcutHelper.formatShortcutForDisplay`. כפתור עם תווית טקסט לא צריך tooltip.
+**מדיניות Tooltip [מחייב]:** לכל כפתור שמכיל אייקון בלבד יש `tooltip` (UIL-003). הטקסט שלו הוא גם השם הנגיש. אם יש קיצור מקשים, הבלון בשתי שורות: השם מודגש מעט, ומתחתיו הקיצור קטן (`ShortcutTooltip`). מעבירים `shortcut` ל־`AppIconButton`, ל־`BarButton.icon` או ל־`ActionButtonData.simple`, בעזרת `ShortcutValidator.displayShortcut` או `ShortcutHelper.formatShortcutForDisplay`, ולא כותבים אותו בתוך ה־tooltip. קורא המסך והתפריט "עוד" מקבלים שורה אחת, `"הדפסה (Ctrl+P)"`. כפתור עם תווית טקסט לא צריך tooltip; אם יש לו קיצור, הבלון הוא הקיצור לבדו.
 
 **[אסור]**
 - `TextButton(`, `FilledButton(`, `OutlinedButton(`, `ElevatedButton(` מחוץ ל־`lib/widgets/controls/`. תשעת הכפתורים הגולמיים האחרונים הוסבו (q10 Q7), ואין יותר כאלה בפיצ'רים. נאכף ב־UIL-002 (נעול).
@@ -583,7 +589,7 @@ AppMotion.scroll(context, AppTokens.animPanelSlide,
 | כותרת מקטע מתקפל בטבלה או בעץ עם עמודות | `TreeSectionHeader(isExpanded:, onToggle:, child:, leadingExtent:, padding:)` (‏`lib/widgets/lists/tree_section_header.dart`) | כל השורה לחיצה, החץ בסגנון עץ בתחילת השורה ברוחב `leadingExtent`, ושורות הילדים משאירות אותו רוחב ריק כדי שהעמודות יתיישרו. במקום `ExpansionTile` עטוף ב־Theme מקומי (q10 Q8d, שמור וזכור) |
 | שורת הגדרה | `SettingsSwitchTile`, `SettingsDropdownTile`, `SettingsSegmentedTile`, `SettingsPathTile`, `SettingsSliderTile`, ו־`SettingsActionTile` (.text/.path/radioOption) לשאר, בתוך `SettingsCard` | **כותרת של שורת הגדרה** (`SettingsActionTile.text`, ‏`.path`, ‏`SettingsSwitchTile`, ‏`SettingsSegmentedTile`, ‏`SettingsDropdownTile`, ‏`ExpandableSettingsTile`) מקבלת **עד שתי שורות** (`maxLines: 2`, ‏`ellipsis` רק אחרי השנייה; הוכרע 18.11.2026), בכל מסכי ההגדרות. כך כותרת כמו "הדגש פרשנים קשורים" נקראת במלואה ב־320 ובהגדלת טקסט 1.3; השורה גבוהה יותר כשצריך, ואין לחתוך כותרת לשורה אחת. תת־כותרת ממשיכה להתעטף בלי הגבלה (`test/settings/widgets/settings_title_lines_test.dart`). בין כרטיסים בלשונית: **24 בכל הלשוניות** (השלמה 3.11): ריפוד הכותרת של `SettingsCard`, בלי מרווח נוסף. כרטיס שלפעמים לא מוצג לא משאיר מרווח. חלקי: עדיין נבנים ידנית ההדפסה, חלונית צורת הדף, `ColorPickerTile` ועוד |
 | פריט רשימה | `ListTile`, או `NavTreeTile` בחלוניות | יעד: `listTileTheme` |
-| פריט ניווט | `NavRailItem`, `SidebarNavItem`, `NavTreeTile` | |
+| פריט ניווט | `NavRailItem` (`iconOnly` ב"מצומצם" שנבחר, §2.5.8), `SidebarNavItem`, `NavTreeTile` | |
 | שורת ספר או תיקייה בספרייה | `lib/library/view/library_rows.dart` | שורה אחת לספר: אייקון, שם, מחבר ונתיב בתוצאות חיפוש (DD-34). לחצן המידע ("אודות") מופיע בריחוף, במיקוד ובשורה מסומנת, ובמגע תמיד. בעץ הכותרות של התיקיות הפתוחות נדבקות לראש הרשימה (`library_sticky_headers.dart`). התצוגה המקדימה בריחוף היא `LinkPreviewOverlay`, כמו בקישורים |
 | סימון ספר חלקי | `PartialBookMark(style:)` (`lib/widgets/text/partial_book_mark.dart`): דף שרק חלקו מלא (`document_split_hint_24_filled`), 14 ב־`onSurfaceVariant` אחרי שם הספר, ובכותרת הספר הפתוח לפניו (`isBeforeName`). באמצע טקסט: `PartialBookMark.inline` | סימון ולא כפתור: בלי רקע, סמן או פעולה משלו. ממורכז על האותיות ולא על השורה, ולכן ב־`Row` מיישרים לפי קו הבסיס. הרמז: "ספר חלקי" בלבד. אם הספר חלקי קובע `PartialBookBuilder` |
 | תגית / מונה | `MetaChip(tone: neutral\|primary\|error\|warning\|success\|tertiary, size: regular\|small, tooltip:)` (DD-13 A). תווית `labelMedium` 12 (`small`: `labelSmall` 11), צורה 8. `success` בגוון החום הנייטרלי (`secondaryContainer`), לא ירוק. `neutral` ב־`surfaceContainerHighest` (השלמה 2.11) | לא בונים צ'יפ מקומי. **גוון משלים (הוכרע 18.11.2026):** `MetaChipTone.tertiary` ו־`AppInfoBannerTone.tertiary`: `tertiaryContainer` על `onTertiaryContainer` (האייקון בצבע הטקסט). שימושים: תגית מקור התוצאה בחיפוש (`SearchResultSourceTag` עוטף `MetaChip(small)`), תגית "DEV" של תוסף פיתוח (`PluginDevBadge` עוטף `MetaChip(small)`), באנר סשן התיקון של תוסף, והצעת תיקון הפריסה בחיפוש. נשארו: `PluginUpdateChip`, תג הגימטריה |
@@ -640,6 +646,7 @@ AppMotion.scroll(context, AppTokens.animPanelSlide,
 | חלונית ניווט | `NavSidePanel` | אזור "חלוניות לצד הקריאה" (DD-18). נסגרת אחרי מעבר רק כשהיא מכסה את התוכן (DD-26) |
 | חלונית מסרגל הניווט (ספרייה, איתור, חיפוש, כלים) | `SidePanelHost` עם `SidePanelFrame` (`lib/navigation/side_panels/`) | DD-34: חלונית אחת לחלון, מעל אזור התוכן ובגובה מלא ("כלים" בגובה הכלים שבה, `ContextOverlayPanel.fitContentHeight`), רוחב 440 וגרירה מ־300. פתיחה וסגירה דרך `SidePanelsController`; תוכן סוגר את עצמו ב־`SidePanelScope.closeSurface`, שעובד גם כשאותו רכיב מוצג בדיאלוג |
 | צל מעל רשימה נגללת בחלונית | `ScrollEdgeShadow(child:)` (`lib/widgets/layout/scroll_edge_shadow.dart`) | עוטף את הרשימה, כשיש מעליה שדה חיפוש או כותרת קבועה (§2.5.4). לא חוסם לחיצות. שורה שמסומנת במקלדת נעצרת מתחתיו, במרחק `AppShadows.scrollEdgeExtent` |
+| פריט ממוקד שנשאר בתצוגה כשהצפיפות או הגובה משתנים | `RevealFocusOnResize(child:)` (`lib/widgets/misc/reveal_focus_on_resize.dart`) | עוטף את הגלילה עצמה. במיקוד במקלדת בלבד: לא במגע, ולא כשהתוכן השתנה מעצמו |
 | תפריט מלחצן בשורת הכותרת | `TitleBarFlyoutDock` (`lib/navigation/title_bar_flyout/`) | DD-34: מתחת ללחצן, גובה לפי התוכן; נעיצה הופכת אותו לעמודה שדוחקת את התוכן |
 | חלונית משנית או צפה | `AdaptiveSidePane` / `ContextOverlayPanel` | DD-28 A: רוחב 340 מ־`LayoutConstraints.sidePaneWidth`, הגבהה לפי DD-12, רקע לפי DD-18. מידות לפי מסך: `SidePaneSpecs` (§5.3). `ContextOverlayPanel` ברירת מחדל 350 (`SidePaneSpecs.overlayPanelWidth`; הוכרע 18.11.2026 כ־340, סעיף 45, מומש 19.11.2026, ועודכן ל־350 ב־19.11 סבב ג'־2). `LayoutConstraints.overlayPanelWidth` (400) נשאר רק לשכבת ההשלמה בשמור וזכור. זה שינוי מראה מכוון מההחלטה: הוא משפיע על לוח שנה, גימטריה, תיקון קוראים, הגדרות קריאה, צורת הדף ותוספים |
 | ידית פתיחה של חלונית | `PositionedPanelOpenHandle` | ממוקמת לפי המכל שלה ולא לפי החלון |
@@ -730,7 +737,7 @@ AppMotion.scroll(context, AppTokens.animPanelSlide,
 - **פיצול כרטיסיות שכבר קיים כשהחלון מצטמצם (הוכרע להשאיר).** פיצול קיים נשאר שתי חלוניות צרות (`max(140, 20%)` כל אחת: `kMinPaneExtent` ו־`kMinPaneRatio` ב־`pane_drop_geometry.dart`), והסרגל הפנימי נבדק. החלון המזערי 420 פחות עמודת ניווט נותן כ־346 לשתי החלוניות, מעל הסף 298 של שער הרוחב לפתיחת פיצול (`canSplitPane`, ‏`TabsBloc`). מתחת ל־298 אין מעבר לכרטיסיות.
 - **עמודת כרטיסיות מכווצת, סגירה במגע (הוכרע להשאיר).** הסגירה בלחיצה ארוכה שפותחת את תפריט הכרטיסייה (`TabTitleTooltip(alwaysShow: true)` בעמודה המכווצת, ‏`vertical_reading_tab_strip.dart`; "סגור"). אין X גלוי. בעכבר: X בריחוף.
 - **לוח שנה בגובה נמוך וברוחב צר.** ברוחב מתחת ל־600 ובגובה לוח מתחת ל־600 (`_kStackedSidePanelMinHeight` ב־`calendar_screen.dart`; הסף עלה מ־450 ב־19.11.2026, סעיף 19) חלונית הזמנים/אירועים שמתחת ללוח מוסתרת כברירת מחדל והלוח תופס את כל הגובה; כפתורי "זמנים" ו"אירועים" בסרגל מציגים אותה. עם הגדלת הגובה היא חוזרת, אלא אם המשתמש סגר אותה. נמדד: מ־600 ומעלה אין גלישה בתאי היום גם כשהחלונית מוצגת.
-- **פתיחה אוטומטית של חלונית הניווט בחלון בינוני (הוכרע ב', מומש 19.11.2026).** חלונית הניווט (ברירת מחדל, חיפוש, נעיצה) נפתחת אוטומטית רק כשיש מקום לדחיקה: לא מתחת ל־600, ורוחב החלון מכיל את הרוחב השמור של החלונית ועוד `SidePaneSpecs.<textReaderNav|pdfReaderNav>.minMainContentWidth` (520 לטקסט, 200 ל־PDF; בברירת מחדל 300 זה 842 בטקסט ו־522 ב־PDF). בחלון בינוני (600 עד 842 בטקסט) החלונית נשארת סגורה במקום להיפתח כשכבה עם הצללה על הספר, והמשתמש פותח אותה (כשכבה). בקשה מפורשת של המשתמש תמיד נשמרת. המדיניות ב־`readingLeftPaneFitsSideBySide` (`lib/utils/ui/reading_left_pane_policy.dart`).
+- **פתיחה אוטומטית של חלונית הניווט בחלון בינוני (הוכרע ב', מומש 19.11.2026).** חלונית הניווט (ברירת מחדל, חיפוש, נעיצה) נפתחת אוטומטית רק כשיש מקום לדחיקה: לא בחלון שמתחת ל־600, ורוחב הקורא (רוחב החלון פחות עמודת הניווט ועמודת הכרטיסיות שבצד, `readingLayoutWidthOf`) מכיל את הרוחב השמור של החלונית ועוד `SidePaneSpecs.<textReaderNav|pdfReaderNav>.minMainContentWidth` (520 לטקסט, 200 ל־PDF; בברירת מחדל 300 זה קורא של 820 בטקסט ו־500 ב־PDF, כלומר בטקסט חלון של 895, ועם עמודת כרטיסיות של 220 — 1115). במצומצם החלונית מוצגת צרה יותר (`AppDensity.widthScaleOf`), ולכן היא נכנסת כבר בחלון של 798 (786 כש"מצומצם" נבחר והעמודה באייקונים). בחלון צר מזה החלונית נשארת סגורה במקום להיפתח כשכבה עם הצללה על הספר, והמשתמש פותח אותה (כשכבה). בקשה מפורשת של המשתמש תמיד נשמרת. המדיניות ב־`readingLeftPaneFitsSideBySide` (`lib/utils/ui/reading_left_pane_policy.dart`).
 
 
 ### 5.4 מדיניות "אין מקום" [מחייב] · קיים
@@ -739,7 +746,7 @@ AppMotion.scroll(context, AppTokens.animPanelSlide,
 
 | סדר | דרך | מתי | הרכיב הקיים |
 |---|---|---|---|
-| 1 | **צמצום תווית**: תווית מתקצרת או הופכת לאייקון, והמלאה עוברת ל־tooltip ול־`Semantics` | התווית היא המקום היחיד שחסר | `AppSegmentedControl` (`SegmentOption.shortLabel`, האייקונים יורדים); לשוניות `NavPanelTabHeader` / `PanelTab` עוברות לאייקון בלבד כש־`PanelTab.labelFits` שלילי; פקד מיקום התוצאות החיצוניות הופך לכפתור אייקון; תוויות הסרגל התחתון (`BottomNavLabels.behaviorFor`) |
+| 1 | **צמצום תווית**: תווית מתקצרת או הופכת לאייקון, והמלאה עוברת ל־tooltip ול־`Semantics` | התווית היא המקום היחיד שחסר | `AppSegmentedControl` (`SegmentOption.shortLabel`, האייקונים יורדים); לשוניות `NavPanelTabHeader` / `PanelTab` עוברות לאייקון בלבד כשהתווית לא נכנסת (`PanelTabMetrics`); פקד מיקום התוצאות החיצוניות הופך לכפתור אייקון; תוויות הסרגל התחתון (`BottomNavLabels.behaviorFor`), והטולטיפ של יעד בלי תווית הוא השם, ומתחתיו הקיצור; שם שנחתך בעמודת הניווט (`NavRailItem`) מופיע במלואו בטולטיפ |
 | 2 | **"עוד ⋮"**: פעולות עוברות לתפריט, מהנדירה לנפוצה | סרגל פעולות, כל הפעולות חשובות אבל לא חייבות להיראות | `ResponsiveActionBar` + `toolbarOverflowOrder`, תמיד שורה אחת; סרגל העיצוב בעורך ההערות (10 כלים ו"עוד" ברוחב הדיאלוג) |
 | 3 | **שורה שנייה או עטיפה**: הטקסט יורד שורה במקום להיחתך | תווית או קבוצת נתונים שאי אפשר לקצר | תאריך ודף יומי בסרגל הספרייה; מעבר חודש/שבוע בלוח השנה ברוחב צר בשורה משלו מעל שורת התאריך; בורר "הצג \| הסתר \| כמו הניקוד" בהגדלת טקסט; תווית "שמור על סדר המילים"; `AppSegmentedControl(twoRowsWhenClipped)` ב־2×2 |
 | 4 | **גלילה**: התוכן נגלל | אין חלופה נאותה, או שהמכל תוחם גובה | דיאלוג עם `scrollable: true`; כרטיס חיווי בחלון נמוך |
@@ -937,7 +944,7 @@ testResponsive(
 - **כותרות שורות הגדרה:** עד שתי שורות בכל מסכי ההגדרות (הוכרע 18.11.2026, §3.4). הכותרת המלאה נקראת גם בקורא מסך.
 - **בחירה מרובה של שורות בקורא** היא Ctrl או Shift+לחיצה בלבד, בלי חלופה במגע: חריגה מותרת (הוכרע 18.11.2026, §5.6).
 - **ידית שינוי גודל במגע:** גלויה תמיד ושטחה 32, כחריגה מותרת מ־48 (הוכרע 18.11.2026, מומש 19.11.2026; §5.3.1).
-- **לשוניות חלונית צד (`PanelTab`, `NavPanelTabHeader`) בגובה קבוע של 44** (הוכרע 18.11.2026, אושר ונשאר): כשהתווית לא נכנסת בגובה זה בהגדלת הטקסט של המערכת, הלשונית מציגה אייקון בלבד והתווית עוברת ל־`Tooltip` (`PanelTab.labelFits`, דפוס זהה למצב compact). ב־1.0 התוכן 33 מתוך 44, ב־1.5 הוא 41, וב־2.0 הוא 48.5 ולכן אייקון בלבד. בדיקה: `קורא: חלונית ניווט נעוצה בהגדלת טקסט` (1.3, 1.5, 2.0).
+- **לשוניות חלונית צד (`PanelTab`, `NavPanelTabHeader`) בגובה קבוע של 44** (הוכרע 18.11.2026, אושר ונשאר ברגיל; במצומצם 40, עם האייקון **לצד** התווית ולא מעליה, כי זה מעל זה הם ממלאים את כל ה־40 והאייקון נצמד למסגרת. כשהלשוניות צרות מזה הן חוזרות ל־44): כשהתווית לא נכנסת בגובה זה בהגדלת הטקסט של המערכת, הלשונית מציגה אייקון בלבד והתווית עוברת ל־`Tooltip` (`PanelTabMetrics`, דפוס זהה למצב compact). ב־1.0 התוכן 33 מתוך 44, ב־1.5 הוא 41, וב־2.0 הוא 48.5 ולכן אייקון בלבד. בדיקה: `קורא: חלונית ניווט נעוצה בהגדלת טקסט` (1.3, 1.5, 2.0).
 
 ---
 

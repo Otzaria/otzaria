@@ -106,4 +106,7 @@ class LayoutConstraints {
 
   /// עמודת הניווט בצפיפות מצומצמת (#4787).
   static const double navRailWidthCompact = 52.0;
+
+  /// עמודת ניווט של אייקונים בלבד במחשב: רוחב יעד הלחיצה (§2.5.6). במגע 48.
+  static const double navRailWidthIconOnly = 40.0;
 }

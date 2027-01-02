@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/models/library.dart';
@@ -178,7 +179,7 @@ class _HiddenBooksPickerDialogState extends State<_HiddenBooksPickerDialog> {
         ),
       ),
       size: AppDialogSize.large,
-      padding: AppTokens.dialogPadding.copyWith(top: 0),
+      padding: AppDensity.of(context).dialogPadding.copyWith(top: 0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

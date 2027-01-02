@@ -1339,7 +1339,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
             child: ScrollablePositionedList.builder(
               itemScrollController: _navScrollController,
               itemCount: items.length,
-              padding: kNavTreeListPadding,
+              padding: navTreeListPadding(context),
               itemBuilder: (context, index) {
                 final item = items[index];
                 if (item.isHeader) {

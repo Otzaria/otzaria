@@ -93,8 +93,6 @@ class SearchNavigationTree extends StatelessWidget {
     this.showCounts = true,
   });
 
-  static const double _iconBoxSize = 26;
-
   /// ההזחה לכל רמה — קטנה מזו של שאר עצי הניווט, כי בתוצאות החיפוש ספרים
   /// יושבים עמוק בתתי-תיקיות והחלונית צרה; כך נשאר יותר מקום לשם (#6821).
   static const double _indentPerLevel = 8;
@@ -170,7 +168,7 @@ class SearchNavigationTree extends StatelessWidget {
       header: ColoredBox(
         color: AppSurfaces.navPanelBackground(context),
         child: Padding(
-          padding: EdgeInsets.only(top: kNavTreeListPadding.top),
+          padding: EdgeInsets.only(top: navTreeListPadding(context).top),
           child: _buildFlatRow(context, rows.first, rows),
         ),
       ),
@@ -206,8 +204,8 @@ class SearchNavigationTree extends StatelessWidget {
                 SliverToBoxAdapter(child: header),
             SliverPadding(
               padding: header == null
-                  ? kNavTreeListPadding
-                  : kNavTreeListPadding.copyWith(top: 0),
+                  ? navTreeListPadding(context)
+                  : navTreeListPadding(context).copyWith(top: 0),
               sliver: SuperSliverList(
                 delegate: SliverChildBuilderDelegate(
                   itemBuilder,
@@ -470,7 +468,7 @@ class SearchNavigationTree extends StatelessWidget {
 
   // ── עיצוב משותף ───────────────────────────────────────────────────────────
 
-  Widget _bookIconBox(ColorScheme cs, Book book) {
+  Widget _bookIconBox(BuildContext context, ColorScheme cs, Book book) {
     final logoAsset = externalCatalogLogoAsset(book);
     final Widget child = logoAsset != null
         ? Image.asset(
@@ -484,15 +482,8 @@ class SearchNavigationTree extends StatelessWidget {
             color: cs.onSecondaryContainer,
             size: _iconSize,
           );
-    return Container(
-      width: _iconBoxSize,
-      height: _iconBoxSize,
-      decoration: BoxDecoration(
-        color: cs.secondaryContainer,
-        borderRadius: AppTokens.borderRadiusAll,
-      ),
-      child: Center(child: child),
-    );
+    // הקופסה המשותפת: גודלה לפי הצפיפות, כמו בשאר שורות העץ.
+    return NavTreeTile.iconBox(context, child: child);
   }
 
   /// גם ענפים פתוחים שמוסתרים תחת הורה סגור נסגרים, כדי שלא ייפתחו שוב
@@ -647,7 +638,7 @@ class SearchNavigationTree extends StatelessWidget {
       subtitle: book.author,
       isSelected: _isSelected(facet),
       count: _shownCount(count),
-      leading: _bookIconBox(cs, book),
+      leading: _bookIconBox(context, cs, book),
       onTap: () =>
           _isMultiSelectPressed() ? onToggleFacet(facet) : onSetFacet(facet),
     );

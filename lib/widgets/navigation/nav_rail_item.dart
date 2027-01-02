@@ -14,12 +14,16 @@
 // )
 // ```
 
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/widgets/controls/contained_tooltip.dart';
+import 'package:otzaria/widgets/controls/shortcut_tooltip.dart';
 import 'package:otzaria/widgets/misc/rtl_icon.dart';
+import 'package:otzaria/widgets/text/overflow_tooltip_text.dart';
 import 'package:otzaria/theme/app_motion.dart';
 
 class NavRailItem extends StatelessWidget {
@@ -28,13 +32,25 @@ class NavRailItem extends StatelessWidget {
   static const double width = LayoutConstraints.navRailWidth;
   static const double compactWidth = LayoutConstraints.navRailWidthCompact;
 
+  /// רוחב הסרגל והפריט כש-[iconOnly]: בדיוק יעד הלחיצה, 40 במחשב ו-48 במגע.
+  static double iconOnlyWidth(BuildContext context) =>
+      Theme.of(context).materialTapTargetSize == MaterialTapTargetSize.padded
+      ? kMinInteractiveDimension
+      : LayoutConstraints.navRailWidthIconOnly;
+
   /// רוחב מינימלי לאינדיקטור הבחירה (ה-pill) — מצטמצם במצב קומפקטי כדי
   /// לשמור על יחס שוליים דומה לרוחב הסרגל.
   static const double _indicatorWidth = 56;
   static const double _compactIndicatorWidth = 40;
 
-  /// הרווח בין הכפתור לתווית שמתחתיו.
+  /// גובה הכפתור במצב קומפקטי עם תווית (הגלולה של M3, 32). הרגיל נקבע מהריפוד
+  /// של [IconButton], ואז שבעה פריטים כבר לא נכנסים בחלון של 440.
+  static const double _compactIndicatorHeight = 32;
+
+  /// הרווח בין הכפתור לתווית שמתחתיו. בקומפקטי התווית צמודה לכפתור שלה,
+  /// והרווח כולו בין פריט לפריט.
   static const double _labelGap = 2;
+  static const double _compactLabelGap = 0;
 
   /// אייקון רגיל (כשלא נבחר). חובה כשלא הועבר [imageAsset].
   final IconData? icon;
@@ -59,7 +75,8 @@ class NavRailItem extends StatelessWidget {
   final VoidCallback onTap;
 
   /// טקסט Tooltip (לרוב קיצור מקלדת) — אופציונלי. טקסט שחוזר על [label]
-  /// לא מוצג.
+  /// לא מוצג. [label] שנחתך ברוחב הסרגל מוצג במלואו בריחוף עליו, ובלי
+  /// קיצור גם בריחוף על הכפתור.
   final String? tooltip;
 
   /// האם להדגיש את הפריט בגלל סיור מודרך
@@ -74,6 +91,10 @@ class NavRailItem extends StatelessWidget {
   /// מצמצם את רוחב הפריט ([compactWidth] במקום [width]).
   final bool compact;
 
+  /// אייקון בלבד, ברוחב [iconOnlyWidth]: השם עובר ל-tooltip, ו-[tooltip]
+  /// בשורה שמתחתיו ([ShortcutTooltip]), ונשאר השם הנגיש של הכפתור. גובר על [compact].
+  final bool iconOnly;
+
   const NavRailItem({
     super.key,
     this.icon,
@@ -87,6 +108,7 @@ class NavRailItem extends StatelessWidget {
     this.tourItemKey,
     this.isTourHighlighted = false,
     this.compact = false,
+    this.iconOnly = false,
   }) : assert(
          icon != null || imageAsset != null,
          'NavRailItem requires either icon or imageAsset',
@@ -98,6 +120,9 @@ class NavRailItem extends StatelessWidget {
 
     final iconColor = isSelected
         ? cs.onSecondaryContainer
+        : iconOnly && isTourHighlighted
+        // בלי תווית מודגשת, האייקון הוא שמסמן את היעד של הסיור.
+        ? cs.primary
         : cs.onSurfaceVariant;
 
     // ── אייקון עם אנימציה regular ↔ filled ──────────────────────────────
@@ -119,40 +144,98 @@ class NavRailItem extends StatelessWidget {
             ),
           );
 
-    final railWidth = compact ? compactWidth : width;
+    final compactLabelled = compact && !iconOnly;
+    final wholeItemTaps = compact || iconOnly;
+    final railWidth = iconOnly
+        ? iconOnlyWidth(context)
+        : compact
+        ? compactWidth
+        : width;
 
-    // טולטיפ שחוזר על התווית שמתחת לאייקון מיותר.
-    if (!tooltipRepeatsLabel(tooltip, label)) {
+    final labelStyle = Theme.of(context).textTheme.labelSmall!.copyWith(
+      color: isSelected
+          ? cs.onSecondaryContainer
+          : isTourHighlighted
+          ? cs.primary
+          : cs.onSurfaceVariant,
+      fontWeight: isTourHighlighted ? FontWeight.bold : FontWeight.normal,
+    );
+    final labelTruncated = textOverflows(
+      context: context,
+      text: label,
+      style: labelStyle,
+      maxLines: 1,
+      maxWidth: railWidth,
+    );
+    // טולטיפ שחוזר על התווית שמתחת לאייקון מיותר, אלא אם היא נחתכה.
+    final repeatsLabel = tooltipRepeatsLabel(tooltip, label);
+    if (iconOnly) {
+      final rtl = Directionality.of(context) == TextDirection.rtl;
+      iconWidget = ShortcutTooltip(
+        label: label,
+        shortcut: tooltip ?? '',
+        // לצד הסרגל ולא מעל הכפתור: בלי תוויות אין רווח בין האייקונים, ובלון
+        // מעל הכפתור היה מסתיר את האייקון שמעליו (#7333).
+        positionDelegate: (position) =>
+            _besideRailPosition(position, railWidth: railWidth, rtl: rtl),
+        // כל הכפתור מציג את השם, לא רק האייקון.
+        child: SizedBox.square(
+          dimension: LayoutConstraints.navRailWidthIconOnly,
+          child: Center(child: iconWidget),
+        ),
+      );
+    } else if (!repeatsLabel || labelTruncated) {
       iconWidget = Tooltip(
-        message: tooltip!,
+        message: repeatsLabel ? label : tooltip!,
+        // קורא המסך כבר מקבל את השם המלא מהתווית.
+        excludeFromSemantics: repeatsLabel,
         // מעל הכפתור, כמקובל (ובראש החלון — מתחתיו): לא עליו, שם הסמן מסתיר
-        // את הקיצור (#7727). בשורה אחת, צמוד לכפתור (חצי האייקון + 8), הוא
+        // את הקיצור (#7727). בשורה אחת, צמוד לכפתור (חצי האייקון + הריפוד), הוא
         // מכסה רק את התווית של הפריט שמעל ולא את האייקון שלו (#7333). מעל
         // תוסף במצב HWND חלון התוסף נחתך סביב הבלון
         // (Otzaria/flutter_inappwebview#81).
         preferBelow: false,
-        verticalOffset: AppTokens.spaceSMD + AppTokens.spaceSM,
+        verticalOffset:
+            AppTokens.spaceSMD +
+            (compact ? AppTokens.spaceXS : AppTokens.spaceSM),
         child: iconWidget,
       );
     }
+    Widget labelText = Text(
+      label,
+      textAlign: TextAlign.center,
+      overflow: TextOverflow.ellipsis,
+    );
+    if (labelTruncated) {
+      labelText = Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: labelText,
+      );
+    }
 
-    return SizedBox(
+    final item = SizedBox(
       key: tourItemKey,
       width: railWidth,
       child: Padding(
         padding: EdgeInsets.symmetric(
-          vertical: compact ? AppTokens.space2XS : AppTokens.spaceXS,
+          vertical: iconOnly ? AppTokens.space2XS : AppTokens.spaceXS,
         ),
         // התווית שמתחת לכפתור היא שמו הנגיש; ה-tooltip הוא קיצור המקשים.
+        // בלי תווית שניהם נמסרים מכאן, ולכן ההכרזה זהה.
         child: MergeSemantics(
           child: Semantics(
             selected: isSelected,
+            label: iconOnly ? label : null,
+            tooltip: iconOnly ? tooltip : null,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 // ── Active Indicator ────────────────────────────────────────
                 AnimatedScale(
-                  scale: isSelected ? 1.0 : 0.95,
+                  // ההקטנה מקטינה גם את שטח הלחיצה, ובאייקונים בלבד הכפתור הוא
+                  // בדיוק יעד הלחיצה (40, ובמגע 48).
+                  scale: isSelected || iconOnly ? 1.0 : 0.95,
                   duration: AppMotion.duration(context, AppTokens.animNormal),
                   curve: Curves.easeInOutCubicEmphasized,
                   child: AnimatedContainer(
@@ -176,40 +259,50 @@ class NavRailItem extends StatelessWidget {
                         shape: RoundedRectangleBorder(
                           borderRadius: AppTokens.borderRadiusAll,
                         ),
-                        minimumSize: Size(
-                          compact ? _compactIndicatorWidth : _indicatorWidth,
-                          25,
-                        ),
+                        padding: compact || iconOnly ? EdgeInsets.zero : null,
+                        minimumSize: compactLabelled
+                            ? const Size(
+                                _compactIndicatorWidth,
+                                _compactIndicatorHeight,
+                              )
+                            : Size(
+                                iconOnly
+                                    ? _compactIndicatorWidth
+                                    : _indicatorWidth,
+                                25,
+                              ),
+                        // שטח הלחיצה הוא הפריט כולו, עם התווית.
+                        tapTargetSize: compactLabelled
+                            ? MaterialTapTargetSize.shrinkWrap
+                            : null,
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: _labelGap),
-                // ── תווית ──────────────────────────────────────────────────
-                AnimatedDefaultTextStyle(
-                  duration: AppMotion.duration(context, AppTokens.animNormal),
-                  curve: Curves.easeInOutCubicEmphasized,
-                  style: Theme.of(context).textTheme.labelSmall!.copyWith(
-                    color: isSelected
-                        ? cs.onSecondaryContainer
-                        : isTourHighlighted
-                        ? cs.primary
-                        : cs.onSurfaceVariant,
-                    fontWeight: isTourHighlighted
-                        ? FontWeight.bold
-                        : FontWeight.normal,
+                if (!iconOnly) ...[
+                  SizedBox(height: compact ? _compactLabelGap : _labelGap),
+                  // ── תווית ──────────────────────────────────────────────────
+                  AnimatedDefaultTextStyle(
+                    duration: AppMotion.duration(context, AppTokens.animNormal),
+                    curve: Curves.easeInOutCubicEmphasized,
+                    style: labelStyle,
+                    child: labelText,
                   ),
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
+                ],
               ],
             ),
           ),
         ),
       ),
+    );
+    // במצומצם הכפתור נמוך מיעד הלחיצה (§2.5.6), ולכן כל הפריט לחיץ, גם
+    // התווית, ובאייקונים בלבד גם הרווח שבין הכפתורים. המעטפת נשארת בעץ בכל צפיפות: בלעדיה הכפתור נבנה מחדש כשהצפיפות
+    // מתחלפת ("אוטומטי" בגובה 480), והמיקוד במקלדת הולך לאיבוד.
+    return GestureDetector(
+      behavior: wholeItemTaps ? HitTestBehavior.opaque : null,
+      excludeFromSemantics: true,
+      onTap: wholeItemTaps ? onTap : null,
+      child: item,
     );
   }
 
@@ -229,4 +322,22 @@ class NavRailItem extends StatelessWidget {
       color: color,
     );
   }
+}
+
+/// ממקם את הטולטיפ מחוץ לסרגל, בצד התוכן ([rtl]: משמאל לו), ממורכז אנכית
+/// על הכפתור.
+Offset _besideRailPosition(
+  TooltipPositionContext position, {
+  required double railWidth,
+  required bool rtl,
+}) {
+  final size = position.tooltipSize;
+  final x = rtl
+      ? position.target.dx - railWidth / 2 - size.width
+      : position.target.dx + railWidth / 2;
+  final y = position.target.dy - size.height / 2;
+  return Offset(
+    x.clamp(0.0, max(0.0, position.overlaySize.width - size.width)),
+    y.clamp(0.0, max(0.0, position.overlaySize.height - size.height)),
+  );
 }

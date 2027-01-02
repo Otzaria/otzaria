@@ -267,8 +267,9 @@ void main() {
         expect(compactHeader, math.max(regularHeader - 8, min));
         expect(compactStack, lessThanOrEqualTo(regularStack - 12));
       }
-      // גודל הטקסט של התוכן נשאר בשליטת המשתמש.
-      expect(compactContent, regularContent);
+      // גודל הטקסט של התוכן נשאר בשליטת המשתמש; רק ההזחה צרה יותר.
+      expect(compactContent.height, regularContent.height);
+      expect(compactContent.width, greaterThanOrEqualTo(regularContent.width));
     }, variant: platforms);
 
     testWidgets('הגדלת טקסט וחלון צר לא שוברים — $name', (tester) async {

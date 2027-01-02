@@ -3,13 +3,158 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_shadows.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 
-/// טאב סטנדרטי לפנלים הימניים (ללא אייקון filled).
+/// סידור לשוניות החלונית, אחד לכל השורה ([PanelTabMetrics]).
+enum PanelTabLayout {
+  /// אייקון ומתחתיו תווית, בגובה 44.
+  stacked,
+
+  /// אייקון לצד התווית, בגובה הלשונית המצומצם: זה מעל זה הם היו ממלאים את
+  /// כולו, והאייקון היה נצמד למסגרת.
+  inline,
+
+  /// אייקון בלבד, והתווית ב-tooltip.
+  iconOnly,
+}
+
+/// הסידור והגובה של שורת לשוניות, ל-[PanelTabHeader] ול-`NavPanelTabHeader`.
+@immutable
+class PanelTabMetrics {
+  const PanelTabMetrics._(this.layout, this.height);
+
+  final PanelTabLayout layout;
+  final double height;
+
+  /// הריפוד לצד התווית כש-[layout] הוא [PanelTabLayout.inline].
+  static const EdgeInsets inlinePadding = EdgeInsets.symmetric(
+    horizontal: AppTokens.spaceXS,
+  );
+
+  /// הריפוד ש-[TabBar] מוסיף מתחת לכל לשונית (ברירת המחדל של indicatorWeight),
+  /// על חשבון הגובה שנשאר לתוכן שלה.
+  static const double _tabBarIndicatorWeight = 2;
+
+  static const double _inlineGap = AppTokens.spaceXS;
+
+  /// במצומצם האייקון לצד התווית, כשכל ה-[labels] נכנסות כך ב-[tabWidth]
+  /// (רוחב לשונית אחת). אחרת התווית מתחת לאייקון, בגובה הרגיל. תווית שגבוהה
+  /// גם ממנו (הגדלת טקסט של המערכת) עוברת ל-tooltip.
+  factory PanelTabMetrics.of(
+    BuildContext context, {
+    required double tabWidth,
+    required Iterable<String> labels,
+  }) {
+    final height = baseHeight(context);
+    if (height < AppTokens.panelTabHeight &&
+        _inlineFits(context, height, tabWidth, labels)) {
+      return PanelTabMetrics._(PanelTabLayout.inline, height);
+    }
+    return _stackedFits(context)
+        ? const PanelTabMetrics._(
+            PanelTabLayout.stacked,
+            AppTokens.panelTabHeight,
+          )
+        : PanelTabMetrics._(PanelTabLayout.iconOnly, height);
+  }
+
+  /// גובה הלשונית לפי הצפיפות: 44, ובמצומצם 40 ([AppDensity.panelTabHeight]).
+  /// במגע נשאר 44, כדי לא להקטין את שטח הלחיצה (§2.5.6).
+  static double baseHeight(BuildContext context) =>
+      AppDensity.minTapTarget(context) > AppTokens.panelTabHeight
+      ? AppTokens.panelTabHeight
+      : AppDensity.of(context).panelTabHeight;
+
+  static bool _stackedFits(BuildContext context) =>
+      AppTokens.panelTabIconSize +
+          AppTokens.panelTabIconMargin.vertical +
+          _labelSize(context, 'א').height +
+          _tabBarIndicatorWeight <=
+      AppTokens.panelTabHeight;
+
+  static bool _inlineFits(
+    BuildContext context,
+    double height,
+    double tabWidth,
+    Iterable<String> labels,
+  ) {
+    final room =
+        tabWidth -
+        inlinePadding.horizontal -
+        AppTokens.panelTabIconSize -
+        _inlineGap;
+    return labels.every((label) {
+      final size = _labelSize(context, label);
+      return size.width <= room &&
+          size.height + 2 * _tabBarIndicatorWeight <= height;
+    });
+  }
+
+  /// המידה של [label] כלשונית נבחרת, שהיא הרחבה יותר.
+  static Size _labelSize(BuildContext context, String label) {
+    final theme = Theme.of(context);
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: DefaultTextStyle.of(context).style
+            .merge(theme.textTheme.titleSmall)
+            .merge(theme.tabBarTheme.labelStyle)
+            .copyWith(fontSize: AppTokens.panelTabFontSize),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final size = painter.size;
+    painter.dispose();
+    return size;
+  }
+
+  /// לשונית עם אייקון כלשהו, גם האייקון המונפש של `NavPanelTabHeader`. בלי
+  /// [label], אייקון בלבד בכל סידור.
+  Tab tab(Widget icon, String? label) {
+    Widget text() => Text(
+      label!,
+      style: const TextStyle(fontSize: AppTokens.panelTabFontSize),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
+    );
+    if (label != null && layout == PanelTabLayout.stacked) {
+      return Tab(
+        icon: icon,
+        iconMargin: AppTokens.panelTabIconMargin,
+        height: height,
+        child: text(),
+      );
+    }
+    if (layout != PanelTabLayout.inline) return Tab(icon: icon, height: height);
+    return Tab(
+      height: height,
+      child: Padding(
+        // מאזן את _tabBarIndicatorWeight שמתחת, כדי שהתוכן יהיה במרכז הגובה.
+        padding: const EdgeInsets.only(top: _tabBarIndicatorWeight),
+        child: label == null
+            ? icon
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  icon,
+                  const SizedBox(width: _inlineGap),
+                  Flexible(child: text()),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+/// טאב סטנדרטי לפנלים הימניים (ללא אייקון filled), בתוך [PanelTabHeader].
 /// כש-[showLabel] כבוי מוצג אייקון בלבד (מצב compact), ו-[label] עובר ל-tooltip.
 class PanelTab extends StatelessWidget {
   final IconData icon;
@@ -25,53 +170,30 @@ class PanelTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final withLabel = showLabel && labelFits(context);
-    final tab = buildTab(
+    final metrics = _PanelTabMetricsScope.of(context);
+    final withLabel = showLabel && metrics.layout != PanelTabLayout.iconOnly;
+    final tab = metrics.tab(
       Icon(icon, size: AppTokens.panelTabIconSize),
       withLabel ? label : null,
     );
     return withLabel ? tab : Tooltip(message: label, child: tab);
   }
+}
 
-  /// האם אייקון ותווית נכנסים יחד בגובה הלשונית, שהוא קבוע. בהגדלת הטקסט של
-  /// המערכת (2.0) התווית גבוהה מהמקום, ואז הלשונית מציגה רק אייקון, והתווית
-  /// ב-tooltip, כמו במצב compact.
-  static bool labelFits(BuildContext context) {
-    final style = Theme.of(
-      context,
-    ).textTheme.titleSmall?.copyWith(fontSize: AppTokens.panelTabFontSize);
-    final painter = TextPainter(
-      text: TextSpan(text: 'א', style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final fits =
-        AppTokens.panelTabIconSize +
-            AppTokens.panelTabIconMargin.vertical +
-            painter.height <=
-        AppTokens.panelTabHeight;
-    painter.dispose();
-    return fits;
-  }
+/// ה-[PanelTabMetrics] של [PanelTabHeader], ללשוניות שבתוכו.
+class _PanelTabMetricsScope extends InheritedWidget {
+  const _PanelTabMetricsScope({required this.metrics, required super.child});
 
-  /// הטאב עם אייקון כלשהו — גם האייקון המונפש של `NavPanelTabHeader`.
-  static Tab buildTab(Widget icon, String? label) {
-    if (label == null) {
-      return Tab(icon: icon, height: AppTokens.panelTabHeight);
-    }
-    return Tab(
-      icon: icon,
-      iconMargin: AppTokens.panelTabIconMargin,
-      height: AppTokens.panelTabHeight,
-      child: Text(
-        label,
-        style: const TextStyle(fontSize: AppTokens.panelTabFontSize),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        textAlign: TextAlign.center,
-      ),
-    );
-  }
+  final PanelTabMetrics metrics;
+
+  static PanelTabMetrics of(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<_PanelTabMetricsScope>()!
+      .metrics;
+
+  @override
+  bool updateShouldNotify(_PanelTabMetricsScope oldWidget) =>
+      metrics.layout != oldWidget.metrics.layout ||
+      metrics.height != oldWidget.metrics.height;
 }
 
 /// [PanelOpenHandle] במקומו הקבוע: בשוליים השמאליים של ה-Stack, בעשירית
@@ -222,7 +344,7 @@ class _PanelOpenHandleBorder extends ShapeBorder {
 /// Header לפנלים הימניים — טאב בר וכפתור סגירה.
 class PanelTabHeader extends StatelessWidget {
   final TabController controller;
-  final List<Widget> tabs;
+  final List<PanelTab> tabs;
   final VoidCallback? onClose;
   final ValueChanged<int>? onTap;
   final List<Widget> extraActions;
@@ -238,18 +360,14 @@ class PanelTabHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: AppTokens.panelTabHeight,
-      child: Row(
-        children: [
-          Expanded(
-            child: TabBar(
-              controller: controller,
-              tabs: tabs,
-              splashBorderRadius: AppTokens.borderRadiusAll,
-              onTap: onTap,
-            ),
-          ),
+    // הכפתורים שלצד הלשוניות לא מגביהים את השורה מעליהן.
+    final actionHeight = PanelTabMetrics.baseHeight(context);
+    return Row(
+      children: [
+        // הלשונית הראשונה לא נוגעת במסגרת של החלונית הצפה.
+        const SizedBox(width: AppTokens.spaceXS),
+        Expanded(child: LayoutBuilder(builder: _buildTabBar)),
+        for (final action in [
           ...extraActions,
           AppIconButton(
             tooltip: context.settingsText('סגור חלונית'),
@@ -257,7 +375,34 @@ class PanelTabHeader extends StatelessWidget {
             icon: const Icon(FluentIcons.dismiss_24_regular),
             onPressed: onClose,
           ),
-        ],
+        ])
+          SizedBox(height: actionHeight, child: action),
+      ],
+    );
+  }
+
+  Widget _buildTabBar(BuildContext context, BoxConstraints box) {
+    final metrics = PanelTabMetrics.of(
+      context,
+      tabWidth: box.maxWidth / tabs.length,
+      labels: [
+        for (final tab in tabs)
+          if (tab.showLabel) tab.label,
+      ],
+    );
+    return SizedBox(
+      height: metrics.height,
+      child: _PanelTabMetricsScope(
+        metrics: metrics,
+        child: TabBar(
+          controller: controller,
+          tabs: tabs,
+          labelPadding: metrics.layout == PanelTabLayout.inline
+              ? PanelTabMetrics.inlinePadding
+              : null,
+          splashBorderRadius: AppTokens.borderRadiusAll,
+          onTap: onTap,
+        ),
       ),
     );
   }

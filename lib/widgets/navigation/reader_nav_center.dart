@@ -85,6 +85,10 @@ class ReaderNavCenter extends StatelessWidget {
   final String prevMinorTooltip;
   final String nextMinorTooltip;
   final String nextMajorTooltip;
+
+  /// קיצורי המקשים לתצוגה של החיצים החיצוניים. ריק = אין.
+  final String prevMajorShortcut;
+  final String nextMajorShortcut;
   final IconData prevMajorIcon;
   final IconData nextMajorIcon;
   final Widget? afterTitle;
@@ -104,6 +108,8 @@ class ReaderNavCenter extends StatelessWidget {
     required this.prevMinorTooltip,
     required this.nextMinorTooltip,
     required this.nextMajorTooltip,
+    this.prevMajorShortcut = '',
+    this.nextMajorShortcut = '',
     this.prevMajorIcon = FluentIcons.chevron_double_left_20_regular,
     this.nextMajorIcon = FluentIcons.chevron_double_right_20_regular,
     this.afterTitle,
@@ -138,6 +144,7 @@ class ReaderNavCenter extends StatelessWidget {
             if (showNav) ...[
               BarButton.icon(
                 tooltip: prevMajorTooltip,
+                shortcut: prevMajorShortcut,
                 icon: prevMajorIcon,
                 flipInRtl: true,
                 compact: forceCompact,
@@ -198,6 +205,7 @@ class ReaderNavCenter extends StatelessWidget {
               ),
               BarButton.icon(
                 tooltip: nextMajorTooltip,
+                shortcut: nextMajorShortcut,
                 icon: nextMajorIcon,
                 flipInRtl: true,
                 compact: forceCompact,

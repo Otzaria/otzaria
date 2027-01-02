@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/app_density.dart';
+import 'package:otzaria/widgets/controls/shortcut_tooltip.dart';
 
 /// תוויות סרגל הניווט התחתון בטלפון (review-r3, q-bottom-bar).
 ///
@@ -58,6 +59,52 @@ abstract final class BottomNavLabels {
       ? NavigationDestinationLabelBehavior.alwaysShow
       : NavigationDestinationLabelBehavior.onlyShowSelected;
 
+  /// הרווח של הבלון ממרכז היעד, כמו בטולטיפ של [NavigationDestination].
+  static const double _tooltipOffset = 42;
+
+  /// יעד בסרגל. כשהתווית גלויה הטולטיפ הוא [shortcut] בלבד, כי השם כבר כתוב;
+  /// כשהיא מוסתרת — השם והקיצור ([ShortcutTooltip]) על כל היעד, כדי שאפשר יהיה
+  /// לגלות את שמו. קורא המסך מקבל תמיד את השם מהתווית ואת הקיצור כטולטיפ, כל
+  /// אחד פעם אחת.
+  static Widget destination({
+    required Widget icon,
+    Widget? selectedIcon,
+    required String label,
+    String shortcut = '',
+    required bool labelVisible,
+  }) => _BarDestination(
+    tooltip: labelVisible
+        ? null
+        : (child) => ShortcutTooltip(
+            label: label,
+            shortcut: shortcut,
+            preferBelow: false,
+            verticalOffset: _tooltipOffset,
+            child: child,
+          ),
+    child: NavigationDestination(
+      tooltip: '',
+      // פעולה שהמשתמש ביטל את הקיצור שלה — בלי tooltip ריק.
+      icon: shortcut.isEmpty
+          ? icon
+          : labelVisible
+          ? Tooltip(preferBelow: false, message: shortcut, child: icon)
+          : Semantics(tooltip: shortcut, child: icon),
+      selectedIcon: selectedIcon,
+      label: label,
+    ),
+  );
+
+  /// האם התווית של יעד גלויה תחת [behavior].
+  static bool isVisible(
+    NavigationDestinationLabelBehavior behavior, {
+    required bool selected,
+  }) => switch (behavior) {
+    NavigationDestinationLabelBehavior.alwaysShow => true,
+    NavigationDestinationLabelBehavior.onlyShowSelected => selected,
+    NavigationDestinationLabelBehavior.alwaysHide => false,
+  };
+
   /// סגנון התווית כמו ש־NavigationBar פותר אותו: מערכת הנושא של הסרגל, ואם
   /// אין — labelMedium (ברירת המחדל של M3). יעד נבחר ויעד שלא נבחר נמדדים
   /// שניהם, למקרה שהמשקל שונה ביניהם.
@@ -68,5 +115,27 @@ abstract final class BottomNavLabels {
       themed?.resolve(const {WidgetState.selected}) ?? fallback,
       themed?.resolve(const {}) ?? fallback,
     ];
+  }
+}
+
+/// יעד עם העטיפה של [tooltip], או בלעדיה. המפתח שומר על היעד כשהעטיפה מתחלפת:
+/// בלעדיו הוא היה נבנה מחדש כשבוחרים אותו, והמיקוד במקלדת הולך לאיבוד.
+class _BarDestination extends StatefulWidget {
+  const _BarDestination({required this.tooltip, required this.child});
+
+  final Widget Function(Widget child)? tooltip;
+  final NavigationDestination child;
+
+  @override
+  State<_BarDestination> createState() => _BarDestinationState();
+}
+
+class _BarDestinationState extends State<_BarDestination> {
+  final _destinationKey = GlobalKey(debugLabel: 'bottom bar destination');
+
+  @override
+  Widget build(BuildContext context) {
+    final destination = KeyedSubtree(key: _destinationKey, child: widget.child);
+    return widget.tooltip?.call(destination) ?? destination;
   }
 }

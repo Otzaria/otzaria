@@ -17,6 +17,7 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
@@ -104,6 +105,7 @@ class PdfReaderPositionFixture {
     List<int>? pdfBytes,
     void Function(PdfBookTab)? configureTab,
     Future<void>? perBookSettingsBlockedUntil,
+    bool isCompact = false,
   }) async {
     await tester.binding.setSurfaceSize(const Size(1000, 700));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -153,6 +155,7 @@ class PdfReaderPositionFixture {
     addTearDown(tour.close);
     await tester.pumpWidget(
       MaterialApp(
+        theme: isCompact ? ThemeData(extensions: [AppDensity.compact]) : null,
         localizationsDelegates: const [
           mui.DefaultMaterialLocalizations.delegate,
         ],

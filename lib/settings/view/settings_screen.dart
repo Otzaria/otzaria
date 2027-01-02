@@ -182,6 +182,19 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
   bool _isTabAvailable(int index) =>
       !_tabsData[index].desktopOnly || !_isMobilePlatform;
 
+  /// רוחב עמודת הלשוניות ברגיל. במצומצם לפי [AppDensity.widthOf], אך לא
+  /// פחות מהתווית הארוכה בשורה אחת (באנגלית "Keyboard Shortcuts").
+  static const double _kSidebarWidth = 210;
+
+  static double _sidebarWidth(BuildContext context, List<String> labels) {
+    if (AppDensity.widthScaleOf(context) == 1) return _kSidebarWidth;
+    final labelWidth = SidebarNavItem.widthFor(context, labels);
+    return (labelWidth + 2 * AppTokens.spaceSM).clamp(
+      AppDensity.widthOf(context, _kSidebarWidth),
+      _kSidebarWidth,
+    );
+  }
+
   List<int> get _availableTabIndexes => [
     for (var index = 0; index < _tabsData.length; index++)
       if (_isTabAvailable(index)) index,
@@ -582,8 +595,9 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
                           AppTopBarItem(
                             widget: BarButton.icon(
                               tooltip: context.settingsText(
-                                onBack == null ? 'חזרה לקריאה' : 'חזור (Esc)',
+                                onBack == null ? 'חזרה לקריאה' : 'חזור',
                               ),
+                              shortcut: onBack == null ? '' : 'Esc',
                               icon: FluentIcons.arrow_left_24_regular,
                               onPressed: onBack ?? () => leaveSettings(context),
                             ),
@@ -630,6 +644,11 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
             }
 
             // ── מצב דסקטופ: KeyboardNavigator + sidebar + תוכן ──────────
+            final sidebarWidth = _sidebarWidth(context, [
+              context.settingsText('חזרה לקריאה'),
+              for (final index in availableTabIndexes)
+                context.settingsText(_tabsData[index].label),
+            ]);
             final desktopLayout = KeyboardNavigator(
               currentTabIndex: currentTabPosition,
               totalTabs: availableTabIndexes.length,
@@ -657,6 +676,7 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
                       PrimaryScrollController(
                         controller: _contentScrollController,
                         child: _DesktopHeader(
+                          sidebarWidth: sidebarWidth,
                           label: context.settingsText(
                             isSearching
                                 ? 'תוצאות חיפוש'
@@ -672,7 +692,7 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
                           children: [
                             // ── Sidebar ──────────────────────────────────────
                             SizedBox(
-                              width: _sidebarWidth,
+                              width: sidebarWidth,
                               child: Container(
                                 color: bgColor,
                                 padding: const EdgeInsetsDirectional.only(
@@ -750,27 +770,31 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
 
 // ── _DesktopHeader ─────────────────────────────────────────────────────────────
 
-const double _sidebarWidth = 210;
-
 /// "חזרה לקריאה" מעל הלשוניות, ובאותה שורה כותרת העמוד ושדה החיפוש.
 class _DesktopHeader extends StatelessWidget {
+  final double sidebarWidth;
   final String label;
   final Widget searchField;
 
-  const _DesktopHeader({required this.label, required this.searchField});
+  const _DesktopHeader({
+    required this.sidebarWidth,
+    required this.label,
+    required this.searchField,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final density = AppDensity.of(context);
     return Padding(
-      padding: const EdgeInsets.only(
-        top: AppTokens.spaceLG,
+      padding: EdgeInsets.only(
+        top: density.sectionGap,
         bottom: AppTokens.spaceXS,
       ),
       child: Row(
         children: [
-          const SizedBox(
-            width: _sidebarWidth,
-            child: Padding(
+          SizedBox(
+            width: sidebarWidth,
+            child: const Padding(
               padding: EdgeInsets.symmetric(horizontal: AppTokens.spaceSM),
               child: BackToReadingItem(),
             ),
@@ -783,8 +807,9 @@ class _DesktopHeader extends StatelessWidget {
                   maxWidth: LayoutConstraints.panelContentMaxWidth,
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppTokens.spaceMD,
+                  // מיושר לתוכן ([SettingsTabScrollView]).
+                  padding: EdgeInsets.symmetric(
+                    horizontal: density.panelPadding,
                   ),
                   child: Row(
                     children: [
@@ -795,7 +820,10 @@ class _DesktopHeader extends StatelessWidget {
                               ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                       ),
-                      SizedBox(width: 260, child: searchField),
+                      SizedBox(
+                        width: AppDensity.widthOf(context, 260),
+                        child: searchField,
+                      ),
                     ],
                   ),
                 ),
@@ -851,13 +879,13 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
             crossAxisMargin: 6,
             mainAxisMargin: 0,
           ),
-          // התוכן בריווח 16 משלו (SettingsTabScrollView), והפס יושב בתוכו.
+          // התוכן בריווח משלו (SettingsTabScrollView), והפס יושב בתוכו.
           child: AppScrollbar(
             controller: widget.scrollController,
             side: SettingsScrollbar.sideOf(context),
             thumbVisibility: true,
             interactive: true,
-            contentInset: AppTokens.spaceMD,
+            contentInset: AppDensity.of(context).panelPadding,
             child: widget.overrideContent ?? widget.child,
           ),
         ),

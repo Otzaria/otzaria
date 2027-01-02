@@ -662,7 +662,7 @@ class _TocViewerState extends State<TocViewer>
           ),
         );
       },
-      padding: kNavTreeListPadding,
+      padding: navTreeListPadding(context),
     );
   }
 

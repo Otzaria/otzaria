@@ -521,6 +521,7 @@ class CalendarWidgetState extends State<CalendarWidget> {
       children: [
         // תוכן ראשי + חלונית צד
         AdaptiveSidePane(
+          followsDensity: true,
           isOpen: _isSidebarVisible,
           alignment: AlignmentDirectional.centerStart, // שמאל בעברית (RTL)
           mainContent: _mainPanel,

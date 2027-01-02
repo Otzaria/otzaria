@@ -53,6 +53,9 @@ class AppDialog extends StatefulWidget {
   /// small לאישור ולהודעה; medium/large לתוכן מותאם רחב.
   final AppDialogSize size;
 
+  /// רוחב מזערי לתוכן שאינו מצטמצם ([AppDialogFrame.minWidth]).
+  final double? minWidth;
+
   /// הגוף גולל בתוך ריפוד הדיאלוג ([AppDialogFrame.scrollable]), כך שפס
   /// הגלילה יושב בשוליים ולא מעל הטקסט. להודעה ארוכה ב-[customContent].
   final bool scrollable;
@@ -89,6 +92,7 @@ class AppDialog extends StatefulWidget {
          'content או customContent חייבים להיות מוגדרים',
        ),
        _variant = _DialogVariant.singleAction,
+       minWidth = null,
        cancelText = null,
        subtitle = null,
        handleEnterKey = true,
@@ -106,6 +110,7 @@ class AppDialog extends StatefulWidget {
     this.icon,
     this.headerTrailing,
     this.size = AppDialogSize.small,
+    this.minWidth,
     this.scrollable = false,
     this.scrollBodyWithKeys = false,
     this.titleMaxLines,
@@ -127,6 +132,7 @@ class AppDialog extends StatefulWidget {
     this.subtitle,
     this.icon,
   }) : _variant = _DialogVariant.warning,
+       minWidth = null,
        headerTrailing = null,
        size = AppDialogSize.small,
        handleEnterKey = true,
@@ -165,6 +171,7 @@ class _AppDialogState extends State<AppDialog> {
       tone: isWarning ? AppDialogHeaderTone.error : AppDialogHeaderTone.primary,
       trailing: widget.headerTrailing,
       size: widget.size,
+      minWidth: widget.minWidth,
       scrollable: widget.scrollable,
       scrollBodyWithKeys: widget.scrollBodyWithKeys,
       isDirty: widget.isDirty,

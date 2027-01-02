@@ -8,6 +8,7 @@ import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_mode_gate.dart';
 import 'package:otzaria/semantic_search/view/semantic_progress_text.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
@@ -78,8 +79,8 @@ class SemanticQueryField extends StatelessWidget {
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(
-                vertical: AppTokens.spaceSMD,
+              contentPadding: EdgeInsets.symmetric(
+                vertical: AppDensity.of(context).spacing(AppTokens.spaceSMD),
               ),
               hintText: context.settingsText(
                 'תארו במילים שלכם את העניין שאתם מחפשים',
@@ -155,11 +156,11 @@ class SemanticModeNotices extends StatelessWidget {
       children: [
         if (_statusPhases.contains(availability.phase)) ...[
           _buildStatusCard(context),
-          const SizedBox(height: AppTokens.spaceSMD),
+          SizedBox(height: AppDensity.of(context).spacing(AppTokens.spaceSMD)),
         ],
         if (isSemanticDebugPreview(availability, debug: debug)) ...[
           const SemanticDebugPreviewBanner(),
-          const SizedBox(height: AppTokens.spaceSMD),
+          SizedBox(height: AppDensity.of(context).spacing(AppTokens.spaceSMD)),
         ],
       ],
     );
@@ -172,7 +173,7 @@ class SemanticModeNotices extends StatelessWidget {
     return Container(
       key: key,
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(AppDensity.of(context).panelPadding),
       decoration: BoxDecoration(
         color: AppSurfaces.card(context),
         borderRadius: AppTokens.borderRadiusAll,
@@ -518,7 +519,7 @@ class SemanticPanelOptions extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: Padding(
-                padding: AppTokens.cardPadding,
+                padding: AppDensity.of(context).cardPadding,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

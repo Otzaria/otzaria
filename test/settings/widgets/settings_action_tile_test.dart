@@ -352,4 +352,36 @@ void main() {
       expect(subtitle.textDirection, TextDirection.ltr);
     });
   });
+
+  testWidgets('בפריסה הצרה האייקון והכפתור הקבוע באותו קו', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 260,
+              child: SettingsActionTile.path(
+                icon: FluentIcons.folder_24_regular,
+                title: 'תיקיית מסדים',
+                path: longPath,
+                placeholder: '',
+                actions: [
+                  TextButton(onPressed: () {}, child: const Text('שנה')),
+                ],
+                pinnedTrailing: IconButton(
+                  onPressed: () {},
+                  icon: const Icon(FluentIcons.more_vertical_24_regular),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(ListTile), findsNothing);
+    expect(
+      tester.getCenter(find.byIcon(FluentIcons.folder_24_regular)).dy,
+      tester.getCenter(find.byIcon(FluentIcons.more_vertical_24_regular)).dy,
+    );
+  });
 }

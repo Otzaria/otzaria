@@ -372,12 +372,10 @@ class _AppReportDialogState extends State<AppReportDialog> {
                 // מתחת.
                 AppReportEditing() => PanelScrollableContent(
                   thumbVisibility: true,
-                  padding: const EdgeInsets.fromLTRB(
-                    AppTokens.spaceLG,
-                    AppTokens.spaceMD,
-                    AppTokens.spaceLG,
-                    0,
-                  ),
+                  // כמו כותרת הדיאלוג בצדדים: 24, ובמצומצם 16.
+                  padding: AppDensity.of(
+                    context,
+                  ).dialogPadding.copyWith(top: AppTokens.spaceMD, bottom: 0),
                   child: Focus(
                     focusNode: _deliveryFocus,
                     child: _buildForm(context, state),

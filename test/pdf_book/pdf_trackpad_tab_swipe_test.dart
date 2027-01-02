@@ -198,9 +198,7 @@ void main() {
   Future<void> toggleFit(WidgetTester tester) async {
     // הכיתוב מתחלף לפי ההתאמה הבאה (#2988).
     await tester.tap(
-      find.byWidgetPredicate(
-        (w) => w is Tooltip && (w.message ?? '').startsWith('התאם ל'),
-      ),
+      find.byTooltip(RegExp('^התאם ל')),
     );
     await frames(tester);
   }
@@ -634,9 +632,7 @@ void main() {
     // ברוחב הזה ההתאמה כבר בתפריט "עוד" (toolbarOverflowOrder).
     tester.view.physicalSize = const Size(320, 900);
     await frames(tester);
-    final inline = find.byWidgetPredicate(
-      (w) => w is Tooltip && (w.message ?? '').startsWith('התאם ל'),
-    );
+    final inline = find.byTooltip(RegExp('^התאם ל'));
     expect(inline, findsNothing, reason: 'הכפתור עוד בסרגל, לא בתפריט');
 
     Future<String?> openMenuItem() async {

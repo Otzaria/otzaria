@@ -153,7 +153,7 @@ void main() {
         ),
       );
       expect(
-        find.byTooltip('חיפוש כרטיסיות (CTRL + SHIFT + A)'),
+        find.byTooltip('חיפוש כרטיסיות\nCTRL + SHIFT + A'),
         findsOneWidget,
       );
 
@@ -165,7 +165,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byTooltip('חיפוש כרטיסיות (CTRL + K)'), findsOneWidget);
+      expect(find.byTooltip('חיפוש כרטיסיות\nCTRL + K'), findsOneWidget);
     },
   );
 

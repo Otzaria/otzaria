@@ -11,6 +11,7 @@ import 'package:otzaria/settings/dialogs/list_dialog_frame.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/utils/file/save_file_with_extension.dart';
 import 'package:otzaria/utils/ui/book_format_icon.dart';
@@ -139,7 +140,7 @@ class _BooksListDialogState extends State<_BooksListDialog> {
       title: context.settingsText('רשימת הספרים'),
       trailing: ListDialogCounter('${_visibleRows.length} / ${_rows.length}'),
       size: AppDialogSize.large,
-      padding: AppTokens.dialogPadding.copyWith(top: 0),
+      padding: AppDensity.of(context).dialogPadding.copyWith(top: 0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

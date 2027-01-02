@@ -8,6 +8,7 @@ import 'package:otzaria/search_feedback/search_feedback_api.dart';
 import 'package:otzaria/search_feedback/semantic_search_strings.dart';
 import 'package:otzaria/semantic_search/models/semantic_result_item.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/copy_feedback.dart';
 import 'package:otzaria/widgets/layout/result_card_frame.dart';
@@ -87,7 +88,7 @@ class SemanticResultCard extends StatelessWidget {
             onDoubleTap: onDoubleTap,
             borderRadius: AppTokens.borderRadiusAll,
             child: Padding(
-              padding: AppTokens.cardPadding,
+              padding: AppDensity.of(context).cardPadding,
               child: _buildContent(context),
             ),
           ),
@@ -189,7 +190,7 @@ class SemanticResultCard extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: AppDensity.of(context).spacing(AppTokens.spaceSM)),
         RichText(
           textScaler: MediaQuery.textScalerOf(context),
           textAlign: TextAlign.justify,

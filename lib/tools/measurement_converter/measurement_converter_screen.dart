@@ -641,6 +641,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
 
   Widget _buildAdaptiveContent({required bool isWide}) {
     return AdaptiveSidePane(
+      followsDensity: true,
       isOpen: isWide ? _sidebarVisible : _narrowShowCategories,
       alignment:
           AlignmentDirectional.centerEnd, // ימין בעברית (RTL) - סרגל ניווט

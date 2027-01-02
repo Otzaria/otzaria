@@ -78,6 +78,13 @@ class AdaptiveSidePane extends StatefulWidget {
   /// הצללה מעל התוכן כשהחלונית מכסה אותו; לחיצה עליה סוגרת.
   final bool showScrim;
 
+  /// החלונית היא כלי (ניווט, סינון, הגדרות) ולכן צרה יותר במצומצם. ברירת
+  /// המחדל false, לחלונית שמציגה תוכן של ספר, כמו מפרשים ותצוגה מקדימה.
+  ///
+  /// כל הרוחבים שהמסך מעביר ומקבל הם ברוחב הרגיל: הצמצום והחזרה ממנו נעשים
+  /// כאן, ולכן רוחב שהמשתמש גרר נשמר גם כשהצפיפות מתחלפת.
+  final bool followsDensity;
+
   /// נכנס/יצא העכבר מהחלונית כשהיא מכסה את התוכן (לא בזמן גרירת רוחב).
   final ValueChanged<bool>? onPaneHoverChanged;
 
@@ -89,6 +96,10 @@ class AdaptiveSidePane extends StatefulWidget {
     required double occupiedByPane,
     required double minMainContentWidth,
   }) => availableWidth >= occupiedByPane + minMainContentWidth;
+
+  /// הרוחב שבו מוצגת חלונית עם [followsDensity] ש[paneWidth] הוא רוחבה הרגיל.
+  static double displayedWidth(BuildContext context, double paneWidth) =>
+      paneWidth * AppDensity.widthScaleOf(context);
 
   const AdaptiveSidePane({
     super.key,
@@ -118,6 +129,7 @@ class AdaptiveSidePane extends StatefulWidget {
     this.floatOverContent = false,
     this.showScrim = true,
     this.onPaneHoverChanged,
+    this.followsDensity = false,
   });
 
   @override
@@ -133,6 +145,12 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
   // רוחב פנימי בזמן גרירה — מנוהל דרך ValueNotifier כדי לא לגרום ל-parent rebuild
   late final ValueNotifier<double> _livePaneWidth;
   bool _isDragging = false;
+
+  // היחס בין הרוחב המוצג לרוחב הרגיל שהמסך מכיר ([AppDensity.widthScaleOf]).
+  double _widthScale = 1;
+  double get _minPaneWidth => widget.minPaneWidth * _widthScale;
+  double get _maxPaneWidth =>
+      (widget.maxPaneWidth ?? double.infinity) * _widthScale;
   // snapshot של מצב תחילת גרירה
   bool? _dragStartedInWideMode;
   // הרוחב הפנוי לחלונית ולתוכן, מהבנייה האחרונה (גם אם החלון משתנה בזמן גרירה).
@@ -198,6 +216,19 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
     _paneEverOpened = widget.isOpen || widget.maintainState;
   }
 
+  double _resolveWidthScale() =>
+      widget.followsDensity ? AppDensity.widthScaleOf(context) : 1;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scale = _resolveWidthScale();
+    if (scale == _widthScale) return;
+    // גם בזמן גרירה: הרוחב המוצג עובר ליחס החדש ולא קופץ לרוחב השמור.
+    _livePaneWidth.value *= scale / _widthScale;
+    _widthScale = scale;
+  }
+
   @override
   void didUpdateWidget(AdaptiveSidePane oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -213,8 +244,11 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
       });
     }
     // עדכון הרוחב הפנימי כשה-parent שולח רוחב חדש — אבל לא בזמן גרירה
-    if (!_isDragging && oldWidget.paneWidth != widget.paneWidth) {
-      _livePaneWidth.value = widget.paneWidth;
+    if (!_isDragging &&
+        (oldWidget.paneWidth != widget.paneWidth ||
+            oldWidget.followsDensity != widget.followsDensity)) {
+      _widthScale = _resolveWidthScale();
+      _livePaneWidth.value = widget.paneWidth * _widthScale;
     }
     if ((widget.isOpen || widget.maintainState) && !_paneEverOpened) {
       _paneEverOpened = true;
@@ -342,7 +376,12 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
     }
 
     if (widget.wrapPaneInFloatingPanel) {
-      return FloatingPanel(color: paneColor, child: scrollbarWrapped);
+      return FloatingPanel(
+        color: paneColor,
+        // בלי הרווח הלשונית הראשונה והאייקונים שבה נוגעים במסגרת.
+        padding: const EdgeInsets.only(top: AppTokens.spaceXS),
+        child: scrollbarWrapped,
+      );
     }
 
     // חלונית צפה (לא צמודה, למשל התצוגה המקדימה בספרייה). "לבן": מסגרת
@@ -369,10 +408,8 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
               widget.minMainContentWidth -
               _wideOuterSideGap -
               _wideInnerSideGap;
-    final ceiling = room < (widget.maxPaneWidth ?? double.infinity)
-        ? room
-        : widget.maxPaneWidth ?? double.infinity;
-    return ceiling < widget.minPaneWidth ? widget.minPaneWidth : ceiling;
+    final ceiling = room < _maxPaneWidth ? room : _maxPaneWidth;
+    return ceiling < _minPaneWidth ? _minPaneWidth : ceiling;
   }
 
   void _onDragStart(bool currentlyWide) {
@@ -390,12 +427,12 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
   void _onDragDelta(double delta, bool paneOnRight) {
     final effectiveDelta = paneOnRight ? -delta : delta;
     final nextWidth = (_livePaneWidth.value + effectiveDelta).clamp(
-      widget.minPaneWidth,
+      _minPaneWidth,
       _dragCeiling(),
     );
     _livePaneWidth.value = nextWidth;
     // מעדכן את ה-parent בזמן אמת (עבור מסכים שצריכים זאת), ללא setState
-    widget.onPaneWidthChanged?.call(nextWidth);
+    widget.onPaneWidthChanged?.call(nextWidth / _widthScale);
   }
 
   void _onDragEnd() {

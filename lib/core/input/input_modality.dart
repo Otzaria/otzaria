@@ -11,6 +11,11 @@ abstract final class InputModality {
   static bool isMouseKind(PointerDeviceKind kind) =>
       kind == PointerDeviceKind.mouse || kind == PointerDeviceKind.trackpad;
 
+  static bool? _lastPointerIsMouse;
+
+  /// כמו [lastPointerIsMouseOf], להחלטה שמתקבלת בלי context. לא בונה מחדש.
+  static bool? get lastPointerIsMouse => _lastPointerIsMouse;
+
   /// true לעכבר, false לאצבע או עט, ו-null לפני אירוע או בלי scope.
   /// הרכיב הקורא נבנה מחדש כשהערך משתנה.
   static bool? lastPointerIsMouseOf(BuildContext context) => context
@@ -47,7 +52,8 @@ class _InputModalityScopeState extends State<InputModalityScope> {
         event is! PointerPanZoomStartEvent) {
       return;
     }
-    _lastIsMouse.value = InputModality.isMouseKind(event.kind);
+    _lastIsMouse.value = InputModality._lastPointerIsMouse =
+        InputModality.isMouseKind(event.kind);
   }
 
   @override
@@ -71,6 +77,7 @@ class _InputModalityScopeState extends State<InputModalityScope> {
   void dispose() {
     if (_tracking) {
       GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+      InputModality._lastPointerIsMouse = null;
     }
     _lastIsMouse.dispose();
     super.dispose();

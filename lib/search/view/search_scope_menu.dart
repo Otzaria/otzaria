@@ -29,6 +29,7 @@ import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/theme/app_motion.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
@@ -979,7 +980,9 @@ class _SearchScopeMenuState extends State<SearchScopeMenu> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.all(AppTokens.spaceSM),
+                  padding: EdgeInsets.all(
+                    AppDensity.of(context).spacing(AppTokens.spaceSM),
+                  ),
                   child: OtzariaSearchField(
                     controller: _searchController,
                     focusNode: _fieldFocus,

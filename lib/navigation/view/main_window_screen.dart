@@ -178,10 +178,18 @@ import 'package:otzaria/tools/calendar/helpers/daf_yomi_navigation.dart'
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 import 'package:otzaria/widgets/selection/offscreen_selection_toolbar.dart';
 
+/// יעד בסרגל הניווט התחתון, לפני שהוחלט אם התווית שלו גלויה.
+typedef _BarItem = ({
+  Widget icon,
+  Widget? selectedIcon,
+  String label,
+  String shortcut,
+});
+
 /// פריט מאוחד לסרגל הניווט הראשי — מייצג תוסף או כלי-מובנה שהוצמד לסרגל.
 ///
 /// סרגל הניווט מטפל בשניהם באופן זהה (אותו אזור, אותה מסלול ניווט אל מסך
-/// הכלים). ייצוג מאוחד חוסך כפילות בלוגיקת ה-`_buildBarDestinations` /
+/// הכלים). ייצוג מאוחד חוסך כפילות בלוגיקת ה-`_barItems` /
 /// `_getBarSelectedIndex` / `_onBarNavTap`.
 class _PinnedToolNavItem {
   final String toolId;
@@ -2273,45 +2281,37 @@ class MainWindowScreenState extends State<MainWindowScreen>
     pageController.jumpToPage(targetPage);
   }
 
-  List<NavigationDestination> _buildBarDestinations(
+  List<_BarItem> _barItems(
     List<_PinnedToolNavItem> pinnedItems, {
     required bool hideTools,
   }) {
-    NavigationDestination buildNavDataDestination(int i) {
+    _BarItem navDataItem(int i) {
       final item = _navData[i];
       final shortcutKey = item.shortcutKey;
       final shortcut = shortcutKey == null
           ? ''
           : ShortcutValidator.getShortcutValue(shortcutKey) ?? '';
-      final icon = _navigationIcon(item.icon);
-      return NavigationDestination(
-        tooltip: '',
-        // פעולה שהמשתמש ביטל את הקיצור שלה — בלי tooltip ריק.
-        icon: shortcut.isEmpty
-            ? icon
-            : Tooltip(
-                preferBelow: false,
-                message: ShortcutHelper.formatShortcutForDisplay(shortcut),
-                child: icon,
-              ),
+      return (
+        icon: _navigationIcon(item.icon),
         selectedIcon: _navigationIcon(item.iconFilled),
         label: context.settingsText(item.label),
-      );
-    }
-
-    NavigationDestination buildPinnedItemDestination(_PinnedToolNavItem item) {
-      return NavigationDestination(
-        tooltip: '',
-        icon: item.buildIcon(),
-        label: item.label,
+        shortcut: shortcut.isEmpty
+            ? ''
+            : ShortcutHelper.formatShortcutForDisplay(shortcut),
       );
     }
 
     return [
       for (int i = 0; i < _settingsNavIndex; i++)
-        if (i != _toolsNavIndex || !hideTools) buildNavDataDestination(i),
-      for (final item in pinnedItems) buildPinnedItemDestination(item),
-      buildNavDataDestination(_settingsNavIndex),
+        if (i != _toolsNavIndex || !hideTools) navDataItem(i),
+      for (final item in pinnedItems)
+        (
+          icon: item.buildIcon(),
+          selectedIcon: null,
+          label: item.label,
+          shortcut: '',
+        ),
+      navDataItem(_settingsNavIndex),
     ];
   }
 
@@ -3936,7 +3936,16 @@ class MainWindowScreenState extends State<MainWindowScreen>
                                     final isCompactRail = AppDensity.of(
                                       context,
                                     ).isCompact;
-                                    final railWidth = isCompactRail
+                                    // רק ב"מצומצם" שהמשתמש בחר: ב"אוטומטי"
+                                    // חלון שהתקטן לא מעלים את השמות.
+                                    final isIconOnlyRail =
+                                        isCompactRail &&
+                                        context.select<SettingsBloc, bool>(
+                                          (b) => b.state.compactMenuModeIsSet,
+                                        );
+                                    final railWidth = isIconOnlyRail
+                                        ? NavRailItem.iconOnlyWidth(context)
+                                        : isCompactRail
                                         ? NavRailItem.compactWidth
                                         : NavRailItem.width;
                                     final showRail =
@@ -3976,6 +3985,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
                                                                   state,
                                                                   compact:
                                                                       isCompactRail,
+                                                                  iconOnly:
+                                                                      isIconOnlyRail,
                                                                 ),
                                                               ),
                                                             ],
@@ -4214,6 +4225,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     BuildContext context,
     NavigationState state, {
     required bool compact,
+    required bool iconOnly,
   }) {
     final isCompactRail = compact;
     // הניווט הוא כרום, כמו הסרגל: עמודה וסרגל תחתון באותו צבע (q10 Q18 A).
@@ -4252,6 +4264,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
                     i,
                     state.currentScreen,
                     compact: isCompactRail,
+                    iconOnly: iconOnly,
                   ),
                 if (!hideTools)
                   _buildNavRailItem(
@@ -4259,12 +4272,14 @@ class MainWindowScreenState extends State<MainWindowScreen>
                     _toolsNavIndex,
                     state.currentScreen,
                     compact: isCompactRail,
+                    iconOnly: iconOnly,
                   ),
                 _buildNavRailItem(
                   context,
                   _extensionsNavIndex,
                   state.currentScreen,
                   compact: isCompactRail,
+                  iconOnly: iconOnly,
                 ),
                 for (int i = 0; i < pinnedItems.length; i++)
                   _buildPinnedItemNavRailItem(
@@ -4272,6 +4287,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
                     pinnedItems[i],
                     isSelected: activePinnedIndex == i,
                     compact: isCompactRail,
+                    iconOnly: iconOnly,
                   ),
               ];
               return NavRailColumn(
@@ -4281,6 +4297,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
                   _settingsNavIndex,
                   state.currentScreen,
                   compact: isCompactRail,
+                  iconOnly: iconOnly,
                 ),
               );
             },
@@ -4310,39 +4327,52 @@ class MainWindowScreenState extends State<MainWindowScreen>
             buildWhen: (p, c) => _activeToolIdOf(p) != _activeToolIdOf(c),
             builder: (context, tabsState) {
               final activeToolId = _activeToolIdOf(tabsState);
-              final destinations = _buildBarDestinations(
+              final items = _barItems(pinnedItems, hideTools: hideTools);
+              final selectedIndex = _getBarSelectedIndex(
+                state.currentScreen,
                 pinnedItems,
+                activeToolId,
                 hideTools: hideTools,
               );
               return LayoutBuilder(
-                builder: (context, constraints) => MainNavigationBar(
-                  // צבע הסרגל, כמו עמודת הניווט במחשב (q10 Q18 A).
-                  backgroundColor: AppSurfaces.navPanelBackground(context),
-                  surfaceTintColor: Colors.transparent,
+                builder: (context, constraints) {
                   // תווית לכל יעד; רק כשהתווית הארוכה לא נכנסת ברוחב של יעד,
                   // תווית רק לנבחר (review-r3, q-bottom-bar).
-                  labelBehavior: BottomNavLabels.behaviorFor(
+                  final labelBehavior = BottomNavLabels.behaviorFor(
                     context,
                     barWidth: constraints.maxWidth,
-                    labels: [for (final d in destinations) d.label],
-                  ),
-                  destinations: destinations,
-                  selectedIndex: _getBarSelectedIndex(
-                    state.currentScreen,
-                    pinnedItems,
-                    activeToolId,
-                    hideTools: hideTools,
-                  ),
-                  onDestinationSelected: (index) async {
-                    await _onBarNavTap(
-                      context,
-                      index,
-                      state.currentScreen,
-                      pinnedItems,
-                      hideTools: hideTools,
-                    );
-                  },
-                ),
+                    labels: [for (final item in items) item.label],
+                  );
+                  return MainNavigationBar(
+                    // צבע הסרגל, כמו עמודת הניווט במחשב (q10 Q18 A).
+                    backgroundColor: AppSurfaces.navPanelBackground(context),
+                    surfaceTintColor: Colors.transparent,
+                    labelBehavior: labelBehavior,
+                    destinations: [
+                      for (final (i, item) in items.indexed)
+                        BottomNavLabels.destination(
+                          icon: item.icon,
+                          selectedIcon: item.selectedIcon,
+                          label: item.label,
+                          shortcut: item.shortcut,
+                          labelVisible: BottomNavLabels.isVisible(
+                            labelBehavior,
+                            selected: i == selectedIndex,
+                          ),
+                        ),
+                    ],
+                    selectedIndex: selectedIndex,
+                    onDestinationSelected: (index) async {
+                      await _onBarNavTap(
+                        context,
+                        index,
+                        state.currentScreen,
+                        pinnedItems,
+                        hideTools: hideTools,
+                      );
+                    },
+                  );
+                },
               );
             },
           );
@@ -4354,6 +4384,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     int index,
     Screen currentScreen, {
     bool compact = false,
+    bool iconOnly = false,
   }) {
     final item = _navData[index];
     final isSelected = _getActiveNavigationIndex(currentScreen) == index;
@@ -4383,6 +4414,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       tourItemKey: _windowKeys.tour.mainNavigationItems[index],
       isTourHighlighted: isTourHighlighted,
       compact: compact,
+      iconOnly: iconOnly,
     );
   }
 
@@ -4391,6 +4423,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     _PinnedToolNavItem item, {
     bool isSelected = false,
     bool compact = false,
+    bool iconOnly = false,
   }) {
     return NavRailItem(
       icon: item.icon,
@@ -4405,6 +4438,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
         openToolTabById(context, item.toolId);
       },
       compact: compact,
+      iconOnly: iconOnly,
     );
   }
 

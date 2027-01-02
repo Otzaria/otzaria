@@ -23,6 +23,22 @@ class TitleBarFlyoutController extends ChangeNotifier {
   static TitleBarFlyoutController get current =>
       forWindow(AppWindowKeys.current);
 
+  /// עד רוחב חלון זה (כולל) אין מקום לעמודה ולטקסט זה לצד זה.
+  static const double _maxUndockableWindow = 760;
+
+  /// מעל רוחב חלון זה העמודה רחבה יותר.
+  static const double _maxNarrowDockWindow = 1200;
+
+  /// רוחב העמודה הנעוצה לפי רוחב החלון. null — החלון צר מכדי לנעוץ.
+  static double? dockWidthFor(double windowWidth) {
+    if (windowWidth <= _maxUndockableWindow) return null;
+    return windowWidth > _maxNarrowDockWindow ? 340 : 290;
+  }
+
+  /// הרוחב שהחלונית הנעוצה תופסת עכשיו בחלון ברוחב [windowWidth]; 0 כשאין.
+  double dockedWidthIn(double windowWidth) =>
+      _flyout != null && _isPinned ? dockWidthFor(windowWidth) ?? 0 : 0;
+
   final _anchorKeys = {
     for (final flyout in TitleBarFlyout.values)
       flyout: GlobalKey(debugLabel: 'titleBarFlyout.${flyout.name}'),
